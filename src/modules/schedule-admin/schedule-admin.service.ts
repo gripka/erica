@@ -1,4 +1,9 @@
-import { AvailabilityOverrideType, PrismaClient, Professional } from '@prisma/client';
+import {
+  AvailabilityOverrideType,
+  CalendarProviderType,
+  PrismaClient,
+  Professional,
+} from '@prisma/client';
 import { DateTime } from 'luxon';
 import { dateOnlyIsoToUtcDate, parseLocalDateTime, timeToMinutes, toDateOnlyIso } from '../../lib/date';
 
@@ -26,6 +31,8 @@ export interface UpdateScheduleSettingsInput {
   sessionDurationMinutes?: number;
   bufferMinutes?: number;
   minAdvanceHours?: number;
+  calendarProvider?: CalendarProviderType;
+  googleCalendarId?: string | null;
 }
 
 export interface CreateOverrideInput {
@@ -82,6 +89,8 @@ export class ScheduleAdminService {
         sessionDurationMinutes: professional.sessionDurationMinutes,
         bufferMinutes: professional.bufferMinutes,
         minAdvanceHours: professional.minAdvanceHours,
+        calendarProvider: professional.calendarProvider,
+        googleCalendarId: professional.googleCalendarId,
       },
       weeklyRules: rules.map((r) => ({
         id: r.id,
@@ -121,6 +130,8 @@ export class ScheduleAdminService {
         sessionDurationMinutes: input.sessionDurationMinutes,
         bufferMinutes: input.bufferMinutes,
         minAdvanceHours: input.minAdvanceHours,
+        calendarProvider: input.calendarProvider,
+        googleCalendarId: input.googleCalendarId,
       },
     });
 
@@ -134,6 +145,8 @@ export class ScheduleAdminService {
       sessionDurationMinutes: updated.sessionDurationMinutes,
       bufferMinutes: updated.bufferMinutes,
       minAdvanceHours: updated.minAdvanceHours,
+      calendarProvider: updated.calendarProvider,
+      googleCalendarId: updated.googleCalendarId,
     };
   }
 

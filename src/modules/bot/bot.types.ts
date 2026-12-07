@@ -23,4 +23,5 @@ export interface ChatSessionContext {
   selectedSlot?: OfferedSlotContext;
   listedAppointments?: ListedAppointmentContext[];
   appointmentToCancel?: ListedAppointmentContext;
+  reminderAppointment?: ListedAppointmentContext;
 }

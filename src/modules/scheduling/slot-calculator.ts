@@ -90,10 +90,18 @@ export function calculateSlotsForDate(params: {
   rules: WeeklyRuleInput[];
   overrides: OverrideInput[];
   appointments: BusyAppointmentInput[];
+  externalBusyIntervals?: BusyAppointmentInput[];
   dateIso: string;
   now?: Date;
 }): TimeSlot[] {
-  const { professional, rules, overrides, appointments, dateIso } = params;
+  const {
+    professional,
+    rules,
+    overrides,
+    appointments,
+    externalBusyIntervals = [],
+    dateIso,
+  } = params;
   const now = params.now ?? new Date();
 
   if (!professional.isBookingOpen) {
@@ -184,6 +192,12 @@ export function calculateSlotsForDate(params: {
     endWithBufferMs: appt.endsAt.getTime() + bufferMs,
   }));
 
+  // External personal commitments (Google Calendar) block direct overlap without adding session buffer
+  const externalBusyMs = externalBusyIntervals.map((item) => ({
+    startMs: item.startsAt.getTime(),
+    endMs: item.endsAt.getTime(),
+  }));
+
   const slots: TimeSlot[] = [];
 
   for (const interval of openIntervals) {
@@ -205,13 +219,21 @@ export function calculateSlotsForDate(params: {
       }
 
       const candidateEndWithBufferMs = endMs + bufferMs;
-      const hasConflict = busyIntervals.some(
+      const hasLocalConflict = busyIntervals.some(
         (busy) =>
           startMs < busy.endWithBufferMs &&
           candidateEndWithBufferMs > busy.startMs,
       );
 
-      if (hasConflict) {
+      if (hasLocalConflict) {
+        continue;
+      }
+
+      const hasExternalConflict = externalBusyMs.some(
+        (busy) => startMs < busy.endMs && endMs > busy.startMs,
+      );
+
+      if (hasExternalConflict) {
         continue;
       }
 
@@ -231,10 +253,17 @@ export function calculateAvailableDays(params: {
   rules: WeeklyRuleInput[];
   overrides: OverrideInput[];
   appointments: BusyAppointmentInput[];
+  externalBusyIntervals?: BusyAppointmentInput[];
   maxDays?: number;
   now?: Date;
 }): AvailableDay[] {
-  const { professional, rules, overrides, appointments } = params;
+  const {
+    professional,
+    rules,
+    overrides,
+    appointments,
+    externalBusyIntervals = [],
+  } = params;
   const maxDays = params.maxDays ?? MAX_OFFERED_DAYS;
   const now = params.now ?? new Date();
 
@@ -272,6 +301,7 @@ export function calculateAvailableDays(params: {
       rules,
       overrides,
       appointments,
+      externalBusyIntervals,
       dateIso,
       now,
     });

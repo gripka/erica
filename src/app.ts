@@ -1,14 +1,18 @@
 import { PrismaClient } from '@prisma/client';
 import Fastify, { FastifyInstance } from 'fastify';
+import { DEFAULT_TIMEZONE } from './config/constants';
 import { AppEnv } from './config/env';
 import { BotService } from './modules/bot/bot.service';
 import { registerDevRoutes } from './modules/dev/dev.routes';
 import { registerHealthRoutes } from './modules/health/health.routes';
+import { ReminderScheduler } from './modules/reminders/reminder.scheduler';
+import { ReminderService } from './modules/reminders/reminder.service';
 import { registerScheduleAdminRoutes } from './modules/schedule-admin/schedule-admin.routes';
 import { ScheduleAdminService } from './modules/schedule-admin/schedule-admin.service';
 import { SchedulingService } from './modules/scheduling/scheduling.service';
 import { registerWebhookRoutes } from './modules/webhook/webhook.routes';
 import { CalendarProviderFactory } from './providers/calendar/calendar.factory';
+import { GoogleCalendarClient } from './providers/calendar/google-calendar.client';
 import { createWhatsAppProvider } from './providers/whatsapp/whatsapp.factory';
 import { WhatsAppProvider } from './providers/whatsapp/whatsapp.provider';
 
@@ -16,6 +20,7 @@ export interface AppDependencies {
   env: AppEnv;
   prisma: PrismaClient;
   whatsappProvider?: WhatsAppProvider;
+  googleCalendarClient?: GoogleCalendarClient;
 }
 
 export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> {
@@ -27,7 +32,11 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
 
   const whatsappProvider =
     deps.whatsappProvider ?? createWhatsAppProvider(deps.env);
-  const calendarFactory = new CalendarProviderFactory(deps.prisma);
+  const calendarFactory = new CalendarProviderFactory(
+    deps.prisma,
+    deps.env,
+    deps.googleCalendarClient,
+  );
   const schedulingService = new SchedulingService(deps.prisma, calendarFactory);
   const botService = new BotService(
     deps.prisma,
@@ -35,6 +44,19 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     whatsappProvider,
   );
   const scheduleAdminService = new ScheduleAdminService(deps.prisma);
+  const reminderService = new ReminderService(deps.prisma, whatsappProvider, {
+    hoursBefore: deps.env.REMINDER_HOURS_BEFORE,
+    logger: app.log,
+  });
+
+  const reminderScheduler =
+    deps.env.REMINDER_ENABLED && deps.env.NODE_ENV !== 'test'
+      ? new ReminderScheduler(reminderService, {
+          cronExpression: deps.env.REMINDER_CRON_EXPRESSION,
+          timezone: deps.env.TZ || DEFAULT_TIMEZONE,
+          logger: app.log,
+        })
+      : null;
 
   await registerHealthRoutes(app, deps.prisma);
   await registerWebhookRoutes(app, {
@@ -53,6 +75,17 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
       whatsappProvider,
       schedulingService,
       botService,
+      reminderService,
+    });
+  }
+
+  if (reminderScheduler) {
+    app.addHook('onReady', async () => {
+      reminderScheduler.start();
+    });
+
+    app.addHook('onClose', async () => {
+      reminderScheduler.stop();
     });
   }
 

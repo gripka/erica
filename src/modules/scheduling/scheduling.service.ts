@@ -1,4 +1,4 @@
-import { Patient, PrismaClient, Professional } from '@prisma/client';
+import { CalendarProviderType, Patient, PrismaClient, Professional } from '@prisma/client';
 import { MAX_OFFERED_DAYS } from '../../config/constants';
 import { normalizePhone } from '../../lib/phone';
 import { CalendarProviderFactory } from '../../providers/calendar/calendar.factory';
@@ -102,12 +102,21 @@ export class SchedulingService {
     });
   }
 
+  private getCalendarProvider(professional: Professional) {
+    const requestedType =
+      professional.calendarProvider === CalendarProviderType.GOOGLE ||
+      Boolean(professional.googleCalendarId)
+        ? CalendarProviderType.GOOGLE
+        : CalendarProviderType.LOCAL;
+    return this.calendarFactory.getProvider(requestedType);
+  }
+
   async getAvailableDays(
     professional: Professional,
     maxDays = MAX_OFFERED_DAYS,
     now = new Date(),
   ): Promise<AvailableDay[]> {
-    const provider = this.calendarFactory.getProvider(professional.calendarProvider);
+    const provider = this.getCalendarProvider(professional);
     return provider.getAvailableDays(professional, maxDays, now);
   }
 
@@ -116,7 +125,7 @@ export class SchedulingService {
     dateIso: string,
     now = new Date(),
   ): Promise<TimeSlot[]> {
-    const provider = this.calendarFactory.getProvider(professional.calendarProvider);
+    const provider = this.getCalendarProvider(professional);
     return provider.getAvailableSlots(professional, dateIso, now);
   }
 
@@ -127,9 +136,7 @@ export class SchedulingService {
     startsAt: Date;
     endsAt: Date;
   }): Promise<CreatedCalendarEvent> {
-    const provider = this.calendarFactory.getProvider(
-      params.professional.calendarProvider,
-    );
+    const provider = this.getCalendarProvider(params.professional);
     return provider.createEvent({
       professionalId: params.professional.id,
       patientId: params.patientId,
@@ -143,10 +150,27 @@ export class SchedulingService {
     professional: Professional,
     appointmentId: string,
   ): Promise<void> {
-    const provider = this.calendarFactory.getProvider(professional.calendarProvider);
+    const provider = this.getCalendarProvider(professional);
     await provider.cancelEvent({
       professionalId: professional.id,
       appointmentId,
+    });
+  }
+
+  async confirmAppointmentPresence(
+    professionalId: string,
+    appointmentId: string,
+    now = new Date(),
+  ): Promise<void> {
+    await this.prisma.appointment.updateMany({
+      where: {
+        id: appointmentId,
+        professionalId,
+        status: 'CONFIRMED',
+      },
+      data: {
+        presenceConfirmedAt: now,
+      },
     });
   }
 }

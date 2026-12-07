@@ -37,6 +37,11 @@ export interface BotSchedulingPort {
     endsAt: Date;
   }): Promise<CreatedCalendarEvent>;
   cancelAppointment(professional: Professional, appointmentId: string): Promise<void>;
+  confirmAppointmentPresence(
+    professionalId: string,
+    appointmentId: string,
+    now?: Date,
+  ): Promise<void>;
 }
 
 export interface StateTransitionResult {
@@ -137,6 +142,9 @@ export class BotStateMachine {
 
       case ChatState.CONFIRMING_CANCEL:
         return this.handleConfirmCancel(professional, context, input);
+
+      case ChatState.AWAITING_REMINDER_RESPONSE:
+        return this.handleReminderResponse(professional, context, input, now);
 
       default:
         return {
@@ -535,6 +543,52 @@ export class BotStateMachine {
       nextState: ChatState.CONFIRMING_CANCEL,
       nextContext: context,
       reply: BotMessages.invalidCancelConfirmation(appointmentToCancel.label),
+    };
+  }
+
+  private async handleReminderResponse(
+    professional: Professional,
+    context: ChatSessionContext,
+    input: string,
+    now: Date,
+  ): Promise<StateTransitionResult> {
+    const reminderAppointment = context.reminderAppointment;
+    if (!reminderAppointment) {
+      return {
+        nextState: ChatState.AWAITING_MENU_OPTION,
+        nextContext: {},
+        reply: BotMessages.mainMenu(professional.name),
+      };
+    }
+
+    const normalized = input.trim().toLowerCase();
+    if (['1', 'sim', 'confirmar', 'confirmo', 'confirmar presença', 'confirmar presenca'].includes(normalized)) {
+      await this.scheduling.confirmAppointmentPresence(
+        professional.id,
+        reminderAppointment.id,
+        now,
+      );
+      return {
+        nextState: ChatState.IDLE,
+        nextContext: {},
+        reply: BotMessages.presenceConfirmed(reminderAppointment.label),
+      };
+    }
+
+    if (['2', 'cancelar', 'cancelar consulta'].includes(normalized)) {
+      return {
+        nextState: ChatState.CONFIRMING_CANCEL,
+        nextContext: {
+          appointmentToCancel: reminderAppointment,
+        },
+        reply: BotMessages.confirmCancel(reminderAppointment.label),
+      };
+    }
+
+    return {
+      nextState: ChatState.AWAITING_REMINDER_RESPONSE,
+      nextContext: context,
+      reply: BotMessages.invalidReminderResponse(reminderAppointment.label),
     };
   }
 }

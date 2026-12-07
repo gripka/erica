@@ -257,4 +257,38 @@ describe('slot-calculator', () => {
       '2026-12-21',
     ]);
   });
+
+  it('blocks slots overlapping externalBusyIntervals without adding artificial buffer around personal events', () => {
+    const now = DateTime.fromISO('2026-12-13T10:00:00', {
+      zone: 'America/Sao_Paulo',
+    }).toJSDate();
+
+    // Personal event from 09:00 to 10:00 should block 09:00-09:50, but allow 08:00-08:50 and 10:00-10:50
+    const extStart = DateTime.fromISO('2026-12-14T09:00:00', {
+      zone: 'America/Sao_Paulo',
+    }).toJSDate();
+    const extEnd = DateTime.fromISO('2026-12-14T10:00:00', {
+      zone: 'America/Sao_Paulo',
+    }).toJSDate();
+
+    const slots = calculateSlotsForDate({
+      professional: baseProfessional,
+      rules: mondayToFridayRules,
+      overrides: [],
+      appointments: [],
+      externalBusyIntervals: [{ startsAt: extStart, endsAt: extEnd }],
+      dateIso: '2026-12-14',
+      now,
+    });
+
+    expect(slots.map((s) => s.label)).toEqual([
+      '08:00',
+      '10:00',
+      '11:00',
+      '14:00',
+      '15:00',
+      '16:00',
+      '17:00',
+    ]);
+  });
 });

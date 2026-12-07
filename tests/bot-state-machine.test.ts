@@ -61,6 +61,7 @@ function createMockSchedulingPort() {
     updatedNames: [] as string[],
     booked: [] as Array<{ patientName: string; startsAt: Date }>,
     cancelledIds: [] as string[],
+    confirmedPresenceIds: [] as string[],
     failNextBookWithConflict: false,
     upcomingAppointments: [] as Array<{ id: string; startsAt: Date; endsAt: Date }>,
   };
@@ -96,13 +97,16 @@ function createMockSchedulingPort() {
       });
       return {
         appointmentId: 'appt-new-1',
-        externalEventId: null,
+        googleEventId: null,
         startsAt: params.startsAt,
         endsAt: params.endsAt,
       };
     },
     async cancelAppointment(_professional, appointmentId) {
       state.cancelledIds.push(appointmentId);
+    },
+    async confirmAppointmentPresence(_professionalId, appointmentId) {
+      state.confirmedPresenceIds.push(appointmentId);
     },
   };
 
@@ -358,5 +362,69 @@ describe('BotStateMachine', () => {
     expect(res.nextState).toBe(ChatState.SELECTING_TIME);
     expect(res.reply).toContain('acabou de ser reservado');
     expect(res.reply).toContain('Horários disponíveis em *Seg, 14/12*');
+  });
+
+  it('handles AWAITING_REMINDER_RESPONSE option 1 (confirm presence)', async () => {
+    const { port, state } = createMockSchedulingPort();
+    const machine = new BotStateMachine(port);
+    const professional = createFakeProfessional();
+    const patient = createFakePatient({ name: 'Juliana' });
+
+    const res = await machine.handleInput({
+      professional,
+      patient,
+      currentState: ChatState.AWAITING_REMINDER_RESPONSE,
+      currentContext: {
+        reminderAppointment: {
+          id: 'appt-rem-1',
+          startsAtIso: '2026-12-14T12:00:00.000Z',
+          label: 'Seg, 14/12/2026 às 09:00',
+        },
+      },
+      isSessionExpired: false,
+      messageText: '1',
+    });
+
+    expect(res.nextState).toBe(ChatState.IDLE);
+    expect(res.reply).toContain('Presença confirmada');
+    expect(state.confirmedPresenceIds).toEqual(['appt-rem-1']);
+  });
+
+  it('handles AWAITING_REMINDER_RESPONSE option 2 -> cancel confirmation', async () => {
+    const { port, state } = createMockSchedulingPort();
+    const machine = new BotStateMachine(port);
+    const professional = createFakeProfessional();
+    const patient = createFakePatient({ name: 'Juliana' });
+
+    const step1 = await machine.handleInput({
+      professional,
+      patient,
+      currentState: ChatState.AWAITING_REMINDER_RESPONSE,
+      currentContext: {
+        reminderAppointment: {
+          id: 'appt-rem-2',
+          startsAtIso: '2026-12-14T12:00:00.000Z',
+          label: 'Seg, 14/12/2026 às 09:00',
+        },
+      },
+      isSessionExpired: false,
+      messageText: '2',
+    });
+
+    expect(step1.nextState).toBe(ChatState.CONFIRMING_CANCEL);
+    expect(step1.reply).toContain('Confirma o cancelamento');
+
+    const step2 = await machine.handleInput({
+      professional,
+      patient,
+      currentState: step1.nextState,
+      currentContext: step1.nextContext,
+      isSessionExpired: false,
+      messageText: '1',
+    });
+
+    expect(step2.nextState).toBe(ChatState.IDLE);
+    expect(step2.reply).toContain('cancelada com sucesso');
+    expect(state.cancelledIds).toEqual(['appt-rem-2']);
   });
 });

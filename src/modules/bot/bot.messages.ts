@@ -208,4 +208,40 @@ export const BotMessages = {
       'Se precisar de algo mais, envie *menu*.',
     ].join('\n');
   },
+
+  appointmentReminder(params: {
+    patientName: string | null;
+    professionalName: string;
+    dateTimeLabel: string;
+  }): string {
+    const greeting = params.patientName
+      ? `Olá, *${params.patientName}*!`
+      : 'Olá!';
+    return [
+      `${greeting} Lembrete da sua consulta com *${params.professionalName}* em *${params.dateTimeLabel}*.`,
+      '',
+      'Por favor, responda com uma das opções abaixo:',
+      '1) Confirmar presença',
+      '2) Cancelar consulta',
+    ].join('\n');
+  },
+
+  presenceConfirmed(dateTimeLabel: string): string {
+    return [
+      `Presença confirmada para *${dateTimeLabel}*! Até breve.`,
+      '',
+      'Se precisar de algo mais, envie *menu*.',
+    ].join('\n');
+  },
+
+  invalidReminderResponse(dateTimeLabel: string): string {
+    return [
+      `Não entendi sua resposta sobre a consulta em *${dateTimeLabel}*.`,
+      '',
+      '1) Confirmar presença',
+      '2) Cancelar consulta',
+      '',
+      '_Ou envie *menu* para voltar ao início._',
+    ].join('\n');
+  },
 };

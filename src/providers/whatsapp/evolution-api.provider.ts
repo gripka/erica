@@ -11,30 +11,95 @@ export interface EvolutionApiProviderConfig {
   defaultInstance: string;
 }
 
+interface EvolutionMessageContent {
+  conversation?: string;
+  extendedTextMessage?: {
+    text?: string;
+  };
+  buttonsResponseMessage?: {
+    selectedDisplayText?: string;
+    selectedButtonId?: string;
+  };
+  templateButtonReplyMessage?: {
+    selectedDisplayText?: string;
+    selectedId?: string;
+  };
+  listResponseMessage?: {
+    title?: string;
+    singleSelectReply?: {
+      selectedRowId?: string;
+    };
+  };
+  ephemeralMessage?: {
+    message?: EvolutionMessageContent;
+  };
+  viewOnceMessage?: {
+    message?: EvolutionMessageContent;
+  };
+  viewOnceMessageV2?: {
+    message?: EvolutionMessageContent;
+  };
+}
+
 interface EvolutionWebhookPayload {
   event?: string;
   instance?: string;
   data?: {
     key?: {
       remoteJid?: string;
+      remoteJidAlt?: string;
       fromMe?: boolean;
       id?: string;
     };
-    message?: {
-      conversation?: string;
-      extendedTextMessage?: {
-        text?: string;
-      };
-      ephemeralMessage?: {
-        message?: {
-          conversation?: string;
-          extendedTextMessage?: {
-            text?: string;
-          };
-        };
-      };
-    };
+    message?: EvolutionMessageContent;
   };
+}
+
+function unwrapMessageContent(
+  message: EvolutionMessageContent | undefined,
+): EvolutionMessageContent | undefined {
+  let current = message;
+  for (let depth = 0; depth < 5 && current; depth += 1) {
+    const nested =
+      current.ephemeralMessage?.message ??
+      current.viewOnceMessage?.message ??
+      current.viewOnceMessageV2?.message;
+    if (!nested) {
+      break;
+    }
+    current = nested;
+  }
+  return current;
+}
+
+function extractTextFromMessage(message: EvolutionMessageContent | undefined): string {
+  const unwrapped = unwrapMessageContent(message);
+  if (!unwrapped) {
+    return '';
+  }
+
+  return (
+    unwrapped.conversation ??
+    unwrapped.extendedTextMessage?.text ??
+    unwrapped.buttonsResponseMessage?.selectedDisplayText ??
+    unwrapped.buttonsResponseMessage?.selectedButtonId ??
+    unwrapped.templateButtonReplyMessage?.selectedDisplayText ??
+    unwrapped.templateButtonReplyMessage?.selectedId ??
+    unwrapped.listResponseMessage?.title ??
+    unwrapped.listResponseMessage?.singleSelectReply?.selectedRowId ??
+    ''
+  );
+}
+
+function isIgnoredJid(jid: string): boolean {
+  const normalized = jid.trim().toLowerCase();
+  return (
+    !normalized ||
+    normalized === 'status@broadcast' ||
+    normalized.endsWith('@g.us') ||
+    normalized.endsWith('@broadcast') ||
+    normalized.endsWith('@newsletter')
+  );
 }
 
 export class EvolutionApiProvider implements WhatsAppProvider {
@@ -92,33 +157,33 @@ export class EvolutionApiProvider implements WhatsAppProvider {
       return null;
     }
 
-    const remoteJid = key.remoteJid;
-    if (
-      !remoteJid ||
-      remoteJid.endsWith('@g.us') ||
-      remoteJid === 'status@broadcast'
-    ) {
+    const candidateJid =
+      key.remoteJid && key.remoteJid.toLowerCase().endsWith('@lid') && key.remoteJidAlt
+        ? key.remoteJidAlt
+        : key.remoteJid;
+
+    if (!candidateJid || isIgnoredJid(candidateJid)) {
       return null;
     }
 
-    const msg = body.data?.message;
-    const unwrapped = msg?.ephemeralMessage?.message ?? msg;
-    const text =
-      unwrapped?.conversation ?? unwrapped?.extendedTextMessage?.text ?? '';
-
-    const trimmedText = text.trim();
-    if (!trimmedText) {
+    // Only accept individual WhatsApp user JIDs (or plain numbers)
+    if (candidateJid.includes('@') && !candidateJid.toLowerCase().endsWith('@s.whatsapp.net')) {
       return null;
     }
 
-    const phone = normalizePhone(remoteJid);
+    const text = extractTextFromMessage(body.data?.message).trim();
+    if (!text) {
+      return null;
+    }
+
+    const phone = normalizePhone(candidateJid);
     if (!phone) {
       return null;
     }
 
     return {
       phone,
-      text: trimmedText,
+      text,
       instance: body.instance,
       rawMessageId: key.id,
     };

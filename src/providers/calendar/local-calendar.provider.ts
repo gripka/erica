@@ -206,7 +206,7 @@ export class LocalCalendarProvider implements CalendarProvider {
 
         return {
           appointmentId: created.id,
-          externalEventId: created.externalEventId,
+          googleEventId: created.googleEventId,
           startsAt: created.startsAt,
           endsAt: created.endsAt,
         };

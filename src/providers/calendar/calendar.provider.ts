@@ -22,7 +22,7 @@ export interface CreateCalendarEventInput {
 
 export interface CreatedCalendarEvent {
   appointmentId: string;
-  externalEventId: string | null;
+  googleEventId: string | null;
   startsAt: Date;
   endsAt: Date;
 }

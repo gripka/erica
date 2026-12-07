@@ -32,6 +32,7 @@ enum ChatState {
   CONFIRMING_NAME
   MANAGING_APPOINTMENTS
   CONFIRMING_CANCEL
+  AWAITING_REMINDER_RESPONSE
 }
 
 model Professional {
@@ -114,22 +115,25 @@ model Patient {
 }
 
 model Appointment {
-  id              String            @id @default(uuid()) @db.Uuid
-  professionalId  String            @map("professional_id") @db.Uuid
-  patientId       String            @map("patient_id") @db.Uuid
-  startsAt        DateTime          @map("starts_at") @db.Timestamptz(3)
-  endsAt          DateTime          @map("ends_at") @db.Timestamptz(3)
-  status          AppointmentStatus @default(CONFIRMED)
-  externalEventId String?           @map("external_event_id")
-  cancelledAt     DateTime?         @map("cancelled_at") @db.Timestamptz(3)
-  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                  String            @id @default(uuid()) @db.Uuid
+  professionalId      String            @map("professional_id") @db.Uuid
+  patientId           String            @map("patient_id") @db.Uuid
+  startsAt            DateTime          @map("starts_at") @db.Timestamptz(3)
+  endsAt              DateTime          @map("ends_at") @db.Timestamptz(3)
+  status              AppointmentStatus @default(CONFIRMED)
+  googleEventId       String?           @map("google_event_id")
+  reminderSentAt      DateTime?         @map("reminder_sent_at") @db.Timestamptz(3)
+  presenceConfirmedAt DateTime?         @map("presence_confirmed_at") @db.Timestamptz(3)
+  cancelledAt         DateTime?         @map("cancelled_at") @db.Timestamptz(3)
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   professional Professional @relation(fields: [professionalId], references: [id], onDelete: Restrict)
   patient      Patient      @relation(fields: [patientId], references: [id], onDelete: Restrict)
 
   @@index([professionalId, startsAt, status])
   @@index([professionalId, patientId, status])
+  @@index([status, reminderSentAt, startsAt])
   @@map("appointments")
 }
 

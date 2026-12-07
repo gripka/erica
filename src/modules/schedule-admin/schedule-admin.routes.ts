@@ -1,4 +1,4 @@
-import { AvailabilityOverrideType } from '@prisma/client';
+import { AvailabilityOverrideType, CalendarProviderType } from '@prisma/client';
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
@@ -20,6 +20,8 @@ const updateSettingsSchema = z.object({
   sessionDurationMinutes: z.number().int().min(15).max(180).optional(),
   bufferMinutes: z.number().int().min(0).max(120).optional(),
   minAdvanceHours: z.number().int().min(0).max(168).optional(),
+  calendarProvider: z.nativeEnum(CalendarProviderType).optional(),
+  googleCalendarId: z.string().min(1).max(255).nullable().optional(),
 });
 
 const replaceRulesSchema = z.object({

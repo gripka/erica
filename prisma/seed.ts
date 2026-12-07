@@ -13,6 +13,8 @@ async function main() {
   const phone = process.env.SEED_PROFESSIONAL_PHONE?.trim() || '5511999990000';
   const whatsappInstance =
     process.env.EVOLUTION_DEFAULT_INSTANCE?.trim() || slug;
+  const googleCalendarId =
+    process.env.SEED_GOOGLE_CALENDAR_ID?.trim() || null;
 
   const professional = await prisma.professional.upsert({
     where: { slug },
@@ -20,6 +22,7 @@ async function main() {
       name,
       phone,
       whatsappInstance,
+      ...(googleCalendarId ? { googleCalendarId } : {}),
     },
     create: {
       name,
@@ -32,7 +35,8 @@ async function main() {
       minAdvanceHours: 2,
       isBookingOpen: true,
       bookingWindowDays: 30,
-      calendarProvider: 'LOCAL',
+      calendarProvider: googleCalendarId ? 'GOOGLE' : 'LOCAL',
+      googleCalendarId,
       isActive: true,
     },
   });

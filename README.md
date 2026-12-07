@@ -97,10 +97,77 @@ Todas as rotas administrativas exigem o header `x-api-key` igual ao valor de `AD
 
 ---
 
-## Fase 2: Subindo a Evolution API (WhatsApp real)
+## Fase 2: WhatsApp Real (Evolution API), Google Calendar e Lembretes 24h
 
-No `.env`, altere `WHATSAPP_PROVIDER=evolution` (e `ENABLE_DEV_ROUTES=false` em produção), configure `EVOLUTION_API_KEY` e suba com o profile `whatsapp`:
+### 1. Subindo a Evolution API e conectando o WhatsApp (QR Code)
 
+1. No `.env`, configure:
+   ```env
+   WHATSAPP_PROVIDER=evolution
+   ENABLE_DEV_ROUTES=false
+   EVOLUTION_API_KEY=sua-chave-evolution-forte
+   EVOLUTION_DEFAULT_INSTANCE=psicologo-principal
+   WEBHOOK_SECRET=seu-segredo-webhook-opcional
+   ```
+
+2. Suba todos os serviços incluindo o profile `whatsapp`:
+   ```bash
+   docker compose --profile whatsapp up -d --build
+   ```
+
+3. Crie a instância na Evolution API (ajuste `EVOLUTION_API_KEY` e `WEBHOOK_SECRET`):
+   ```bash
+   curl -X POST http://127.0.0.1:8080/instance/create \
+     -H "apikey: $EVOLUTION_API_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{
+       "instanceName": "psicologo-principal",
+       "integration": "WHATSAPP-BAILEYS",
+       "qrcode": true,
+       "webhook": {
+         "url": "http://app:3000/webhooks/whatsapp",
+         "byEvents": false,
+         "events": ["MESSAGES_UPSERT"],
+         "headers": {
+           "x-webhook-secret": "seu-segredo-webhook-opcional"
+         }
+       }
+     }'
+   ```
+
+4. Gere/consulte o QR Code e escaneie pelo aplicativo **WhatsApp > Dispositivos conectados** no celular:
+   ```bash
+   curl -H "apikey: $EVOLUTION_API_KEY" \
+     http://127.0.0.1:8080/instance/connect/psicologo-principal
+   ```
+   > Também é possível acessar o gerenciador da Evolution API em `http://127.0.0.1:8080` (via túnel SSH no servidor Linux, já que a porta fica presa em `127.0.0.1`).
+
+---
+
+### 2. Ativando o Google Calendar (Service Account)
+
+1. No Google Cloud Console, ative a **Google Calendar API**, crie uma **Service Account** e gere a chave JSON.
+2. Compartilhe a agenda do psicólogo no Google Calendar com o e-mail da Service Account (`client_email`) dando permissão **Fazer alterações nos eventos**.
+3. No `.env`, defina `CALENDAR_PROVIDER=google` e forneça **ou**:
+   - `GOOGLE_SERVICE_ACCOUNT_EMAIL` + `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY` (com `\n` escapados), **ou**
+   - `GOOGLE_SERVICE_ACCOUNT_KEY_FILE=/run/secrets/google-sa.json` (descomentando o volume read-only em `docker-compose.yml`).
+4. Vincule o ID da agenda do profissional via API Admin:
+   ```bash
+   curl -X PATCH http://127.0.0.1:3000/api/admin/professionals/psicologo-principal/schedule/settings \
+     -H "x-api-key: $ADMIN_API_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{"calendarProvider":"GOOGLE","googleCalendarId":"seu-id@group.calendar.google.com"}'
+   ```
+
+---
+
+### 3. Lembretes Automáticos 24h Antes (e teste manual)
+
+O `ReminderScheduler` roda automaticamente em segundo plano (`REMINDER_ENABLED=true`, cron `REMINDER_CRON_EXPRESSION=*/15 * * * *`, fuso `America/Sao_Paulo`), enviando um único lembrete idempotente (`reminder_sent_at`) com as opções `1) Confirmar presença` e `2) Cancelar consulta`.
+
+Com `ENABLE_DEV_ROUTES=true`, você pode disparar o job manualmente sem esperar 24h:
 ```bash
-docker compose --profile whatsapp up -d --build
+curl -X POST http://127.0.0.1:3000/api/dev/run-reminders \
+  -H "Content-Type: application/json" \
+  -d '{"nowIso":"2026-12-07T09:00:00-03:00"}'
 ```

@@ -34,6 +34,25 @@ const envSchema = z
       .string()
       .optional()
       .transform((val) => (val && val.trim().length > 0 ? val.trim() : 'psicologo-principal')),
+    CALENDAR_PROVIDER: z.enum(['local', 'google']).default('local'),
+    GOOGLE_SERVICE_ACCOUNT_KEY_FILE: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+    GOOGLE_SERVICE_ACCOUNT_EMAIL: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+    GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+    REMINDER_ENABLED: booleanFromEnv.default(true),
+    REMINDER_CRON_EXPRESSION: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : '*/15 * * * *')),
+    REMINDER_HOURS_BEFORE: z.coerce.number().int().min(1).max(168).default(24),
   })
   .superRefine((data, ctx) => {
     if (data.WHATSAPP_PROVIDER === 'evolution') {
@@ -49,6 +68,22 @@ const envSchema = z
           code: z.ZodIssueCode.custom,
           path: ['EVOLUTION_API_KEY'],
           message: 'EVOLUTION_API_KEY é obrigatório quando WHATSAPP_PROVIDER=evolution',
+        });
+      }
+    }
+
+    if (data.CALENDAR_PROVIDER === 'google') {
+      const hasKeyFile = Boolean(data.GOOGLE_SERVICE_ACCOUNT_KEY_FILE);
+      const hasInlineCreds =
+        Boolean(data.GOOGLE_SERVICE_ACCOUNT_EMAIL) &&
+        Boolean(data.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY);
+
+      if (!hasKeyFile && !hasInlineCreds) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['CALENDAR_PROVIDER'],
+          message:
+            'Configure GOOGLE_SERVICE_ACCOUNT_KEY_FILE ou GOOGLE_SERVICE_ACCOUNT_EMAIL + GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY quando CALENDAR_PROVIDER=google',
         });
       }
     }

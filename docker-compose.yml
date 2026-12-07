@@ -34,6 +34,9 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-psico_app}:${POSTGRES_PASSWORD:-troque-esta-senha-postgres}@postgres:5432/${POSTGRES_DB:-psico_scheduler}?schema=public
     ports:
       - "127.0.0.1:${APP_PORT:-3000}:3000"
+    # Para usar arquivo JSON da Service Account do Google Calendar, descomente e crie ./secrets/google-sa.json:
+    # volumes:
+    #   - ./secrets/google-sa.json:/run/secrets/google-sa.json:ro
     depends_on:
       postgres:
         condition: service_healthy

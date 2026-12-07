@@ -4,6 +4,7 @@ import { maskPhone, normalizePhone } from '../../lib/phone';
 import { MockWhatsAppProvider } from '../../providers/whatsapp/mock-whatsapp.provider';
 import { WhatsAppProvider } from '../../providers/whatsapp/whatsapp.provider';
 import { BotService } from '../bot/bot.service';
+import { ReminderService } from '../reminders/reminder.service';
 import { SchedulingService } from '../scheduling/scheduling.service';
 
 const simulateMessageSchema = z.object({
@@ -12,12 +13,20 @@ const simulateMessageSchema = z.object({
   professionalSlug: z.string().min(1).optional(),
 });
 
+const runRemindersSchema = z
+  .object({
+    nowIso: z.string().datetime({ offset: true }).optional(),
+    hoursAhead: z.number().int().min(1).max(168).optional(),
+  })
+  .optional();
+
 export async function registerDevRoutes(
   app: FastifyInstance,
   deps: {
     whatsappProvider: WhatsAppProvider;
     schedulingService: SchedulingService;
     botService: BotService;
+    reminderService: ReminderService;
   },
 ): Promise<void> {
   app.post('/api/dev/simulate-message', async (request, reply) => {
@@ -77,5 +86,29 @@ export async function registerDevRoutes(
       sessionState: result.sessionState,
       expiresAt: result.expiresAt.toISOString(),
     });
+  });
+
+  app.post('/api/dev/run-reminders', async (request, reply) => {
+    const parsed = runRemindersSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({
+        error: 'Validation error',
+        details: parsed.error.flatten().fieldErrors,
+      });
+    }
+
+    const now = parsed.data?.nowIso ? new Date(parsed.data.nowIso) : undefined;
+    const report = await deps.reminderService.runOnce({
+      now,
+      hoursAhead: parsed.data?.hoursAhead,
+    });
+
+    if (deps.whatsappProvider instanceof MockWhatsAppProvider) {
+      for (const item of report.sentMessages) {
+        deps.whatsappProvider.consumeOutbox(item.phone);
+      }
+    }
+
+    return reply.status(200).send(report);
   });
 }
