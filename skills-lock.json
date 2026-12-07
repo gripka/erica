@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "postgresql-best-practices": {
+      "commit": "7682ca77710e0971eab4e0ae5dddfa281aea0ba5",
+      "computedHash": "d0a6b67c67d1d4ce53fb99b862c6fb56927491af66496fde58579b61dc1cf60e",
+      "skillPath": "postgresql-best-practices/SKILL.md",
+      "source": "Mindrally/skills",
+      "sourceType": "github"
+    },
+    "whatsapp-cloud-api": {
+      "commit": "8cd0934901cd3e73520169e24ad12070d773b23e",
+      "computedHash": "3c6eabed6d6d65dc86a30a61e704a137c7a26543e170809225f3aa4894128e30",
+      "skillPath": "skills/whatsapp-cloud-api/SKILL.md",
+      "source": "bellopushon/whatsapp-cloud-api",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
