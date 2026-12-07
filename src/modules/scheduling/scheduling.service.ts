@@ -1,0 +1,152 @@
+import { Patient, PrismaClient, Professional } from '@prisma/client';
+import { MAX_OFFERED_DAYS } from '../../config/constants';
+import { normalizePhone } from '../../lib/phone';
+import { CalendarProviderFactory } from '../../providers/calendar/calendar.factory';
+import {
+  AvailableDay,
+  CreatedCalendarEvent,
+  TimeSlot,
+} from '../../providers/calendar/calendar.provider';
+
+export interface UpcomingAppointmentSummary {
+  id: string;
+  startsAt: Date;
+  endsAt: Date;
+}
+
+export class SchedulingService {
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly calendarFactory: CalendarProviderFactory,
+  ) {}
+
+  async getProfessionalBySlug(slug: string): Promise<Professional | null> {
+    return this.prisma.professional.findFirst({
+      where: { slug, isActive: true },
+    });
+  }
+
+  async getProfessionalByInstance(instance?: string): Promise<Professional | null> {
+    if (instance && instance.trim().length > 0) {
+      const byInstance = await this.prisma.professional.findFirst({
+        where: { whatsappInstance: instance.trim(), isActive: true },
+      });
+      if (byInstance) {
+        return byInstance;
+      }
+    }
+
+    // Fallback when only 1 active professional is configured (single-tenant MVP)
+    const activeProfessionals = await this.prisma.professional.findMany({
+      where: { isActive: true },
+      take: 2,
+      orderBy: { createdAt: 'asc' },
+    });
+
+    if (activeProfessionals.length === 1) {
+      return activeProfessionals[0] ?? null;
+    }
+
+    return null;
+  }
+
+  async findOrCreatePatient(
+    professionalId: string,
+    rawPhone: string,
+  ): Promise<Patient> {
+    const phone = normalizePhone(rawPhone);
+    if (!phone) {
+      throw new Error('Telefone do paciente inválido.');
+    }
+
+    return this.prisma.patient.upsert({
+      where: {
+        professionalId_phone: {
+          professionalId,
+          phone,
+        },
+      },
+      update: {},
+      create: {
+        professionalId,
+        phone,
+      },
+    });
+  }
+
+  async updatePatientName(patientId: string, name: string): Promise<Patient> {
+    return this.prisma.patient.update({
+      where: { id: patientId },
+      data: { name: name.trim() },
+    });
+  }
+
+  async listUpcomingPatientAppointments(
+    professionalId: string,
+    patientId: string,
+    now = new Date(),
+  ): Promise<UpcomingAppointmentSummary[]> {
+    return this.prisma.appointment.findMany({
+      where: {
+        professionalId,
+        patientId,
+        status: 'CONFIRMED',
+        startsAt: { gte: now },
+      },
+      orderBy: { startsAt: 'asc' },
+      select: {
+        id: true,
+        startsAt: true,
+        endsAt: true,
+      },
+    });
+  }
+
+  async getAvailableDays(
+    professional: Professional,
+    maxDays = MAX_OFFERED_DAYS,
+    now = new Date(),
+  ): Promise<AvailableDay[]> {
+    const provider = this.calendarFactory.getProvider(professional.calendarProvider);
+    return provider.getAvailableDays(professional, maxDays, now);
+  }
+
+  async getAvailableSlots(
+    professional: Professional,
+    dateIso: string,
+    now = new Date(),
+  ): Promise<TimeSlot[]> {
+    const provider = this.calendarFactory.getProvider(professional.calendarProvider);
+    return provider.getAvailableSlots(professional, dateIso, now);
+  }
+
+  async bookAppointment(params: {
+    professional: Professional;
+    patientId: string;
+    patientName: string;
+    startsAt: Date;
+    endsAt: Date;
+  }): Promise<CreatedCalendarEvent> {
+    const provider = this.calendarFactory.getProvider(
+      params.professional.calendarProvider,
+    );
+    return provider.createEvent({
+      professionalId: params.professional.id,
+      patientId: params.patientId,
+      patientName: params.patientName,
+      startsAt: params.startsAt,
+      endsAt: params.endsAt,
+    });
+  }
+
+  async cancelAppointment(
+    professional: Professional,
+    appointmentId: string,
+  ): Promise<void> {
+    const provider = this.calendarFactory.getProvider(professional.calendarProvider);
+    await provider.cancelEvent({
+      professionalId: professional.id,
+      appointmentId,
+    });
+  }
+}

@@ -1,0 +1,67 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      TZ: America/Sao_Paulo
+      PGTZ: America/Sao_Paulo
+      POSTGRES_DB: ${POSTGRES_DB:-psico_scheduler}
+      POSTGRES_USER: ${POSTGRES_USER:-psico_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-troque-esta-senha-postgres}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-psico_app} -d ${POSTGRES_DB:-psico_scheduler}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      TZ: America/Sao_Paulo
+      HOST: 0.0.0.0
+      PORT: 3000
+      APP_PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-psico_app}:${POSTGRES_PASSWORD:-troque-esta-senha-postgres}@postgres:5432/${POSTGRES_DB:-psico_scheduler}?schema=public
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - internal
+
+  evolution-api:
+    image: atendai/evolution-api:v2.2.3
+    profiles: ["whatsapp"]
+    restart: unless-stopped
+    environment:
+      TZ: America/Sao_Paulo
+      SERVER_PORT: 8080
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:-troque-esta-chave-evolution}
+      WEBHOOK_GLOBAL_ENABLED: "true"
+      WEBHOOK_GLOBAL_URL: http://app:3000/webhooks/whatsapp
+      WEBHOOK_GLOBAL_WEBHOOK_BY_EVENTS: "false"
+    ports:
+      - "127.0.0.1:${EVOLUTION_PORT:-8080}:8080"
+    volumes:
+      - evolution_instances:/evolution/instances
+    networks:
+      - internal
+
+networks:
+  internal:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  evolution_instances:

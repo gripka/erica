@@ -1,0 +1,242 @@
+import { Prisma, PrismaClient, Professional } from '@prisma/client';
+import { DateTime } from 'luxon';
+import { MAX_OFFERED_DAYS } from '../../config/constants';
+import { dateOnlyIsoToUtcDate, toDateOnlyIso } from '../../lib/date';
+import {
+  calculateAvailableDays,
+  calculateSlotsForDate,
+} from '../../modules/scheduling/slot-calculator';
+import {
+  AvailableDay,
+  CalendarProvider,
+  CancelCalendarEventInput,
+  CreateCalendarEventInput,
+  CreatedCalendarEvent,
+  TimeSlot,
+} from './calendar.provider';
+
+export class SlotUnavailableError extends Error {
+  constructor(message = 'O horário selecionado não está mais disponível.') {
+    super(message);
+    this.name = 'SlotUnavailableError';
+  }
+}
+
+export class LocalCalendarProvider implements CalendarProvider {
+  constructor(private readonly prisma: PrismaClient) {}
+
+  async getAvailableDays(
+    professional: Professional,
+    maxDays = MAX_OFFERED_DAYS,
+    now = new Date(),
+  ): Promise<AvailableDay[]> {
+    if (!professional.isBookingOpen) {
+      return [];
+    }
+
+    const todayDt = DateTime.fromJSDate(now, { zone: professional.timezone }).startOf('day');
+    const windowEndDt = todayDt.plus({ days: Math.max(0, professional.bookingWindowDays) + 1 });
+
+    const todayDateOnly = dateOnlyIsoToUtcDate(todayDt.toISODate()!);
+    const windowEndDateOnly = dateOnlyIsoToUtcDate(windowEndDt.toISODate()!);
+
+    const [rules, overrides, appointments] = await Promise.all([
+      this.prisma.availabilityRule.findMany({
+        where: { professionalId: professional.id, isActive: true },
+      }),
+      this.prisma.availabilityOverride.findMany({
+        where: {
+          professionalId: professional.id,
+          date: {
+            gte: todayDateOnly,
+            lte: windowEndDateOnly,
+          },
+        },
+      }),
+      this.prisma.appointment.findMany({
+        where: {
+          professionalId: professional.id,
+          status: 'CONFIRMED',
+          endsAt: { gte: now },
+          startsAt: { lte: windowEndDt.toJSDate() },
+        },
+        select: { startsAt: true, endsAt: true },
+      }),
+    ]);
+
+    return calculateAvailableDays({
+      professional,
+      rules,
+      overrides,
+      appointments,
+      maxDays,
+      now,
+    });
+  }
+
+  async getAvailableSlots(
+    professional: Professional,
+    dateIso: string,
+    now = new Date(),
+  ): Promise<TimeSlot[]> {
+    if (!professional.isBookingOpen) {
+      return [];
+    }
+
+    const dayStartDt = DateTime.fromISO(dateIso, { zone: professional.timezone }).startOf('day');
+    if (!dayStartDt.isValid) {
+      return [];
+    }
+    const dayEndDt = dayStartDt.plus({ days: 1 });
+    const targetDateOnly = dateOnlyIsoToUtcDate(dateIso);
+
+    const [rules, overrides, appointments] = await Promise.all([
+      this.prisma.availabilityRule.findMany({
+        where: {
+          professionalId: professional.id,
+          dayOfWeek: dayStartDt.weekday,
+          isActive: true,
+        },
+      }),
+      this.prisma.availabilityOverride.findMany({
+        where: {
+          professionalId: professional.id,
+          date: targetDateOnly,
+        },
+      }),
+      this.prisma.appointment.findMany({
+        where: {
+          professionalId: professional.id,
+          status: 'CONFIRMED',
+          endsAt: { gt: dayStartDt.toJSDate() },
+          startsAt: { lt: dayEndDt.toJSDate() },
+        },
+        select: { startsAt: true, endsAt: true },
+      }),
+    ]);
+
+    return calculateSlotsForDate({
+      professional,
+      rules,
+      overrides,
+      appointments,
+      dateIso,
+      now,
+    });
+  }
+
+  async createEvent(input: CreateCalendarEventInput): Promise<CreatedCalendarEvent> {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const professional = await tx.professional.findUnique({
+          where: { id: input.professionalId },
+        });
+
+        if (!professional || !professional.isActive || !professional.isBookingOpen) {
+          throw new SlotUnavailableError('A agenda está fechada no momento.');
+        }
+
+        const dateDt = DateTime.fromJSDate(input.startsAt, {
+          zone: professional.timezone,
+        });
+        const dateIso = dateDt.toISODate()!;
+        const dayStartDt = dateDt.startOf('day');
+        const dayEndDt = dayStartDt.plus({ days: 1 });
+
+        const [rules, overrides, appointments] = await Promise.all([
+          tx.availabilityRule.findMany({
+            where: {
+              professionalId: professional.id,
+              dayOfWeek: dayStartDt.weekday,
+              isActive: true,
+            },
+          }),
+          tx.availabilityOverride.findMany({
+            where: {
+              professionalId: professional.id,
+              date: dateOnlyIsoToUtcDate(dateIso),
+            },
+          }),
+          tx.appointment.findMany({
+            where: {
+              professionalId: professional.id,
+              status: 'CONFIRMED',
+              endsAt: { gt: dayStartDt.toJSDate() },
+              startsAt: { lt: dayEndDt.toJSDate() },
+            },
+            select: { startsAt: true, endsAt: true },
+          }),
+        ]);
+
+        const availableSlots = calculateSlotsForDate({
+          professional,
+          rules,
+          overrides,
+          appointments,
+          dateIso,
+          now: new Date(),
+        });
+
+        const matchingSlot = availableSlots.find(
+          (slot) =>
+            slot.startsAt.getTime() === input.startsAt.getTime() &&
+            slot.endsAt.getTime() === input.endsAt.getTime(),
+        );
+
+        if (!matchingSlot) {
+          throw new SlotUnavailableError();
+        }
+
+        if (professional.bookingOpenUntil) {
+          const openUntilIso = toDateOnlyIso(professional.bookingOpenUntil);
+          if (dateIso > openUntilIso) {
+            throw new SlotUnavailableError('A agenda não está aberta para esta data.');
+          }
+        }
+
+        const created = await tx.appointment.create({
+          data: {
+            professionalId: input.professionalId,
+            patientId: input.patientId,
+            startsAt: input.startsAt,
+            endsAt: input.endsAt,
+            status: 'CONFIRMED',
+          },
+        });
+
+        return {
+          appointmentId: created.id,
+          externalEventId: created.externalEventId,
+          startsAt: created.startsAt,
+          endsAt: created.endsAt,
+        };
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new SlotUnavailableError();
+      }
+      throw error;
+    }
+  }
+
+  async cancelEvent(input: CancelCalendarEventInput): Promise<void> {
+    const result = await this.prisma.appointment.updateMany({
+      where: {
+        id: input.appointmentId,
+        professionalId: input.professionalId,
+        status: 'CONFIRMED',
+      },
+      data: {
+        status: 'CANCELLED',
+        cancelledAt: new Date(),
+      },
+    });
+
+    if (result.count === 0) {
+      throw new Error('Agendamento não encontrado ou já cancelado.');
+    }
+  }
+}
