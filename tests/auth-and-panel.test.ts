@@ -1,0 +1,2071 @@
+import { PrismaClient, Professional } from '@prisma/client';
+import { DateTime } from 'luxon';
+import { randomBytes } from 'node:crypto';
+import { describe, expect, it, vi } from 'vitest';
+import { buildApp } from '../src/app';
+import { loadEnv } from '../src/config/env';
+import { isSecureCookieEnv } from '../src/lib/cookies';
+import {
+  decryptSecret,
+  encryptSecret,
+  signToken,
+  verifySignedToken,
+} from '../src/lib/crypto';
+import { GoogleOAuthClient } from '../src/modules/auth/google-oauth.client';
+import { LocalCalendarProvider } from '../src/providers/calendar/local-calendar.provider';
+import {
+  isGoogleFamilyCalendar,
+  OAuthGoogleCalendarApi,
+  OAuthGoogleCalendarProvider,
+} from '../src/providers/calendar/oauth-google-calendar.provider';
+
+const TEST_ENC_KEY = randomBytes(32).toString('hex');
+const TEST_SESSION_SECRET = randomBytes(32).toString('hex');
+
+function makeProfessional(overrides: Partial<Professional> = {}): Professional {
+  return {
+    id: '11111111-1111-4111-8111-111111111111',
+    name: 'Dra. Camila Costa',
+    slug: 'dra-camila-costa',
+    email: 'camila@exemplo.com',
+    googleSub: 'google-sub-camila',
+    avatarUrl: 'https://example.com/camila.jpg',
+    crp: '06/99999',
+    whatsappInstance: null,
+    phone: '5511988887777',
+    timezone: 'America/Sao_Paulo',
+    sessionDurationMinutes: 50,
+    bufferMinutes: 10,
+    minAdvanceHours: 2,
+    isBookingOpen: true,
+    bookingOpenUntil: null,
+    bookingWindowDays: 30,
+    calendarProvider: 'GOOGLE',
+    googleCalendarId: 'primary',
+    googleAccessTokenEnc: encryptSecret('access-1', TEST_ENC_KEY),
+    googleRefreshTokenEnc: encryptSecret('refresh-initial', TEST_ENC_KEY),
+    googleTokenExpiresAt: new Date(Date.now() + 3600_000),
+    googleCalendarConnected: true,
+    autoCreateGoogleMeet: true,
+    googleCalendarReminders: null,
+    invitePatientToGoogleEvent: false,
+    requireBookingApproval: true,
+    offersOnline: true,
+    offersInPerson: true,
+    clinicAddress: 'Rua das Flores, 100 - Centro',
+    isActive: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...overrides,
+  };
+}
+
+function makeEnv(overrides: Record<string, string> = {}) {
+  return loadEnv({
+    NODE_ENV: 'test',
+    DATABASE_URL: 'postgresql://user:pass@localhost:5432/test',
+    ADMIN_API_KEY: 'test-admin-key-1234',
+    WHATSAPP_PROVIDER: 'disabled',
+    ENABLE_DEV_ROUTES: 'false',
+    APP_BASE_URL: 'https://agenda.ngtserver.com.br',
+    GOOGLE_OAUTH_CLIENT_ID: 'client-id.apps.googleusercontent.com',
+    GOOGLE_OAUTH_CLIENT_SECRET: 'client-secret',
+    SESSION_SECRET: TEST_SESSION_SECRET,
+    TOKEN_ENCRYPTION_KEY: TEST_ENC_KEY,
+    ...overrides,
+  });
+}
+
+describe('Crypto & Cookie Security Helpers', () => {
+  it('encrypts and decrypts OAuth tokens using AES-256-GCM and rejects tampering', () => {
+    const encrypted = encryptSecret('my-refresh-token-123', TEST_ENC_KEY);
+    expect(encrypted).toMatch(/^v1\./);
+    expect(encrypted).not.toContain('my-refresh-token-123');
+    expect(decryptSecret(encrypted, TEST_ENC_KEY)).toBe('my-refresh-token-123');
+
+    const tampered = `${encrypted.slice(0, -2)}xx`;
+    expect(() => decryptSecret(tampered, TEST_ENC_KEY)).toThrow();
+  });
+
+  it('signs and verifies session tokens and rejects expired or tampered tokens', () => {
+    const valid = signToken(
+      { pid: 'prof-1', exp: Date.now() + 60_000 },
+      TEST_SESSION_SECRET,
+    );
+    expect(verifySignedToken<{ pid: string }>(valid, TEST_SESSION_SECRET)?.pid).toBe(
+      'prof-1',
+    );
+
+    const expired = signToken(
+      { pid: 'prof-1', exp: Date.now() - 1000 },
+      TEST_SESSION_SECRET,
+    );
+    expect(verifySignedToken(expired, TEST_SESSION_SECRET)).toBeNull();
+    expect(verifySignedToken(`${valid}tamper`, TEST_SESSION_SECRET)).toBeNull();
+  });
+
+  it('sets Secure cookie flag based on NODE_ENV=production or https APP_BASE_URL', () => {
+    expect(
+      isSecureCookieEnv({
+        NODE_ENV: 'production',
+        APP_BASE_URL: 'http://127.0.0.1:3010',
+      }),
+    ).toBe(true);
+    expect(
+      isSecureCookieEnv({
+        NODE_ENV: 'test',
+        APP_BASE_URL: 'https://agenda.ngtserver.com.br',
+      }),
+    ).toBe(true);
+    expect(
+      isSecureCookieEnv({
+        NODE_ENV: 'development',
+        APP_BASE_URL: 'http://127.0.0.1:3010',
+      }),
+    ).toBe(false);
+  });
+});
+
+describe('Google OAuth Login & Refresh Token Preservation', () => {
+  it('creates professional on first login, preserves existing refresh token when omitted on relogin, and sets Secure HttpOnly cookie', async () => {
+    let savedProfessional: Professional | null = null;
+    const createdRules: unknown[] = [];
+
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockImplementation(async () => savedProfessional),
+        findUnique: vi.fn().mockImplementation(async (args: { where: { id?: string; slug?: string } }) => {
+          if (args.where.slug && savedProfessional?.slug === args.where.slug) {
+            return savedProfessional;
+          }
+          if (args.where.id && savedProfessional?.id === args.where.id) {
+            return savedProfessional;
+          }
+          return null;
+        }),
+        create: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+          savedProfessional = makeProfessional({
+            ...data,
+            id: '22222222-2222-4222-8222-222222222222',
+          } as Partial<Professional>);
+          return savedProfessional;
+        }),
+        update: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+          savedProfessional = {
+            ...savedProfessional!,
+            ...data,
+          } as Professional;
+          return savedProfessional;
+        }),
+      },
+      availabilityRule: {
+        count: vi.fn().mockResolvedValue(createdRules.length),
+        createMany: vi.fn().mockImplementation(async ({ data }: { data: unknown[] }) => {
+          createdRules.push(...data);
+          return { count: data.length };
+        }),
+      },
+    } as unknown as PrismaClient;
+
+    let returnRefreshToken: string | undefined = 'initial-refresh-token';
+    const oauthClient: GoogleOAuthClient = {
+      generateAuthUrl: (state) =>
+        `https://accounts.google.com/o/oauth2/v2/auth?state=${encodeURIComponent(state)}`,
+      exchangeCode: vi.fn().mockImplementation(async () => ({
+        accessToken: 'access-token-new',
+        refreshToken: returnRefreshToken,
+        expiresAt: new Date(Date.now() + 3600_000),
+        user: {
+          sub: 'sub-erica',
+          email: 'erica@clinica.com',
+          name: 'Dra. Érica Oliveira',
+          avatarUrl: 'https://example.com/erica.png',
+        },
+      })),
+    };
+
+    const app = await buildApp({
+      env: makeEnv(),
+      prisma,
+      googleOAuthClient: oauthClient,
+    });
+
+    const startRes = await app.inject({ method: 'GET', url: '/auth/google' });
+    expect(startRes.statusCode).toBe(302);
+    const location = startRes.headers.location!;
+    const state = new URL(location).searchParams.get('state')!;
+    const stateCookieHeader = startRes.headers['set-cookie'] as string;
+    expect(stateCookieHeader).toContain('HttpOnly');
+    expect(stateCookieHeader).toContain('Secure');
+    expect(stateCookieHeader).toContain('SameSite=Lax');
+
+    const stateCookiePair = stateCookieHeader.split(';')[0]!;
+
+    // First login: creates professional with unique slug & encrypted refresh token
+    const cb1 = await app.inject({
+      method: 'GET',
+      url: `/auth/google/callback?code=code-1&state=${encodeURIComponent(state)}`,
+      headers: { cookie: stateCookiePair },
+    });
+    expect(cb1.statusCode).toBe(302);
+    expect(cb1.headers.location).toBe('/painel');
+    expect(savedProfessional?.slug).toBe('dra-erica-oliveira');
+    expect(createdRules.length).toBe(10);
+    const firstRefreshEnc = savedProfessional!.googleRefreshTokenEnc!;
+    expect(decryptSecret(firstRefreshEnc, TEST_ENC_KEY)).toBe(
+      'initial-refresh-token',
+    );
+
+    const setCookies = cb1.headers['set-cookie'] as string[];
+    const sessionCookie = setCookies.find((c) => c.startsWith('agenda_session='))!;
+    expect(sessionCookie).toContain('HttpOnly');
+    expect(sessionCookie).toContain('Secure');
+    expect(sessionCookie).toContain('SameSite=Lax');
+
+    // Second login WITHOUT refreshToken returned by Google: MUST preserve existing refresh token
+    returnRefreshToken = undefined;
+    const startRes2 = await app.inject({ method: 'GET', url: '/auth/google' });
+    const state2 = new URL(startRes2.headers.location!).searchParams.get('state')!;
+    const stateCookie2 = (startRes2.headers['set-cookie'] as string).split(';')[0]!;
+
+    const cb2 = await app.inject({
+      method: 'GET',
+      url: `/auth/google/callback?code=code-2&state=${encodeURIComponent(state2)}`,
+      headers: { cookie: stateCookie2 },
+    });
+    expect(cb2.statusCode).toBe(302);
+    expect(savedProfessional?.googleRefreshTokenEnc).toBe(firstRefreshEnc);
+  });
+});
+
+describe('OAuthGoogleCalendarProvider', () => {
+  it('filters Google FreeBusy slots, inserts Meet event, and preserves local booking if Google fails', async () => {
+    const professional = makeProfessional({ autoCreateGoogleMeet: true });
+    const now = DateTime.fromISO('2026-12-13T10:00:00', {
+      zone: 'America/Sao_Paulo',
+    }).toJSDate();
+    const targetDate = '2026-12-14';
+    const busyStart = DateTime.fromISO('2026-12-14T10:00:00', {
+      zone: 'America/Sao_Paulo',
+    }).toJSDate();
+    const busyEnd = DateTime.fromISO('2026-12-14T11:00:00', {
+      zone: 'America/Sao_Paulo',
+    }).toJSDate();
+    const bookStart = DateTime.fromISO('2026-12-14T09:00:00', {
+      zone: 'America/Sao_Paulo',
+    }).toJSDate();
+    const bookEnd = DateTime.fromISO('2026-12-14T09:50:00', {
+      zone: 'America/Sao_Paulo',
+    }).toJSDate();
+
+    const updatedAppointments: Array<Record<string, unknown>> = [];
+    const rules = [
+      { dayOfWeek: 1, startTime: '09:00', endTime: '12:00', isActive: true },
+    ];
+
+    const prismaMock = {
+      professional: { findUnique: vi.fn().mockResolvedValue(professional) },
+      availabilityRule: { findMany: vi.fn().mockResolvedValue(rules) },
+      availabilityOverride: { findMany: vi.fn().mockResolvedValue([]) },
+      appointment: {
+        findMany: vi.fn().mockResolvedValue([]),
+        findFirst: vi.fn().mockResolvedValue({
+          id: 'appt-1',
+          googleEventId: 'gcal-ev-1',
+          professional,
+        }),
+        create: vi.fn().mockResolvedValue({
+          id: 'appt-1',
+          googleEventId: null,
+          startsAt: bookStart,
+          endsAt: bookEnd,
+        }),
+        update: vi.fn().mockImplementation(async (args: { data: Record<string, unknown> }) => {
+          updatedAppointments.push(args.data);
+          return args.data;
+        }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      $transaction: vi.fn().mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) =>
+        fn(prismaMock),
+      ),
+    } as unknown as PrismaClient;
+
+    let shouldFailInsert = false;
+    const fakeApi: OAuthGoogleCalendarApi = {
+      queryFreeBusy: vi.fn().mockResolvedValue([{ start: busyStart, end: busyEnd }]),
+      insertEvent: vi.fn().mockImplementation(async () => {
+        if (shouldFailInsert) {
+          throw new Error('Google Calendar 503 temporary outage');
+        }
+        return {
+          eventId: 'gcal-ev-1',
+          meetingUrl: 'https://meet.google.com/abc-defg-hij',
+        };
+      }),
+      deleteEvent: vi.fn().mockResolvedValue(undefined),
+    };
+
+    const localProvider = new LocalCalendarProvider(prismaMock);
+    const provider = new OAuthGoogleCalendarProvider(
+      prismaMock,
+      localProvider,
+      async () => fakeApi,
+      { warn: vi.fn(), error: vi.fn() },
+    );
+
+    // 10:00 is blocked by Google FreeBusy
+    const slots = await provider.getAvailableSlots(professional, targetDate, now);
+    expect(slots.map((s) => s.label)).toEqual(['09:00', '11:00']);
+
+    // Successful Google Meet creation
+    const created = await provider.createEvent({
+      professionalId: professional.id,
+      patientId: 'pat-1',
+      patientName: 'Lucas Mendes',
+      startsAt: bookStart,
+      endsAt: bookEnd,
+      lgpdConsentAt: new Date(),
+    });
+    expect(created.googleEventId).toBe('gcal-ev-1');
+    expect(created.meetingUrl).toBe('https://meet.google.com/abc-defg-hij');
+    expect(updatedAppointments[0]?.meetingUrl).toBe(
+      'https://meet.google.com/abc-defg-hij',
+    );
+
+    // Transient Google failure preserves local PostgreSQL booking
+    shouldFailInsert = true;
+    const fallbackCreated = await provider.createEvent({
+      professionalId: professional.id,
+      patientId: 'pat-1',
+      patientName: 'Lucas Mendes',
+      startsAt: bookStart,
+      endsAt: bookEnd,
+    });
+    expect(fallbackCreated.appointmentId).toBe('appt-1');
+    expect(fallbackCreated.googleEventId).toBeNull();
+  });
+});
+
+describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
+  it('enforces authentication and isolates data strictly by session professional.id', async () => {
+    const profA = makeProfessional({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      slug: 'dra-alice',
+      name: 'Dra. Alice',
+    });
+    const profBId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+    const apptBelongsToA = {
+      id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      professionalId: profA.id,
+      startsAt: new Date('2026-12-14T12:00:00.000Z'),
+      endsAt: new Date('2026-12-14T12:50:00.000Z'),
+      status: 'CONFIRMED',
+      modality: 'ONLINE',
+      googleEventId: 'g-ev-a',
+      meetingUrl: 'https://meet.google.com/aaa-bbbb-ccc',
+      lgpdConsentAt: new Date(),
+      professional: profA,
+      patient: {
+        id: 'pat-a',
+        name: 'Paciente A',
+        phone: '5511999991111',
+        email: 'a@exemplo.com',
+      },
+    };
+
+    const appointmentsStore = [apptBelongsToA];
+
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockImplementation(async (args: { where: { id?: string; slug?: string } }) => {
+          if (args.where.id === profA.id) return profA;
+          return null;
+        }),
+        findUnique: vi.fn().mockImplementation(async (args: { where: { id?: string } }) => {
+          if (args.where.id === profA.id) return profA;
+          return null;
+        }),
+        update: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+          ...profA,
+          ...data,
+        })),
+      },
+      appointment: {
+        findMany: vi.fn().mockImplementation(async ({ where }: { where: { professionalId: string } }) =>
+          appointmentsStore.filter((a) => a.professionalId === where.professionalId),
+        ),
+        findFirst: vi.fn().mockImplementation(async ({ where }: { where: { id: string; professionalId: string } }) =>
+          appointmentsStore.find(
+            (a) => a.id === where.id && a.professionalId === where.professionalId,
+          ) ?? null,
+        ),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      patient: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 'pat-a',
+            name: 'Paciente A',
+            phone: '5511999991111',
+            email: 'a@exemplo.com',
+            appointments: [
+              {
+                id: apptBelongsToA.id,
+                startsAt: apptBelongsToA.startsAt,
+                status: 'CONFIRMED',
+              },
+            ],
+          },
+        ]),
+      },
+      availabilityRule: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+      availabilityOverride: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+    } as unknown as PrismaClient;
+
+    const app = await buildApp({
+      env: makeEnv(),
+      prisma,
+    });
+
+    // Unauthenticated rejected
+    const unauth = await app.inject({ method: 'GET', url: '/api/panel/me' });
+    expect(unauth.statusCode).toBe(401);
+
+    // Panel HTML works
+    const panelHtml = await app.inject({ method: 'GET', url: '/painel' });
+    expect(panelHtml.statusCode).toBe(200);
+    expect(panelHtml.headers['content-type']).toContain('text/html');
+    expect(panelHtml.body).toContain('Entrar com Google');
+    expect(panelHtml.body).toContain('/\\D/g');
+    expect(panelHtml.body).not.toContain('.replace(/D/g');
+
+    // Valid session for profA
+    const sessionA = signToken(
+      { pid: profA.id, exp: Date.now() + 60_000 },
+      TEST_SESSION_SECRET,
+    );
+
+    const meRes = await app.inject({
+      method: 'GET',
+      url: '/api/panel/me',
+      headers: { cookie: `agenda_session=${sessionA}` },
+    });
+    expect(meRes.statusCode).toBe(200);
+    expect(meRes.json().slug).toBe('dra-alice');
+    expect(meRes.json().googleAccessTokenEnc).toBeUndefined();
+    expect(meRes.json().googleRefreshTokenEnc).toBeUndefined();
+
+    const apptsRes = await app.inject({
+      method: 'GET',
+      url: '/api/panel/appointments',
+      headers: { cookie: `agenda_session=${sessionA}` },
+    });
+    expect(apptsRes.statusCode).toBe(200);
+    expect(apptsRes.json().appointments).toHaveLength(1);
+    expect(apptsRes.json().appointments[0].meetingUrl).toBe(
+      'https://meet.google.com/aaa-bbbb-ccc',
+    );
+
+    const patientsRes = await app.inject({
+      method: 'GET',
+      url: '/api/panel/patients',
+      headers: { cookie: `agenda_session=${sessionA}` },
+    });
+    expect(patientsRes.statusCode).toBe(200);
+    expect(patientsRes.json().patients[0].whatsappUrl).toBe(
+      'https://wa.me/5511999991111',
+    );
+
+    // Cross-tenant attempt (profB session trying to cancel profA's appointment)
+    const sessionB = signToken(
+      { pid: profBId, exp: Date.now() + 60_000 },
+      TEST_SESSION_SECRET,
+    );
+    const crossTenant = await app.inject({
+      method: 'PATCH',
+      url: `/api/panel/appointments/${apptBelongsToA.id}/status`,
+      headers: { cookie: `agenda_session=${sessionB}` },
+      payload: { status: 'CANCELLED' },
+    });
+    expect(crossTenant.statusCode).toBe(401);
+
+    // Non-existent appointment ID belonging to another professional returns 404 for profA
+    const missingAppt = await app.inject({
+      method: 'PATCH',
+      url: '/api/panel/appointments/dddddddd-dddd-4ddd-8ddd-dddddddddddd/status',
+      headers: { cookie: `agenda_session=${sessionA}` },
+      payload: { status: 'CANCELLED' },
+    });
+    expect(missingAppt.statusCode).toBe(404);
+  });
+
+  it('supports summary metrics, Patient CRM CRUD, manual appointment creation, and IN_PERSON Google Calendar location without Meet', async () => {
+    const prof = makeProfessional({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      slug: 'dra-alice',
+      name: 'Dra. Alice',
+      autoCreateGoogleMeet: true,
+      clinicAddress: 'Rua das Flores, 100 - Centro',
+    });
+
+    const patientsStore: Array<Record<string, unknown>> = [
+      {
+        id: '11111111-1111-4111-8111-111111111111',
+        professionalId: prof.id,
+        name: 'Paciente Existente',
+        phone: '5511999991111',
+        email: 'existente@exemplo.com',
+        cpf: '12345678901',
+        birthDate: new Date('1990-05-10T00:00:00.000Z'),
+        notes: 'Prefere manhã',
+        preferredModality: 'IN_PERSON',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    ];
+    const appointmentsStore: Array<Record<string, unknown>> = [];
+    const insertCalls: Array<Record<string, unknown>> = [];
+
+    const fakeApi: OAuthGoogleCalendarApi = {
+      queryFreeBusy: vi.fn().mockResolvedValue([]),
+      insertEvent: vi.fn().mockImplementation(async (params) => {
+        insertCalls.push(params as unknown as Record<string, unknown>);
+        return {
+          eventId: `g-ev-${insertCalls.length}`,
+          meetingUrl: params.createGoogleMeet
+            ? 'https://meet.google.com/new-meet'
+            : null,
+        };
+      }),
+      deleteEvent: vi.fn().mockResolvedValue(undefined),
+    };
+
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockImplementation(async (args: { where: { id?: string } }) =>
+          args.where.id === prof.id ? prof : null,
+        ),
+        findUnique: vi.fn().mockImplementation(async (args: { where: { id?: string } }) =>
+          args.where.id === prof.id ? prof : null,
+        ),
+      },
+      patient: {
+        count: vi.fn().mockImplementation(async () => patientsStore.length),
+        findMany: vi.fn().mockImplementation(async () =>
+          patientsStore.map((p) => ({ ...p, appointments: [] })),
+        ),
+        findUnique: vi.fn().mockImplementation(async (args: { where: { professionalId_phone?: { phone: string } } }) =>
+          patientsStore.find((p) => p.phone === args.where.professionalId_phone?.phone) ?? null,
+        ),
+        findFirst: vi.fn().mockImplementation(async (args: { where: { id?: string; professionalId?: string } }) => {
+          const found = patientsStore.find(
+            (p) =>
+              p.id === args.where.id &&
+              p.professionalId === args.where.professionalId,
+          );
+          return found ? { ...found, appointments: [] } : null;
+        }),
+        create: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+          const created = {
+            id: '22222222-2222-4222-8222-222222222222',
+            ...data,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          };
+          patientsStore.push(created);
+          return created;
+        }),
+        update: vi.fn().mockImplementation(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+          const idx = patientsStore.findIndex((p) => p.id === where.id);
+          const cleaned = Object.fromEntries(
+            Object.entries(data).filter(([, v]) => v !== undefined),
+          );
+          patientsStore[idx] = { ...patientsStore[idx], ...cleaned };
+          return patientsStore[idx];
+        }),
+      },
+      appointment: {
+        count: vi.fn().mockImplementation(async () => appointmentsStore.length),
+        findMany: vi.fn().mockResolvedValue([]),
+        findFirst: vi.fn().mockImplementation(async (args: { where?: { id?: string; status?: string } }) => {
+          if (args.where?.id) {
+            const appt = appointmentsStore.find((a) => a.id === args.where?.id);
+            return appt
+              ? { ...appt, patient: patientsStore[0] }
+              : null;
+          }
+          return null;
+        }),
+        create: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+          const appt = {
+            id: `33333333-3333-4333-8333-33333333333${appointmentsStore.length + 1}`,
+            googleEventId: null,
+            meetingUrl: null,
+            lgpdConsentAt: null,
+            ...data,
+          };
+          appointmentsStore.push(appt);
+          return appt;
+        }),
+        update: vi.fn().mockImplementation(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+          const idx = appointmentsStore.findIndex((a) => a.id === where.id);
+          if (idx >= 0) {
+            appointmentsStore[idx] = { ...appointmentsStore[idx], ...data };
+          }
+          return appointmentsStore[idx];
+        }),
+      },
+      $transaction: vi.fn().mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => fn(prisma)),
+    } as unknown as PrismaClient;
+
+    const app = await buildApp({
+      env: makeEnv(),
+      prisma,
+      oauthCalendarApiFactory: async () => fakeApi,
+    });
+
+    const session = signToken(
+      { pid: prof.id, exp: Date.now() + 60_000 },
+      TEST_SESSION_SECRET,
+    );
+    const cookie = `agenda_session=${session}`;
+
+    // Summary
+    const summaryRes = await app.inject({
+      method: 'GET',
+      url: '/api/panel/summary',
+      headers: { cookie },
+    });
+    expect(summaryRes.statusCode).toBe(200);
+    expect(summaryRes.json().metrics.totalPatients).toBe(1);
+
+    // Create patient
+    const createPat = await app.inject({
+      method: 'POST',
+      url: '/api/panel/patients',
+      headers: { cookie },
+      payload: {
+        name: 'Novo Paciente',
+        phone: '(11) 97777-6666',
+        email: 'novo@exemplo.com',
+        cpf: '987.654.321-00',
+        preferredModality: 'ONLINE',
+      },
+    });
+    expect(createPat.statusCode).toBe(201);
+    expect(createPat.json().patient.cpf).toBe('98765432100');
+
+    // Update patient
+    const updatePat = await app.inject({
+      method: 'PATCH',
+      url: `/api/panel/patients/${createPat.json().patient.id}`,
+      headers: { cookie },
+      payload: { notes: 'Atendimento quinzenal' },
+    });
+    expect(updatePat.statusCode).toBe(200);
+    expect(updatePat.json().patient.notes).toBe('Atendimento quinzenal');
+
+    // Manual IN_PERSON appointment -> Google Calendar receives location and NO Google Meet
+    const manualInPerson = await app.inject({
+      method: 'POST',
+      url: '/api/panel/appointments',
+      headers: { cookie },
+      payload: {
+        patientId: '11111111-1111-4111-8111-111111111111',
+        date: '2026-12-20',
+        time: '15:00',
+        modality: 'IN_PERSON',
+      },
+    });
+    expect(manualInPerson.statusCode).toBe(201);
+    expect(manualInPerson.json().appointment.modality).toBe('IN_PERSON');
+    expect(manualInPerson.json().appointment.meetingUrl).toBeNull();
+    expect(insertCalls[0]?.createGoogleMeet).toBe(false);
+    expect(insertCalls[0]?.location).toBe('Rua das Flores, 100 - Centro');
+
+    // Manual ONLINE appointment -> Google Calendar generates Meet
+    const manualOnline = await app.inject({
+      method: 'POST',
+      url: '/api/panel/appointments',
+      headers: { cookie },
+      payload: {
+        patientId: '11111111-1111-4111-8111-111111111111',
+        date: '2026-12-21',
+        time: '16:00',
+        modality: 'ONLINE',
+      },
+    });
+    expect(manualOnline.statusCode).toBe(201);
+    expect(manualOnline.json().appointment.meetingUrl).toBe(
+      'https://meet.google.com/new-meet',
+    );
+    expect(insertCalls[1]?.createGoogleMeet).toBe(true);
+    expect(insertCalls[1]?.location).toBeUndefined();
+  });
+
+  it('renders syntactically valid JS and all DOM IDs on GET /painel', async () => {
+    const prisma = {} as unknown as PrismaClient;
+    const app = await buildApp({ env: makeEnv(), prisma });
+
+    const res = await app.inject({
+      method: 'GET',
+      url: '/painel',
+    });
+    expect(res.statusCode).toBe(200);
+    const html = res.body;
+
+    expect(html).not.toContain('.replace(/D/g');
+    expect(html).not.toContain('window.confirm');
+    expect(html).toContain('/\\D/g');
+    expect(html).toContain('id="confirm-action-modal"');
+    expect(html).toContain('id="cm-confirm-btn"');
+    expect(html).toContain('id="cm-reason"');
+    expect(html).toContain('id="tab-new-appointment"');
+    expect(html).toContain('id="tab-requests"');
+    expect(html).toContain('id="agenda-month-pane"');
+    expect(html).toContain('id="ptbr-cal-popover"');
+    expect(html).toContain('id="cfg-gcal-id"');
+    expect(html).toContain('id="cfg-rem-default"');
+    expect(html).toContain('id="cfg-rem-custom"');
+    expect(html).toContain('id="cfg-invite-patient"');
+    expect(html).toContain('id="tab-patient-form"');
+    expect(html).toContain('id="patients-tbody"');
+    expect(html).toContain('id="patient-cols-btn"');
+    expect(html).toContain('id="pf-form"');
+    expect(html).toContain('id="pf-zip"');
+    expect(html).toContain('id="pf-tags-list"');
+    expect(html).toContain('id="pf-sessions-list"');
+    expect(html).toContain('id="ov-reason"');
+    expect(html).toContain('list="ov-reason-options"');
+    expect(html).toContain('id="ov-reason-options"');
+    expect(html).toContain('value="Feriado"');
+    expect(html).toContain('value="Recesso"');
+    expect(html).toContain('value="Congresso / Evento"');
+    expect(html).toContain('value="Viagem"');
+    expect(html).toContain('value="Compromisso pessoal"');
+    expect(html).toContain('value="Abertura extra de horário"');
+    expect(html).toContain('data-ov-reason="Feriado"');
+    expect(html).toContain('Situação');
+    expect(html).toContain('Etiquetas');
+
+    const forbiddenPanelStrings = [
+      'Bloqueio (BLOCK)',
+      'Abertura extra (OPEN)',
+      'opcional p/ BLOCK',
+      'Notificação (popup)',
+      'Pendentes (aprovação)',
+      '1. Quem (Paciente)',
+      'Agenda principal (Principal)',
+      'wa.me',
+      'Todos os status',
+      'Idade (calculada)',
+      'realizada (concluída)',
+      'Falta (não comparecimento)',
+      'Estado (UF)',
+      'Qntd. Sessões',
+      'alt="Avatar"',
+    ];
+    for (const forbidden of forbiddenPanelStrings) {
+      expect(html).not.toContain(forbidden);
+    }
+
+    const scripts = Array.from(
+      html.matchAll(/<script>([\s\S]*?)<\/script>/g),
+    ).map((m) => m[1]!);
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const scriptContent of scripts) {
+      expect(() => new Function(scriptContent)).not.toThrow();
+    }
+
+    const idsInHtml = new Set(
+      Array.from(html.matchAll(/\sid="([^"]+)"/g)).map((m) => m[1]!),
+    );
+    const referencedIds = Array.from(
+      html.matchAll(/document\.getElementById\('([^']+)'\)/g),
+    ).map((m) => m[1]!);
+    expect(referencedIds.length).toBeGreaterThan(0);
+    for (const id of referencedIds) {
+      expect(idsInHtml.has(id)).toBe(true);
+    }
+  });
+
+  it('persists weekly rules & BLOCK overrides in PUT /api/panel/availability and reflects immediately on public /agendar endpoints (local & OAuth Google)', async () => {
+    const nowSp = DateTime.now().setZone('America/Sao_Paulo').startOf('day');
+    const fullBlockDt = nowSp.plus({ days: 2 });
+    const partialBlockDt = nowSp.plus({ days: 3 });
+    const disabledWeekdayDt = nowSp.plus({ days: 4 });
+    const pastDt = nowSp.minus({ days: 1 });
+
+    const fullBlockIso = fullBlockDt.toISODate()!;
+    const partialBlockIso = partialBlockDt.toISODate()!;
+    const disabledWeekdayIso = disabledWeekdayDt.toISODate()!;
+    const pastIso = pastDt.toISODate()!;
+
+    const localProf = makeProfessional({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      slug: 'dra-local',
+      googleCalendarConnected: false,
+      calendarProvider: 'LOCAL',
+    });
+    const oauthProf = makeProfessional({
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      slug: 'dra-oauth',
+      googleCalendarConnected: true,
+      calendarProvider: 'GOOGLE',
+    });
+
+    const professionals = [localProf, oauthProf];
+    const rulesStore: Array<{
+      id: string;
+      professionalId: string;
+      dayOfWeek: number;
+      startTime: string;
+      endTime: string;
+      isActive: boolean;
+    }> = [];
+    const overridesStore: Array<{
+      id: string;
+      professionalId: string;
+      date: Date;
+      type: 'BLOCK' | 'OPEN';
+      startTime: string | null;
+      endTime: string | null;
+      reason: string | null;
+    }> = [];
+
+    for (const p of professionals) {
+      for (const dayOfWeek of [1, 2, 3, 4, 5, 6, 7]) {
+        rulesStore.push(
+          {
+            id: `r-${p.id}-${dayOfWeek}-am`,
+            professionalId: p.id,
+            dayOfWeek,
+            startTime: '08:00',
+            endTime: '12:00',
+            isActive: true,
+          },
+          {
+            id: `r-${p.id}-${dayOfWeek}-pm`,
+            professionalId: p.id,
+            dayOfWeek,
+            startTime: '14:00',
+            endTime: '18:00',
+            isActive: true,
+          },
+        );
+      }
+    }
+
+    const prisma = {
+      professional: {
+        findUnique: vi.fn().mockImplementation(async ({ where }: { where: { id?: string } }) =>
+          professionals.find((p) => p.id === where.id) ?? null,
+        ),
+        findFirst: vi.fn().mockImplementation(async ({ where }: { where: { slug?: string; id?: string } }) =>
+          professionals.find(
+            (p) =>
+              (where.slug ? p.slug === where.slug : true) &&
+              (where.id ? p.id === where.id : true),
+          ) ?? null,
+        ),
+      },
+      availabilityRule: {
+        findMany: vi.fn().mockImplementation(async ({ where }: { where: { professionalId: string; dayOfWeek?: number; isActive?: boolean } }) =>
+          rulesStore.filter(
+            (r) =>
+              r.professionalId === where.professionalId &&
+              (where.dayOfWeek !== undefined ? r.dayOfWeek === where.dayOfWeek : true) &&
+              (where.isActive !== undefined ? r.isActive === where.isActive : true),
+          ),
+        ),
+        deleteMany: vi.fn().mockImplementation(async ({ where }: { where: { professionalId: string } }) => {
+          for (let i = rulesStore.length - 1; i >= 0; i -= 1) {
+            if (rulesStore[i]!.professionalId === where.professionalId) {
+              rulesStore.splice(i, 1);
+            }
+          }
+          return { count: 1 };
+        }),
+        createMany: vi.fn().mockImplementation(async ({ data }: { data: Array<Record<string, unknown>> }) => {
+          data.forEach((d, idx) => {
+            rulesStore.push({
+              id: `r-new-${rulesStore.length + idx}`,
+              professionalId: String(d.professionalId),
+              dayOfWeek: Number(d.dayOfWeek),
+              startTime: String(d.startTime),
+              endTime: String(d.endTime),
+              isActive: Boolean(d.isActive),
+            });
+          });
+          return { count: data.length };
+        }),
+      },
+      availabilityOverride: {
+        findMany: vi.fn().mockImplementation(async ({ where }: { where: { professionalId: string; date?: Date | { gte?: Date; lte?: Date } } }) =>
+          overridesStore.filter((o) => {
+            if (o.professionalId !== where.professionalId) return false;
+            if (!where.date) return true;
+            if (where.date instanceof Date) {
+              return o.date.getTime() === where.date.getTime();
+            }
+            if (where.date.gte && o.date.getTime() < where.date.gte.getTime()) {
+              return false;
+            }
+            if (where.date.lte && o.date.getTime() > where.date.lte.getTime()) {
+              return false;
+            }
+            return true;
+          }),
+        ),
+        deleteMany: vi.fn().mockImplementation(async ({ where }: { where: { professionalId: string; date?: { gte?: Date } } }) => {
+          for (let i = overridesStore.length - 1; i >= 0; i -= 1) {
+            const ov = overridesStore[i]!;
+            if (
+              ov.professionalId === where.professionalId &&
+              (!where.date?.gte || ov.date.getTime() >= where.date.gte.getTime())
+            ) {
+              overridesStore.splice(i, 1);
+            }
+          }
+          return { count: 1 };
+        }),
+        createMany: vi.fn().mockImplementation(async ({ data }: { data: Array<Record<string, unknown>> }) => {
+          data.forEach((d, idx) => {
+            overridesStore.push({
+              id: `ov-${overridesStore.length + idx}`,
+              professionalId: String(d.professionalId),
+              date: d.date as Date,
+              type: d.type as 'BLOCK' | 'OPEN',
+              startTime: (d.startTime as string | null) ?? null,
+              endTime: (d.endTime as string | null) ?? null,
+              reason: (d.reason as string | null) ?? null,
+            });
+          });
+          return { count: data.length };
+        }),
+      },
+      appointment: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+      $transaction: vi.fn().mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => fn(prisma)),
+    } as unknown as PrismaClient;
+
+    const fakeApi: OAuthGoogleCalendarApi = {
+      queryFreeBusy: vi.fn().mockResolvedValue([]),
+      insertEvent: vi.fn().mockResolvedValue({ eventId: 'ev-1', meetingUrl: null }),
+      deleteEvent: vi.fn().mockResolvedValue(undefined),
+    };
+
+    const app = await buildApp({
+      env: makeEnv(),
+      prisma,
+      oauthCalendarApiFactory: async () => fakeApi,
+    });
+
+    for (const prof of professionals) {
+      const token = signToken(
+        { pid: prof.id, exp: Date.now() + 60_000 },
+        TEST_SESSION_SECRET,
+      );
+      const cookie = `agenda_session=${token}`;
+
+      const updatedRules = [1, 2, 3, 4, 5, 6, 7].flatMap((dayOfWeek) => {
+        if (dayOfWeek === disabledWeekdayDt.weekday) {
+          return [
+            { dayOfWeek, startTime: '08:00', endTime: '12:00', isActive: false },
+          ];
+        }
+        return [
+          { dayOfWeek, startTime: '09:00', endTime: '12:00', isActive: true },
+          { dayOfWeek, startTime: '14:00', endTime: '18:00', isActive: true },
+        ];
+      });
+
+      const pastRes = await app.inject({
+        method: 'PUT',
+        url: '/api/panel/availability',
+        headers: { cookie },
+        payload: {
+          rules: updatedRules,
+          overrides: [{ date: pastIso, type: 'BLOCK', reason: 'Passado' }],
+        },
+      });
+      expect(pastRes.statusCode).toBe(400);
+
+      const putRes = await app.inject({
+        method: 'PUT',
+        url: '/api/panel/availability',
+        headers: { cookie },
+        payload: {
+          rules: updatedRules,
+          overrides: [
+            { date: fullBlockIso, type: 'BLOCK', reason: 'Feriado' },
+            {
+              date: partialBlockIso,
+              type: 'BLOCK',
+              startTime: '14:00',
+              endTime: '16:00',
+              reason: 'Atendimento externo na clínica parceira',
+            },
+          ],
+        },
+      });
+      expect(putRes.statusCode).toBe(200);
+      expect(putRes.json().overrides.map((o: { reason: string | null }) => o.reason)).toEqual([
+        'Feriado',
+        'Atendimento externo na clínica parceira',
+      ]);
+
+      const getAvailRes = await app.inject({
+        method: 'GET',
+        url: '/api/panel/availability',
+        headers: { cookie },
+      });
+      expect(getAvailRes.statusCode).toBe(200);
+      expect(getAvailRes.json().overrides).toHaveLength(2);
+
+      const pubRes = await app.inject({
+        method: 'GET',
+        url: `/api/public/professionals/${prof.slug}`,
+      });
+      expect(pubRes.statusCode).toBe(200);
+      const pubDates = pubRes
+        .json()
+        .availableDays.map((d: { dateIso: string }) => d.dateIso);
+      expect(pubDates).not.toContain(fullBlockIso);
+      expect(pubDates).not.toContain(disabledWeekdayIso);
+      expect(pubDates).toContain(partialBlockIso);
+
+      const fullBlockedSlots = await app.inject({
+        method: 'GET',
+        url: `/api/public/professionals/${prof.slug}/slots?date=${fullBlockIso}`,
+      });
+      expect(fullBlockedSlots.statusCode).toBe(200);
+      expect(fullBlockedSlots.json().slots).toEqual([]);
+
+      const partialBlockedSlots = await app.inject({
+        method: 'GET',
+        url: `/api/public/professionals/${prof.slug}/slots?date=${partialBlockIso}`,
+      });
+      expect(partialBlockedSlots.statusCode).toBe(200);
+      expect(
+        partialBlockedSlots.json().slots.map((s: { time: string }) => s.time),
+      ).toEqual(['09:00', '10:00', '11:00', '16:00', '17:00']);
+    }
+  });
+
+  it('supports Stage 3 approval workflow (PENDING -> approve w/ Google Meet & reject frees slot), evolved summary, and custom duration manual booking', async () => {
+    const nowSp = DateTime.now().setZone('America/Sao_Paulo');
+    const targetDay = nowSp.plus({ days: 2 }).startOf('day');
+    const targetDateIso = targetDay.toISODate()!;
+    const pastStart = nowSp.minus({ hours: 3 }).toJSDate();
+    const pastEnd = nowSp.minus({ hours: 2 }).toJSDate();
+    const birthdayMonth = nowSp.month;
+    const birthdayIso = `1992-${String(birthdayMonth).padStart(2, '0')}-15`;
+
+    const prof = makeProfessional({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      slug: 'dra-aprovacao',
+      name: 'Dra. Juliana',
+      googleCalendarConnected: true,
+      autoCreateGoogleMeet: true,
+      requireBookingApproval: true,
+      clinicAddress: 'Av. Brasil, 500',
+    });
+
+    const rulesStore = [
+      {
+        id: 'r-1',
+        professionalId: prof.id,
+        dayOfWeek: targetDay.weekday,
+        startTime: '08:00',
+        endTime: '12:00',
+        isActive: true,
+      },
+    ];
+
+    const patientsStore: Array<Record<string, unknown>> = [
+      {
+        id: '11111111-1111-4111-8111-111111111111',
+        professionalId: prof.id,
+        name: 'Ana Aniversariante',
+        phone: '5511988881111',
+        email: 'ana@exemplo.com',
+        cpf: null,
+        birthDate: new Date(`${birthdayIso}T00:00:00.000Z`),
+        notes: null,
+        preferredModality: 'ONLINE',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    ];
+
+    const appointmentsStore: Array<Record<string, unknown>> = [
+      {
+        id: '99999999-9999-4999-8999-999999999999',
+        professionalId: prof.id,
+        patientId: '11111111-1111-4111-8111-111111111111',
+        startsAt: pastStart,
+        endsAt: pastEnd,
+        status: 'CONFIRMED',
+        modality: 'ONLINE',
+        googleEventId: null,
+        meetingUrl: null,
+        notes: null,
+        rejectionReason: null,
+        lgpdConsentAt: null,
+        cancelledAt: null,
+      },
+    ];
+
+    const insertCalls: Array<Record<string, unknown>> = [];
+    const fakeApi: OAuthGoogleCalendarApi = {
+      queryFreeBusy: vi.fn().mockResolvedValue([]),
+      insertEvent: vi.fn().mockImplementation(async (params) => {
+        insertCalls.push(params as unknown as Record<string, unknown>);
+        return {
+          eventId: `g-stage3-${insertCalls.length}`,
+          meetingUrl: params.createGoogleMeet
+            ? 'https://meet.google.com/stage3-meet'
+            : null,
+        };
+      }),
+      deleteEvent: vi.fn().mockResolvedValue(undefined),
+    };
+
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockImplementation(async (args: { where: { id?: string; slug?: string } }) => {
+          if (args.where.id && args.where.id !== prof.id) return null;
+          if (args.where.slug && args.where.slug !== prof.slug) return null;
+          return prof;
+        }),
+        findUnique: vi.fn().mockImplementation(async (args: { where: { id?: string } }) =>
+          args.where.id === prof.id ? prof : null,
+        ),
+      },
+      availabilityRule: {
+        findMany: vi.fn().mockImplementation(async () => rulesStore),
+      },
+      availabilityOverride: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+      patient: {
+        count: vi.fn().mockImplementation(async () => patientsStore.length),
+        findMany: vi.fn().mockImplementation(async () => patientsStore),
+        findUnique: vi.fn().mockImplementation(async (args: { where: { professionalId_phone?: { phone: string } } }) =>
+          patientsStore.find((p) => p.phone === args.where.professionalId_phone?.phone) ?? null,
+        ),
+        findFirst: vi.fn().mockImplementation(async (args: { where: { id?: string } }) =>
+          patientsStore.find((p) => p.id === args.where.id) ?? null,
+        ),
+        upsert: vi.fn().mockImplementation(async ({ create, update }: { create: Record<string, unknown>; update: Record<string, unknown> }) => {
+          const existing = patientsStore.find((p) => p.phone === create.phone);
+          if (existing) {
+            Object.assign(existing, update);
+            return existing;
+          }
+          const created = {
+            id: `22222222-2222-4222-8222-22222222222${patientsStore.length + 1}`,
+            cpf: null,
+            birthDate: null,
+            notes: null,
+            preferredModality: null,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            ...create,
+          };
+          patientsStore.push(created);
+          return created;
+        }),
+      },
+      appointment: {
+        count: vi.fn().mockImplementation(async (args?: { where?: { status?: string | { not?: string } } }) => {
+          const st = args?.where?.status;
+          if (st === 'PENDING') {
+            return appointmentsStore.filter((a) => a.status === 'PENDING').length;
+          }
+          if (st === 'CONFIRMED') {
+            return appointmentsStore.filter((a) => a.status === 'CONFIRMED').length;
+          }
+          return appointmentsStore.filter((a) => a.status !== 'CANCELLED').length;
+        }),
+        findMany: vi.fn().mockImplementation(async (args?: { where?: { status?: string | { in?: string[] }; endsAt?: { lt?: Date; gt?: Date }; startsAt?: { lt?: Date; lte?: Date } }; select?: unknown }) => {
+          let items = [...appointmentsStore];
+          const st = args?.where?.status;
+          if (typeof st === 'string') {
+            items = items.filter((a) => a.status === st);
+          } else if (st && typeof st === 'object' && 'in' in st && Array.isArray(st.in)) {
+            items = items.filter((a) => st.in!.includes(String(a.status)));
+          }
+          if (args?.where?.endsAt?.lt) {
+            const cutoff = args.where.endsAt.lt.getTime();
+            items = items.filter((a) => (a.endsAt as Date).getTime() < cutoff);
+          }
+          if (args?.where?.endsAt?.gt) {
+            const gtMs = args.where.endsAt.gt.getTime();
+            items = items.filter((a) => (a.endsAt as Date).getTime() > gtMs);
+          }
+          if (args?.where?.startsAt?.lt) {
+            const ltMs = args.where.startsAt.lt.getTime();
+            items = items.filter((a) => (a.startsAt as Date).getTime() < ltMs);
+          }
+          if (args?.where?.startsAt?.lte) {
+            const lteMs = args.where.startsAt.lte.getTime();
+            items = items.filter((a) => (a.startsAt as Date).getTime() <= lteMs);
+          }
+          return items.map((a) => ({
+            ...a,
+            patient: patientsStore.find((p) => p.id === a.patientId) ?? patientsStore[0],
+          }));
+        }),
+        findFirst: vi.fn().mockImplementation(async (args: { where: { id?: string; endsAt?: { gt?: Date }; startsAt?: { lt?: Date } } }) => {
+          if (args.where.id) {
+            const found = appointmentsStore.find((a) => a.id === args.where.id);
+            if (!found) return null;
+            return {
+              ...found,
+              professional: prof,
+              patient: patientsStore.find((p) => p.id === found.patientId) ?? patientsStore[0],
+            };
+          }
+          if (args.where.endsAt?.gt && args.where.startsAt?.lt) {
+            return (
+              appointmentsStore.find(
+                (a) =>
+                  (a.status === 'PENDING' || a.status === 'CONFIRMED') &&
+                  (a.endsAt as Date).getTime() > args.where.endsAt!.gt!.getTime() &&
+                  (a.startsAt as Date).getTime() < args.where.startsAt!.lt!.getTime(),
+              ) ?? null
+            );
+          }
+          return null;
+        }),
+        create: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+          const created = {
+            id: `33333333-3333-4333-8333-33333333333${appointmentsStore.length + 1}`,
+            googleEventId: null,
+            meetingUrl: null,
+            notes: null,
+            rejectionReason: null,
+            lgpdConsentAt: null,
+            cancelledAt: null,
+            ...data,
+          };
+          appointmentsStore.push(created);
+          return created;
+        }),
+        update: vi.fn().mockImplementation(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+          const item = appointmentsStore.find((a) => a.id === where.id);
+          if (item) Object.assign(item, data);
+          return item;
+        }),
+        updateMany: vi.fn().mockImplementation(async ({ where, data }: { where: { id: string; status?: string }; data: Record<string, unknown> }) => {
+          const matches = appointmentsStore.filter(
+            (a) => a.id === where.id && (!where.status || a.status === where.status),
+          );
+          matches.forEach((m) => Object.assign(m, data));
+          return { count: matches.length };
+        }),
+      },
+      $transaction: vi.fn().mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => fn(prisma)),
+    } as unknown as PrismaClient;
+
+    const app = await buildApp({
+      env: makeEnv(),
+      prisma,
+      oauthCalendarApiFactory: async () => fakeApi,
+    });
+
+    const token = signToken({ pid: prof.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET);
+    const cookie = `agenda_session=${token}`;
+
+    // 1. Public booking with approval -> creates PENDING WITHOUT calling Google Calendar insertEvent
+    const req1 = await app.inject({
+      method: 'POST',
+      url: `/api/public/professionals/${prof.slug}/appointments`,
+      payload: {
+        date: targetDateIso,
+        time: '09:00',
+        name: 'Paciente Pedido 1',
+        phone: '11977770001',
+        modality: 'ONLINE',
+        lgpdConsent: true,
+      },
+    });
+    expect(req1.statusCode).toBe(201);
+    expect(req1.json().requiresApproval).toBe(true);
+    expect(req1.json().appointment.status).toBe('PENDING');
+    expect(req1.json().appointment.meetingUrl).toBeNull();
+    expect(insertCalls).toHaveLength(0);
+
+    const req2 = await app.inject({
+      method: 'POST',
+      url: `/api/public/professionals/${prof.slug}/appointments`,
+      payload: {
+        date: targetDateIso,
+        time: '10:00',
+        name: 'Paciente Pedido 2',
+        phone: '11977770002',
+        modality: 'ONLINE',
+        lgpdConsent: true,
+      },
+    });
+    expect(req2.statusCode).toBe(201);
+    const req1Id = req1.json().appointment.id;
+    const req2Id = req2.json().appointment.id;
+
+    // Pending slots are already blocked publicly
+    const slotsBeforeAction = await app.inject({
+      method: 'GET',
+      url: `/api/public/professionals/${prof.slug}/slots?date=${targetDateIso}`,
+    });
+    expect(slotsBeforeAction.json().slots.map((s: { time: string }) => s.time)).toEqual([
+      '08:00',
+      '11:00',
+    ]);
+
+    // 2. Booking requests list + evolved summary
+    const listReq = await app.inject({
+      method: 'GET',
+      url: '/api/panel/booking-requests',
+      headers: { cookie },
+    });
+    expect(listReq.statusCode).toBe(200);
+    expect(listReq.json().requests).toHaveLength(2);
+
+    const summaryRes = await app.inject({
+      method: 'GET',
+      url: '/api/panel/summary',
+      headers: { cookie },
+    });
+    expect(summaryRes.statusCode).toBe(200);
+    const sum = summaryRes.json();
+    expect(sum.metrics.pendingBookingRequestsCount).toBe(2);
+    expect(sum.metrics.birthdaysThisMonthCount).toBe(1);
+    expect(sum.birthdaysThisMonth[0]?.name).toBe('Ana Aniversariante');
+    expect(sum.metrics.unresolvedCount).toBe(1);
+
+    // 3. Approve request 1 -> status CONFIRMED + Google Calendar insertEvent + Meet + wa.me
+    const approveRes = await app.inject({
+      method: 'POST',
+      url: `/api/panel/appointments/${req1Id}/approve`,
+      headers: { cookie },
+    });
+    expect(approveRes.statusCode).toBe(200);
+    expect(approveRes.json().appointment.status).toBe('CONFIRMED');
+    expect(approveRes.json().appointment.meetingUrl).toBe('https://meet.google.com/stage3-meet');
+    expect(approveRes.json().whatsappUrl).toContain('https://wa.me/5511977770001');
+    expect(insertCalls).toHaveLength(1);
+
+    // 4. Reject request 2 with reason -> CANCELLED + frees 10:00 immediately
+    const rejectRes = await app.inject({
+      method: 'POST',
+      url: `/api/panel/appointments/${req2Id}/reject`,
+      headers: { cookie },
+      payload: { reason: 'Agenda pessoal neste horário' },
+    });
+    expect(rejectRes.statusCode).toBe(200);
+    expect(rejectRes.json().appointment.status).toBe('CANCELLED');
+    expect(rejectRes.json().appointment.rejectionReason).toBe('Agenda pessoal neste horário');
+    expect(rejectRes.json().whatsappUrl).toContain('https://wa.me/5511977770002');
+
+    const slotsAfterReject = await app.inject({
+      method: 'GET',
+      url: `/api/public/professionals/${prof.slug}/slots?date=${targetDateIso}`,
+    });
+    expect(slotsAfterReject.json().slots.map((s: { time: string }) => s.time)).toEqual([
+      '08:00',
+      '10:00',
+      '11:00',
+    ]);
+
+    // 5. Manual booking with custom endTime (90 min) & notes + slots-preview
+    const previewRes = await app.inject({
+      method: 'GET',
+      url: `/api/panel/slots-preview?date=${targetDateIso}`,
+      headers: { cookie },
+    });
+    expect(previewRes.statusCode).toBe(200);
+    expect(previewRes.json().busyIntervals).toHaveLength(1);
+
+    const customManual = await app.inject({
+      method: 'POST',
+      url: '/api/panel/appointments',
+      headers: { cookie },
+      payload: {
+        patientId: '11111111-1111-4111-8111-111111111111',
+        date: targetDateIso,
+        time: '14:00',
+        endTime: '15:30',
+        modality: 'IN_PERSON',
+        notes: 'Primeira avaliação presencial',
+      },
+    });
+    expect(customManual.statusCode).toBe(201);
+    expect(customManual.json().appointment.durationMinutes).toBe(90);
+    expect(customManual.json().appointment.endTime).toBe('15:30');
+    expect(customManual.json().appointment.notes).toBe('Primeira avaliação presencial');
+  });
+
+  it('lists Google calendars, validates reminder prefs in PATCH /api/panel/me, applies calendarId/reminders/attendees on OAuthGoogleCalendarProvider, and handles 404 delete fallback', async () => {
+    const prof = makeProfessional({
+      id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      slug: 'dra-gcal-prefs',
+      name: 'Dra. Beatriz',
+      googleCalendarConnected: true,
+      googleCalendarId: 'consultorio@group.calendar.google.com',
+      googleCalendarReminders: {
+        useDefault: false,
+        overrides: [
+          { method: 'popup', minutes: 30 },
+          { method: 'email', minutes: 1440 },
+        ],
+      },
+      invitePatientToGoogleEvent: true,
+    });
+    const disconnectedProf = makeProfessional({
+      id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      slug: 'dra-local-only',
+      googleCalendarConnected: false,
+      googleCalendarId: null,
+    });
+
+    const insertCalls: Array<Record<string, unknown>> = [];
+    const deleteCalls: Array<{ calendarId: string; eventId: string }> = [];
+    let shouldFailListCalendars = false;
+    let should404CustomDelete = false;
+
+    const fakeApi: OAuthGoogleCalendarApi = {
+      queryFreeBusy: vi.fn().mockResolvedValue([]),
+      insertEvent: vi.fn().mockImplementation(async (params) => {
+        insertCalls.push(params as unknown as Record<string, unknown>);
+        return { eventId: `ev-${insertCalls.length}`, meetingUrl: null };
+      }),
+      deleteEvent: vi.fn().mockImplementation(async (params) => {
+        deleteCalls.push(params);
+        if (should404CustomDelete && params.calendarId !== 'primary') {
+          const err = new Error('Not Found') as Error & { status?: number };
+          err.status = 404;
+          throw err;
+        }
+      }),
+      listCalendars: vi.fn().mockImplementation(async () => {
+        if (shouldFailListCalendars) {
+          throw new Error('Google API temporary 503');
+        }
+        return [
+          {
+            id: 'primary',
+            summary: 'beatriz@gmail.com',
+            primary: true,
+            backgroundColor: '#1a73e8',
+            accessRole: 'owner',
+          },
+          {
+            id: 'consultorio@group.calendar.google.com',
+            summary: 'Consultório',
+            primary: false,
+            backgroundColor: '#0b8043',
+            accessRole: 'writer',
+          },
+        ];
+      }),
+    };
+
+    const apptRecord = {
+      id: '44444444-4444-4444-8444-444444444444',
+      professionalId: prof.id,
+      patientId: '55555555-5555-4555-8555-555555555555',
+      startsAt: DateTime.fromISO('2026-12-22T10:00:00', { zone: 'America/Sao_Paulo' }).toJSDate(),
+      endsAt: DateTime.fromISO('2026-12-22T10:50:00', { zone: 'America/Sao_Paulo' }).toJSDate(),
+      status: 'PENDING',
+      modality: 'ONLINE',
+      googleEventId: 'old-primary-evt-9',
+      meetingUrl: null,
+      notes: 'Sessão de retorno',
+      rejectionReason: null,
+      lgpdConsentAt: null,
+      cancelledAt: null,
+    };
+
+    const patientRecord = {
+      id: '55555555-5555-4555-8555-555555555555',
+      professionalId: prof.id,
+      name: 'Carlos Paciente',
+      phone: '5511977778888',
+      email: 'carlos@exemplo.com',
+      cpf: null,
+      birthDate: null,
+      notes: null,
+      preferredModality: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    let currentProf = { ...prof };
+    const prisma = {
+      professional: {
+        findUnique: vi.fn().mockImplementation(async ({ where }: { where: { id?: string } }) => {
+          if (where.id === prof.id) return currentProf;
+          if (where.id === disconnectedProf.id) return disconnectedProf;
+          return null;
+        }),
+        findFirst: vi.fn().mockImplementation(async ({ where }: { where: { id?: string } }) => {
+          if (where.id === prof.id) return currentProf;
+          if (where.id === disconnectedProf.id) return disconnectedProf;
+          return null;
+        }),
+        update: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+          const cleaned = Object.fromEntries(
+            Object.entries(data).filter(([, v]) => v !== undefined),
+          );
+          currentProf = { ...currentProf, ...cleaned };
+          return currentProf;
+        }),
+      },
+      patient: {
+        findFirst: vi.fn().mockResolvedValue(patientRecord),
+        findUnique: vi.fn().mockResolvedValue(patientRecord),
+      },
+      appointment: {
+        findFirst: vi.fn().mockImplementation(async (args?: { where?: { id?: string } }) => {
+          if (args?.where?.id === apptRecord.id) {
+            return {
+              ...apptRecord,
+              professional: currentProf,
+              patient: patientRecord,
+            };
+          }
+          return null;
+        }),
+        findMany: vi.fn().mockResolvedValue([]),
+        create: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+          id: apptRecord.id,
+          googleEventId: null,
+          meetingUrl: null,
+          ...data,
+        })),
+        update: vi.fn().mockResolvedValue(apptRecord),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      $transaction: vi.fn().mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => fn(prisma)),
+    } as unknown as PrismaClient;
+
+    const app = await buildApp({
+      env: makeEnv(),
+      prisma,
+      oauthCalendarApiFactory: async () => fakeApi,
+    });
+
+    const connectedCookie = `agenda_session=${signToken({ pid: prof.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+    const disconnectedCookie = `agenda_session=${signToken({ pid: disconnectedProf.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+
+    // 1. Disconnected returns connected: false without 500
+    const discRes = await app.inject({
+      method: 'GET',
+      url: '/api/panel/google-calendars',
+      headers: { cookie: disconnectedCookie },
+    });
+    expect(discRes.statusCode).toBe(200);
+    expect(discRes.json()).toEqual({
+      connected: false,
+      selectedCalendarId: 'primary',
+      calendars: [],
+    });
+
+    // 2. Connected lists calendars
+    const calRes = await app.inject({
+      method: 'GET',
+      url: '/api/panel/google-calendars',
+      headers: { cookie: connectedCookie },
+    });
+    expect(calRes.statusCode).toBe(200);
+    expect(calRes.json().connected).toBe(true);
+    expect(calRes.json().selectedCalendarId).toBe('consultorio@group.calendar.google.com');
+    expect(calRes.json().calendars).toHaveLength(2);
+
+    // 3. Google failure returns warning gracefully (HTTP 200)
+    shouldFailListCalendars = true;
+    const warnRes = await app.inject({
+      method: 'GET',
+      url: '/api/panel/google-calendars',
+      headers: { cookie: connectedCookie },
+    });
+    expect(warnRes.statusCode).toBe(200);
+    expect(warnRes.json().calendars).toEqual([]);
+    expect(warnRes.json().warning).toBeTruthy();
+
+    // 4. Zod validation rejects > 5 overrides, invalid method, negative minutes; accepts empty overrides
+    const tooManyRes = await app.inject({
+      method: 'PATCH',
+      url: '/api/panel/me',
+      headers: { cookie: connectedCookie },
+      payload: {
+        googleCalendarReminders: {
+          useDefault: false,
+          overrides: [10, 15, 20, 30, 60, 120].map((m) => ({ method: 'popup', minutes: m })),
+        },
+      },
+    });
+    expect(tooManyRes.statusCode).toBe(400);
+
+    const badMethodRes = await app.inject({
+      method: 'PATCH',
+      url: '/api/panel/me',
+      headers: { cookie: connectedCookie },
+      payload: {
+        googleCalendarReminders: {
+          useDefault: false,
+          overrides: [{ method: 'sms', minutes: 10 }],
+        },
+      },
+    });
+    expect(badMethodRes.statusCode).toBe(400);
+
+    const disableRemRes = await app.inject({
+      method: 'PATCH',
+      url: '/api/panel/me',
+      headers: { cookie: connectedCookie },
+      payload: {
+        googleCalendarReminders: {
+          useDefault: false,
+          overrides: [],
+        },
+      },
+    });
+    expect(disableRemRes.statusCode).toBe(200);
+    expect(disableRemRes.json().googleCalendarReminders).toEqual({
+      useDefault: false,
+      overrides: [],
+    });
+
+    // Save custom reminders & invite preference back
+    const savePrefsRes = await app.inject({
+      method: 'PATCH',
+      url: '/api/panel/me',
+      headers: { cookie: connectedCookie },
+      payload: {
+        googleCalendarId: 'consultorio@group.calendar.google.com',
+        googleCalendarReminders: {
+          useDefault: false,
+          overrides: [
+            { method: 'popup', minutes: 30 },
+            { method: 'email', minutes: 1440 },
+          ],
+        },
+        invitePatientToGoogleEvent: true,
+      },
+    });
+    expect(savePrefsRes.statusCode).toBe(200);
+
+    // 5. Approve pending booking -> sends custom calendarId, custom reminders, attendees + sendUpdates: 'all'
+    const approveRes = await app.inject({
+      method: 'POST',
+      url: `/api/panel/appointments/${apptRecord.id}/approve`,
+      headers: { cookie: connectedCookie },
+    });
+    expect(approveRes.statusCode).toBe(200);
+    expect(insertCalls[0]?.calendarId).toBe('consultorio@group.calendar.google.com');
+    expect(insertCalls[0]?.reminders).toEqual({
+      useDefault: false,
+      overrides: [
+        { method: 'popup', minutes: 30 },
+        { method: 'email', minutes: 1440 },
+      ],
+    });
+    expect(insertCalls[0]?.attendees).toEqual([
+      { email: 'carlos@exemplo.com', displayName: 'Carlos Paciente' },
+    ]);
+    expect(insertCalls[0]?.sendUpdates).toBe('all');
+
+    // 6. Direct OAuthGoogleCalendarProvider with default reminders + invitePatientToGoogleEvent=false
+    const localProvider = new LocalCalendarProvider(prisma);
+    const oauthProvider = new OAuthGoogleCalendarProvider(
+      prisma,
+      localProvider,
+      async () => fakeApi,
+      { warn: vi.fn(), error: vi.fn() },
+    );
+    currentProf = {
+      ...currentProf,
+      googleCalendarReminders: { useDefault: true, overrides: [] },
+      invitePatientToGoogleEvent: false,
+    };
+    await oauthProvider.createEvent({
+      professionalId: prof.id,
+      patientId: patientRecord.id,
+      patientName: patientRecord.name,
+      patientEmail: patientRecord.email,
+      startsAt: DateTime.fromISO('2026-12-23T10:00:00', { zone: 'America/Sao_Paulo' }).toJSDate(),
+      endsAt: DateTime.fromISO('2026-12-23T10:50:00', { zone: 'America/Sao_Paulo' }).toJSDate(),
+      bypassScheduleRules: true,
+    });
+    expect(insertCalls[1]?.reminders).toEqual({ useDefault: true });
+    expect(insertCalls[1]?.attendees).toBeUndefined();
+    expect(insertCalls[1]?.sendUpdates).toBe('none');
+
+    // 7. Cancel event after switching calendarId handles 404 and falls back to 'primary'
+    should404CustomDelete = true;
+    await expect(
+      oauthProvider.cancelEvent({
+        professionalId: prof.id,
+        appointmentId: apptRecord.id,
+      }),
+    ).resolves.toBeUndefined();
+    expect(deleteCalls).toEqual([
+      { calendarId: 'consultorio@group.calendar.google.com', eventId: 'old-primary-evt-9' },
+      { calendarId: 'primary', eventId: 'old-primary-evt-9' },
+    ]);
+  });
+
+  it('filters Google Family / YouTube calendars unless explicitly selected', async () => {
+    expect(isGoogleFamilyCalendar('family123456789012345@group.calendar.google.com')).toBe(true);
+    expect(isGoogleFamilyCalendar('consultorio@group.calendar.google.com')).toBe(false);
+    expect(isGoogleFamilyCalendar('primary')).toBe(false);
+
+    const prof = makeProfessional({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      googleCalendarConnected: true,
+      googleCalendarId: 'primary',
+      googleRefreshTokenEnc: encryptSecret('refresh-fam-test', TEST_ENC_KEY),
+    });
+
+    const prisma = {
+      professional: {
+        findUnique: vi.fn().mockResolvedValue(prof),
+      },
+    } as unknown as PrismaClient;
+
+    const fakeApi: OAuthGoogleCalendarApi = {
+      listBusy: vi.fn().mockResolvedValue([]),
+      insertEvent: vi.fn(),
+      deleteEvent: vi.fn(),
+      listCalendars: vi.fn().mockResolvedValue([
+        { id: 'primary', summary: 'Principal', primary: true, accessRole: 'owner' },
+        { id: 'family0987654321@group.calendar.google.com', summary: 'Família', primary: false, accessRole: 'writer' },
+        { id: 'agenda-psi@group.calendar.google.com', summary: 'Consultório', primary: false, accessRole: 'owner' },
+      ]),
+    };
+
+    const provider = new OAuthGoogleCalendarProvider(
+      prisma,
+      new LocalCalendarProvider(prisma),
+      async () => fakeApi,
+      { warn: vi.fn(), error: vi.fn() },
+    );
+
+    const cals = await provider.listCalendars(prof);
+    expect(cals.map((c) => c.id)).toEqual([
+      'primary',
+      'agenda-psi@group.calendar.google.com',
+    ]);
+
+    const calsWhenSelected = await provider.listCalendars({
+      ...prof,
+      googleCalendarId: 'family0987654321@group.calendar.google.com',
+    });
+    expect(calsWhenSelected.map((c) => c.id)).toContain(
+      'family0987654321@group.calendar.google.com',
+    );
+  });
+
+  it('supports expanded Stage 4 Patient CRM creation, filtering, update, validation and tenant isolation', async () => {
+    const prof = makeProfessional({ id: '11111111-1111-4111-8111-111111111111' });
+    const otherProf = makeProfessional({
+      id: '22222222-2222-4222-8222-222222222222',
+      slug: 'outro-psi',
+      email: 'outro@exemplo.com',
+      googleSub: 'google-sub-outro',
+    });
+
+    type StoredPatient = Record<string, unknown> & {
+      id: string;
+      professionalId: string;
+      name: string | null;
+      phone: string;
+      status: string;
+      patientGroup: string;
+    };
+
+    const patientsDb: StoredPatient[] = [
+      {
+        id: '99999999-1111-4111-8111-111111111111',
+        professionalId: otherProf.id,
+        name: 'Paciente Outro Tenant',
+        socialName: null,
+        status: 'ACTIVE',
+        patientGroup: 'ADULT',
+        phone: '5511911110000',
+        secondaryPhone: null,
+        email: null,
+        cpf: null,
+        rg: null,
+        gender: null,
+        birthDate: null,
+        tags: [],
+        billingPlan: 'PER_SESSION',
+        sendReminders: true,
+        preferredModality: null,
+        notes: null,
+        zipCode: null,
+        street: null,
+        addressNumber: null,
+        addressComplement: null,
+        neighborhood: null,
+        city: null,
+        state: null,
+        guardianName: null,
+        guardianRelationship: null,
+        guardianPhone: null,
+        guardianCpf: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    ];
+
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockImplementation(async ({ where }: { where: { id?: string } }) => {
+          if (where.id === prof.id) return prof;
+          if (where.id === otherProf.id) return otherProf;
+          return null;
+        }),
+        findUnique: vi.fn().mockImplementation(async ({ where }: { where: { id?: string } }) => {
+          if (where.id === prof.id) return prof;
+          if (where.id === otherProf.id) return otherProf;
+          return null;
+        }),
+      },
+      patient: {
+        findMany: vi.fn().mockImplementation(async ({ where }: { where: Record<string, unknown> }) => {
+          return patientsDb
+            .filter((p) => {
+              if (where.professionalId && p.professionalId !== where.professionalId) return false;
+              if (where.status && p.status !== where.status) return false;
+              if (where.patientGroup && p.patientGroup !== where.patientGroup) return false;
+              return true;
+            })
+            .map((p) => ({
+              ...p,
+              _count: { appointments: 2 },
+              appointments: [
+                {
+                  id: 'apt-last-1',
+                  startsAt: new Date('2026-12-20T14:00:00.000Z'),
+                  endsAt: new Date('2026-12-20T14:50:00.000Z'),
+                  status: 'COMPLETED',
+                  modality: 'ONLINE',
+                },
+                {
+                  id: 'apt-last-2',
+                  startsAt: new Date('2026-12-21T14:00:00.000Z'),
+                  endsAt: new Date('2026-12-21T14:50:00.000Z'),
+                  status: 'CONFIRMED',
+                  modality: 'ONLINE',
+                },
+                {
+                  id: 'apt-cancelled-3',
+                  startsAt: new Date('2026-12-19T14:00:00.000Z'),
+                  endsAt: new Date('2026-12-19T14:50:00.000Z'),
+                  status: 'CANCELLED',
+                  modality: 'ONLINE',
+                },
+              ],
+            }));
+        }),
+        findUnique: vi.fn().mockImplementation(async ({ where }: { where: { id?: string; professionalId_phone?: { professionalId: string; phone: string } } }) => {
+          if (where.id) {
+            return patientsDb.find((p) => p.id === where.id) ?? null;
+          }
+          if (where.professionalId_phone) {
+            const { professionalId, phone } = where.professionalId_phone;
+            return (
+              patientsDb.find(
+                (p) => p.professionalId === professionalId && p.phone === phone,
+              ) ?? null
+            );
+          }
+          return null;
+        }),
+        findFirst: vi.fn().mockImplementation(async ({ where }: { where: { id?: string; professionalId?: string; phone?: string } }) => {
+          const found = patientsDb.find((p) => {
+            if (where.id && p.id !== where.id) return false;
+            if (where.professionalId && p.professionalId !== where.professionalId) return false;
+            if (where.phone && p.phone !== where.phone) return false;
+            return true;
+          });
+          return found ? { ...found, appointments: [] } : null;
+        }),
+        create: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+          const created: StoredPatient = {
+            id: '77777777-7777-4777-8777-777777777777',
+            professionalId: String(data.professionalId),
+            name: (data.name as string | null) ?? null,
+            socialName: (data.socialName as string | null) ?? null,
+            status: String(data.status ?? 'ACTIVE'),
+            patientGroup: String(data.patientGroup ?? 'ADULT'),
+            phone: String(data.phone),
+            secondaryPhone: (data.secondaryPhone as string | null) ?? null,
+            email: (data.email as string | null) ?? null,
+            cpf: (data.cpf as string | null) ?? null,
+            rg: (data.rg as string | null) ?? null,
+            gender: (data.gender as string | null) ?? null,
+            birthDate: (data.birthDate as Date | null) ?? null,
+            tags: Array.isArray(data.tags) ? data.tags : [],
+            billingPlan: String(data.billingPlan ?? 'PER_SESSION'),
+            sendReminders: Boolean(data.sendReminders ?? true),
+            preferredModality: (data.preferredModality as string | null) ?? null,
+            notes: (data.notes as string | null) ?? null,
+            zipCode: (data.zipCode as string | null) ?? null,
+            street: (data.street as string | null) ?? null,
+            addressNumber: (data.addressNumber as string | null) ?? null,
+            addressComplement: (data.addressComplement as string | null) ?? null,
+            neighborhood: (data.neighborhood as string | null) ?? null,
+            city: (data.city as string | null) ?? null,
+            state: (data.state as string | null) ?? null,
+            guardianName: (data.guardianName as string | null) ?? null,
+            guardianRelationship: (data.guardianRelationship as string | null) ?? null,
+            guardianPhone: (data.guardianPhone as string | null) ?? null,
+            guardianCpf: (data.guardianCpf as string | null) ?? null,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          };
+          patientsDb.push(created);
+          return created;
+        }),
+        update: vi.fn().mockImplementation(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+          const idx = patientsDb.findIndex((p) => p.id === where.id);
+          const cleaned = Object.fromEntries(
+            Object.entries(data).filter(([, v]) => v !== undefined),
+          );
+          patientsDb[idx] = { ...patientsDb[idx]!, ...cleaned, updatedAt: new Date() };
+          return patientsDb[idx]!;
+        }),
+      },
+      appointment: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+    } as unknown as PrismaClient;
+
+    const app = await buildApp({ env: makeEnv(), prisma });
+    const cookie = `agenda_session=${signToken({ pid: prof.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+
+    // 1. Invalid ZIP returns 400
+    const badZipRes = await app.inject({
+      method: 'POST',
+      url: '/api/panel/patients',
+      headers: { cookie },
+      payload: {
+        name: 'Paciente Inválido',
+        phone: '11999998888',
+        zipCode: '123',
+      },
+    });
+    expect(badZipRes.statusCode).toBe(400);
+
+    // 2. Create expanded CRM patient
+    const createRes = await app.inject({
+      method: 'POST',
+      url: '/api/panel/patients',
+      headers: { cookie },
+      payload: {
+        name: 'Lucas Ferreira',
+        socialName: 'Lucas F.',
+        status: 'ACTIVE',
+        patientGroup: 'ADOLESCENT',
+        phone: '(11) 98765-4321',
+        secondaryPhone: '(11) 91234-5678',
+        email: 'lucas@exemplo.com',
+        cpf: '123.456.789-01',
+        rg: '12.345.678-9',
+        gender: 'Masculino',
+        birthDate: '2010-05-10',
+        tags: ['Ansiedade', 'Ansiedade', 'TDAH'],
+        billingPlan: 'MONTHLY',
+        sendReminders: false,
+        preferredModality: 'ONLINE',
+        notes: 'Encaminhado pela escola',
+        zipCode: '01310-100',
+        street: 'Av. Paulista',
+        addressNumber: '1000',
+        addressComplement: 'Apto 42',
+        neighborhood: 'Bela Vista',
+        city: 'São Paulo',
+        state: 'sp',
+        guardianName: 'Maria Ferreira',
+        guardianRelationship: 'Mãe',
+        guardianPhone: '(11) 97777-6666',
+        guardianCpf: '987.654.321-00',
+      },
+    });
+    expect(createRes.statusCode).toBe(201);
+    const createdBody = createRes.json();
+    expect(createdBody.patient.socialName).toBe('Lucas F.');
+    expect(createdBody.patient.patientGroup).toBe('ADOLESCENT');
+    expect(createdBody.patient.tags).toEqual(['Ansiedade', 'TDAH']);
+    expect(createdBody.patient.billingPlan).toBe('MONTHLY');
+    expect(createdBody.patient.sendReminders).toBe(false);
+    expect(createdBody.patient.zipCode).toBe('01310100');
+    expect(createdBody.patient.state).toBe('SP');
+    expect(createdBody.patient.guardianCpf).toBe('98765432100');
+
+    // 3. List with filters (status + group + q) isolates tenant
+    const listMatchRes = await app.inject({
+      method: 'GET',
+      url: '/api/panel/patients?status=ACTIVE&group=ADOLESCENT&q=Lucas',
+      headers: { cookie },
+    });
+    expect(listMatchRes.statusCode).toBe(200);
+    expect(listMatchRes.json().patients).toHaveLength(1);
+    expect(listMatchRes.json().patients[0].sessionsCount).toBe(2);
+
+    const listNoMatchRes = await app.inject({
+      method: 'GET',
+      url: '/api/panel/patients?status=INACTIVE',
+      headers: { cookie },
+    });
+    expect(listNoMatchRes.statusCode).toBe(200);
+    expect(listNoMatchRes.json().patients).toHaveLength(0);
+
+    // 4. Patch status -> INACTIVE and clear tags
+    const patchRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/panel/patients/${createdBody.patient.id}`,
+      headers: { cookie },
+      payload: {
+        status: 'INACTIVE',
+        tags: [],
+        guardianCpf: '111',
+      },
+    });
+    expect(patchRes.statusCode).toBe(400);
+
+    const patchOkRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/panel/patients/${createdBody.patient.id}`,
+      headers: { cookie },
+      payload: {
+        status: 'INACTIVE',
+        tags: [],
+      },
+    });
+    expect(patchOkRes.statusCode).toBe(200);
+    expect(patchOkRes.json().patient.status).toBe('INACTIVE');
+    expect(patchOkRes.json().patient.tags).toEqual([]);
+
+    // 5. Cross-tenant patient detail returns 404
+    const crossTenantRes = await app.inject({
+      method: 'GET',
+      url: '/api/panel/patients/99999999-1111-4111-8111-111111111111',
+      headers: { cookie },
+    });
+    expect(crossTenantRes.statusCode).toBe(404);
+  });
+});

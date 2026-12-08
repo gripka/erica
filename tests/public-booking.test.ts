@@ -3,6 +3,7 @@ import { DateTime } from 'luxon';
 import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app';
 import { loadEnv } from '../src/config/env';
+import { maskEmail, parseValidBrazilianPhone } from '../src/lib/phone';
 import { DisabledWhatsAppProvider } from '../src/providers/whatsapp/disabled-whatsapp.provider';
 import { createWhatsAppProvider } from '../src/providers/whatsapp/whatsapp.factory';
 
@@ -11,6 +12,10 @@ function makeProfessional(overrides: Partial<Professional> = {}): Professional {
     id: 'prof-uuid-1',
     name: 'Dra. Ana Silva',
     slug: 'psicologo-principal',
+    email: 'ana@exemplo.com',
+    googleSub: 'sub-ana',
+    avatarUrl: 'https://example.com/ana.jpg',
+    crp: '06/123456',
     whatsappInstance: 'psicologo-principal',
     phone: '5511999990000',
     timezone: 'America/Sao_Paulo',
@@ -22,6 +27,17 @@ function makeProfessional(overrides: Partial<Professional> = {}): Professional {
     bookingWindowDays: 30,
     calendarProvider: 'LOCAL',
     googleCalendarId: null,
+    googleAccessTokenEnc: 'enc-access',
+    googleRefreshTokenEnc: 'enc-refresh',
+    googleTokenExpiresAt: null,
+    googleCalendarConnected: false,
+    autoCreateGoogleMeet: false,
+    googleCalendarReminders: null,
+    invitePatientToGoogleEvent: false,
+    requireBookingApproval: false,
+    offersOnline: true,
+    offersInPerson: true,
+    clinicAddress: 'Av. Paulista, 1000 - Conj. 42',
     isActive: true,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -117,9 +133,28 @@ function createPrismaStub(options?: {
     availabilityOverride: tx.availabilityOverride,
     appointment: tx.appointment,
     patient: {
+      findUnique: vi.fn().mockImplementation(async (args: { where: { professionalId_phone?: { phone: string } } }) => {
+        const phone = args.where.professionalId_phone?.phone;
+        const found = upsertedPatients.find((p) => p.phone === phone);
+        return found ? { email: found.email ?? null } : null;
+      }),
       upsert: vi.fn().mockImplementation(async ({ create, update }: { create: Record<string, unknown>; update: Record<string, unknown> }) => {
+        const existingIdx = upsertedPatients.findIndex((p) => p.phone === create.phone);
+        if (existingIdx >= 0) {
+          const merged = {
+            ...upsertedPatients[existingIdx],
+            ...update,
+            updatedAt: new Date(),
+          };
+          upsertedPatients[existingIdx] = merged;
+          return merged;
+        }
         const patient = {
           id: 'patient-uuid-1',
+          cpf: null,
+          birthDate: null,
+          notes: null,
+          preferredModality: null,
           ...create,
           ...update,
           createdAt: new Date(),
@@ -168,6 +203,8 @@ describe('Public booking API & web page', () => {
     const body = res.json();
     expect(body.name).toBe('Dra. Ana Silva');
     expect(body.slug).toBe('psicologo-principal');
+    expect(body.avatarUrl).toBe('https://example.com/ana.jpg');
+    expect(body.crp).toBe('06/123456');
     expect(body.sessionDurationMinutes).toBe(50);
     expect(body.timezone).toBe('America/Sao_Paulo');
     expect(Array.isArray(body.availableWeekdays)).toBe(true);
@@ -177,6 +214,10 @@ describe('Public booking API & web page', () => {
     // Must not expose internal/sensitive fields
     expect(body.id).toBeUndefined();
     expect(body.phone).toBeUndefined();
+    expect(body.email).toBeUndefined();
+    expect(body.googleSub).toBeUndefined();
+    expect(body.googleAccessTokenEnc).toBeUndefined();
+    expect(body.googleRefreshTokenEnc).toBeUndefined();
     expect(body.whatsappInstance).toBeUndefined();
     expect(body.googleCalendarId).toBeUndefined();
 
@@ -312,6 +353,8 @@ describe('Public booking API & web page', () => {
     expect(okHtml.body).toContain('Dra. Ana Silva');
     expect(okHtml.body).toContain('Confirmar no WhatsApp');
     expect(okHtml.body).toContain('Adicionar ao Google Calendar');
+    expect(okHtml.body).toContain('/\\D/g');
+    expect(okHtml.body).not.toContain('.replace(/D/g');
 
     const notFoundHtml = await app.inject({
       method: 'GET',
@@ -320,5 +363,184 @@ describe('Public booking API & web page', () => {
     expect(notFoundHtml.statusCode).toBe(404);
     expect(notFoundHtml.headers['content-type']).toContain('text/html');
     expect(notFoundHtml.body).toContain('Agenda não encontrada');
+  });
+
+  it('validates BR phone/email helpers, serves LGPD-safe patient-hint with rate limit, and handles IN_PERSON modality & email preservation', async () => {
+    expect(maskEmail('ga_gripka@gmail.com')).toBe('g***@gmail.com');
+    expect(parseValidBrazilianPhone('+55 (11) 98888-7777')).toBe('5511988887777');
+    expect(parseValidBrazilianPhone('12345')).toBeNull();
+
+    const { prisma, targetDateIso, upsertedPatients } = createPrismaStub();
+    const app = await buildApp({ env: buildTestEnv(), prisma });
+
+    // Unknown phone hint
+    const hintEmpty = await app.inject({
+      method: 'GET',
+      url: '/api/public/professionals/psicologo-principal/patient-hint?phone=11999991234',
+    });
+    expect(hintEmpty.statusCode).toBe(200);
+    expect(hintEmpty.json()).toEqual({ exists: false });
+
+    // First booking IN_PERSON with email -> saves clinicAddress and email
+    const firstBooking = await app.inject({
+      method: 'POST',
+      url: '/api/public/professionals/psicologo-principal/appointments',
+      payload: {
+        date: targetDateIso,
+        time: '09:00',
+        name: 'Gabriel Silva',
+        phone: '+55 (11) 98888-7777',
+        email: 'ga_gripka@gmail.com',
+        modality: 'IN_PERSON',
+        lgpdConsent: true,
+      },
+    });
+    expect(firstBooking.statusCode).toBe(201);
+    const firstBody = firstBooking.json();
+    expect(firstBody.appointment.modality).toBe('IN_PERSON');
+    expect(firstBody.appointment.clinicAddress).toBe('Av. Paulista, 1000 - Conj. 42');
+    expect(firstBody.appointment.meetingUrl).toBeNull();
+    expect(decodeURIComponent(firstBody.whatsappUrl)).toContain('Presencial');
+    expect(decodeURIComponent(firstBody.whatsappUrl)).toContain('Av. Paulista, 1000 - Conj. 42');
+    expect(firstBody.googleCalendarUrl).toContain('location=Av.+Paulista');
+
+    // Hint now returns only exists + maskedEmail (never full email or name)
+    const hintFound = await app.inject({
+      method: 'GET',
+      url: '/api/public/professionals/psicologo-principal/patient-hint?phone=11988887777',
+    });
+    expect(hintFound.statusCode).toBe(200);
+    expect(hintFound.json()).toEqual({
+      exists: true,
+      maskedEmail: 'g***@gmail.com',
+    });
+
+    // Second booking by same phone with blank email preserves existing email
+    const secondBooking = await app.inject({
+      method: 'POST',
+      url: '/api/public/professionals/psicologo-principal/appointments',
+      payload: {
+        date: targetDateIso,
+        time: '10:00',
+        name: 'Gabriel Silva',
+        phone: '(11) 98888-7777',
+        email: '',
+        modality: 'ONLINE',
+        lgpdConsent: true,
+      },
+    });
+    expect(secondBooking.statusCode).toBe(201);
+    expect(upsertedPatients[0]?.email).toBe('ga_gripka@gmail.com');
+
+    // Invalid phone rejected with 400
+    const badPhone = await app.inject({
+      method: 'POST',
+      url: '/api/public/professionals/psicologo-principal/appointments',
+      payload: {
+        date: targetDateIso,
+        time: '11:00',
+        name: 'Teste',
+        phone: '11999',
+        lgpdConsent: true,
+      },
+    });
+    expect(badPhone.statusCode).toBe(400);
+  });
+
+  it('renders syntactically valid JS, all referenced DOM IDs, proper month casing, and lightweight HTML header load', async () => {
+    const { prisma } = createPrismaStub();
+    const app = await buildApp({ env: buildTestEnv(), prisma });
+
+    const htmlRes = await app.inject({
+      method: 'GET',
+      url: '/agendar/psicologo-principal',
+    });
+    expect(htmlRes.statusCode).toBe(200);
+    const html = htmlRes.body;
+
+    // Lightweight HTML load should not query availability rules/overrides redundantly
+    expect(prisma.availabilityRule.findMany).not.toHaveBeenCalled();
+    expect(prisma.availabilityOverride.findMany).not.toHaveBeenCalled();
+
+    // Month header casing fix ("Dezembro de 2026", not "Dezembro De 2026")
+    expect(html).not.toMatch(/\.cal-month\s*\{[^}]*text-transform:\s*capitalize/);
+    expect(html).toContain("'Janeiro'");
+    expect(html).toContain("'Dezembro'");
+    expect(html).toContain("+ ' de ' + year");
+
+    // Clean Brazilian Portuguese UI labels (no leaked English/technical codes or redundant parens)
+    expect(html).toContain('Situação');
+    expect(html).toContain('Horários no fuso de Brasília.');
+    expect(html).toContain('Entrar no Google Meet');
+    expect(html).toContain('WhatsApp com DDD *');
+    expect(html).not.toContain('Horários no fuso de Brasília (America/Sao_Paulo)');
+    expect(html).not.toContain('Horário local America/Sao_Paulo');
+    expect(html).not.toContain('Entrar na sala (Google Meet)');
+    expect(html).not.toContain('WhatsApp (com DDD)');
+    expect(html).not.toContain('>Status<');
+
+    // Extract and compile all <script> blocks
+    const scripts = Array.from(
+      html.matchAll(/<script>([\s\S]*?)<\/script>/g),
+    ).map((m) => m[1]!);
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const scriptContent of scripts) {
+      expect(() => new Function(scriptContent)).not.toThrow();
+    }
+
+    // Verify every document.getElementById('...') exists in the HTML
+    const idsInHtml = new Set(
+      Array.from(html.matchAll(/\sid="([^"]+)"/g)).map((m) => m[1]!),
+    );
+    const referencedIds = Array.from(
+      html.matchAll(/document\.getElementById\('([^']+)'\)/g),
+    ).map((m) => m[1]!);
+    expect(referencedIds.length).toBeGreaterThan(0);
+    for (const id of referencedIds) {
+      expect(idsInHtml.has(id)).toBe(true);
+    }
+  });
+
+  it('creates PENDING booking without Meet and reserves slot when requireBookingApproval is true', async () => {
+    const prof = makeProfessional({ requireBookingApproval: true });
+    const { prisma, targetDateIso, createdAppointments } = createPrismaStub({
+      professional: prof,
+    });
+    const app = await buildApp({ env: buildTestEnv(), prisma });
+
+    const pendingRes = await app.inject({
+      method: 'POST',
+      url: '/api/public/professionals/psicologo-principal/appointments',
+      payload: {
+        date: targetDateIso,
+        time: '09:00',
+        name: 'Clara Mendes',
+        phone: '11988887777',
+        modality: 'ONLINE',
+        lgpdConsent: true,
+      },
+    });
+
+    expect(pendingRes.statusCode).toBe(201);
+    const body = pendingRes.json();
+    expect(body.requiresApproval).toBe(true);
+    expect(body.appointment.status).toBe('PENDING');
+    expect(body.appointment.meetingUrl).toBeNull();
+    expect(decodeURIComponent(body.whatsappUrl)).toContain('pedido de agendamento');
+    expect(createdAppointments[0]?.status).toBe('PENDING');
+
+    // Slot is reserved while PENDING
+    const conflictRes = await app.inject({
+      method: 'POST',
+      url: '/api/public/professionals/psicologo-principal/appointments',
+      payload: {
+        date: targetDateIso,
+        time: '09:00',
+        name: 'Outro Paciente',
+        phone: '11977776666',
+        lgpdConsent: true,
+      },
+    });
+    expect(conflictRes.statusCode).toBe(409);
   });
 });

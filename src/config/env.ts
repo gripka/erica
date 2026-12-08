@@ -47,6 +47,36 @@ const envSchema = z
       .string()
       .optional()
       .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+    APP_BASE_URL: z
+      .string()
+      .optional()
+      .transform((val) =>
+        val && val.trim().length > 0
+          ? val.trim().replace(/\/+$/, '')
+          : 'http://127.0.0.1:3010',
+      ),
+    GOOGLE_OAUTH_CLIENT_ID: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+    GOOGLE_OAUTH_CLIENT_SECRET: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+    SESSION_SECRET: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined))
+      .refine((val) => !val || val.length >= 16, {
+        message: 'SESSION_SECRET deve ter ao menos 16 caracteres',
+      }),
+    TOKEN_ENCRYPTION_KEY: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined))
+      .refine((val) => !val || /^[0-9a-fA-F]{64}$/.test(val), {
+        message: 'TOKEN_ENCRYPTION_KEY deve conter exatamente 64 caracteres hexadecimais (32 bytes)',
+      }),
     REMINDER_ENABLED: booleanFromEnv.default(true),
     REMINDER_CRON_EXPRESSION: z
       .string()

@@ -1,10 +1,11 @@
-import { CalendarProviderType, Patient, PrismaClient, Professional } from '@prisma/client';
+import { AppointmentModality, AppointmentStatus, Patient, PrismaClient, Professional } from '@prisma/client';
 import { MAX_OFFERED_DAYS } from '../../config/constants';
 import { normalizePhone } from '../../lib/phone';
 import { CalendarProviderFactory } from '../../providers/calendar/calendar.factory';
 import {
   AvailableDay,
   CreatedCalendarEvent,
+  GoogleCalendarListItem,
   TimeSlot,
 } from '../../providers/calendar/calendar.provider';
 
@@ -142,12 +143,7 @@ export class SchedulingService {
   }
 
   private getCalendarProvider(professional: Professional) {
-    const requestedType =
-      professional.calendarProvider === CalendarProviderType.GOOGLE ||
-      Boolean(professional.googleCalendarId)
-        ? CalendarProviderType.GOOGLE
-        : CalendarProviderType.LOCAL;
-    return this.calendarFactory.getProvider(requestedType);
+    return this.calendarFactory.getProviderForProfessional(professional);
   }
 
   async getAvailableDays(
@@ -172,8 +168,13 @@ export class SchedulingService {
     professional: Professional;
     patientId: string;
     patientName: string;
+    patientEmail?: string | null;
     startsAt: Date;
     endsAt: Date;
+    modality?: AppointmentModality;
+    initialStatus?: AppointmentStatus;
+    notes?: string | null;
+    bypassScheduleRules?: boolean;
     lgpdConsentAt?: Date;
   }): Promise<CreatedCalendarEvent> {
     const provider = this.getCalendarProvider(params.professional);
@@ -181,10 +182,51 @@ export class SchedulingService {
       professionalId: params.professional.id,
       patientId: params.patientId,
       patientName: params.patientName,
+      patientEmail: params.patientEmail,
       startsAt: params.startsAt,
       endsAt: params.endsAt,
+      modality: params.modality,
+      initialStatus: params.initialStatus,
+      notes: params.notes,
+      bypassScheduleRules: params.bypassScheduleRules,
       lgpdConsentAt: params.lgpdConsentAt,
     });
+  }
+
+  async syncApprovedAppointment(params: {
+    professional: Professional;
+    appointmentId: string;
+    patientName: string;
+    patientEmail?: string | null;
+    startsAt: Date;
+    endsAt: Date;
+    modality?: AppointmentModality;
+    notes?: string | null;
+  }): Promise<{ googleEventId: string | null; meetingUrl: string | null }> {
+    const provider = this.getCalendarProvider(params.professional);
+    if (!provider.syncApprovedEvent) {
+      return { googleEventId: null, meetingUrl: null };
+    }
+    return provider.syncApprovedEvent({
+      professionalId: params.professional.id,
+      appointmentId: params.appointmentId,
+      patientName: params.patientName,
+      patientEmail: params.patientEmail,
+      startsAt: params.startsAt,
+      endsAt: params.endsAt,
+      modality: params.modality,
+      notes: params.notes,
+    });
+  }
+
+  async listGoogleCalendars(
+    professional: Professional,
+  ): Promise<GoogleCalendarListItem[]> {
+    const provider = this.getCalendarProvider(professional);
+    if (!provider.listCalendars) {
+      return [];
+    }
+    return provider.listCalendars(professional);
   }
 
   async cancelAppointment(

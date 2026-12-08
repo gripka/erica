@@ -1,4 +1,4 @@
-import { PrismaClient, Professional } from '@prisma/client';
+import { AppointmentStatus, PrismaClient, Professional } from '@prisma/client';
 import { DateTime } from 'luxon';
 import { MAX_OFFERED_DAYS } from '../../config/constants';
 import { dateOnlyIsoToUtcDate } from '../../lib/date';
@@ -65,7 +65,7 @@ export class GoogleCalendarProvider implements CalendarProvider {
       this.prisma.appointment.findMany({
         where: {
           professionalId: professional.id,
-          status: 'CONFIRMED',
+          status: { in: [AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED] },
           endsAt: { gte: now },
           startsAt: { lte: windowEndDt.toJSDate() },
         },
@@ -132,7 +132,7 @@ export class GoogleCalendarProvider implements CalendarProvider {
       this.prisma.appointment.findMany({
         where: {
           professionalId: professional.id,
-          status: 'CONFIRMED',
+          status: { in: [AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED] },
           endsAt: { gt: dayStartDt.toJSDate() },
           startsAt: { lt: dayEndDt.toJSDate() },
         },
@@ -193,6 +193,9 @@ export class GoogleCalendarProvider implements CalendarProvider {
     }
 
     const localEvent = await this.localProvider.createEvent(input);
+    if ((input.initialStatus ?? AppointmentStatus.CONFIRMED) === AppointmentStatus.PENDING) {
+      return localEvent;
+    }
 
     try {
       const { eventId } = await this.googleClient.insertEvent({
@@ -226,7 +229,7 @@ export class GoogleCalendarProvider implements CalendarProvider {
       where: {
         id: input.appointmentId,
         professionalId: input.professionalId,
-        status: 'CONFIRMED',
+        status: { in: [AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED] },
       },
       include: {
         professional: {

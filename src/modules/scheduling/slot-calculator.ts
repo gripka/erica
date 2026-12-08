@@ -115,6 +115,14 @@ export function calculateSlotsForDate(params: {
     }
   }
 
+  const todayDt = DateTime.fromJSDate(now, { zone: professional.timezone }).startOf('day');
+  const maxWindowEndIso = todayDt
+    .plus({ days: Math.max(0, professional.bookingWindowDays) })
+    .toISODate()!;
+  if (dateIso > maxWindowEndIso) {
+    return [];
+  }
+
   const dayDt = DateTime.fromISO(dateIso, { zone: professional.timezone });
   if (!dayDt.isValid) {
     return [];

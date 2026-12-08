@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { AppointmentModality, AppointmentStatus, PrismaClient } from '@prisma/client';
 import { DateTime } from 'luxon';
 import {
   formatDateTimePtBr,
@@ -6,7 +6,11 @@ import {
   formatTimePtBr,
   toDateOnlyIso,
 } from '../../lib/date';
-import { normalizePhone } from '../../lib/phone';
+import {
+  maskEmail,
+  normalizePhone,
+  parseValidBrazilianPhone,
+} from '../../lib/phone';
 import { AvailableDay } from '../../providers/calendar/calendar.provider';
 import { SlotUnavailableError } from '../../providers/calendar/local-calendar.provider';
 import { SchedulingService } from '../scheduling/scheduling.service';
@@ -24,11 +28,17 @@ export class PublicBookingError extends Error {
 export interface PublicProfessionalResponse {
   name: string;
   slug: string;
+  avatarUrl: string | null;
+  crp: string | null;
   sessionDurationMinutes: number;
   timezone: string;
   isBookingOpen: boolean;
   bookingWindowDays: number;
   bookingOpenUntil: string | null;
+  offersOnline: boolean;
+  offersInPerson: boolean;
+  clinicAddress: string | null;
+  requireBookingApproval: boolean;
   availableWeekdays: number[];
   availableDays: AvailableDay[];
 }
@@ -52,12 +62,15 @@ export interface CreatePublicAppointmentInput {
   name: string;
   phone: string;
   email?: string | null;
+  modality?: AppointmentModality;
   lgpdConsent: true;
 }
 
 export interface PublicAppointmentResponse {
+  requiresApproval: boolean;
   appointment: {
     id: string;
+    status: AppointmentStatus;
     date: string;
     dateLabel: string;
     time: string;
@@ -66,9 +79,12 @@ export interface PublicAppointmentResponse {
     endsAt: string;
     durationMinutes: number;
     timezone: string;
+    modality: AppointmentModality;
+    clinicAddress: string | null;
     professionalName: string;
     professionalSlug: string;
     patientName: string;
+    meetingUrl: string | null;
   };
   whatsappUrl: string | null;
   googleCalendarUrl: string;
@@ -80,6 +96,9 @@ export function buildWhatsAppConfirmationUrl(params: {
   patientName: string;
   startsAt: Date;
   timezone: string;
+  modality?: AppointmentModality;
+  clinicAddress?: string | null;
+  requiresApproval?: boolean;
 }): string | null {
   const phone = normalizePhone(params.professionalPhone ?? '');
   if (!phone) {
@@ -88,7 +107,17 @@ export function buildWhatsAppConfirmationUrl(params: {
 
   const dateLabel = formatFullDatePtBr(params.startsAt, params.timezone);
   const timeLabel = formatTimePtBr(params.startsAt, params.timezone);
-  const text = `Olá, ${params.professionalName}! Acabei de agendar minha consulta pelo site para ${dateLabel} às ${timeLabel}. Meu nome é ${params.patientName.trim()}.`;
+  const modality = params.modality ?? AppointmentModality.ONLINE;
+  const modalityText =
+    modality === AppointmentModality.IN_PERSON ? 'Presencial' : 'Online';
+  const addressSuffix =
+    modality === AppointmentModality.IN_PERSON && params.clinicAddress
+      ? ` (Endereço: ${params.clinicAddress})`
+      : '';
+
+  const text = params.requiresApproval
+    ? `Olá, ${params.professionalName}! Enviei um pedido de agendamento ${modalityText} pelo site para ${dateLabel} às ${timeLabel}${addressSuffix}. Meu nome é ${params.patientName.trim()}. Aguardo sua confirmação!`
+    : `Olá, ${params.professionalName}! Acabei de agendar minha consulta ${modalityText} pelo site para ${dateLabel} às ${timeLabel}${addressSuffix}. Meu nome é ${params.patientName.trim()}.`;
 
   return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
 }
@@ -98,6 +127,9 @@ export function buildGoogleCalendarUrl(params: {
   startsAt: Date;
   endsAt: Date;
   timezone: string;
+  modality?: AppointmentModality;
+  clinicAddress?: string | null;
+  meetingUrl?: string | null;
 }): string {
   const startUtc = DateTime.fromJSDate(params.startsAt, { zone: 'utc' }).toFormat(
     "yyyyMMdd'T'HHmmss'Z'",
@@ -106,13 +138,30 @@ export function buildGoogleCalendarUrl(params: {
     "yyyyMMdd'T'HHmmss'Z'",
   );
 
+  const modality = params.modality ?? AppointmentModality.ONLINE;
+  const modalityLabel =
+    modality === AppointmentModality.IN_PERSON ? 'Presencial' : 'Online';
+  const detailsParts = [
+    `Atendimento (${modalityLabel}) agendado com ${params.professionalName}.`,
+  ];
+  if (modality === AppointmentModality.ONLINE && params.meetingUrl) {
+    detailsParts.push(`Link da sala (Google Meet): ${params.meetingUrl}`);
+  }
+  if (modality === AppointmentModality.IN_PERSON && params.clinicAddress) {
+    detailsParts.push(`Endereço: ${params.clinicAddress}`);
+  }
+
   const query = new URLSearchParams({
     action: 'TEMPLATE',
-    text: `Consulta - ${params.professionalName}`,
+    text: `Consulta (${modalityLabel}) - ${params.professionalName}`,
     dates: `${startUtc}/${endUtc}`,
-    details: `Atendimento agendado com ${params.professionalName}.`,
+    details: detailsParts.join('\n'),
     ctz: params.timezone,
   });
+
+  if (modality === AppointmentModality.IN_PERSON && params.clinicAddress) {
+    query.set('location', params.clinicAddress);
+  }
 
   return `https://calendar.google.com/calendar/render?${query.toString()}`;
 }
@@ -122,6 +171,16 @@ export class PublicBookingService {
     private readonly prisma: PrismaClient,
     private readonly schedulingService: SchedulingService,
   ) {}
+
+  async getPublicProfessionalHeader(
+    slug: string,
+  ): Promise<{ slug: string; name: string }> {
+    const professional = await this.schedulingService.getProfessionalBySlug(slug);
+    if (!professional) {
+      throw new PublicBookingError('Profissional não encontrado.', 404);
+    }
+    return { slug: professional.slug, name: professional.name };
+  }
 
   async getPublicProfessional(slug: string): Promise<PublicProfessionalResponse> {
     const professional = await this.schedulingService.getProfessionalBySlug(slug);
@@ -147,6 +206,8 @@ export class PublicBookingService {
     return {
       name: professional.name,
       slug: professional.slug,
+      avatarUrl: professional.avatarUrl ?? null,
+      crp: professional.crp ?? null,
       sessionDurationMinutes: professional.sessionDurationMinutes,
       timezone: professional.timezone,
       isBookingOpen: professional.isBookingOpen,
@@ -154,8 +215,53 @@ export class PublicBookingService {
       bookingOpenUntil: professional.bookingOpenUntil
         ? toDateOnlyIso(professional.bookingOpenUntil)
         : null,
+      offersOnline: professional.offersOnline,
+      offersInPerson: professional.offersInPerson,
+      clinicAddress: professional.offersInPerson
+        ? (professional.clinicAddress ?? null)
+        : null,
+      requireBookingApproval: professional.requireBookingApproval,
       availableWeekdays,
       availableDays,
+    };
+  }
+
+  async getPatientHint(
+    slug: string,
+    rawPhone: string,
+  ): Promise<{ exists: boolean; maskedEmail?: string }> {
+    const professional = await this.schedulingService.getProfessionalBySlug(slug);
+    if (!professional) {
+      throw new PublicBookingError('Profissional não encontrado.', 404);
+    }
+
+    const phone = parseValidBrazilianPhone(rawPhone);
+    if (!phone) {
+      throw new PublicBookingError(
+        'Telefone inválido. Informe DDD e número com 10 ou 11 dígitos.',
+        400,
+      );
+    }
+
+    const patient = await this.prisma.patient.findUnique({
+      where: {
+        professionalId_phone: {
+          professionalId: professional.id,
+          phone,
+        },
+      },
+      select: {
+        email: true,
+      },
+    });
+
+    if (!patient) {
+      return { exists: false };
+    }
+
+    return {
+      exists: true,
+      ...(patient.email ? { maskedEmail: maskEmail(patient.email) } : {}),
     };
   }
 
@@ -212,11 +318,43 @@ export class PublicBookingService {
       throw new PublicBookingError('Data inválida.', 400);
     }
 
-    const normalizedPhone = normalizePhone(input.phone);
-    if (normalizedPhone.length < 10 || normalizedPhone.length > 15) {
+    const normalizedPhone = parseValidBrazilianPhone(input.phone);
+    if (!normalizedPhone) {
       throw new PublicBookingError(
         'WhatsApp inválido. Informe DDD e número com 10 ou 11 dígitos.',
         400,
+      );
+    }
+
+    let modality: AppointmentModality;
+    if (input.modality !== undefined) {
+      if (
+        input.modality === AppointmentModality.ONLINE &&
+        !professional.offersOnline
+      ) {
+        throw new PublicBookingError(
+          'Este profissional não realiza atendimentos Online no momento.',
+          400,
+        );
+      }
+      if (
+        input.modality === AppointmentModality.IN_PERSON &&
+        !professional.offersInPerson
+      ) {
+        throw new PublicBookingError(
+          'Este profissional não realiza atendimentos Presenciais no momento.',
+          400,
+        );
+      }
+      modality = input.modality;
+    } else if (professional.offersOnline) {
+      modality = AppointmentModality.ONLINE;
+    } else if (professional.offersInPerson) {
+      modality = AppointmentModality.IN_PERSON;
+    } else {
+      throw new PublicBookingError(
+        'Nenhuma modalidade de atendimento está ativa no momento.',
+        409,
       );
     }
 
@@ -242,6 +380,11 @@ export class PublicBookingService {
       },
     );
 
+    const requiresApproval = professional.requireBookingApproval;
+    const initialStatus = requiresApproval
+      ? AppointmentStatus.PENDING
+      : AppointmentStatus.CONFIRMED;
+
     const lgpdConsentAt = new Date();
     let created;
     try {
@@ -249,8 +392,11 @@ export class PublicBookingService {
         professional,
         patientId: patient.id,
         patientName: trimmedName,
+        patientEmail: patient.email ?? null,
         startsAt: matchingSlot.startsAt,
         endsAt: matchingSlot.endsAt,
+        modality,
+        initialStatus,
         lgpdConsentAt,
       });
     } catch (error) {
@@ -260,12 +406,24 @@ export class PublicBookingService {
       throw error;
     }
 
+    const clinicAddress =
+      modality === AppointmentModality.IN_PERSON
+        ? (professional.clinicAddress ?? null)
+        : null;
+    const meetingUrl =
+      !requiresApproval && modality === AppointmentModality.ONLINE
+        ? (created.meetingUrl ?? null)
+        : null;
+
     const whatsappUrl = buildWhatsAppConfirmationUrl({
       professionalPhone: professional.phone,
       professionalName: professional.name,
       patientName: trimmedName,
       startsAt: created.startsAt,
       timezone: professional.timezone,
+      modality,
+      clinicAddress,
+      requiresApproval,
     });
 
     const googleCalendarUrl = buildGoogleCalendarUrl({
@@ -273,11 +431,16 @@ export class PublicBookingService {
       startsAt: created.startsAt,
       endsAt: created.endsAt,
       timezone: professional.timezone,
+      modality,
+      clinicAddress,
+      meetingUrl,
     });
 
     return {
+      requiresApproval,
       appointment: {
         id: created.appointmentId,
+        status: initialStatus,
         date: input.date,
         dateLabel: formatFullDatePtBr(created.startsAt, professional.timezone),
         time: matchingSlot.label,
@@ -289,9 +452,12 @@ export class PublicBookingService {
         endsAt: created.endsAt.toISOString(),
         durationMinutes: professional.sessionDurationMinutes,
         timezone: professional.timezone,
+        modality,
+        clinicAddress,
         professionalName: professional.name,
         professionalSlug: professional.slug,
         patientName: trimmedName,
+        meetingUrl,
       },
       whatsappUrl,
       googleCalendarUrl,
