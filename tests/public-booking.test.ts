@@ -38,6 +38,11 @@ function makeProfessional(overrides: Partial<Professional> = {}): Professional {
     offersOnline: true,
     offersInPerson: true,
     clinicAddress: 'Av. Paulista, 1000 - Conj. 42',
+    defaultSessionPriceCents: null,
+    pixKey: null,
+    pixKeyType: null,
+    pixRecipientName: null,
+    pixRecipientCity: null,
     isActive: true,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -478,6 +483,12 @@ describe('Public booking API & web page', () => {
     expect(html).not.toContain('Entrar na sala (Google Meet)');
     expect(html).not.toContain('WhatsApp (com DDD)');
     expect(html).not.toContain('>Status<');
+    expect(html).toContain('overflow-x: clip');
+    expect(html).toContain('@media (max-width: 768px)');
+    expect(html).toContain('@media (max-width: 480px)');
+    expect(html).toContain('repeat(7, minmax(0, 1fr))');
+    expect(html).toContain('min-height: 44px');
+    expect(html).toContain('flex-direction: column');
 
     // Extract and compile all <script> blocks
     const scripts = Array.from(

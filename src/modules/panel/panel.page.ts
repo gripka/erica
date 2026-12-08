@@ -37,6 +37,7 @@ export function renderPanelPage(): string {
     body {
       margin: 0;
       min-height: 100vh;
+      overflow-x: clip;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       background: var(--bg);
       color: var(--text);
@@ -135,6 +136,7 @@ export function renderPanelPage(): string {
     .shell {
       display: flex;
       min-height: 100vh;
+      max-width: 100%;
     }
 
     .sidebar {
@@ -245,6 +247,10 @@ export function renderPanelPage(): string {
       min-width: 0;
     }
 
+    .topbar-left > div {
+      min-width: 0;
+    }
+
     .menu-toggle {
       display: none;
       appearance: none;
@@ -282,6 +288,7 @@ export function renderPanelPage(): string {
       margin: 2px 0 0;
       font-size: 0.82rem;
       color: var(--muted);
+      overflow-wrap: anywhere;
     }
 
     .topbar-actions {
@@ -346,8 +353,13 @@ export function renderPanelPage(): string {
       margin-bottom: 18px;
     }
 
+    .metrics-grid-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
     @media (max-width: 760px) {
       .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .metrics-grid-3 { grid-template-columns: 1fr; }
     }
 
     .metric-card {
@@ -355,7 +367,28 @@ export function renderPanelPage(): string {
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 16px;
+      min-width: 0;
+      max-width: 100%;
       box-shadow: 0 4px 14px rgba(17, 36, 29, 0.03);
+    }
+
+    .metric-card.metric-card-alert {
+      border-color: var(--warn-border);
+      background: var(--warn-bg);
+    }
+
+    .metric-card.metric-card-alert .metric-value {
+      color: var(--warn-text);
+    }
+
+    .metric-card-action {
+      margin-top: 8px;
+    }
+
+    .ovw-hero-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .metric-label {
@@ -394,6 +427,8 @@ export function renderPanelPage(): string {
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 20px;
+      min-width: 0;
+      max-width: 100%;
       box-shadow: 0 6px 20px rgba(17, 36, 29, 0.04);
     }
 
@@ -471,6 +506,10 @@ export function renderPanelPage(): string {
       display: flex;
       flex-direction: column;
       gap: 5px;
+      min-width: 0;
+    }
+
+    .filters .field {
       min-width: 140px;
     }
 
@@ -602,6 +641,67 @@ export function renderPanelPage(): string {
       gap: 14px;
     }
 
+    .doc-var-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .doc-var-btn {
+      appearance: none;
+      border: 1px dashed var(--border);
+      background: var(--surface);
+      color: var(--primary);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.76rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .doc-var-btn:hover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .evo-content {
+      white-space: pre-wrap;
+      font-size: 0.88rem;
+      color: var(--text);
+      margin-top: 6px;
+      line-height: 1.5;
+    }
+
+    .doc-print-sheet {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      background: #ffffff;
+    }
+
+    .doc-print-header {
+      border-bottom: 2px solid var(--primary);
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+
+    .doc-print-body {
+      white-space: pre-wrap;
+      line-height: 1.65;
+      font-size: 0.94rem;
+      color: var(--text);
+      margin-bottom: 24px;
+    }
+
+    .doc-print-signature {
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+      text-align: center;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
     @media (max-width: 640px) {
       .grid-2 { grid-template-columns: 1fr; }
     }
@@ -651,6 +751,9 @@ export function renderPanelPage(): string {
       display: flex;
       flex-direction: column;
       gap: 4px;
+      min-width: 0;
+      flex: 1 1 200px;
+      overflow-wrap: anywhere;
     }
 
     .item-title {
@@ -724,8 +827,13 @@ export function renderPanelPage(): string {
       display: grid;
       grid-template-columns: repeat(7, minmax(0, 1fr));
       gap: 6px;
+      width: 100%;
+      max-width: 100%;
       margin-bottom: 6px;
     }
+
+    .wd-full { display: inline; }
+    .wd-compact { display: none; }
 
     .month-weekdays span {
       text-align: center;
@@ -733,17 +841,15 @@ export function renderPanelPage(): string {
       font-weight: 700;
       color: var(--muted);
       padding: 4px 0;
+      min-width: 0;
     }
 
     .month-grid {
       display: grid;
       grid-template-columns: repeat(7, minmax(0, 1fr));
       gap: 6px;
-    }
-
-    @media (max-width: 760px) {
-      .month-grid { grid-template-columns: repeat(7, minmax(90px, 1fr)); overflow-x: auto; }
-      .month-weekdays { grid-template-columns: repeat(7, minmax(90px, 1fr)); overflow-x: auto; }
+      width: 100%;
+      max-width: 100%;
     }
 
     .month-cell {
@@ -751,10 +857,18 @@ export function renderPanelPage(): string {
       border-radius: 10px;
       background: var(--surface);
       min-height: 102px;
+      min-width: 0;
+      overflow: hidden;
       padding: 6px;
       display: flex;
       flex-direction: column;
       gap: 4px;
+      cursor: pointer;
+      transition: border-color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .month-cell:hover {
+      border-color: #9dc8ba;
     }
 
     .month-cell.other-month {
@@ -766,6 +880,110 @@ export function renderPanelPage(): string {
     .month-cell.today {
       border-color: var(--primary);
       background: #f2f9f6;
+    }
+
+    .month-cell.selected {
+      border-color: var(--primary);
+      background: #eaf6f1;
+      box-shadow: 0 0 0 2px rgba(31, 111, 91, 0.22);
+    }
+
+    .month-cell.other-month.selected {
+      opacity: 1;
+      color: var(--text);
+    }
+
+    .month-cell-desktop {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .month-more-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      padding: 1px 2px;
+      text-align: left;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--primary);
+      cursor: pointer;
+    }
+
+    .month-mobile-indicators {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 3px;
+      margin-top: 2px;
+    }
+
+    .month-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--primary);
+      flex-shrink: 0;
+    }
+
+    .month-dot.status-CONFIRMED { background: var(--primary); }
+    .month-dot.status-PENDING { background: var(--warn-solid); }
+    .month-dot.status-COMPLETED { background: #1d4ed8; }
+    .month-dot.status-CANCELLED { background: var(--danger-solid); }
+    .month-dot.status-NO_SHOW { background: #c2410c; }
+
+    .month-count-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 0.68rem;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .month-cell.selected .month-count-badge {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .month-day-panel {
+      margin-top: 16px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      background: var(--surface-muted);
+    }
+
+    .month-day-panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .month-day-panel-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .month-day-item-time {
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--primary);
+      white-space: nowrap;
     }
 
     .month-cell-head {
@@ -815,7 +1033,9 @@ export function renderPanelPage(): string {
       display: grid;
       grid-template-columns: repeat(7, minmax(125px, 1fr));
       gap: 8px;
+      max-width: 100%;
       overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
       padding-bottom: 4px;
     }
 
@@ -885,12 +1105,24 @@ export function renderPanelPage(): string {
 
     @media (max-width: 920px) {
       .new-appt-grid { grid-template-columns: 1fr; }
+      .summary-sticky-card { position: static; }
+    }
+
+    .dashboard-grid > *,
+    .new-appt-grid > *,
+    .patient-profile-grid > *,
+    .settings-grid > *,
+    .grid-2 > * {
+      min-width: 0;
+      max-width: 100%;
     }
 
     .form-block {
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 16px;
+      min-width: 0;
+      max-width: 100%;
       background: var(--surface-muted);
       margin-bottom: 14px;
     }
@@ -971,7 +1203,23 @@ export function renderPanelPage(): string {
       font-size: 0.88rem;
     }
 
-    .sum-row strong { text-align: right; }
+    .sum-row strong {
+      text-align: right;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .inline-input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .inline-input-row input {
+      flex: 1 1 160px;
+      min-width: 0;
+    }
 
     .day-block {
       border: 1px solid var(--border);
@@ -1020,7 +1268,9 @@ export function renderPanelPage(): string {
       width: 100%;
       max-width: 560px;
       max-height: 90vh;
+      max-height: 90dvh;
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 16px;
@@ -1029,6 +1279,13 @@ export function renderPanelPage(): string {
     }
 
     .modal-card.compact { max-width: 460px; }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
 
     .confirm-summary-box {
       border: 1px solid var(--border);
@@ -1115,7 +1372,9 @@ export function renderPanelPage(): string {
 
     .table-scroll-wrap {
       width: 100%;
+      max-width: 100%;
       overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
       border: 1px solid var(--border);
       border-radius: 12px;
       background: var(--surface);
@@ -1126,6 +1385,10 @@ export function renderPanelPage(): string {
       border-collapse: collapse;
       min-width: 780px;
       font-size: 0.87rem;
+    }
+
+    .finance-table {
+      min-width: 680px;
     }
 
     .patients-table th {
@@ -1145,6 +1408,16 @@ export function renderPanelPage(): string {
       padding: 11px 12px;
       border-bottom: 1px solid #eef2f0;
       vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    .patients-table td .patient-cell,
+    .patients-table td .tag-chips-row {
+      white-space: normal;
+    }
+
+    .patients-table td .item-actions {
+      flex-wrap: nowrap;
     }
 
     .patients-table tbody tr {
@@ -1266,6 +1539,558 @@ export function renderPanelPage(): string {
 
     .pf-nav-btn:hover { background: var(--surface); color: var(--text); }
     .pf-nav-btn.active { background: var(--surface); color: var(--primary); border-color: #cbe3db; }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 230px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .settings-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 10px;
+      background: var(--surface-muted);
+    }
+
+    .settings-nav-group {
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: #7c8f88;
+      margin-top: 12px;
+      padding: 12px 8px 4px;
+      border-top: 1px solid var(--border);
+      user-select: none;
+      pointer-events: none;
+      cursor: default;
+    }
+
+    .settings-nav-group:first-child {
+      margin-top: 0;
+      padding-top: 2px;
+      border-top: none;
+    }
+
+    .settings-nav-btn {
+      appearance: none;
+      text-align: left;
+      margin-left: 4px;
+      padding: 9px 12px;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .settings-nav-btn:hover { background: var(--surface); border-color: var(--border); color: var(--primary); }
+    .settings-nav-btn.active { background: var(--primary-soft); color: var(--primary); border-color: #cbe3db; font-weight: 700; }
+
+    .settings-link-preview {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .settings-link-url {
+      font-size: 0.9rem;
+      font-weight: 650;
+      color: var(--primary);
+      word-break: break-all;
+    }
+
+    .settings-footer {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 16px;
+    }
+
+    @media (max-width: 860px) {
+      .settings-grid { grid-template-columns: 1fr; }
+      .settings-nav {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        padding: 8px;
+      }
+      .settings-nav-group { display: none; }
+      .settings-nav-btn {
+        margin-left: 0;
+        text-align: center;
+        white-space: normal;
+        line-height: 1.25;
+        font-size: 0.83rem;
+        padding: 9px 8px;
+      }
+    }
+
+    .pix-qr-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-muted);
+      margin-bottom: 12px;
+    }
+
+    .pix-qr-img {
+      width: min(210px, 60vw);
+      max-width: 210px;
+      height: auto;
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      background: #ffffff;
+      padding: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .pix-code-box {
+      width: 100%;
+      font-family: monospace;
+      font-size: 0.78rem;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #ffffff;
+      color: var(--text);
+      resize: none;
+      word-break: break-all;
+    }
+
+    .receipt-sheet {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      background: #ffffff;
+    }
+
+    .receipt-header {
+      border-bottom: 2px solid var(--primary);
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+    }
+
+    .receipt-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid #eef2f0;
+      font-size: 0.92rem;
+    }
+
+    @media (max-width: 768px) {
+      .metrics-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .metrics-grid-3,
+      .metrics-grid.metrics-grid-3,
+      .grid-2,
+      .dashboard-grid,
+      .new-appt-grid,
+      .patient-profile-grid,
+      .settings-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+      .filters {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .filters .field {
+        min-width: 0 !important;
+        width: 100%;
+      }
+      .filters > .btn {
+        width: 100%;
+      }
+      .patients-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .patients-toolbar > *,
+      .patients-toolbar select,
+      .patients-toolbar input {
+        width: 100% !important;
+        min-width: 0 !important;
+      }
+      .cols-wrap {
+        margin-left: 0;
+        width: 100%;
+      }
+      .cols-wrap > .btn {
+        width: 100%;
+      }
+      .cols-popover {
+        left: 0;
+        right: auto;
+        width: 100%;
+        max-width: 260px;
+      }
+      .patients-table th,
+      .patients-table td {
+        padding: 10px;
+      }
+      .month-weekdays,
+      .month-grid {
+        gap: 4px;
+      }
+      .month-weekdays span {
+        font-size: 0.72rem;
+        padding: 3px 0;
+      }
+      .month-cell {
+        min-height: 74px;
+        padding: 4px;
+        border-radius: 8px;
+        gap: 3px;
+      }
+      .month-day-btn {
+        font-size: 0.78rem;
+        padding: 2px 4px;
+        min-width: 26px;
+        min-height: 26px;
+      }
+      .month-pill {
+        font-size: 0.66rem;
+        padding: 2px 4px;
+        border-radius: 5px;
+        line-height: 1.2;
+      }
+      .btn:not(.btn-sm),
+      input[type="text"],
+      input[type="tel"],
+      input[type="email"],
+      input[type="number"],
+      input[type="date"],
+      input[type="time"],
+      select,
+      .nav-item,
+      .settings-nav-btn,
+      .pf-nav-btn,
+      .view-toggle button,
+      .menu-toggle {
+        min-height: 44px;
+      }
+      .menu-toggle {
+        width: 44px;
+        height: 44px;
+      }
+      .btn-sm {
+        min-height: 38px;
+        padding: 8px 11px;
+      }
+      .date-cal-btn {
+        width: 38px;
+        height: 38px;
+        right: 4px;
+      }
+      .date-field-wrap input {
+        padding-right: 44px;
+      }
+      .ptbr-cal-popover {
+        max-width: calc(100vw - 16px);
+      }
+      .modal-backdrop {
+        padding: 12px;
+      }
+      .modal-card {
+        max-height: 90dvh;
+        padding: 16px;
+        border-radius: 14px;
+      }
+      .modal-card .btn:not(.btn-sm) {
+        min-height: 44px;
+      }
+      .modal-card .section-header .btn-sm {
+        min-width: 40px;
+        min-height: 40px;
+      }
+      .pf-nav {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        padding: 8px;
+      }
+      .pf-nav-btn {
+        text-align: center;
+        white-space: normal;
+        line-height: 1.25;
+        font-size: 0.83rem;
+        padding: 9px 8px;
+      }
+      .shift-row select {
+        width: 100% !important;
+        min-width: 0;
+        flex: 1 1 140px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .main-area {
+        padding: 10px 10px 36px;
+      }
+      .topbar {
+        padding: 12px;
+        gap: 10px;
+      }
+      .topbar-actions {
+        width: 100%;
+      }
+      .topbar-actions .btn {
+        flex: 1 1 auto;
+      }
+      .panel-card {
+        padding: 14px;
+        border-radius: 14px;
+      }
+      .form-block {
+        padding: 12px;
+      }
+      .metrics-grid {
+        grid-template-columns: 1fr;
+      }
+      .view-toggle {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .view-toggle button {
+        padding: 8px 4px;
+        font-size: 0.8rem;
+      }
+      .month-weekdays,
+      .month-grid {
+        gap: 2px;
+      }
+      .month-cell {
+        min-height: 50px;
+        padding: 4px 2px;
+        border-radius: 7px;
+        gap: 2px;
+      }
+      .modal-backdrop {
+        padding: 8px;
+      }
+      .modal-card {
+        padding: 14px;
+        max-height: 90dvh;
+      }
+      .modal-actions {
+        flex-direction: column-reverse;
+        width: 100%;
+      }
+      .modal-actions .btn {
+        width: 100%;
+      }
+      .settings-footer .btn,
+      #pf-actions-bar .btn {
+        width: 100%;
+      }
+      .receipt-sheet {
+        padding: 14px;
+      }
+      .receipt-row {
+        flex-direction: column;
+        gap: 2px;
+      }
+      .shift-row input[type="time"] {
+        width: 100%;
+        flex: 1 1 110px;
+      }
+      .agenda-header-controls {
+        width: 100%;
+      }
+      .fin-month-controls {
+        width: 100%;
+        justify-content: space-between;
+      }
+      #fin-month-label {
+        min-width: 0 !important;
+        flex: 1;
+      }
+      .pending-alert-card {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .item-card > .item-actions {
+        width: 100%;
+      }
+      #requests-wa-link {
+        width: 100%;
+      }
+      .shift-row > .btn-sm {
+        width: 100%;
+      }
+      .inline-input-row .btn {
+        width: 100%;
+      }
+    }
+
+    .doc-var-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .doc-var-btn {
+      appearance: none;
+      border: 1px dashed var(--border);
+      background: var(--surface);
+      color: var(--primary);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.76rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .doc-var-btn:hover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .evo-content {
+      white-space: pre-wrap;
+      font-size: 0.88rem;
+      color: var(--text);
+      margin-top: 6px;
+      line-height: 1.5;
+    }
+
+    .doc-print-sheet {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      background: #ffffff;
+    }
+
+    .doc-print-header {
+      border-bottom: 2px solid var(--primary);
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+
+    .doc-print-body {
+      white-space: pre-wrap;
+      line-height: 1.65;
+      font-size: 0.94rem;
+      color: var(--text);
+      margin-bottom: 24px;
+    }
+
+    .doc-print-signature {
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+      text-align: center;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    @media (max-width: 640px) {
+      .wd-full {
+        display: none;
+      }
+      .wd-compact {
+        display: inline;
+      }
+      .month-weekdays,
+      .month-grid {
+        gap: 4px;
+      }
+      .month-weekdays span {
+        font-size: 0.74rem;
+        padding: 3px 0;
+      }
+      .month-cell {
+        min-height: 54px;
+        padding: 5px 2px;
+        border-radius: 8px;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 3px;
+      }
+      .month-cell-head {
+        justify-content: center;
+        width: 100%;
+      }
+      .month-add-btn {
+        display: none;
+      }
+      .month-cell-desktop {
+        display: none;
+      }
+      .month-mobile-indicators {
+        display: flex;
+      }
+      .month-day-btn {
+        font-size: 0.82rem;
+        padding: 2px 6px;
+        min-width: 28px;
+        min-height: 28px;
+      }
+      .month-cell.selected .month-day-btn {
+        background: var(--primary);
+        color: #ffffff;
+      }
+      .month-day-panel {
+        padding: 12px;
+        margin-top: 12px;
+      }
+      .month-day-panel-actions {
+        width: 100%;
+      }
+      .month-day-panel-actions .btn {
+        flex: 1 1 130px;
+      }
+      .doc-print-sheet {
+        padding: 14px;
+      }
+    }
+
+    @media print {
+      body { background: #ffffff; }
+      #login-view, #app-view, #appt-detail-modal, #confirm-action-modal, #pix-charge-modal, #pay-modal, #doc-template-modal, #ptbr-cal-popover,
+      #receipt-modal.hidden, #doc-view-modal.hidden {
+        display: none !important;
+      }
+      #receipt-modal:not(.hidden),
+      #doc-view-modal:not(.hidden) {
+        position: static !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+        display: block !important;
+      }
+      #receipt-modal:not(.hidden) .modal-card,
+      #doc-view-modal:not(.hidden) .modal-card {
+        box-shadow: none !important;
+        border: none !important;
+        max-width: 100% !important;
+        max-height: none !important;
+        padding: 0 !important;
+      }
+      .no-print { display: none !important; }
+    }
   </style>
 </head>
 <body>
@@ -1295,7 +2120,7 @@ export function renderPanelPage(): string {
         <button id="sidebar-close-btn" class="sidebar-close" type="button" aria-label="Fechar menu">&times;</button>
       </div>
       <nav class="nav-list" aria-label="Menu principal">
-        <button class="nav-item active" data-tab="summary" type="button">Painel</button>
+        <button class="nav-item active" data-tab="overview" type="button">Painel</button>
         <button class="nav-item" data-tab="new-appointment" type="button">Nova consulta</button>
         <button class="nav-item" data-tab="agenda" type="button">Agenda</button>
         <button class="nav-item" data-tab="requests" type="button">
@@ -1303,6 +2128,7 @@ export function renderPanelPage(): string {
           <span id="nav-requests-badge" class="nav-badge hidden">0</span>
         </button>
         <button class="nav-item" data-tab="patients" type="button">Pacientes</button>
+        <button class="nav-item" data-tab="finance" type="button">Financeiro</button>
         <button class="nav-item" data-tab="availability" type="button">Horários e Bloqueios</button>
         <button class="nav-item" data-tab="settings" type="button">Configurações</button>
       </nav>
@@ -1333,62 +2159,60 @@ export function renderPanelPage(): string {
 
       <div id="global-alert" class="alert"></div>
 
-      <!-- TAB: RESUMO -->
-      <section id="tab-summary">
+      <!-- TAB: PAINEL (VISÃO GERAL) -->
+      <section id="tab-overview">
         <div class="summary-hero">
           <div>
-            <h2 id="summary-greeting">Olá!</h2>
-            <p id="summary-date-label">Carregando data...</p>
+            <h2 id="ovw-greeting">Olá!</h2>
+            <p id="ovw-date-label">Carregando data...</p>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button id="refresh-summary-btn" class="btn btn-secondary btn-sm" type="button">Atualizar</button>
-            <button id="summary-new-appt-btn" class="btn btn-primary btn-sm" type="button">+ Nova consulta</button>
+          <div class="ovw-hero-actions">
+            <button id="ovw-refresh-btn" class="btn btn-secondary btn-sm" type="button">Atualizar</button>
+            <button id="ovw-copy-link-btn" class="btn btn-secondary btn-sm" type="button">Copiar link público</button>
+            <button id="ovw-new-appt-btn" class="btn btn-primary btn-sm" type="button">+ Nova consulta</button>
           </div>
         </div>
 
         <div class="metrics-grid">
           <div class="metric-card">
-            <div class="metric-label">Pacientes</div>
-            <div id="m-patients" class="metric-value">0</div>
-            <div class="metric-sub">Total cadastrado</div>
+            <div class="metric-label">Sessões hoje</div>
+            <div id="ovw-today-count" class="metric-value">0</div>
+            <div class="metric-sub">Confirmadas e realizadas</div>
+          </div>
+          <div id="ovw-pending-card" class="metric-card">
+            <div class="metric-label">Pedidos pendentes</div>
+            <div id="ovw-pending-count" class="metric-value">0</div>
+            <div id="ovw-pending-sub" class="metric-sub">Aguardando aprovação</div>
+            <div class="metric-card-action">
+              <button id="ovw-pending-action-btn" class="btn btn-warn-solid btn-sm hidden" type="button">Aprovar pedidos</button>
+            </div>
           </div>
           <div class="metric-card">
-            <div class="metric-label">Novos pacientes</div>
-            <div id="m-new-patients" class="metric-value">0</div>
-            <div class="metric-sub">Cadastrados neste mês</div>
+            <div class="metric-label">Recebido no mês</div>
+            <div id="ovw-month-received" class="metric-value">R$ 0,00</div>
+            <div class="metric-sub">Sessões pagas neste mês</div>
           </div>
           <div class="metric-card">
-            <div class="metric-label">Aniversariantes</div>
-            <div id="m-birthdays" class="metric-value">0</div>
-            <div id="summary-birthdays-note" class="metric-sub">Neste mês</div>
-          </div>
-          <div class="metric-card">
-            <div class="metric-label">Sessões no mês</div>
-            <div id="m-month" class="metric-value">0</div>
-            <div class="metric-sub">Excluindo canceladas</div>
+            <div class="metric-label">A receber</div>
+            <div id="ovw-month-pending" class="metric-value">R$ 0,00</div>
+            <div id="ovw-month-overdue" class="metric-sub">Em atraso: R$ 0,00</div>
           </div>
         </div>
 
         <div class="dashboard-grid">
           <div class="panel-card">
             <div class="section-header">
-              <h2 class="section-title">Sessões do dia</h2>
+              <h2 class="section-title">Agenda de hoje</h2>
             </div>
-            <div id="today-appts-list" class="list"></div>
+            <div id="ovw-today-list" class="list"></div>
           </div>
 
           <div class="panel-card">
             <div class="section-header">
-              <h2 class="section-title">Pendências</h2>
+              <h2 class="section-title">Aguardando aprovação</h2>
+              <button id="ovw-see-all-requests-btn" class="btn btn-secondary btn-sm" type="button">Ver todos</button>
             </div>
-            <button id="pending-requests-card" class="pending-alert-card hidden" type="button">
-              <div>
-                <strong id="pending-requests-title">0 pedidos de agendamento</strong>
-                <div style="font-size:0.82rem;">Clique para analisar, aprovar ou recusar</div>
-              </div>
-              <span class="btn btn-warn-solid btn-sm">Revisar &rsaquo;</span>
-            </button>
-            <div id="unresolved-appts-list" class="list"></div>
+            <div id="ovw-pending-list" class="list"></div>
           </div>
         </div>
       </section>
@@ -1463,13 +2287,19 @@ export function renderPanelPage(): string {
             </div>
 
             <div class="form-block">
-              <h3 class="form-block-title">3. Atendimento e Observação</h3>
-              <div class="field">
-                <label for="nc-modality">Modalidade *</label>
-                <select id="nc-modality">
-                  <option value="ONLINE">Online</option>
-                  <option value="IN_PERSON">Presencial</option>
-                </select>
+              <h3 class="form-block-title">3. Atendimento e Valor</h3>
+              <div class="grid-2">
+                <div class="field">
+                  <label for="nc-modality">Modalidade *</label>
+                  <select id="nc-modality">
+                    <option value="ONLINE">Online</option>
+                    <option value="IN_PERSON">Presencial</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="nc-price">Valor da sessão em R$ (opcional)</label>
+                  <input id="nc-price" type="text" inputmode="numeric" placeholder="0,00" />
+                </div>
               </div>
               <div class="field" style="margin-top:10px;">
                 <label for="nc-notes">Observação (opcional)</label>
@@ -1484,7 +2314,8 @@ export function renderPanelPage(): string {
             <div class="sum-row"><span>Data</span><strong id="nc-sum-date">—</strong></div>
             <div class="sum-row"><span>Horário</span><strong id="nc-sum-time">—</strong></div>
             <div class="sum-row"><span>Paciente</span><strong id="nc-sum-patient">—</strong></div>
-            <div class="sum-row" style="border-bottom:none;"><span>Modalidade</span><strong id="nc-sum-modality">Online</strong></div>
+            <div class="sum-row"><span>Modalidade</span><strong id="nc-sum-modality">Online</strong></div>
+            <div class="sum-row" style="border-bottom:none;"><span>Valor</span><strong id="nc-sum-price">Não informado</strong></div>
             <div id="nc-error" class="alert alert-error" style="margin-top:12px;"></div>
             <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;">
               <button id="nc-submit-btn" class="btn btn-primary" type="submit" form="nc-form">Agendar consulta</button>
@@ -1498,7 +2329,7 @@ export function renderPanelPage(): string {
       <section id="tab-agenda" class="panel-card hidden">
         <div class="section-header">
           <h2 class="section-title">Agenda</h2>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <div class="agenda-header-controls" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <div class="view-toggle">
               <button id="view-month-btn" class="active" type="button">Mês</button>
               <button id="view-week-btn" type="button">Semana</button>
@@ -1524,9 +2355,28 @@ export function renderPanelPage(): string {
 
         <div id="agenda-month-pane">
           <div class="month-weekdays">
-            <span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>
+            <span><span class="wd-full">Dom</span><span class="wd-compact" aria-hidden="true">D</span></span>
+            <span><span class="wd-full">Seg</span><span class="wd-compact" aria-hidden="true">S</span></span>
+            <span><span class="wd-full">Ter</span><span class="wd-compact" aria-hidden="true">T</span></span>
+            <span><span class="wd-full">Qua</span><span class="wd-compact" aria-hidden="true">Q</span></span>
+            <span><span class="wd-full">Qui</span><span class="wd-compact" aria-hidden="true">Q</span></span>
+            <span><span class="wd-full">Sex</span><span class="wd-compact" aria-hidden="true">S</span></span>
+            <span><span class="wd-full">Sáb</span><span class="wd-compact" aria-hidden="true">S</span></span>
           </div>
           <div id="month-grid" class="month-grid"></div>
+          <div id="month-selected-day-panel" class="month-day-panel">
+            <div class="month-day-panel-head">
+              <div>
+                <h3 id="month-selected-day-title" class="section-title" style="font-size:1rem;">Agenda do dia</h3>
+                <p id="month-selected-day-sub" class="item-meta" style="margin:2px 0 0;"></p>
+              </div>
+              <div class="month-day-panel-actions">
+                <button id="month-selected-new-btn" class="btn btn-primary btn-sm" type="button">+ Nova consulta</button>
+                <button id="month-selected-open-day-btn" class="btn btn-secondary btn-sm" type="button">Ver visão Dia</button>
+              </div>
+            </div>
+            <div id="month-selected-day-list" class="list"></div>
+          </div>
         </div>
 
         <div id="agenda-week-pane" class="hidden">
@@ -1641,6 +2491,68 @@ export function renderPanelPage(): string {
         <div id="patients-empty" class="empty hidden">Nenhum paciente encontrado.</div>
       </section>
 
+      <!-- TAB: FINANCEIRO -->
+      <section id="tab-finance" class="panel-card hidden">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Financeiro</h2>
+            <p class="item-meta" style="margin:2px 0 0;">Acompanhe recebimentos, cobranças via Pix e emissão de recibos.</p>
+          </div>
+          <div class="fin-month-controls" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button id="fin-prev-month" class="btn btn-secondary btn-sm" type="button" aria-label="Mês anterior">&lsaquo;</button>
+            <strong id="fin-month-label" style="min-width:140px;text-align:center;font-size:0.94rem;"></strong>
+            <button id="fin-next-month" class="btn btn-secondary btn-sm" type="button" aria-label="Próximo mês">&rsaquo;</button>
+            <button id="refresh-finance-btn" class="btn btn-secondary btn-sm" type="button">Atualizar</button>
+          </div>
+        </div>
+
+        <div class="metrics-grid metrics-grid-3">
+          <div class="metric-card">
+            <div class="metric-label">Recebido no mês</div>
+            <div id="fin-received" class="metric-value" style="color:var(--primary);">R$ 0,00</div>
+            <div class="metric-sub">Sessões pagas</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">A receber</div>
+            <div id="fin-pending" class="metric-value">R$ 0,00</div>
+            <div class="metric-sub">Pendentes no mês</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Em atraso</div>
+            <div id="fin-overdue" class="metric-value" style="color:var(--danger);">R$ 0,00</div>
+            <div class="metric-sub">Sessões já ocorridas sem pagamento</div>
+          </div>
+        </div>
+
+        <div class="filters">
+          <div class="field">
+            <label for="fin-filter-status">Situação do pagamento</label>
+            <select id="fin-filter-status">
+              <option value="ALL">Todas as situações</option>
+              <option value="PENDING">Pendentes</option>
+              <option value="PAID">Pagas</option>
+              <option value="EXEMPT">Isentas</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-scroll-wrap">
+          <table class="patients-table finance-table">
+            <thead>
+              <tr>
+                <th>Paciente</th>
+                <th>Data e horário</th>
+                <th>Valor</th>
+                <th>Situação</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="fin-tbody"></tbody>
+          </table>
+        </div>
+        <div id="fin-empty" class="empty hidden">Nenhuma sessão encontrada neste mês para o filtro selecionado.</div>
+      </section>
+
       <!-- TAB: FICHA DO PACIENTE (CRIAR / EDITAR EM 2 COLUNAS) -->
       <section id="tab-patient-form" class="panel-card hidden">
         <div class="section-header">
@@ -1661,6 +2573,8 @@ export function renderPanelPage(): string {
             <button id="pf-nav-guardian" class="pf-nav-btn" data-pf-pane="guardian" type="button">Responsável</button>
             <button id="pf-nav-extra" class="pf-nav-btn" data-pf-pane="extra" type="button">Dados adicionais</button>
             <button id="pf-nav-sessions" class="pf-nav-btn hidden" data-pf-pane="sessions" type="button">Sessões</button>
+            <button id="pf-nav-records" class="pf-nav-btn hidden" data-pf-pane="records" type="button">Prontuário</button>
+            <button id="pf-nav-documents" class="pf-nav-btn hidden" data-pf-pane="documents" type="button">Documentos</button>
           </aside>
 
           <div>
@@ -1761,7 +2675,7 @@ export function renderPanelPage(): string {
                 <div class="grid-2">
                   <div class="field">
                     <label for="pf-zip">CEP (opcional)</label>
-                    <div style="display:flex;gap:8px;align-items:center;">
+                    <div class="inline-input-row">
                       <input id="pf-zip" type="text" inputmode="numeric" maxlength="9" placeholder="00000-000" />
                       <button id="pf-zip-search-btn" class="btn btn-secondary btn-sm" type="button">Buscar CEP</button>
                     </div>
@@ -1836,11 +2750,15 @@ export function renderPanelPage(): string {
                       <option value="SOCIAL">Social</option>
                     </select>
                   </div>
+                  <div class="field">
+                    <label for="pf-custom-price">Valor personalizado em R$ (opcional)</label>
+                    <input id="pf-custom-price" type="text" inputmode="numeric" placeholder="Padrão do consultório" />
+                  </div>
                 </div>
 
                 <div class="field">
                   <label for="pf-tag-input">Etiquetas</label>
-                  <div style="display:flex;gap:8px;">
+                  <div class="inline-input-row">
                     <input id="pf-tag-input" type="text" maxlength="40" placeholder="Digite e pressione Enter (ex.: Convênio, Retorno)..." />
                     <button id="pf-tag-add-btn" class="btn btn-secondary btn-sm" type="button">Adicionar</button>
                   </div>
@@ -1869,6 +2787,122 @@ export function renderPanelPage(): string {
                 <button id="pf-new-appt-btn" class="btn btn-primary btn-sm" type="button">+ Agendar consulta</button>
               </div>
               <div id="pf-sessions-list" class="list"></div>
+            </div>
+
+            <div id="pf-pane-records" class="hidden">
+              <div class="form-block">
+                <div class="section-header" style="margin-bottom:10px;">
+                  <div>
+                    <h3 class="form-block-title" style="margin:0;">Anamnese e histórico clínico</h3>
+                    <p class="item-meta" style="margin:2px 0 0;">Registro reservado ao profissional sobre demanda inicial e histórico relevante.</p>
+                  </div>
+                  <button id="rec-anamnesis-save-btn" class="btn btn-primary btn-sm" type="button">Salvar anamnese</button>
+                </div>
+                <div id="rec-anamnesis-msg" class="alert"></div>
+                <div class="field" style="margin-bottom:12px;">
+                  <label for="rec-anamnesis">Anamnese e queixa inicial</label>
+                  <textarea id="rec-anamnesis" rows="4" maxlength="10000" placeholder="Demanda principal, contexto familiar, encaminhamento e objetivos terapêuticos..."></textarea>
+                </div>
+                <div class="field">
+                  <label for="rec-history">Histórico relevante</label>
+                  <textarea id="rec-history" rows="3" maxlength="10000" placeholder="Antecedentes clínicos, acompanhamentos anteriores ou observações contínuas..."></textarea>
+                </div>
+              </div>
+
+              <div class="form-block" style="margin-bottom:0;">
+                <div class="section-header" style="margin-bottom:12px;">
+                  <div>
+                    <h3 class="form-block-title" style="margin:0;">Evoluções das sessões</h3>
+                    <p class="item-meta" style="margin:2px 0 0;">Registre a evolução clínica por atendimento.</p>
+                  </div>
+                  <button id="rec-evo-new-btn" class="btn btn-primary btn-sm" type="button">+ Nova evolução</button>
+                </div>
+
+                <div id="rec-evo-form-box" class="hidden" style="padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);margin-bottom:14px;">
+                  <h4 id="rec-evo-form-title" style="margin:0 0 10px;font-size:0.95rem;color:var(--primary);">Nova evolução clínica</h4>
+                  <div id="rec-evo-error" class="alert alert-error"></div>
+                  <div class="grid-2" style="margin-bottom:10px;">
+                    <div class="field">
+                      <label for="rec-evo-date">Data da sessão *</label>
+                      <div class="date-field-wrap">
+                        <input id="rec-evo-date" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" />
+                        <button class="date-cal-btn" type="button" data-date-btn="rec-evo-date" aria-label="Abrir calendário">&#128197;</button>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label for="rec-evo-appt">Vincular a sessão agendada (opcional)</label>
+                      <select id="rec-evo-appt">
+                        <option value="">Sem vínculo com consulta</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="field" style="margin-bottom:10px;">
+                    <label for="rec-evo-title">Título ou tema (opcional)</label>
+                    <input id="rec-evo-title" type="text" maxlength="160" placeholder="Ex.: Sessão 4 — manejo de ansiedade" />
+                  </div>
+                  <div class="field" style="margin-bottom:12px;">
+                    <label for="rec-evo-content">Registro da evolução *</label>
+                    <textarea id="rec-evo-content" rows="5" maxlength="10000" placeholder="Descreva os aspectos clínicos observados, intervenções realizadas e encaminhamentos..."></textarea>
+                  </div>
+                  <div class="modal-actions">
+                    <button id="rec-evo-cancel-btn" class="btn btn-secondary btn-sm" type="button">Cancelar</button>
+                    <button id="rec-evo-save-btn" class="btn btn-primary btn-sm" type="button">Salvar evolução</button>
+                  </div>
+                </div>
+
+                <div id="rec-evo-list" class="list"></div>
+              </div>
+            </div>
+
+            <div id="pf-pane-documents" class="hidden">
+              <div class="form-block">
+                <h3 class="form-block-title">Emitir documento (Res. CFP 06/2019)</h3>
+                <div id="pdoc-error" class="alert alert-error"></div>
+                <div class="grid-2" style="margin-bottom:10px;">
+                  <div class="field">
+                    <label for="pdoc-template">Modelo de documento</label>
+                    <select id="pdoc-template">
+                      <option value="">Texto em branco</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="pdoc-category">Categoria</label>
+                    <select id="pdoc-category">
+                      <option value="ATESTADO">Atestado psicológico</option>
+                      <option value="DECLARACAO_ACOMPANHAMENTO">Declaração de acompanhamento</option>
+                      <option value="DECLARACAO_COMPARECIMENTO">Declaração de comparecimento</option>
+                      <option value="LAUDO">Laudo psicológico</option>
+                      <option value="RELATORIO">Relatório multiprofissional</option>
+                      <option value="OUTRO">Outro documento</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field" style="margin-bottom:10px;">
+                  <label for="pdoc-title">Título do documento *</label>
+                  <input id="pdoc-title" type="text" maxlength="160" placeholder="Ex.: Declaração de comparecimento" />
+                </div>
+                <div class="field" style="margin-bottom:12px;">
+                  <label for="pdoc-content">Texto final do documento *</label>
+                  <textarea id="pdoc-content" rows="9" maxlength="25000" placeholder="Selecione um modelo acima para preencher automaticamente com os dados do paciente e do profissional..."></textarea>
+                  <div class="doc-var-chips">
+                    <span class="item-meta" style="font-size:0.76rem;align-self:center;">Inserir variável:</span>
+                    <button class="doc-var-btn" type="button" data-pdoc-var="{{paciente_nome}}">Nome do paciente</button>
+                    <button class="doc-var-btn" type="button" data-pdoc-var="{{paciente_cpf}}">CPF</button>
+                    <button class="doc-var-btn" type="button" data-pdoc-var="{{paciente_idade}}">Idade</button>
+                    <button class="doc-var-btn" type="button" data-pdoc-var="{{profissional_nome}}">Profissional</button>
+                    <button class="doc-var-btn" type="button" data-pdoc-var="{{profissional_crp}}">CRP</button>
+                    <button class="doc-var-btn" type="button" data-pdoc-var="{{data_hoje}}">Data de hoje</button>
+                  </div>
+                </div>
+                <div class="modal-actions">
+                  <button id="pdoc-issue-btn" class="btn btn-primary" type="button">Emitir e salvar</button>
+                </div>
+              </div>
+
+              <div class="form-block" style="margin-bottom:0;">
+                <h3 class="form-block-title">Documentos emitidos</h3>
+                <div id="pdoc-list" class="list"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -1945,131 +2979,227 @@ export function renderPanelPage(): string {
 
       <!-- TAB: CONFIGURAÇÕES -->
       <section id="tab-settings" class="panel-card hidden">
-        <div class="section-header">
-          <h2 class="section-title">Perfil e configurações</h2>
+        <div class="section-header" style="margin-bottom:16px;">
+          <div>
+            <h2 class="section-title">Configurações</h2>
+            <p class="item-meta" style="margin:2px 0 0;">Gerencie as configurações do seu consultório</p>
+          </div>
         </div>
-        <form id="settings-form">
-          <div class="grid-2">
-            <div class="field">
-              <label for="cfg-name">Nome de exibição *</label>
-              <input id="cfg-name" type="text" required minlength="2" maxlength="120" />
-            </div>
-            <div class="field">
-              <label for="cfg-crp">CRP (opcional)</label>
-              <input id="cfg-crp" type="text" maxlength="40" placeholder="Ex.: 06/123456" />
-            </div>
-            <div class="field">
-              <label for="cfg-phone">WhatsApp do consultório</label>
-              <input id="cfg-phone" type="tel" inputmode="numeric" placeholder="(11) 99999-8888" />
-            </div>
-            <div class="field">
-              <label for="cfg-slug">Endereço do link público</label>
-              <input id="cfg-slug" type="text" required minlength="3" maxlength="60" placeholder="ex.: seu-nome" />
-            </div>
-            <div class="field">
-              <label for="cfg-duration">Duração da sessão (minutos)</label>
-              <input id="cfg-duration" type="number" min="15" max="180" required />
-            </div>
-            <div class="field">
-              <label for="cfg-buffer">Intervalo entre sessões (minutos)</label>
-              <input id="cfg-buffer" type="number" min="0" max="120" required />
-            </div>
-            <div class="field">
-              <label for="cfg-advance">Antecedência mínima (horas)</label>
-              <input id="cfg-advance" type="number" min="0" max="168" required />
-            </div>
-            <div class="field">
-              <label for="cfg-window">Janela futura de agendamento (dias)</label>
-              <input id="cfg-window" type="number" min="1" max="365" required />
-            </div>
-            <div class="field">
-              <label for="cfg-until">Aceitar agendamentos até (opcional)</label>
-              <div class="date-field-wrap">
-                <input id="cfg-until" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" />
-                <button class="date-cal-btn" type="button" data-date-btn="cfg-until" aria-label="Abrir calendário">&#128197;</button>
-              </div>
-            </div>
-            <div class="field">
-              <label for="cfg-address">Endereço do consultório</label>
-              <input id="cfg-address" type="text" maxlength="255" placeholder="Rua Exemplo, 123 - Sala 45" />
-            </div>
-          </div>
 
-          <div class="list" style="margin:16px 0;">
-            <label class="check-row">
-              <input id="cfg-require-approval" type="checkbox" />
-              <span>Exigir minha aprovação manual antes de confirmar agendamentos feitos pelo link público</span>
-            </label>
-            <label class="check-row">
-              <input id="cfg-open" type="checkbox" />
-              <span>Agenda aberta para novos agendamentos online</span>
-            </label>
-            <label class="check-row">
-              <input id="cfg-offers-online" type="checkbox" />
-              <span>Atendimento Online ativo</span>
-            </label>
-            <label class="check-row">
-              <input id="cfg-offers-inperson" type="checkbox" />
-              <span>Atendimento Presencial ativo</span>
-            </label>
-          </div>
+        <div class="settings-grid">
+          <aside class="settings-nav" aria-label="Categorias de configurações">
+            <div class="settings-nav-group">Consultório</div>
+            <button id="cfg-nav-profile" class="settings-nav-btn active" data-cfg-pane="profile" type="button">Perfil e endereço</button>
+            <button id="cfg-nav-link" class="settings-nav-btn" data-cfg-pane="link" type="button">Link público</button>
+            <div class="settings-nav-group">Agenda</div>
+            <button id="cfg-nav-schedule" class="settings-nav-btn" data-cfg-pane="schedule" type="button">Atendimento e horários</button>
+            <button id="cfg-nav-gcal" class="settings-nav-btn" data-cfg-pane="gcal" type="button">Google Calendar</button>
+            <div class="settings-nav-group">Financeiro</div>
+            <button id="cfg-nav-finance" class="settings-nav-btn" data-cfg-pane="finance" type="button">Valores e Pix</button>
+            <div class="settings-nav-group">Documentos</div>
+            <button id="cfg-nav-documents" class="settings-nav-btn" data-cfg-pane="documents" type="button">Modelos de documento</button>
+          </aside>
 
-          <div id="cfg-gcal-disconnected-note" class="alert alert-warn" style="margin:16px 0;">
-            Conecte sua conta Google pelo botão <strong>Reconectar</strong> no topo para escolher o calendário de destino, personalizar lembretes e enviar convites por e-mail.
-          </div>
-
-          <div id="cfg-gcal-section" class="form-block hidden" style="margin:16px 0;">
-            <div class="section-header" style="margin-bottom:10px;">
-              <h3 class="form-block-title" style="margin:0;">Google Calendar</h3>
-              <button id="cfg-gcal-refresh-btn" class="btn btn-secondary btn-sm" type="button">Atualizar lista</button>
-            </div>
-            <div id="cfg-gcal-warning" class="alert alert-warn"></div>
-
-            <div class="field" style="margin-bottom:14px;">
-              <label for="cfg-gcal-id">Calendário de destino</label>
-              <select id="cfg-gcal-id">
-                <option value="primary">Agenda principal</option>
-              </select>
-            </div>
-
-            <div style="margin-bottom:14px;">
-              <label style="display:block;font-size:0.82rem;font-weight:600;color:var(--muted);margin-bottom:6px;">Lembretes do evento</label>
-              <div style="display:flex;flex-wrap:wrap;gap:14px;margin-bottom:8px;">
-                <label class="day-toggle">
-                  <input id="cfg-rem-default" type="radio" name="cfg-rem-mode" value="default" checked />
-                  <span>Usar padrão do calendário</span>
-                </label>
-                <label class="day-toggle">
-                  <input id="cfg-rem-custom" type="radio" name="cfg-rem-mode" value="custom" />
-                  <span>Personalizar lembretes</span>
-                </label>
-              </div>
-              <div id="cfg-rem-custom-box" class="hidden" style="padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);">
-                <div id="cfg-rem-list" class="list" style="margin-bottom:8px;"></div>
-                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-                  <button id="cfg-rem-add-btn" class="btn btn-secondary btn-sm" type="button">+ Adicionar lembrete</button>
-                  <span class="item-meta" style="font-size:0.78rem;">Até 5 lembretes. Se a lista ficar vazia, nenhum lembrete será enviado.</span>
+          <form id="settings-form" novalidate>
+            <div id="cfg-pane-profile" class="form-block" style="margin-bottom:0;">
+              <h3 class="form-block-title">Perfil e endereço</h3>
+              <div class="grid-2">
+                <div class="field">
+                  <label for="cfg-name">Nome de exibição *</label>
+                  <input id="cfg-name" type="text" required minlength="2" maxlength="120" />
+                </div>
+                <div class="field">
+                  <label for="cfg-crp">CRP (opcional)</label>
+                  <input id="cfg-crp" type="text" maxlength="40" placeholder="Ex.: 06/123456" />
+                </div>
+                <div class="field">
+                  <label for="cfg-phone">WhatsApp do consultório</label>
+                  <input id="cfg-phone" type="tel" inputmode="numeric" placeholder="(11) 99999-8888" />
+                </div>
+                <div class="field" style="grid-column:1 / -1;">
+                  <label for="cfg-address">Endereço do consultório</label>
+                  <input id="cfg-address" type="text" maxlength="255" placeholder="Rua Exemplo, 123 - Sala 45" />
                 </div>
               </div>
             </div>
 
-            <div class="list">
-              <label class="check-row">
-                <input id="cfg-meet" type="checkbox" />
-                <span>Gerar link do Google Meet automaticamente em consultas Online</span>
-              </label>
-              <label class="check-row">
-                <input id="cfg-invite-patient" type="checkbox" />
+            <div id="cfg-pane-link" class="form-block hidden" style="margin-bottom:0;">
+              <h3 class="form-block-title">Link público</h3>
+              <p class="item-meta" style="margin:0 0 12px;">Compartilhe este endereço para que pacientes solicitem ou agendem horários diretamente pela internet.</p>
+              <div class="field">
+                <label for="cfg-slug">Identificador do endereço público</label>
+                <input id="cfg-slug" type="text" required minlength="3" maxlength="60" placeholder="ex.: seu-nome" />
+              </div>
+              <div class="settings-link-preview">
+                <span class="item-meta" style="font-size:0.8rem;">Endereço completo da sua página:</span>
+                <div id="cfg-public-url-preview" class="settings-link-url"></div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                  <button id="cfg-copy-link-btn" class="btn btn-secondary btn-sm" type="button">Copiar link</button>
+                  <a id="cfg-open-link-btn" class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener noreferrer">Abrir página</a>
+                </div>
+              </div>
+            </div>
+
+            <div id="cfg-pane-schedule" class="form-block hidden" style="margin-bottom:0;">
+              <h3 class="form-block-title">Atendimento e horários</h3>
+              <div class="list" style="margin-bottom:16px;">
+                <label class="check-row">
+                  <input id="cfg-open" type="checkbox" />
+                  <span>Agenda aberta para novos pedidos e agendamentos online</span>
+                </label>
+                <label class="check-row">
+                  <input id="cfg-require-approval" type="checkbox" />
+                  <span>Exigir aprovação manual antes de confirmar pedidos feitos pelo link público</span>
+                </label>
+                <label class="check-row">
+                  <input id="cfg-offers-online" type="checkbox" />
+                  <span>Atendimento online ativo</span>
+                </label>
+                <label class="check-row">
+                  <input id="cfg-offers-inperson" type="checkbox" />
+                  <span>Atendimento presencial ativo</span>
+                </label>
+              </div>
+              <div class="grid-2">
+                <div class="field">
+                  <label for="cfg-duration">Duração padrão da sessão em minutos</label>
+                  <input id="cfg-duration" type="number" min="15" max="180" required />
+                </div>
+                <div class="field">
+                  <label for="cfg-buffer">Intervalo entre sessões em minutos</label>
+                  <input id="cfg-buffer" type="number" min="0" max="120" required />
+                </div>
+                <div class="field">
+                  <label for="cfg-advance">Antecedência mínima em horas</label>
+                  <input id="cfg-advance" type="number" min="0" max="168" required />
+                </div>
+                <div class="field">
+                  <label for="cfg-window">Janela máxima de agendamento em dias</label>
+                  <input id="cfg-window" type="number" min="1" max="365" required />
+                </div>
+                <div class="field">
+                  <label for="cfg-until">Aceitar agendamentos até (opcional)</label>
+                  <div class="date-field-wrap">
+                    <input id="cfg-until" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" />
+                    <button class="date-cal-btn" type="button" data-date-btn="cfg-until" aria-label="Abrir calendário">&#128197;</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="cfg-pane-gcal" class="form-block hidden" style="margin-bottom:0;">
+              <div class="section-header" style="margin-bottom:12px;">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <h3 class="form-block-title" style="margin:0;">Google Calendar</h3>
+                  <span id="cfg-gcal-status-badge" class="badge badge-warn">Desconectado</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <a id="cfg-gcal-connect-btn" class="btn btn-secondary btn-sm" href="/auth/google">Conectar conta Google</a>
+                  <button id="cfg-gcal-refresh-btn" class="btn btn-secondary btn-sm hidden" type="button">Atualizar lista</button>
+                </div>
+              </div>
+
+              <div id="cfg-gcal-disconnected-note" class="alert alert-warn" style="margin:0;">
+                Conecte sua conta Google pelo botão <strong>Conectar conta Google</strong> acima para escolher o calendário de destino, personalizar lembretes e enviar convites por e-mail.
+              </div>
+
+              <div id="cfg-gcal-section" class="hidden">
+                <div id="cfg-gcal-warning" class="alert alert-warn"></div>
+
+                <div class="field" style="margin-bottom:14px;">
+                  <label for="cfg-gcal-id">Calendário de destino</label>
+                  <select id="cfg-gcal-id">
+                    <option value="primary">Agenda principal</option>
+                  </select>
+                </div>
+
+                <div style="margin-bottom:14px;">
+                  <label style="display:block;font-size:0.82rem;font-weight:600;color:var(--muted);margin-bottom:6px;">Lembretes do evento</label>
+                  <div style="display:flex;flex-wrap:wrap;gap:14px;margin-bottom:8px;">
+                    <label class="day-toggle">
+                      <input id="cfg-rem-default" type="radio" name="cfg-rem-mode" value="default" checked />
+                      <span>Usar padrão do calendário</span>
+                    </label>
+                    <label class="day-toggle">
+                      <input id="cfg-rem-custom" type="radio" name="cfg-rem-mode" value="custom" />
+                      <span>Personalizar lembretes</span>
+                    </label>
+                  </div>
+                  <div id="cfg-rem-custom-box" class="hidden" style="padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);">
+                    <div id="cfg-rem-list" class="list" style="margin-bottom:8px;"></div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                      <button id="cfg-rem-add-btn" class="btn btn-secondary btn-sm" type="button">+ Adicionar lembrete</button>
+                      <span class="item-meta" style="font-size:0.78rem;">Até 5 lembretes. Se a lista ficar vazia, nenhum lembrete será enviado.</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="list">
+                  <label class="check-row">
+                    <input id="cfg-invite-patient" type="checkbox" />
+                    <div>
+                      <div>Convidar paciente por e-mail no evento do Google Calendar</div>
+                      <div class="item-meta" style="font-weight:400;font-size:0.8rem;">Aplica-se apenas quando o paciente tiver um e-mail cadastrado.</div>
+                    </div>
+                  </label>
+                  <label class="check-row">
+                    <input id="cfg-meet" type="checkbox" />
+                    <span>Gerar link do Google Meet automaticamente em consultas online</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div id="cfg-pane-finance" class="form-block hidden" style="margin-bottom:0;">
+              <h3 class="form-block-title">Valores e Pix</h3>
+              <p class="item-meta" style="margin:0 0 12px;">Defina o valor padrão da sessão e os dados da sua chave Pix para gerar QR Codes e cobranças sem taxas.</p>
+              <div class="grid-2">
+                <div class="field">
+                  <label for="cfg-default-price">Valor padrão da sessão em R$</label>
+                  <input id="cfg-default-price" type="text" inputmode="numeric" placeholder="Ex.: 150,00" />
+                </div>
+                <div class="field">
+                  <label for="cfg-pix-key-type">Tipo de chave Pix</label>
+                  <select id="cfg-pix-key-type">
+                    <option value="">Não informado</option>
+                    <option value="CPF">CPF</option>
+                    <option value="CNPJ">CNPJ</option>
+                    <option value="EMAIL">E-mail</option>
+                    <option value="PHONE">Telefone</option>
+                    <option value="RANDOM">Chave aleatória</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="cfg-pix-key">Chave Pix</label>
+                  <input id="cfg-pix-key" type="text" maxlength="140" placeholder="Digite sua chave Pix" />
+                </div>
+                <div class="field">
+                  <label for="cfg-pix-name">Nome do recebedor</label>
+                  <input id="cfg-pix-name" type="text" maxlength="60" placeholder="Nome exibido no banco" />
+                </div>
+                <div class="field">
+                  <label for="cfg-pix-city">Cidade do recebedor</label>
+                  <input id="cfg-pix-city" type="text" maxlength="40" placeholder="Ex.: Sao Paulo" />
+                </div>
+              </div>
+            </div>
+
+            <div id="cfg-pane-documents" class="form-block hidden" style="margin-bottom:0;">
+              <div class="section-header" style="margin-bottom:12px;">
                 <div>
-                  <div>Convidar paciente por e-mail no evento do Google Calendar</div>
-                  <div class="item-meta" style="font-weight:400;font-size:0.8rem;">Aplica-se apenas quando o paciente tiver um e-mail cadastrado.</div>
+                  <h3 class="form-block-title" style="margin:0;">Modelos de documento</h3>
+                  <p class="item-meta" style="margin:2px 0 0;">Textos-base de declarações, atestados, relatórios, laudos e pareceres (Res. CFP 06/2019)</p>
                 </div>
-              </label>
+                <button id="doc-tpl-new-btn" class="btn btn-primary btn-sm" type="button">+ Novo modelo</button>
+              </div>
+              <div id="doc-tpl-list" class="list"></div>
             </div>
-          </div>
 
-          <button id="save-settings-btn" class="btn btn-primary" type="submit">Salvar configurações</button>
-        </form>
+            <div id="settings-footer" class="settings-footer">
+              <button id="save-settings-btn" class="btn btn-primary" type="submit">Salvar alterações</button>
+            </div>
+          </form>
+        </div>
       </section>
     </div>
   </div>
@@ -2100,9 +3230,159 @@ export function renderPanelPage(): string {
         <label for="cm-reason">Motivo da recusa (opcional)</label>
         <textarea id="cm-reason" rows="2" maxlength="300" placeholder="Ex.: Imprevisto neste horário, escolha outro dia pelo link."></textarea>
       </div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
+      <div class="modal-actions" style="margin-top:14px;">
         <button id="cm-cancel-btn" class="btn btn-secondary" type="button">Cancelar</button>
         <button id="cm-confirm-btn" class="btn btn-primary" type="button">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: COBRANÇA VIA PIX -->
+  <div id="pix-charge-modal" class="modal-backdrop hidden">
+    <div class="modal-card compact">
+      <div class="section-header" style="margin-bottom:10px;">
+        <h2 class="section-title">Cobrança via Pix</h2>
+        <button id="px-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
+      </div>
+      <div id="px-error" class="alert alert-error"></div>
+      <div id="px-success" class="alert alert-ok"></div>
+      <div id="px-summary" class="confirm-summary-box"></div>
+      <div class="pix-qr-box">
+        <img id="px-qr-img" class="pix-qr-img" alt="QR Code Pix" />
+        <label for="px-brcode" style="font-size:0.82rem;font-weight:700;color:var(--muted);align-self:flex-start;">Código Pix Copia e Cola</label>
+        <textarea id="px-brcode" class="pix-code-box" rows="3" readonly></textarea>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button id="px-copy-btn" class="btn btn-primary" type="button">Copiar código Pix</button>
+        <a id="px-wa-btn" class="btn btn-whatsapp" href="#" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>
+        <button id="px-email-btn" class="btn btn-secondary" type="button">Enviar cobrança por e-mail</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: MARCAR COMO PAGO -->
+  <div id="pay-modal" class="modal-backdrop hidden">
+    <div class="modal-card compact">
+      <div class="section-header" style="margin-bottom:10px;">
+        <h2 class="section-title">Registrar pagamento</h2>
+        <button id="pay-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
+      </div>
+      <div id="pay-error" class="alert alert-error"></div>
+      <div id="pay-summary" class="confirm-summary-box"></div>
+      <div class="field" style="margin-bottom:12px;">
+        <label for="pay-method">Forma de pagamento</label>
+        <select id="pay-method">
+          <option value="PIX">Pix</option>
+          <option value="CARD">Cartão</option>
+          <option value="CASH">Dinheiro</option>
+          <option value="TRANSFER">Transferência</option>
+        </select>
+      </div>
+      <div class="field" style="margin-bottom:14px;">
+        <label for="pay-notes">Observação (opcional)</label>
+        <textarea id="pay-notes" rows="2" maxlength="300" placeholder="Ex.: Comprovante recebido pelo WhatsApp."></textarea>
+      </div>
+      <div class="modal-actions">
+        <button id="pay-cancel-btn" class="btn btn-secondary" type="button">Cancelar</button>
+        <button id="pay-confirm-btn" class="btn btn-primary" type="button">Confirmar pagamento</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: RECIBO DA SESSÃO -->
+  <div id="receipt-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="section-header no-print" style="margin-bottom:12px;">
+        <h2 class="section-title">Recibo de atendimento</h2>
+        <button id="rc-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
+      </div>
+      <div id="receipt-printable" class="receipt-sheet">
+        <div class="receipt-header">
+          <h3 style="margin:0 0 4px;color:var(--primary);font-size:1.15rem;">Recibo de Sessão de Psicologia</h3>
+          <div id="rc-prof-name" style="font-weight:700;"></div>
+          <div id="rc-prof-crp" class="item-meta"></div>
+        </div>
+        <div class="receipt-row"><span>Paciente</span><strong id="rc-patient-name"></strong></div>
+        <div class="receipt-row"><span>CPF do paciente</span><strong id="rc-patient-cpf"></strong></div>
+        <div class="receipt-row"><span>Data da sessão</span><strong id="rc-session-date"></strong></div>
+        <div class="receipt-row"><span>Valor pago</span><strong id="rc-amount" style="color:var(--primary);"></strong></div>
+        <div class="receipt-row"><span>Forma de pagamento</span><strong id="rc-method"></strong></div>
+        <div class="receipt-row" style="border-bottom:none;"><span>Data do pagamento</span><strong id="rc-paid-at"></strong></div>
+      </div>
+      <div class="no-print modal-actions" style="margin-top:14px;">
+        <button id="rc-print-btn" class="btn btn-primary" type="button">Imprimir / Salvar PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDITOR DE MODELO DE DOCUMENTO -->
+  <div id="doc-template-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="section-header" style="margin-bottom:10px;">
+        <h2 id="dtpl-modal-title" class="section-title">Novo modelo de documento</h2>
+        <button id="dtpl-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
+      </div>
+      <div id="dtpl-error" class="alert alert-error"></div>
+      <div class="grid-2" style="margin-bottom:12px;">
+        <div class="field">
+          <label for="dtpl-title">Título do modelo *</label>
+          <input id="dtpl-title" type="text" maxlength="140" placeholder="Ex.: Declaração de comparecimento" />
+        </div>
+        <div class="field">
+          <label for="dtpl-category">Categoria</label>
+          <select id="dtpl-category">
+            <option value="ATESTADO">Atestado psicológico</option>
+            <option value="DECLARACAO_ACOMPANHAMENTO">Declaração de acompanhamento</option>
+            <option value="DECLARACAO_COMPARECIMENTO">Declaração de comparecimento</option>
+            <option value="LAUDO">Laudo psicológico</option>
+            <option value="RELATORIO">Relatório multiprofissional</option>
+            <option value="OUTRO">Outro documento</option>
+          </select>
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:12px;">
+        <label for="dtpl-body">Texto-base do documento *</label>
+        <textarea id="dtpl-body" rows="10" maxlength="20000" placeholder="Escreva o texto do modelo usando as variáveis abaixo..."></textarea>
+        <div class="doc-var-chips">
+          <span class="item-meta" style="font-size:0.76rem;align-self:center;">Inserir variável:</span>
+          <button class="doc-var-btn" type="button" data-insert-var="{{paciente_nome}}">Nome do paciente</button>
+          <button class="doc-var-btn" type="button" data-insert-var="{{paciente_cpf}}">CPF</button>
+          <button class="doc-var-btn" type="button" data-insert-var="{{paciente_idade}}">Idade</button>
+          <button class="doc-var-btn" type="button" data-insert-var="{{profissional_nome}}">Profissional</button>
+          <button class="doc-var-btn" type="button" data-insert-var="{{profissional_crp}}">CRP</button>
+          <button class="doc-var-btn" type="button" data-insert-var="{{data_hoje}}">Data de hoje</button>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="dtpl-cancel-btn" class="btn btn-secondary" type="button">Cancelar</button>
+        <button id="dtpl-save-btn" class="btn btn-primary" type="button">Salvar modelo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: VISUALIZAR E IMPRIMIR DOCUMENTO EMITIDO -->
+  <div id="doc-view-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="section-header no-print" style="margin-bottom:12px;">
+        <h2 class="section-title">Documento emitido</h2>
+        <button id="dv-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
+      </div>
+      <div class="doc-print-sheet">
+        <div class="doc-print-header">
+          <div id="dv-prof-name" style="font-weight:800;font-size:1.05rem;color:var(--primary);"></div>
+          <div id="dv-prof-crp" class="item-meta"></div>
+          <h3 id="dv-doc-title" style="margin:12px 0 2px;font-size:1.18rem;"></h3>
+          <div id="dv-doc-cat" class="item-meta" style="font-size:0.8rem;"></div>
+        </div>
+        <div id="dv-doc-body" class="doc-print-body"></div>
+        <div class="doc-print-signature">
+          <div>Emitido em <span id="dv-issued-date"></span></div>
+          <strong id="dv-sign-name" style="display:block;margin-top:16px;color:var(--text);"></strong>
+          <div id="dv-sign-crp"></div>
+        </div>
+      </div>
+      <div class="no-print modal-actions" style="margin-top:14px;">
+        <button id="dv-print-btn" class="btn btn-primary" type="button">Imprimir / Salvar PDF</button>
       </div>
     </div>
   </div>
@@ -2169,6 +3449,22 @@ export function renderPanelPage(): string {
         SOCIAL: 'Social'
       };
 
+      var PAYMENT_METHOD_LABELS = {
+        PIX: 'Pix',
+        CARD: 'Cartão',
+        CASH: 'Dinheiro',
+        TRANSFER: 'Transferência'
+      };
+
+      var DOC_CATEGORY_LABELS = {
+        ATESTADO: 'Atestado psicológico',
+        DECLARACAO_ACOMPANHAMENTO: 'Declaração de acompanhamento',
+        DECLARACAO_COMPARECIMENTO: 'Declaração de comparecimento',
+        LAUDO: 'Laudo psicológico',
+        RELATORIO: 'Relatório multiprofissional',
+        OUTRO: 'Outro documento'
+      };
+
       var PATIENT_COLS = [
         { key: 'status', label: 'Situação' },
         { key: 'age', label: 'Idade' },
@@ -2221,9 +3517,11 @@ export function renderPanelPage(): string {
         pfPane: 'personal',
         pfTags: [],
         requests: [],
-        activeTab: 'summary',
+        activeTab: 'overview',
         agendaView: 'month',
         agendaCursorIso: '',
+        monthSelectedDateIso: '',
+        monthByDate: {},
         weekStartIso: '',
         ncNewPatientMode: false,
         ncSelectedPatient: null,
@@ -2237,7 +3535,20 @@ export function renderPanelPage(): string {
         pickerMonthIso: '',
         googleCalendars: [],
         remUseDefault: true,
-        remOverrides: []
+        remOverrides: [],
+        settingsPane: 'profile',
+        financeMonth: '',
+        financeItems: [],
+        pixCurrentApptId: null,
+        payCurrentApptId: null,
+        docTemplates: [],
+        docTemplatesLoaded: false,
+        editingTemplateId: null,
+        currentPatientDetail: null,
+        currentPatientAppointments: [],
+        patientEvolutions: [],
+        editingEvolutionId: null,
+        patientDocuments: []
       };
 
       function getLocalTodayIso() {
@@ -2394,6 +3705,42 @@ export function renderPanelPage(): string {
         });
       }
 
+      function formatCentsToInput(cents) {
+        if (cents === null || cents === undefined || Number.isNaN(Number(cents))) return '';
+        var num = Number(cents);
+        return (num / 100).toFixed(2).replace('.', ',');
+      }
+
+      function formatBrlFromCents(cents) {
+        var val = Number(cents || 0) / 100;
+        return val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      }
+
+      function parseBrlInputToCents(raw) {
+        var cleaned = String(raw || '').trim();
+        if (!cleaned) return null;
+        var normalized = cleaned.replace(/[^0-9.,]/g, '');
+        if (!normalized) return null;
+        if (normalized.includes(',')) {
+          normalized = normalized.replace(/\\./g, '').replace(',', '.');
+        }
+        var num = Number(normalized);
+        if (Number.isNaN(num) || num < 0) return null;
+        return Math.round(num * 100);
+      }
+
+      function bindCurrencyMask(input) {
+        input.addEventListener('input', function () {
+          var digits = String(input.value || '').replace(/\\D/g, '').slice(0, 9);
+          if (!digits) {
+            input.value = '';
+            return;
+          }
+          var cents = Number(digits);
+          input.value = (cents / 100).toFixed(2).replace('.', ',');
+        });
+      }
+
       function cloneList(items) {
         return (items || []).map(function (item) {
           return Object.assign({}, item);
@@ -2465,19 +3812,22 @@ export function renderPanelPage(): string {
         copyLinkBtn: document.getElementById('copy-link-btn'),
         logoutBtn: document.getElementById('logout-btn'),
         newApptOpenBtn: document.getElementById('new-appt-open-btn'),
-        summaryGreeting: document.getElementById('summary-greeting'),
-        summaryDateLabel: document.getElementById('summary-date-label'),
-        summaryNewApptBtn: document.getElementById('summary-new-appt-btn'),
-        mPatients: document.getElementById('m-patients'),
-        mNewPatients: document.getElementById('m-new-patients'),
-        mBirthdays: document.getElementById('m-birthdays'),
-        summaryBirthdaysNote: document.getElementById('summary-birthdays-note'),
-        mMonth: document.getElementById('m-month'),
-        todayApptsList: document.getElementById('today-appts-list'),
-        pendingRequestsCard: document.getElementById('pending-requests-card'),
-        pendingRequestsTitle: document.getElementById('pending-requests-title'),
-        unresolvedApptsList: document.getElementById('unresolved-appts-list'),
-        refreshSummaryBtn: document.getElementById('refresh-summary-btn'),
+        ovwGreeting: document.getElementById('ovw-greeting'),
+        ovwDateLabel: document.getElementById('ovw-date-label'),
+        ovwRefreshBtn: document.getElementById('ovw-refresh-btn'),
+        ovwCopyLinkBtn: document.getElementById('ovw-copy-link-btn'),
+        ovwNewApptBtn: document.getElementById('ovw-new-appt-btn'),
+        ovwTodayCount: document.getElementById('ovw-today-count'),
+        ovwPendingCard: document.getElementById('ovw-pending-card'),
+        ovwPendingCount: document.getElementById('ovw-pending-count'),
+        ovwPendingSub: document.getElementById('ovw-pending-sub'),
+        ovwPendingActionBtn: document.getElementById('ovw-pending-action-btn'),
+        ovwMonthReceived: document.getElementById('ovw-month-received'),
+        ovwMonthPending: document.getElementById('ovw-month-pending'),
+        ovwMonthOverdue: document.getElementById('ovw-month-overdue'),
+        ovwTodayList: document.getElementById('ovw-today-list'),
+        ovwSeeAllRequestsBtn: document.getElementById('ovw-see-all-requests-btn'),
+        ovwPendingList: document.getElementById('ovw-pending-list'),
         ncForm: document.getElementById('nc-form'),
         ncToggleNewPatient: document.getElementById('nc-toggle-new-patient'),
         ncExistingBox: document.getElementById('nc-existing-box'),
@@ -2493,12 +3843,14 @@ export function renderPanelPage(): string {
         ncEnd: document.getElementById('nc-end'),
         ncFreeSlots: document.getElementById('nc-free-slots'),
         ncModality: document.getElementById('nc-modality'),
+        ncPrice: document.getElementById('nc-price'),
         ncNotes: document.getElementById('nc-notes'),
         ncConflictBadge: document.getElementById('nc-conflict-badge'),
         ncSumDate: document.getElementById('nc-sum-date'),
         ncSumTime: document.getElementById('nc-sum-time'),
         ncSumPatient: document.getElementById('nc-sum-patient'),
         ncSumModality: document.getElementById('nc-sum-modality'),
+        ncSumPrice: document.getElementById('nc-sum-price'),
         ncError: document.getElementById('nc-error'),
         ncSubmitBtn: document.getElementById('nc-submit-btn'),
         ncCancelBtn: document.getElementById('nc-cancel-btn'),
@@ -2515,6 +3867,12 @@ export function renderPanelPage(): string {
         calRangeLabel: document.getElementById('cal-range-label'),
         agendaMonthPane: document.getElementById('agenda-month-pane'),
         monthGrid: document.getElementById('month-grid'),
+        monthSelectedDayPanel: document.getElementById('month-selected-day-panel'),
+        monthSelectedDayTitle: document.getElementById('month-selected-day-title'),
+        monthSelectedDaySub: document.getElementById('month-selected-day-sub'),
+        monthSelectedDayList: document.getElementById('month-selected-day-list'),
+        monthSelectedNewBtn: document.getElementById('month-selected-new-btn'),
+        monthSelectedOpenDayBtn: document.getElementById('month-selected-open-day-btn'),
         agendaWeekPane: document.getElementById('agenda-week-pane'),
         weekGrid: document.getElementById('week-grid'),
         agendaDayPane: document.getElementById('agenda-day-pane'),
@@ -2561,12 +3919,38 @@ export function renderPanelPage(): string {
         pfNavGuardian: document.getElementById('pf-nav-guardian'),
         pfNavExtra: document.getElementById('pf-nav-extra'),
         pfNavSessions: document.getElementById('pf-nav-sessions'),
+        pfNavRecords: document.getElementById('pf-nav-records'),
+        pfNavDocuments: document.getElementById('pf-nav-documents'),
         pfForm: document.getElementById('pf-form'),
         pfPanePersonal: document.getElementById('pf-pane-personal'),
         pfPaneAddress: document.getElementById('pf-pane-address'),
         pfPaneGuardian: document.getElementById('pf-pane-guardian'),
         pfPaneExtra: document.getElementById('pf-pane-extra'),
         pfPaneSessions: document.getElementById('pf-pane-sessions'),
+        pfPaneRecords: document.getElementById('pf-pane-records'),
+        pfPaneDocuments: document.getElementById('pf-pane-documents'),
+        recAnamnesisSaveBtn: document.getElementById('rec-anamnesis-save-btn'),
+        recAnamnesisMsg: document.getElementById('rec-anamnesis-msg'),
+        recAnamnesis: document.getElementById('rec-anamnesis'),
+        recHistory: document.getElementById('rec-history'),
+        recEvoNewBtn: document.getElementById('rec-evo-new-btn'),
+        recEvoFormBox: document.getElementById('rec-evo-form-box'),
+        recEvoFormTitle: document.getElementById('rec-evo-form-title'),
+        recEvoError: document.getElementById('rec-evo-error'),
+        recEvoDate: document.getElementById('rec-evo-date'),
+        recEvoAppt: document.getElementById('rec-evo-appt'),
+        recEvoTitle: document.getElementById('rec-evo-title'),
+        recEvoContent: document.getElementById('rec-evo-content'),
+        recEvoCancelBtn: document.getElementById('rec-evo-cancel-btn'),
+        recEvoSaveBtn: document.getElementById('rec-evo-save-btn'),
+        recEvoList: document.getElementById('rec-evo-list'),
+        pdocError: document.getElementById('pdoc-error'),
+        pdocTemplate: document.getElementById('pdoc-template'),
+        pdocCategory: document.getElementById('pdoc-category'),
+        pdocTitle: document.getElementById('pdoc-title'),
+        pdocContent: document.getElementById('pdoc-content'),
+        pdocIssueBtn: document.getElementById('pdoc-issue-btn'),
+        pdocList: document.getElementById('pdoc-list'),
         pfActionsBar: document.getElementById('pf-actions-bar'),
         pfName: document.getElementById('pf-name'),
         pfGroup: document.getElementById('pf-group'),
@@ -2599,6 +3983,7 @@ export function renderPanelPage(): string {
         pfGuardianCpf: document.getElementById('pf-guardian-cpf'),
         pfMod: document.getElementById('pf-mod'),
         pfPlan: document.getElementById('pf-plan'),
+        pfCustomPrice: document.getElementById('pf-custom-price'),
         pfTagInput: document.getElementById('pf-tag-input'),
         pfTagAddBtn: document.getElementById('pf-tag-add-btn'),
         pfTagsList: document.getElementById('pf-tags-list'),
@@ -2606,7 +3991,40 @@ export function renderPanelPage(): string {
         pfSaveBtn: document.getElementById('pf-save-btn'),
         pfNewApptBtn: document.getElementById('pf-new-appt-btn'),
         pfSessionsList: document.getElementById('pf-sessions-list'),
+        finPrevMonth: document.getElementById('fin-prev-month'),
+        finMonthLabel: document.getElementById('fin-month-label'),
+        finNextMonth: document.getElementById('fin-next-month'),
+        refreshFinanceBtn: document.getElementById('refresh-finance-btn'),
+        finReceived: document.getElementById('fin-received'),
+        finPending: document.getElementById('fin-pending'),
+        finOverdue: document.getElementById('fin-overdue'),
+        finFilterStatus: document.getElementById('fin-filter-status'),
+        finTbody: document.getElementById('fin-tbody'),
+        finEmpty: document.getElementById('fin-empty'),
         settingsForm: document.getElementById('settings-form'),
+        cfgNavProfile: document.getElementById('cfg-nav-profile'),
+        cfgNavLink: document.getElementById('cfg-nav-link'),
+        cfgNavSchedule: document.getElementById('cfg-nav-schedule'),
+        cfgNavGcal: document.getElementById('cfg-nav-gcal'),
+        cfgNavFinance: document.getElementById('cfg-nav-finance'),
+        cfgNavDocuments: document.getElementById('cfg-nav-documents'),
+        cfgPaneProfile: document.getElementById('cfg-pane-profile'),
+        cfgPaneLink: document.getElementById('cfg-pane-link'),
+        cfgPaneSchedule: document.getElementById('cfg-pane-schedule'),
+        cfgPaneGcal: document.getElementById('cfg-pane-gcal'),
+        cfgPaneFinance: document.getElementById('cfg-pane-finance'),
+        cfgPaneDocuments: document.getElementById('cfg-pane-documents'),
+        settingsFooter: document.getElementById('settings-footer'),
+        docTplNewBtn: document.getElementById('doc-tpl-new-btn'),
+        docTplList: document.getElementById('doc-tpl-list'),
+        cfgDefaultPrice: document.getElementById('cfg-default-price'),
+        cfgPixKeyType: document.getElementById('cfg-pix-key-type'),
+        cfgPixKey: document.getElementById('cfg-pix-key'),
+        cfgPixName: document.getElementById('cfg-pix-name'),
+        cfgPixCity: document.getElementById('cfg-pix-city'),
+        cfgPublicUrlPreview: document.getElementById('cfg-public-url-preview'),
+        cfgCopyLinkBtn: document.getElementById('cfg-copy-link-btn'),
+        cfgOpenLinkBtn: document.getElementById('cfg-open-link-btn'),
         cfgName: document.getElementById('cfg-name'),
         cfgCrp: document.getElementById('cfg-crp'),
         cfgPhone: document.getElementById('cfg-phone'),
@@ -2621,6 +4039,8 @@ export function renderPanelPage(): string {
         cfgOpen: document.getElementById('cfg-open'),
         cfgOffersOnline: document.getElementById('cfg-offers-online'),
         cfgOffersInperson: document.getElementById('cfg-offers-inperson'),
+        cfgGcalStatusBadge: document.getElementById('cfg-gcal-status-badge'),
+        cfgGcalConnectBtn: document.getElementById('cfg-gcal-connect-btn'),
         cfgGcalDisconnectedNote: document.getElementById('cfg-gcal-disconnected-note'),
         cfgGcalSection: document.getElementById('cfg-gcal-section'),
         cfgGcalRefreshBtn: document.getElementById('cfg-gcal-refresh-btn'),
@@ -2648,6 +4068,55 @@ export function renderPanelPage(): string {
         cmReason: document.getElementById('cm-reason'),
         cmCancelBtn: document.getElementById('cm-cancel-btn'),
         cmConfirmBtn: document.getElementById('cm-confirm-btn'),
+        pixChargeModal: document.getElementById('pix-charge-modal'),
+        pxClose: document.getElementById('px-close'),
+        pxError: document.getElementById('px-error'),
+        pxSuccess: document.getElementById('px-success'),
+        pxSummary: document.getElementById('px-summary'),
+        pxQrImg: document.getElementById('px-qr-img'),
+        pxBrcode: document.getElementById('px-brcode'),
+        pxCopyBtn: document.getElementById('px-copy-btn'),
+        pxWaBtn: document.getElementById('px-wa-btn'),
+        pxEmailBtn: document.getElementById('px-email-btn'),
+        payModal: document.getElementById('pay-modal'),
+        payClose: document.getElementById('pay-close'),
+        payError: document.getElementById('pay-error'),
+        paySummary: document.getElementById('pay-summary'),
+        payMethod: document.getElementById('pay-method'),
+        payNotes: document.getElementById('pay-notes'),
+        payCancelBtn: document.getElementById('pay-cancel-btn'),
+        payConfirmBtn: document.getElementById('pay-confirm-btn'),
+        receiptModal: document.getElementById('receipt-modal'),
+        rcClose: document.getElementById('rc-close'),
+        rcProfName: document.getElementById('rc-prof-name'),
+        rcProfCrp: document.getElementById('rc-prof-crp'),
+        rcPatientName: document.getElementById('rc-patient-name'),
+        rcPatientCpf: document.getElementById('rc-patient-cpf'),
+        rcSessionDate: document.getElementById('rc-session-date'),
+        rcAmount: document.getElementById('rc-amount'),
+        rcMethod: document.getElementById('rc-method'),
+        rcPaidAt: document.getElementById('rc-paid-at'),
+        rcPrintBtn: document.getElementById('rc-print-btn'),
+        docTemplateModal: document.getElementById('doc-template-modal'),
+        dtplModalTitle: document.getElementById('dtpl-modal-title'),
+        dtplClose: document.getElementById('dtpl-close'),
+        dtplError: document.getElementById('dtpl-error'),
+        dtplTitle: document.getElementById('dtpl-title'),
+        dtplCategory: document.getElementById('dtpl-category'),
+        dtplBody: document.getElementById('dtpl-body'),
+        dtplCancelBtn: document.getElementById('dtpl-cancel-btn'),
+        dtplSaveBtn: document.getElementById('dtpl-save-btn'),
+        docViewModal: document.getElementById('doc-view-modal'),
+        dvClose: document.getElementById('dv-close'),
+        dvProfName: document.getElementById('dv-prof-name'),
+        dvProfCrp: document.getElementById('dv-prof-crp'),
+        dvDocTitle: document.getElementById('dv-doc-title'),
+        dvDocCat: document.getElementById('dv-doc-cat'),
+        dvDocBody: document.getElementById('dv-doc-body'),
+        dvIssuedDate: document.getElementById('dv-issued-date'),
+        dvSignName: document.getElementById('dv-sign-name'),
+        dvSignCrp: document.getElementById('dv-sign-crp'),
+        dvPrintBtn: document.getElementById('dv-print-btn'),
         ptbrCalPopover: document.getElementById('ptbr-cal-popover'),
         calPopPrev: document.getElementById('cal-pop-prev'),
         calPopTitle: document.getElementById('cal-pop-title'),
@@ -2670,6 +4139,9 @@ export function renderPanelPage(): string {
       bindPhoneMask(el.pfGuardianPhone);
       bindCpfMask(el.pfCpf);
       bindCpfMask(el.pfGuardianCpf);
+      bindCurrencyMask(el.cfgDefaultPrice);
+      bindCurrencyMask(el.pfCustomPrice);
+      bindCurrencyMask(el.ncPrice);
       el.pfZip.addEventListener('input', function () {
         el.pfZip.value = formatCep(el.pfZip.value);
         if (el.pfZip.value.replace(/\\D/g, '').length === 8) {
@@ -2764,7 +4236,7 @@ export function renderPanelPage(): string {
         });
       }
 
-      [el.ncDate, el.ovDate, el.filterFrom, el.filterTo, el.cfgUntil, el.pfBirth].forEach(function (inp) {
+      [el.ncDate, el.ovDate, el.filterFrom, el.filterTo, el.cfgUntil, el.pfBirth, el.recEvoDate].forEach(function (inp) {
         attachPtBrDateInput(inp);
       });
 
@@ -2842,7 +4314,10 @@ export function renderPanelPage(): string {
           throw new Error('Sessão expirada.');
         }
         if (!res.ok) {
-          throw new Error(data.error || 'Erro ao comunicar com o servidor.');
+          var apiErr = new Error(data.error || 'Erro ao comunicar com o servidor.');
+          apiErr.status = res.status;
+          apiErr.details = data.details || null;
+          throw apiErr;
         }
         return data;
       }
@@ -2853,11 +4328,12 @@ export function renderPanelPage(): string {
         el.navRequestsBadge.classList.toggle('hidden', n <= 0);
         el.agendaRequestsBadge.textContent = String(n);
         el.agendaRequestsBadge.classList.toggle('hidden', n <= 0);
+        el.ovwPendingCard.classList.toggle('metric-card-alert', n > 0);
+        el.ovwPendingActionBtn.classList.toggle('hidden', n <= 0);
         if (n > 0) {
-          el.pendingRequestsTitle.textContent = n + (n === 1 ? ' pedido de agendamento aguardando aprovação' : ' pedidos de agendamento aguardando aprovação');
-          el.pendingRequestsCard.classList.remove('hidden');
+          el.ovwPendingSub.textContent = n === 1 ? '1 pedido aguardando resposta' : n + ' pedidos aguardando resposta';
         } else {
-          el.pendingRequestsCard.classList.add('hidden');
+          el.ovwPendingSub.textContent = 'Tudo em dia';
         }
       }
 
@@ -2922,6 +4398,11 @@ export function renderPanelPage(): string {
         el.cfgOffersInperson.checked = p.offersInPerson !== false;
         el.cfgMeet.checked = Boolean(p.autoCreateGoogleMeet);
         el.cfgInvitePatient.checked = Boolean(p.invitePatientToGoogleEvent);
+        el.cfgDefaultPrice.value = formatCentsToInput(p.defaultSessionPriceCents);
+        el.cfgPixKeyType.value = p.pixKeyType || '';
+        el.cfgPixKey.value = p.pixKey || '';
+        el.cfgPixName.value = p.pixRecipientName || '';
+        el.cfgPixCity.value = p.pixRecipientCity || '';
 
         var rem = p.googleCalendarReminders || { useDefault: true, overrides: [] };
         state.remUseDefault = rem.useDefault !== false;
@@ -2931,9 +4412,37 @@ export function renderPanelPage(): string {
         renderRemindersEditor();
 
         var isConnected = Boolean(p.googleCalendarConnected);
+        el.cfgGcalStatusBadge.textContent = isConnected ? 'Conectado' : 'Desconectado';
+        el.cfgGcalStatusBadge.className = isConnected ? 'badge' : 'badge badge-warn';
+        el.cfgGcalConnectBtn.textContent = isConnected ? 'Reconectar' : 'Conectar conta Google';
+        el.cfgGcalRefreshBtn.classList.toggle('hidden', !isConnected);
         el.cfgGcalSection.classList.toggle('hidden', !isConnected);
         el.cfgGcalDisconnectedNote.classList.toggle('hidden', isConnected);
+        updateSettingsLinkPreview();
         renderGoogleCalendarOptions(p.googleCalendarId || 'primary', state.googleCalendars);
+      }
+
+      function switchSettingsPane(pane) {
+        var validPane = ['profile', 'link', 'schedule', 'gcal', 'finance', 'documents'].includes(pane) ? pane : 'profile';
+        state.settingsPane = validPane;
+        ['profile', 'link', 'schedule', 'gcal', 'finance', 'documents'].forEach(function (name) {
+          var paneEl = document.getElementById('cfg-pane-' + name);
+          var navEl = document.getElementById('cfg-nav-' + name);
+          if (paneEl) paneEl.classList.toggle('hidden', name !== validPane);
+          if (navEl) navEl.classList.toggle('active', name === validPane);
+        });
+        el.settingsFooter.classList.toggle('hidden', validPane === 'documents');
+      }
+
+      function getCurrentSettingsPublicUrl() {
+        var rawSlug = el.cfgSlug.value.trim().toLowerCase() || (state.profile && state.profile.slug) || '';
+        return window.location.origin + (rawSlug ? '/agendar/' + rawSlug : (state.profile ? state.profile.publicBookingPath : ''));
+      }
+
+      function updateSettingsLinkPreview() {
+        var url = getCurrentSettingsPublicUrl();
+        el.cfgPublicUrlPreview.textContent = url;
+        el.cfgOpenLinkBtn.href = url || '#';
       }
 
       var REMINDER_MINUTE_OPTIONS = [
@@ -3295,13 +4804,21 @@ export function renderPanelPage(): string {
         modBadge.textContent = appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online';
         title.appendChild(modBadge);
 
+        if (appt.paymentStatus === 'PAID') {
+          var paidBadge = document.createElement('span');
+          paidBadge.className = 'badge';
+          paidBadge.textContent = 'Pago';
+          title.appendChild(paidBadge);
+        }
+
         var timeRange = appt.time + (appt.endTime ? ' – ' + appt.endTime : '');
         var meta = document.createElement('div');
         meta.className = 'item-meta';
         meta.textContent =
           formatDateBr(appt.dateIso) + ' (' + timeRange + ') • ' +
           formatBrPhone(extractBrPhoneDigits(appt.patient.phone)) +
-          (appt.patient.email ? ' • ' + appt.patient.email : '');
+          (appt.patient.email ? ' • ' + appt.patient.email : '') +
+          (appt.priceCents !== null && appt.priceCents !== undefined ? ' • ' + formatBrlFromCents(appt.priceCents) : '');
 
         main.appendChild(title);
         main.appendChild(meta);
@@ -3393,58 +4910,201 @@ export function renderPanelPage(): string {
           }
         }
 
+        if (appt.status !== 'CANCELLED') {
+          if (appt.paymentStatus === 'PENDING') {
+            var pixApptBtn = document.createElement('button');
+            pixApptBtn.type = 'button';
+            pixApptBtn.className = 'btn btn-secondary btn-sm';
+            pixApptBtn.textContent = 'Cobrar via Pix';
+            pixApptBtn.addEventListener('click', function () {
+              el.apptDetailModal.classList.add('hidden');
+              openPixChargeModal(appt).catch(function (e) { showAlert(e.message, 'error'); });
+            });
+            actions.appendChild(pixApptBtn);
+
+            var payApptBtn = document.createElement('button');
+            payApptBtn.type = 'button';
+            payApptBtn.className = 'btn btn-primary btn-sm';
+            payApptBtn.textContent = 'Marcar como pago';
+            payApptBtn.addEventListener('click', function () {
+              el.apptDetailModal.classList.add('hidden');
+              openPayModal(appt);
+            });
+            actions.appendChild(payApptBtn);
+          } else if (appt.paymentStatus === 'PAID') {
+            var receiptApptBtn = document.createElement('button');
+            receiptApptBtn.type = 'button';
+            receiptApptBtn.className = 'btn btn-secondary btn-sm';
+            receiptApptBtn.textContent = 'Recibo';
+            receiptApptBtn.addEventListener('click', function () {
+              el.apptDetailModal.classList.add('hidden');
+              openReceiptModal(appt);
+            });
+            actions.appendChild(receiptApptBtn);
+          }
+        }
+
         card.appendChild(main);
         card.appendChild(actions);
         return card;
       }
 
-      /* ---------- Tab: Painel (Resumo) ---------- */
-      async function loadSummary() {
-        var data = await apiFetch('/api/panel/summary');
+      /* ---------- Tab: Painel (Visão geral) ---------- */
+      async function loadOverview() {
+        var data = await apiFetch('/api/panel/overview');
         var firstName = ((state.profile && state.profile.name) || '').split(' ')[0] || 'Profissional';
-        el.summaryGreeting.textContent = 'Olá, ' + firstName + '!';
-        el.summaryDateLabel.textContent = data.todayFullLabel || formatFullDatePtFromIso(data.todayDateIso || getLocalTodayIso());
+        el.ovwGreeting.textContent = 'Olá, ' + firstName + '!';
+        el.ovwDateLabel.textContent = data.todayFullLabel || formatFullDatePtFromIso(data.todayDateIso || getLocalTodayIso());
 
-        el.mPatients.textContent = String(data.metrics.totalPatients);
-        el.mNewPatients.textContent = String(data.metrics.newPatientsThisMonth || 0);
-        el.mBirthdays.textContent = String(data.metrics.birthdaysThisMonthCount || 0);
-        el.mMonth.textContent = String(data.metrics.monthAppointmentsCount);
+        el.ovwTodayCount.textContent = String(data.todayCount || 0);
+        el.ovwPendingCount.textContent = String(data.pendingApprovalsCount || 0);
+        var monthSummary = data.monthSummary || { receivedCents: 0, pendingCents: 0, overdueCents: 0 };
+        el.ovwMonthReceived.textContent = formatBrlFromCents(monthSummary.receivedCents || 0);
+        el.ovwMonthPending.textContent = formatBrlFromCents(monthSummary.pendingCents || 0);
+        el.ovwMonthOverdue.textContent = 'Em atraso: ' + formatBrlFromCents(monthSummary.overdueCents || 0);
 
-        var bdays = data.birthdaysThisMonth || [];
-        if (bdays.length > 0) {
-          el.summaryBirthdaysNote.textContent = bdays.slice(0, 3).map(function (b) {
-            return b.name.split(' ')[0] + ' (' + String(b.day).padStart(2, '0') + ')';
-          }).join(', ') + (bdays.length > 3 ? ' +' + (bdays.length - 3) : '');
+        updatePendingBadges(data.pendingApprovalsCount || 0);
+
+        el.ovwTodayList.textContent = '';
+        var todayList = data.todayAppointments || [];
+        if (todayList.length === 0) {
+          var emptyBox = document.createElement('div');
+          emptyBox.className = 'empty';
+          var msg = document.createElement('p');
+          msg.style.margin = '0 0 12px';
+          msg.textContent = 'Nenhuma consulta agendada para hoje.';
+          var addBtn = document.createElement('button');
+          addBtn.type = 'button';
+          addBtn.className = 'btn btn-primary btn-sm';
+          addBtn.textContent = '+ Nova consulta';
+          addBtn.addEventListener('click', function () {
+            openNewAppointmentScreen({ date: data.todayDateIso || getLocalTodayIso() });
+          });
+          emptyBox.appendChild(msg);
+          emptyBox.appendChild(addBtn);
+          el.ovwTodayList.appendChild(emptyBox);
         } else {
-          el.summaryBirthdaysNote.textContent = 'Nenhum neste mês';
-        }
+          todayList.forEach(function (appt) {
+            var card = document.createElement('div');
+            card.className = 'item-card clickable';
+            card.setAttribute('role', 'button');
+            card.setAttribute('tabindex', '0');
 
-        updatePendingBadges(data.metrics.pendingBookingRequestsCount || 0);
+            var main = document.createElement('div');
+            main.className = 'item-main';
+            var title = document.createElement('div');
+            title.className = 'item-title';
 
-        el.todayApptsList.textContent = '';
-        if (!data.todayAppointments || data.todayAppointments.length === 0) {
-          var emptyToday = document.createElement('div');
-          emptyToday.className = 'empty';
-          emptyToday.textContent = 'Nenhuma consulta agendada para hoje.';
-          el.todayApptsList.appendChild(emptyToday);
-        } else {
-          data.todayAppointments.forEach(function (appt) {
-            el.todayApptsList.appendChild(buildAppointmentCard(appt, loadSummary));
+            var timeEl = document.createElement('span');
+            timeEl.className = 'month-day-item-time';
+            timeEl.textContent = appt.time + (appt.endTime ? ' – ' + appt.endTime : '');
+            title.appendChild(timeEl);
+
+            var nameEl = document.createElement('span');
+            nameEl.textContent = appt.patient.name;
+            title.appendChild(nameEl);
+
+            var modBadge = document.createElement('span');
+            modBadge.className = appt.modality === 'IN_PERSON' ? 'badge badge-warn' : 'badge badge-info';
+            modBadge.textContent = appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online';
+            title.appendChild(modBadge);
+
+            var pill = document.createElement('span');
+            pill.className = 'status-pill status-' + appt.status;
+            pill.textContent = STATUS_LABELS[appt.status] || appt.status;
+            title.appendChild(pill);
+
+            var meta = document.createElement('div');
+            meta.className = 'item-meta';
+            meta.textContent = formatBrPhone(extractBrPhoneDigits(appt.patient.phone)) +
+              (appt.priceCents !== null && appt.priceCents !== undefined ? ' • ' + formatBrlFromCents(appt.priceCents) : '');
+
+            main.appendChild(title);
+            main.appendChild(meta);
+
+            var actions = document.createElement('div');
+            actions.className = 'item-actions';
+            var detailBtn = document.createElement('button');
+            detailBtn.type = 'button';
+            detailBtn.className = 'btn btn-secondary btn-sm';
+            detailBtn.textContent = 'Detalhes';
+            detailBtn.addEventListener('click', function (ev) {
+              ev.stopPropagation();
+              openApptDetailModal(appt);
+            });
+            actions.appendChild(detailBtn);
+
+            card.appendChild(main);
+            card.appendChild(actions);
+            card.addEventListener('click', function () {
+              openApptDetailModal(appt);
+            });
+            card.addEventListener('keydown', function (ev) {
+              if (ev.key === 'Enter' || ev.key === ' ') {
+                ev.preventDefault();
+                openApptDetailModal(appt);
+              }
+            });
+            el.ovwTodayList.appendChild(card);
           });
         }
 
-        el.unresolvedApptsList.textContent = '';
-        var unresolved = data.unresolvedAppointments || [];
-        if (unresolved.length === 0) {
-          if ((data.metrics.pendingBookingRequestsCount || 0) === 0) {
-            var emptyUnres = document.createElement('div');
-            emptyUnres.className = 'empty';
-            emptyUnres.textContent = 'Nenhuma pendência no momento.';
-            el.unresolvedApptsList.appendChild(emptyUnres);
-          }
+        el.ovwPendingList.textContent = '';
+        var pendingList = data.pendingAppointments || [];
+        if (pendingList.length === 0) {
+          var emptyPending = document.createElement('div');
+          emptyPending.className = 'empty';
+          emptyPending.textContent = 'Nenhum pedido aguardando aprovação no momento.';
+          el.ovwPendingList.appendChild(emptyPending);
         } else {
-          unresolved.forEach(function (appt) {
-            el.unresolvedApptsList.appendChild(buildAppointmentCard(appt, loadSummary));
+          pendingList.forEach(function (appt) {
+            var card = document.createElement('div');
+            card.className = 'item-card';
+
+            var main = document.createElement('div');
+            main.className = 'item-main';
+            var title = document.createElement('div');
+            title.className = 'item-title';
+            var nameEl = document.createElement('span');
+            nameEl.textContent = appt.patient.name;
+            title.appendChild(nameEl);
+
+            var modBadge = document.createElement('span');
+            modBadge.className = appt.modality === 'IN_PERSON' ? 'badge badge-warn' : 'badge badge-info';
+            modBadge.textContent = appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online';
+            title.appendChild(modBadge);
+
+            var meta = document.createElement('div');
+            meta.className = 'item-meta';
+            meta.textContent = formatDateBr(appt.dateIso) + ' às ' + appt.time + ' • ' + formatBrPhone(extractBrPhoneDigits(appt.patient.phone));
+
+            main.appendChild(title);
+            main.appendChild(meta);
+
+            var actions = document.createElement('div');
+            actions.className = 'item-actions';
+
+            var approveBtn = document.createElement('button');
+            approveBtn.type = 'button';
+            approveBtn.className = 'btn btn-primary btn-sm';
+            approveBtn.textContent = 'Aprovar';
+            approveBtn.addEventListener('click', function () {
+              requestStatusChange(appt, 'CONFIRMED', loadOverview);
+            });
+            actions.appendChild(approveBtn);
+
+            var rejectBtn = document.createElement('button');
+            rejectBtn.type = 'button';
+            rejectBtn.className = 'btn btn-danger btn-sm';
+            rejectBtn.textContent = 'Recusar';
+            rejectBtn.addEventListener('click', function () {
+              requestRejectBooking(appt, loadOverview);
+            });
+            actions.appendChild(rejectBtn);
+
+            card.appendChild(main);
+            card.appendChild(actions);
+            el.ovwPendingList.appendChild(card);
           });
         }
       }
@@ -3461,6 +5121,8 @@ export function renderPanelPage(): string {
         el.ncSumDate.textContent = dateIso ? formatFullDatePtFromIso(dateIso) : '—';
         el.ncSumTime.textContent = startVal && endVal ? startVal + ' – ' + endVal + ' (' + dur + ' min)' : '—';
         el.ncSumModality.textContent = el.ncModality.value === 'IN_PERSON' ? 'Presencial' : 'Online';
+        var priceCents = parseBrlInputToCents(el.ncPrice.value);
+        el.ncSumPrice.textContent = priceCents !== null ? formatBrlFromCents(priceCents) : 'Não informado';
 
         if (state.ncNewPatientMode) {
           var n = el.ncNewName.value.trim();
@@ -3583,6 +5245,10 @@ export function renderPanelPage(): string {
             if (p.preferredModality) {
               el.ncModality.value = p.preferredModality;
             }
+            var patPrice = p.customSessionPriceCents !== null && p.customSessionPriceCents !== undefined
+              ? p.customSessionPriceCents
+              : (state.profile && state.profile.defaultSessionPriceCents);
+            el.ncPrice.value = formatCentsToInput(patPrice);
             updateNewConsultationSummary();
           });
           el.ncAutocomplete.appendChild(btn);
@@ -3631,9 +5297,14 @@ export function renderPanelPage(): string {
             'Selecionado: ' + prefill.patient.name + ' • ' +
             formatBrPhone(extractBrPhoneDigits(prefill.patient.phone)) +
             (prefill.patient.email ? ' • ' + prefill.patient.email : '');
+          var prePrice = prefill.patient.customSessionPriceCents !== null && prefill.patient.customSessionPriceCents !== undefined
+            ? prefill.patient.customSessionPriceCents
+            : (state.profile && state.profile.defaultSessionPriceCents);
+          el.ncPrice.value = formatCentsToInput(prePrice);
         } else {
           state.ncSelectedPatient = null;
           el.ncSelectedPatient.textContent = '';
+          el.ncPrice.value = formatCentsToInput(state.profile && state.profile.defaultSessionPriceCents);
         }
 
         switchTab('new-appointment', true);
@@ -3649,12 +5320,119 @@ export function renderPanelPage(): string {
       }
 
       /* ---------- Tab: Agenda (Mês | Semana | Dia | Lista) ---------- */
+      function renderMonthSelectedDayPanel() {
+        var targetIso = state.monthSelectedDateIso || state.agendaCursorIso || getLocalTodayIso();
+        el.monthSelectedDayTitle.textContent = 'Agenda do dia (' + formatDateBr(targetIso) + ')';
+        var dayAppts = state.monthByDate[targetIso] || [];
+        var countLabel = dayAppts.length === 0
+          ? 'Nenhuma sessão agendada'
+          : (dayAppts.length === 1 ? '1 sessão' : dayAppts.length + ' sessões');
+        el.monthSelectedDaySub.textContent = formatFullDatePtFromIso(targetIso) + ' • ' + countLabel;
+
+        el.monthSelectedDayList.textContent = '';
+        if (dayAppts.length === 0) {
+          var empty = document.createElement('div');
+          empty.className = 'empty';
+          empty.textContent = 'Nenhuma sessão agendada para este dia.';
+          el.monthSelectedDayList.appendChild(empty);
+          return;
+        }
+
+        dayAppts.forEach(function (appt) {
+          var card = document.createElement('div');
+          card.className = 'item-card clickable';
+          card.setAttribute('role', 'button');
+          card.setAttribute('tabindex', '0');
+
+          var main = document.createElement('div');
+          main.className = 'item-main';
+
+          var title = document.createElement('div');
+          title.className = 'item-title';
+
+          var timeSpan = document.createElement('span');
+          timeSpan.className = 'month-day-item-time';
+          timeSpan.textContent = appt.time + (appt.endTime ? ' – ' + appt.endTime : '');
+          title.appendChild(timeSpan);
+
+          var nameSpan = document.createElement('span');
+          nameSpan.textContent = appt.patient.name;
+          title.appendChild(nameSpan);
+
+          var statusPill = document.createElement('span');
+          statusPill.className = 'status-pill status-' + appt.status;
+          statusPill.textContent = STATUS_LABELS[appt.status] || appt.status;
+          title.appendChild(statusPill);
+
+          var modBadge = document.createElement('span');
+          modBadge.className = appt.modality === 'IN_PERSON' ? 'badge badge-warn' : 'badge badge-info';
+          modBadge.textContent = appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online';
+          title.appendChild(modBadge);
+
+          var meta = document.createElement('div');
+          meta.className = 'item-meta';
+          var metaParts = [appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online'];
+          if (appt.priceCents !== null && appt.priceCents !== undefined) {
+            metaParts.push(formatBrlFromCents(appt.priceCents));
+          }
+          if (appt.paymentStatus === 'PAID') {
+            metaParts.push('Pago');
+          } else if (appt.paymentStatus === 'EXEMPT') {
+            metaParts.push('Isento');
+          }
+          meta.textContent = metaParts.join(' • ');
+
+          main.appendChild(title);
+          main.appendChild(meta);
+
+          var actions = document.createElement('div');
+          actions.className = 'item-actions';
+          var detailBtn = document.createElement('button');
+          detailBtn.type = 'button';
+          detailBtn.className = 'btn btn-secondary btn-sm';
+          detailBtn.textContent = 'Detalhes';
+          detailBtn.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            openApptDetailModal(appt);
+          });
+          actions.appendChild(detailBtn);
+
+          card.appendChild(main);
+          card.appendChild(actions);
+          card.addEventListener('click', function () {
+            openApptDetailModal(appt);
+          });
+          card.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              openApptDetailModal(appt);
+            }
+          });
+          el.monthSelectedDayList.appendChild(card);
+        });
+      }
+
+      function selectMonthDay(cellIso) {
+        state.monthSelectedDateIso = cellIso;
+        state.agendaCursorIso = cellIso;
+        el.monthGrid.querySelectorAll('.month-cell').forEach(function (cellEl) {
+          var isSelected = cellEl.getAttribute('data-date-iso') === cellIso;
+          cellEl.classList.toggle('selected', isSelected);
+          cellEl.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+        });
+        renderMonthSelectedDayPanel();
+      }
+
       function openApptDetailModal(appt) {
         showBoxError(el.adError, '');
         el.adBody.textContent = '';
         el.adBody.appendChild(buildAppointmentCard(appt, async function () {
           el.apptDetailModal.classList.add('hidden');
-          await loadAgenda();
+          if (state.activeTab === 'overview') {
+            await loadOverview();
+          } else {
+            await loadAgenda();
+          }
         }));
         el.apptDetailModal.classList.remove('hidden');
       }
@@ -3694,15 +5472,39 @@ export function renderPanelPage(): string {
             if (!byDate[a.dateIso]) byDate[a.dateIso] = [];
             byDate[a.dateIso].push(a);
           });
+          state.monthByDate = byDate;
+
+          if (!state.monthSelectedDateIso || state.monthSelectedDateIso < gridStartIso || state.monthSelectedDateIso > gridEndIso) {
+            if (todayIso.slice(0, 7) === monthIso) {
+              state.monthSelectedDateIso = todayIso;
+            } else {
+              state.monthSelectedDateIso = state.agendaCursorIso || firstOfMonth;
+            }
+          }
 
           el.monthGrid.textContent = '';
           for (var i = 0; i < totalCells; i += 1) {
             (function (cellIso) {
               var isOther = cellIso.slice(0, 7) !== monthIso;
+              var isSelected = cellIso === state.monthSelectedDateIso;
               var cell = document.createElement('div');
               cell.className = 'month-cell' +
                 (isOther ? ' other-month' : '') +
-                (cellIso === todayIso ? ' today' : '');
+                (cellIso === todayIso ? ' today' : '') +
+                (isSelected ? ' selected' : '');
+              cell.setAttribute('data-date-iso', cellIso);
+              cell.setAttribute('role', 'button');
+              cell.setAttribute('tabindex', '0');
+              cell.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+              cell.addEventListener('click', function () {
+                selectMonthDay(cellIso);
+              });
+              cell.addEventListener('keydown', function (ev) {
+                if (ev.key === 'Enter' || ev.key === ' ') {
+                  ev.preventDefault();
+                  selectMonthDay(cellIso);
+                }
+              });
 
               var head = document.createElement('div');
               head.className = 'month-cell-head';
@@ -3711,20 +5513,20 @@ export function renderPanelPage(): string {
               dayBtn.type = 'button';
               dayBtn.className = 'month-day-btn';
               dayBtn.textContent = String(Number(cellIso.slice(8, 10)));
-              dayBtn.title = 'Ver dia ' + formatDateBr(cellIso);
-              dayBtn.addEventListener('click', function () {
-                state.agendaCursorIso = cellIso;
-                state.agendaView = 'day';
-                loadAgenda().catch(function (e) { showAlert(e.message, 'error'); });
+              dayBtn.title = 'Selecionar dia ' + formatDateBr(cellIso);
+              dayBtn.addEventListener('click', function (ev) {
+                ev.stopPropagation();
+                selectMonthDay(cellIso);
               });
 
               var addBtn = document.createElement('button');
               addBtn.type = 'button';
-              addBtn.className = 'btn btn-secondary btn-sm';
+              addBtn.className = 'btn btn-secondary btn-sm month-add-btn';
               addBtn.style.padding = '1px 6px';
               addBtn.textContent = '+';
               addBtn.title = 'Nova consulta em ' + formatDateBr(cellIso);
-              addBtn.addEventListener('click', function () {
+              addBtn.addEventListener('click', function (ev) {
+                ev.stopPropagation();
                 openNewAppointmentScreen({ date: cellIso });
               });
 
@@ -3733,26 +5535,57 @@ export function renderPanelPage(): string {
               cell.appendChild(head);
 
               var dayAppts = byDate[cellIso] || [];
+
+              var desktopWrap = document.createElement('div');
+              desktopWrap.className = 'month-cell-desktop';
               dayAppts.slice(0, 3).forEach(function (appt) {
                 var pill = document.createElement('button');
                 pill.type = 'button';
                 pill.className = 'month-pill status-' + appt.status;
                 pill.textContent = appt.time + ' ' + appt.patient.name;
-                pill.addEventListener('click', function () { openApptDetailModal(appt); });
-                cell.appendChild(pill);
+                pill.addEventListener('click', function (ev) {
+                  ev.stopPropagation();
+                  openApptDetailModal(appt);
+                });
+                desktopWrap.appendChild(pill);
               });
 
               if (dayAppts.length > 3) {
-                var more = document.createElement('div');
-                more.className = 'item-meta';
-                more.style.fontSize = '0.72rem';
+                var more = document.createElement('button');
+                more.type = 'button';
+                more.className = 'month-more-btn';
                 more.textContent = '+' + (dayAppts.length - 3) + ' mais';
-                cell.appendChild(more);
+                more.addEventListener('click', function (ev) {
+                  ev.stopPropagation();
+                  selectMonthDay(cellIso);
+                  el.monthSelectedDayPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                });
+                desktopWrap.appendChild(more);
               }
+              cell.appendChild(desktopWrap);
+
+              var mobileInd = document.createElement('div');
+              mobileInd.className = 'month-mobile-indicators';
+              if (dayAppts.length > 0) {
+                dayAppts.slice(0, 3).forEach(function (appt) {
+                  var dot = document.createElement('span');
+                  dot.className = 'month-dot status-' + appt.status;
+                  dot.setAttribute('aria-hidden', 'true');
+                  mobileInd.appendChild(dot);
+                });
+                var countBadge = document.createElement('span');
+                countBadge.className = 'month-count-badge';
+                countBadge.textContent = String(dayAppts.length);
+                countBadge.title = dayAppts.length === 1 ? '1 sessão' : dayAppts.length + ' sessões';
+                countBadge.setAttribute('aria-label', countBadge.title);
+                mobileInd.appendChild(countBadge);
+              }
+              cell.appendChild(mobileInd);
 
               el.monthGrid.appendChild(cell);
             })(addDaysIso(gridStartIso, i));
           }
+          renderMonthSelectedDayPanel();
           return;
         }
 
@@ -4316,14 +6149,26 @@ export function renderPanelPage(): string {
 
       function switchPatientProfilePane(pane) {
         state.pfPane = pane;
-        var panes = ['personal', 'address', 'guardian', 'extra', 'sessions'];
+        var panes = ['personal', 'address', 'guardian', 'extra', 'sessions', 'records', 'documents'];
         panes.forEach(function (name) {
           var paneEl = document.getElementById('pf-pane-' + name);
           var navEl = document.getElementById('pf-nav-' + name);
           if (paneEl) paneEl.classList.toggle('hidden', name !== pane);
           if (navEl) navEl.classList.toggle('active', name === pane);
         });
-        el.pfActionsBar.classList.toggle('hidden', pane === 'sessions');
+        var hideFormActions = pane === 'sessions' || pane === 'records' || pane === 'documents';
+        el.pfActionsBar.classList.toggle('hidden', hideFormActions);
+        el.pfSaveTopBtn.classList.toggle('hidden', hideFormActions);
+        if (pane === 'records' && state.currentPatientId) {
+          loadPatientEvolutions().catch(function (e) { showAlert(e.message, 'error'); });
+        }
+        if (pane === 'documents' && state.currentPatientId) {
+          Promise.all([loadDocumentTemplates(), loadPatientDocuments()])
+            .then(function () {
+              renderTemplateSelectorForPatient();
+            })
+            .catch(function (e) { showAlert(e.message, 'error'); });
+        }
       }
 
       function renderProfileTags() {
@@ -4427,7 +6272,13 @@ export function renderPanelPage(): string {
         renderProfileTags();
         updateProfileStatusBadge();
         el.pfNavSessions.classList.add('hidden');
+        el.pfNavRecords.classList.add('hidden');
+        el.pfNavDocuments.classList.add('hidden');
         el.pfSessionsList.textContent = '';
+        state.currentPatientDetail = null;
+        state.currentPatientAppointments = [];
+        state.patientEvolutions = [];
+        state.patientDocuments = [];
         switchPatientProfilePane('personal');
         switchTab('patient-form', true);
       }
@@ -4438,6 +6289,8 @@ export function renderPanelPage(): string {
         var data = await apiFetch('/api/panel/patients/' + encodeURIComponent(patientId));
         var p = data.patient;
         state.currentPatientId = p.id;
+        state.currentPatientDetail = p;
+        state.currentPatientAppointments = data.appointments || [];
         el.pfTitle.textContent = p.name || 'Ficha do paciente';
         el.pfSaveTopBtn.textContent = 'Salvar alterações';
         el.pfSaveBtn.textContent = 'Salvar alterações';
@@ -4475,13 +6328,25 @@ export function renderPanelPage(): string {
 
         el.pfMod.value = p.preferredModality || '';
         el.pfPlan.value = p.billingPlan || 'PER_SESSION';
-        state.pfTags = cloneList(Array.isArray(p.tags) ? p.tags.map(function (t) { return String(t); }) : []);
+        el.pfCustomPrice.value = formatCentsToInput(p.customSessionPriceCents);
         state.pfTags = Array.isArray(p.tags) ? p.tags.slice() : [];
         el.pfTagInput.value = '';
         renderProfileTags();
         updateProfileStatusBadge();
 
         el.pfNavSessions.classList.remove('hidden');
+        el.pfNavRecords.classList.remove('hidden');
+        el.pfNavDocuments.classList.remove('hidden');
+        el.recAnamnesis.value = p.anamnesisNotes || '';
+        el.recHistory.value = p.clinicalHistory || '';
+        el.recAnamnesisMsg.className = 'alert';
+        el.recAnamnesisMsg.textContent = '';
+        el.recEvoFormBox.classList.add('hidden');
+        state.editingEvolutionId = null;
+        el.pdocError.className = 'alert alert-error';
+        el.pdocError.textContent = '';
+        el.pdocTitle.value = '';
+        el.pdocContent.value = '';
         el.pfSessionsList.textContent = '';
         if (!data.appointments || data.appointments.length === 0) {
           var empty = document.createElement('div');
@@ -4495,9 +6360,624 @@ export function renderPanelPage(): string {
             }));
           });
         }
+        renderEvolutionAppointmentOptions();
 
         switchPatientProfilePane(initialPane || 'personal');
         switchTab('patient-form', true);
+      }
+
+      /* ---------- Prontuário & Documentos (CFP 06/2019) ---------- */
+      function insertTextAtCursor(textareaEl, text) {
+        if (!textareaEl) return;
+        var start = typeof textareaEl.selectionStart === 'number' ? textareaEl.selectionStart : textareaEl.value.length;
+        var end = typeof textareaEl.selectionEnd === 'number' ? textareaEl.selectionEnd : textareaEl.value.length;
+        var before = textareaEl.value.slice(0, start);
+        var after = textareaEl.value.slice(end);
+        textareaEl.value = before + text + after;
+        var nextPos = start + text.length;
+        textareaEl.focus();
+        if (typeof textareaEl.setSelectionRange === 'function') {
+          textareaEl.setSelectionRange(nextPos, nextPos);
+        }
+      }
+
+      function formatCpfDocDisplay(raw) {
+        var digits = String(raw || '').replace(/\\D/g, '');
+        return digits.length === 11 ? formatCpf(digits) : 'não informado';
+      }
+
+      function computeDocVarsPreview(body) {
+        var p = state.currentPatientDetail || {};
+        var prof = state.profile || {};
+        var ageText = 'não informada';
+        if (p.birthDate) {
+          var ageNum = calculateAgeFromIso(p.birthDate);
+          if (ageNum !== null) ageText = ageNum === 1 ? '1 ano' : ageNum + ' anos';
+        }
+        var map = {
+          paciente_nome: p.name || 'Paciente',
+          paciente_cpf: formatCpfDocDisplay(p.cpf),
+          paciente_idade: ageText,
+          profissional_nome: prof.name || 'Profissional',
+          profissional_crp: prof.crp || 'não informado',
+          data_hoje: formatDateBr(getLocalTodayIso())
+        };
+        return String(body || '').replace(/\\{\\{\\s*([a-z0-9_]+)\\s*\\}\\}/gi, function (match, key) {
+          var k = String(key || '').toLowerCase();
+          return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : match;
+        });
+      }
+
+      function renderEvolutionAppointmentOptions() {
+        el.recEvoAppt.textContent = '';
+        var noneOpt = document.createElement('option');
+        noneOpt.value = '';
+        noneOpt.textContent = 'Sem vínculo com consulta';
+        el.recEvoAppt.appendChild(noneOpt);
+        (state.currentPatientAppointments || []).forEach(function (appt) {
+          var opt = document.createElement('option');
+          opt.value = appt.id;
+          opt.textContent = formatDateBr(appt.dateIso) + ' às ' + appt.time + ' • ' + (STATUS_LABELS[appt.status] || appt.status);
+          el.recEvoAppt.appendChild(opt);
+        });
+      }
+
+      async function loadPatientEvolutions() {
+        if (!state.currentPatientId) return;
+        var data = await apiFetch('/api/panel/patients/' + encodeURIComponent(state.currentPatientId) + '/evolutions');
+        state.patientEvolutions = data.evolutions || [];
+        renderPatientEvolutions();
+      }
+
+      function renderPatientEvolutions() {
+        el.recEvoList.textContent = '';
+        if (!state.patientEvolutions || state.patientEvolutions.length === 0) {
+          var empty = document.createElement('div');
+          empty.className = 'empty';
+          empty.textContent = 'Nenhuma evolução clínica registrada para este paciente.';
+          el.recEvoList.appendChild(empty);
+          return;
+        }
+        state.patientEvolutions.forEach(function (evo) {
+          var card = document.createElement('div');
+          card.className = 'item-card';
+
+          var main = document.createElement('div');
+          main.className = 'item-main';
+
+          var title = document.createElement('div');
+          title.className = 'item-title';
+          var dateBadge = document.createElement('span');
+          dateBadge.className = 'badge';
+          dateBadge.textContent = formatDateBr(evo.sessionDate);
+          title.appendChild(dateBadge);
+          if (evo.title) {
+            var tSpan = document.createElement('span');
+            tSpan.textContent = evo.title;
+            title.appendChild(tSpan);
+          }
+
+          var body = document.createElement('div');
+          body.className = 'evo-content';
+          body.textContent = evo.content;
+
+          main.appendChild(title);
+          main.appendChild(body);
+
+          var actions = document.createElement('div');
+          actions.className = 'item-actions';
+
+          var editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'btn btn-secondary btn-sm';
+          editBtn.textContent = 'Editar';
+          editBtn.addEventListener('click', function () {
+            openEvolutionForm(evo);
+          });
+
+          var delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn btn-danger btn-sm';
+          delBtn.textContent = 'Excluir';
+          delBtn.addEventListener('click', function () {
+            requestDeleteEvolution(evo);
+          });
+
+          actions.appendChild(editBtn);
+          actions.appendChild(delBtn);
+
+          card.appendChild(main);
+          card.appendChild(actions);
+          el.recEvoList.appendChild(card);
+        });
+      }
+
+      function openEvolutionForm(evo) {
+        showBoxError(el.recEvoError, '');
+        renderEvolutionAppointmentOptions();
+        if (evo) {
+          state.editingEvolutionId = evo.id;
+          el.recEvoFormTitle.textContent = 'Editar evolução clínica';
+          setDateIso(el.recEvoDate, evo.sessionDate, false);
+          el.recEvoAppt.value = evo.appointmentId || '';
+          el.recEvoTitle.value = evo.title || '';
+          el.recEvoContent.value = evo.content || '';
+        } else {
+          state.editingEvolutionId = null;
+          el.recEvoFormTitle.textContent = 'Nova evolução clínica';
+          setDateIso(el.recEvoDate, getLocalTodayIso(), false);
+          el.recEvoAppt.value = '';
+          el.recEvoTitle.value = '';
+          el.recEvoContent.value = '';
+        }
+        el.recEvoFormBox.classList.remove('hidden');
+        el.recEvoContent.focus();
+      }
+
+      function requestDeleteEvolution(evo) {
+        openConfirmModal({
+          title: 'Excluir evolução clínica?',
+          patientName: (state.currentPatientDetail && state.currentPatientDetail.name) || 'Paciente',
+          dateTimeLabel: formatDateBr(evo.sessionDate) + (evo.title ? ' • ' + evo.title : ''),
+          description: 'Este registro clínico será removido permanentemente do prontuário.',
+          confirmText: 'Excluir registro',
+          confirmBtnClass: 'btn-danger-solid',
+          showReason: false,
+          onConfirm: async function () {
+            await apiFetch('/api/panel/evolutions/' + encodeURIComponent(evo.id), {
+              method: 'DELETE'
+            });
+            showAlert('Evolução removida com sucesso.', 'ok');
+            await loadPatientEvolutions();
+          }
+        });
+      }
+
+      async function loadDocumentTemplates(forceReload) {
+        if (state.docTemplatesLoaded && !forceReload) {
+          renderDocumentTemplatesList();
+          return;
+        }
+        var data = await apiFetch('/api/panel/document-templates');
+        state.docTemplates = data.templates || [];
+        state.docTemplatesLoaded = true;
+        renderDocumentTemplatesList();
+      }
+
+      function renderDocumentTemplatesList() {
+        el.docTplList.textContent = '';
+        if (!state.docTemplates || state.docTemplates.length === 0) {
+          var empty = document.createElement('div');
+          empty.className = 'empty';
+          empty.textContent = 'Nenhum modelo cadastrado.';
+          el.docTplList.appendChild(empty);
+          return;
+        }
+        state.docTemplates.forEach(function (tpl) {
+          var card = document.createElement('div');
+          card.className = 'item-card';
+
+          var main = document.createElement('div');
+          main.className = 'item-main';
+          var title = document.createElement('div');
+          title.className = 'item-title';
+          var tText = document.createElement('span');
+          tText.textContent = tpl.title;
+          title.appendChild(tText);
+
+          var catBadge = document.createElement('span');
+          catBadge.className = 'badge badge-info';
+          catBadge.textContent = DOC_CATEGORY_LABELS[tpl.category] || tpl.category;
+          title.appendChild(catBadge);
+
+          if (tpl.isDefault) {
+            var defBadge = document.createElement('span');
+            defBadge.className = 'badge';
+            defBadge.textContent = 'Padrão';
+            title.appendChild(defBadge);
+          }
+
+          var meta = document.createElement('div');
+          meta.className = 'item-meta';
+          meta.textContent = (tpl.body || '').replace(/\\s+/g, ' ').slice(0, 140) + ((tpl.body || '').length > 140 ? '...' : '');
+
+          main.appendChild(title);
+          main.appendChild(meta);
+
+          var actions = document.createElement('div');
+          actions.className = 'item-actions';
+
+          var editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'btn btn-secondary btn-sm';
+          editBtn.textContent = 'Editar';
+          editBtn.addEventListener('click', function () {
+            openTemplateEditor(tpl, false);
+          });
+
+          var dupBtn = document.createElement('button');
+          dupBtn.type = 'button';
+          dupBtn.className = 'btn btn-secondary btn-sm';
+          dupBtn.textContent = 'Duplicar';
+          dupBtn.addEventListener('click', function () {
+            openTemplateEditor(tpl, true);
+          });
+
+          var delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn btn-danger btn-sm';
+          delBtn.textContent = 'Excluir';
+          delBtn.addEventListener('click', function () {
+            requestDeleteTemplate(tpl);
+          });
+
+          actions.appendChild(editBtn);
+          actions.appendChild(dupBtn);
+          actions.appendChild(delBtn);
+
+          card.appendChild(main);
+          card.appendChild(actions);
+          el.docTplList.appendChild(card);
+        });
+      }
+
+      function openTemplateEditor(tpl, asDuplicate) {
+        showBoxError(el.dtplError, '');
+        if (tpl && !asDuplicate) {
+          state.editingTemplateId = tpl.id;
+          el.dtplModalTitle.textContent = 'Editar modelo de documento';
+          el.dtplTitle.value = tpl.title || '';
+          el.dtplCategory.value = tpl.category || 'OUTRO';
+          el.dtplBody.value = tpl.body || '';
+        } else if (tpl && asDuplicate) {
+          state.editingTemplateId = null;
+          el.dtplModalTitle.textContent = 'Duplicar modelo de documento';
+          el.dtplTitle.value = (tpl.title || 'Modelo') + ' (Cópia)';
+          el.dtplCategory.value = tpl.category || 'OUTRO';
+          el.dtplBody.value = tpl.body || '';
+        } else {
+          state.editingTemplateId = null;
+          el.dtplModalTitle.textContent = 'Novo modelo de documento';
+          el.dtplTitle.value = '';
+          el.dtplCategory.value = 'ATESTADO';
+          el.dtplBody.value = '';
+        }
+        el.docTemplateModal.classList.remove('hidden');
+        el.dtplTitle.focus();
+      }
+
+      function requestDeleteTemplate(tpl) {
+        openConfirmModal({
+          title: 'Excluir modelo de documento?',
+          patientName: tpl.title,
+          dateTimeLabel: DOC_CATEGORY_LABELS[tpl.category] || tpl.category,
+          description: 'Documentos já emitidos anteriormente para pacientes permanecerão preservados no histórico.',
+          confirmText: 'Excluir modelo',
+          confirmBtnClass: 'btn-danger-solid',
+          showReason: false,
+          onConfirm: async function () {
+            await apiFetch('/api/panel/document-templates/' + encodeURIComponent(tpl.id), {
+              method: 'DELETE'
+            });
+            showAlert('Modelo removido com sucesso.', 'ok');
+            await loadDocumentTemplates(true);
+            if (state.currentPatientId) {
+              renderTemplateSelectorForPatient();
+            }
+          }
+        });
+      }
+
+      function renderTemplateSelectorForPatient() {
+        var currentVal = el.pdocTemplate.value;
+        el.pdocTemplate.textContent = '';
+        var blankOpt = document.createElement('option');
+        blankOpt.value = '';
+        blankOpt.textContent = 'Selecionar modelo ou redigir do zero...';
+        el.pdocTemplate.appendChild(blankOpt);
+        (state.docTemplates || []).forEach(function (tpl) {
+          var opt = document.createElement('option');
+          opt.value = tpl.id;
+          opt.textContent = tpl.title;
+          el.pdocTemplate.appendChild(opt);
+        });
+        if (currentVal && (state.docTemplates || []).some(function (t) { return t.id === currentVal; })) {
+          el.pdocTemplate.value = currentVal;
+        }
+      }
+
+      async function loadPatientDocuments() {
+        if (!state.currentPatientId) return;
+        var data = await apiFetch('/api/panel/patients/' + encodeURIComponent(state.currentPatientId) + '/documents');
+        state.patientDocuments = data.documents || [];
+        renderPatientDocuments();
+      }
+
+      function openDocumentViewModal(doc) {
+        var prof = state.profile || {};
+        el.dvProfName.textContent = prof.name || 'Profissional';
+        el.dvProfCrp.textContent = prof.crp ? 'CRP: ' + prof.crp : '';
+        el.dvDocTitle.textContent = doc.title;
+        el.dvDocCat.textContent = DOC_CATEGORY_LABELS[doc.category] || doc.category;
+        el.dvDocBody.textContent = doc.content;
+        el.dvIssuedDate.textContent = doc.issuedDateBr || formatDateBr((doc.issuedAt || '').slice(0, 10));
+        el.dvSignName.textContent = prof.name || 'Profissional';
+        el.dvSignCrp.textContent = prof.crp ? 'Psicólogo(a) — CRP ' + prof.crp : 'Psicólogo(a)';
+        el.docViewModal.classList.remove('hidden');
+      }
+
+      function requestDeleteIssuedDocument(doc) {
+        openConfirmModal({
+          title: 'Excluir documento emitido?',
+          patientName: doc.title,
+          dateTimeLabel: doc.issuedDateBr || '',
+          description: 'Este documento será removido do histórico do paciente.',
+          confirmText: 'Excluir documento',
+          confirmBtnClass: 'btn-danger-solid',
+          showReason: false,
+          onConfirm: async function () {
+            await apiFetch('/api/panel/documents/' + encodeURIComponent(doc.id), {
+              method: 'DELETE'
+            });
+            showAlert('Documento removido com sucesso.', 'ok');
+            await loadPatientDocuments();
+          }
+        });
+      }
+
+      function renderPatientDocuments() {
+        el.pdocList.textContent = '';
+        if (!state.patientDocuments || state.patientDocuments.length === 0) {
+          var empty = document.createElement('div');
+          empty.className = 'empty';
+          empty.textContent = 'Nenhum documento emitido para este paciente.';
+          el.pdocList.appendChild(empty);
+          return;
+        }
+        state.patientDocuments.forEach(function (doc) {
+          var card = document.createElement('div');
+          card.className = 'item-card';
+
+          var main = document.createElement('div');
+          main.className = 'item-main';
+          var title = document.createElement('div');
+          title.className = 'item-title';
+          var tSpan = document.createElement('span');
+          tSpan.textContent = doc.title;
+          title.appendChild(tSpan);
+          var badge = document.createElement('span');
+          badge.className = 'badge badge-info';
+          badge.textContent = DOC_CATEGORY_LABELS[doc.category] || doc.category;
+          title.appendChild(badge);
+
+          var meta = document.createElement('div');
+          meta.className = 'item-meta';
+          meta.textContent = 'Emitido em ' + (doc.issuedDateBr || formatDateBr((doc.issuedAt || '').slice(0, 10)));
+
+          main.appendChild(title);
+          main.appendChild(meta);
+
+          var actions = document.createElement('div');
+          actions.className = 'item-actions';
+
+          var viewBtn = document.createElement('button');
+          viewBtn.type = 'button';
+          viewBtn.className = 'btn btn-primary btn-sm';
+          viewBtn.textContent = 'Visualizar / Imprimir';
+          viewBtn.addEventListener('click', function () {
+            openDocumentViewModal(doc);
+          });
+
+          var delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn btn-danger btn-sm';
+          delBtn.textContent = 'Excluir';
+          delBtn.addEventListener('click', function () {
+            requestDeleteIssuedDocument(doc);
+          });
+
+          actions.appendChild(viewBtn);
+          actions.appendChild(delBtn);
+
+          card.appendChild(main);
+          card.appendChild(actions);
+          el.pdocList.appendChild(card);
+        });
+      }
+
+      /* ---------- Tab: Financeiro, Pix e Recibo ---------- */
+      async function loadFinance() {
+        var monthIso = state.financeMonth || getLocalTodayIso().slice(0, 7);
+        state.financeMonth = monthIso;
+        var mParts = monthIso.split('-');
+        el.finMonthLabel.textContent = MONTHS_PT[Number(mParts[1]) - 1] + ' de ' + mParts[0];
+
+        var qs = new URLSearchParams({
+          month: monthIso,
+          paymentStatus: el.finFilterStatus.value || 'ALL'
+        });
+        var data = await apiFetch('/api/panel/finance?' + qs.toString());
+        el.finReceived.textContent = formatBrlFromCents(data.summary.receivedCents);
+        el.finPending.textContent = formatBrlFromCents(data.summary.pendingCents);
+        el.finOverdue.textContent = formatBrlFromCents(data.summary.overdueCents);
+
+        state.financeItems = data.items || [];
+        el.finTbody.textContent = '';
+        if (state.financeItems.length === 0) {
+          el.finEmpty.classList.remove('hidden');
+          return;
+        }
+        el.finEmpty.classList.add('hidden');
+
+        state.financeItems.forEach(function (item) {
+          var tr = document.createElement('tr');
+          tr.style.cursor = 'default';
+
+          var tdPat = document.createElement('td');
+          var patName = document.createElement('div');
+          patName.style.fontWeight = '700';
+          patName.textContent = item.patient.name;
+          var patMod = document.createElement('div');
+          patMod.className = 'item-meta';
+          patMod.style.fontSize = '0.76rem';
+          patMod.textContent = (item.modality === 'IN_PERSON' ? 'Presencial' : 'Online') + ' • ' + (STATUS_LABELS[item.status] || item.status);
+          tdPat.appendChild(patName);
+          tdPat.appendChild(patMod);
+          tr.appendChild(tdPat);
+
+          var tdDate = document.createElement('td');
+          tdDate.textContent = formatDateBr(item.dateIso) + ' às ' + item.time;
+          tdDate.style.whiteSpace = 'nowrap';
+          tr.appendChild(tdDate);
+
+          var tdVal = document.createElement('td');
+          tdVal.style.fontWeight = '700';
+          tdVal.style.whiteSpace = 'nowrap';
+          tdVal.textContent = item.priceCents !== null && item.priceCents !== undefined ? formatBrlFromCents(item.priceCents) : 'Sem valor';
+          tr.appendChild(tdVal);
+
+          var tdStatus = document.createElement('td');
+          var badge = document.createElement('span');
+          if (item.paymentStatus === 'PAID') {
+            badge.className = 'status-pill status-CONFIRMED';
+            badge.textContent = 'Pago' + (item.paymentMethod ? ' • ' + (PAYMENT_METHOD_LABELS[item.paymentMethod] || item.paymentMethod) : '');
+          } else if (item.paymentStatus === 'EXEMPT') {
+            badge.className = 'status-pill';
+            badge.textContent = 'Isento';
+          } else if (item.isOverdue) {
+            badge.className = 'status-pill status-CANCELLED';
+            badge.textContent = 'Em atraso';
+          } else {
+            badge.className = 'status-pill status-PENDING';
+            badge.textContent = 'Pendente';
+          }
+          tdStatus.appendChild(badge);
+          tr.appendChild(tdStatus);
+
+          var tdAct = document.createElement('td');
+          var actWrap = document.createElement('div');
+          actWrap.className = 'item-actions';
+
+          if (item.paymentStatus === 'PENDING') {
+            var pixBtn = document.createElement('button');
+            pixBtn.type = 'button';
+            pixBtn.className = 'btn btn-secondary btn-sm';
+            pixBtn.textContent = 'Cobrar via Pix';
+            pixBtn.addEventListener('click', function () {
+              openPixChargeModal(item).catch(function (e) { showAlert(e.message, 'error'); });
+            });
+            actWrap.appendChild(pixBtn);
+
+            var payBtn = document.createElement('button');
+            payBtn.type = 'button';
+            payBtn.className = 'btn btn-primary btn-sm';
+            payBtn.textContent = 'Marcar como pago';
+            payBtn.addEventListener('click', function () {
+              openPayModal(item);
+            });
+            actWrap.appendChild(payBtn);
+
+            var exBtn = document.createElement('button');
+            exBtn.type = 'button';
+            exBtn.className = 'btn btn-warn btn-sm';
+            exBtn.textContent = 'Isentar';
+            exBtn.addEventListener('click', function () {
+              requestExemptSession(item);
+            });
+            actWrap.appendChild(exBtn);
+          } else if (item.paymentStatus === 'PAID') {
+            var recBtn = document.createElement('button');
+            recBtn.type = 'button';
+            recBtn.className = 'btn btn-secondary btn-sm';
+            recBtn.textContent = 'Recibo';
+            recBtn.addEventListener('click', function () {
+              openReceiptModal(item);
+            });
+            actWrap.appendChild(recBtn);
+          } else {
+            var noneTxt = document.createElement('span');
+            noneTxt.className = 'item-meta';
+            noneTxt.textContent = '—';
+            actWrap.appendChild(noneTxt);
+          }
+
+          tdAct.appendChild(actWrap);
+          tr.appendChild(tdAct);
+          el.finTbody.appendChild(tr);
+        });
+      }
+
+      async function openPixChargeModal(item) {
+        showBoxError(el.pxError, '');
+        el.pxSuccess.className = 'alert alert-ok';
+        el.pxSuccess.textContent = '';
+        var data = await apiFetch('/api/panel/appointments/' + encodeURIComponent(item.id) + '/pix', {
+          method: 'POST'
+        });
+        state.pixCurrentApptId = item.id;
+        el.pxSummary.textContent = item.patient.name + ' • ' + formatDateBr(item.dateIso) + ' às ' + item.time + ' • ' + data.amountFormatted;
+        el.pxQrImg.src = data.qrCodeDataUrl;
+        el.pxBrcode.value = data.brCode;
+        el.pxCopyBtn.textContent = 'Copiar código Pix';
+
+        if (data.whatsappUrl) {
+          el.pxWaBtn.href = data.whatsappUrl;
+          el.pxWaBtn.classList.remove('hidden');
+        } else {
+          el.pxWaBtn.classList.add('hidden');
+        }
+
+        el.pxEmailBtn.disabled = !data.patientEmail;
+        el.pxEmailBtn.textContent = data.patientEmail
+          ? 'Enviar cobrança por e-mail'
+          : 'Paciente sem e-mail cadastrado';
+
+        el.pixChargeModal.classList.remove('hidden');
+      }
+
+      function openPayModal(item) {
+        showBoxError(el.payError, '');
+        state.payCurrentApptId = item.id;
+        var priceText = item.priceCents ? formatBrlFromCents(item.priceCents) : 'Sem valor definido';
+        el.paySummary.textContent = item.patient.name + ' • ' + formatDateBr(item.dateIso) + ' às ' + item.time + ' (' + priceText + ')';
+        el.payMethod.value = 'PIX';
+        el.payNotes.value = '';
+        el.payModal.classList.remove('hidden');
+      }
+
+      function requestExemptSession(item) {
+        openConfirmModal({
+          title: 'Isentar sessão?',
+          patientName: item.patient.name,
+          dateTimeLabel: formatDateBr(item.dateIso) + ' às ' + item.time,
+          modality: item.modality,
+          description: 'Esta sessão passará para a situação Isenta e não entrará no saldo a receber.',
+          confirmText: 'Confirmar isenção',
+          confirmBtnClass: 'btn-warn-solid',
+          showReason: false,
+          onConfirm: async function () {
+            await apiFetch('/api/panel/appointments/' + encodeURIComponent(item.id) + '/exempt', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({})
+            });
+            showAlert('Sessão marcada como isenta.', 'ok');
+            await loadFinance();
+          }
+        });
+      }
+
+      function openReceiptModal(item) {
+        var prof = state.profile || {};
+        el.rcProfName.textContent = prof.name || 'Profissional';
+        el.rcProfCrp.textContent = prof.crp ? 'CRP: ' + prof.crp : '';
+        el.rcPatientName.textContent = item.patient.name || 'Paciente';
+        el.rcPatientCpf.textContent = item.patient.cpf ? formatCpf(item.patient.cpf) : 'Não informado';
+        el.rcSessionDate.textContent = formatDateBr(item.dateIso) + ' às ' + item.time;
+        el.rcAmount.textContent = item.priceCents !== null && item.priceCents !== undefined ? formatBrlFromCents(item.priceCents) : 'R$ 0,00';
+        el.rcMethod.textContent = item.paymentMethod ? (PAYMENT_METHOD_LABELS[item.paymentMethod] || item.paymentMethod) : 'Não informado';
+        el.rcPaidAt.textContent = item.paidAt ? formatDateBr(item.paidAt.slice(0, 10)) : formatDateBr(getLocalTodayIso());
+        el.receiptModal.classList.remove('hidden');
       }
 
       /* ---------- Navegação de abas ---------- */
@@ -4508,11 +6988,11 @@ export function renderPanelPage(): string {
         document.querySelectorAll('.nav-item').forEach(function (btn) {
           btn.classList.toggle('active', btn.getAttribute('data-tab') === activeNavTab);
         });
-        ['summary', 'new-appointment', 'agenda', 'requests', 'patients', 'patient-form', 'availability', 'settings'].forEach(function (name) {
+        ['overview', 'new-appointment', 'agenda', 'requests', 'patients', 'finance', 'patient-form', 'availability', 'settings'].forEach(function (name) {
           document.getElementById('tab-' + name).classList.toggle('hidden', name !== tabName);
         });
 
-        if (tabName === 'summary') loadSummary().catch(function (e) { showAlert(e.message, 'error'); });
+        if (tabName === 'overview') loadOverview().catch(function (e) { showAlert(e.message, 'error'); });
         if (tabName === 'new-appointment' && !skipAutoInit) openNewAppointmentScreen();
         if (tabName === 'agenda') loadAgenda().catch(function (e) { showAlert(e.message, 'error'); });
         if (tabName === 'requests') {
@@ -4520,8 +7000,14 @@ export function renderPanelPage(): string {
           loadBookingRequests().catch(function (e) { showAlert(e.message, 'error'); });
         }
         if (tabName === 'patients') loadPatients().catch(function (e) { showAlert(e.message, 'error'); });
+        if (tabName === 'finance') loadFinance().catch(function (e) { showAlert(e.message, 'error'); });
         if (tabName === 'availability') loadAvailability().catch(function (e) { showAlert(e.message, 'error'); });
-        if (tabName === 'settings') loadGoogleCalendarsSettings().catch(function () {});
+        if (tabName === 'settings') {
+          loadGoogleCalendarsSettings().catch(function () {});
+          if (state.settingsPane === 'documents') {
+            loadDocumentTemplates().catch(function (e) { showAlert(e.message, 'error'); });
+          }
+        }
       }
 
       document.querySelectorAll('.nav-item').forEach(function (btn) {
@@ -4558,10 +7044,22 @@ export function renderPanelPage(): string {
       });
 
       el.newApptOpenBtn.addEventListener('click', function () { openNewAppointmentScreen(); });
-      el.summaryNewApptBtn.addEventListener('click', function () { openNewAppointmentScreen(); });
-      el.pendingRequestsCard.addEventListener('click', function () { switchTab('requests'); });
+      el.ovwNewApptBtn.addEventListener('click', function () { openNewAppointmentScreen(); });
+      el.ovwCopyLinkBtn.addEventListener('click', async function () {
+        if (!state.profile) return;
+        var url = window.location.origin + state.profile.publicBookingPath;
+        try {
+          await navigator.clipboard.writeText(url);
+          el.ovwCopyLinkBtn.textContent = 'Link copiado!';
+          setTimeout(function () { el.ovwCopyLinkBtn.textContent = 'Copiar link público'; }, 1800);
+        } catch {
+          showAlert('Copie manualmente o link: ' + url, 'ok');
+        }
+      });
+      el.ovwPendingActionBtn.addEventListener('click', function () { switchTab('requests'); });
+      el.ovwSeeAllRequestsBtn.addEventListener('click', function () { switchTab('requests'); });
       el.agendaRequestsBtn.addEventListener('click', function () { switchTab('requests'); });
-      el.refreshSummaryBtn.addEventListener('click', function () { loadSummary().catch(function (e) { showAlert(e.message, 'error'); }); });
+      el.ovwRefreshBtn.addEventListener('click', function () { loadOverview().catch(function (e) { showAlert(e.message, 'error'); }); });
       el.refreshApptsBtn.addEventListener('click', function () { loadAgenda().catch(function (e) { showAlert(e.message, 'error'); }); });
       el.refreshRequestsBtn.addEventListener('click', function () { loadBookingRequests().catch(function (e) { showAlert(e.message, 'error'); }); });
 
@@ -4572,12 +7070,17 @@ export function renderPanelPage(): string {
       el.viewListBtn.addEventListener('click', function () { state.agendaView = 'list'; loadAgenda().catch(function (e) { showAlert(e.message, 'error'); }); });
 
       el.calTodayBtn.addEventListener('click', function () {
-        state.agendaCursorIso = getLocalTodayIso();
+        var today = getLocalTodayIso();
+        state.agendaCursorIso = today;
+        if (state.agendaView === 'month') {
+          state.monthSelectedDateIso = today;
+        }
         loadAgenda().catch(function (e) { showAlert(e.message, 'error'); });
       });
       el.calPrevBtn.addEventListener('click', function () {
         if (state.agendaView === 'month') {
           state.agendaCursorIso = addMonthsIso(state.agendaCursorIso.slice(0, 7), -1) + '-01';
+          state.monthSelectedDateIso = state.agendaCursorIso;
         } else if (state.agendaView === 'week') {
           state.agendaCursorIso = addDaysIso(state.agendaCursorIso, -7);
         } else {
@@ -4588,12 +7091,23 @@ export function renderPanelPage(): string {
       el.calNextBtn.addEventListener('click', function () {
         if (state.agendaView === 'month') {
           state.agendaCursorIso = addMonthsIso(state.agendaCursorIso.slice(0, 7), 1) + '-01';
+          state.monthSelectedDateIso = state.agendaCursorIso;
         } else if (state.agendaView === 'week') {
           state.agendaCursorIso = addDaysIso(state.agendaCursorIso, 7);
         } else {
           state.agendaCursorIso = addDaysIso(state.agendaCursorIso, 1);
         }
         loadAgenda().catch(function (e) { showAlert(e.message, 'error'); });
+      });
+      el.monthSelectedOpenDayBtn.addEventListener('click', function () {
+        state.agendaCursorIso = state.monthSelectedDateIso || state.agendaCursorIso || getLocalTodayIso();
+        state.agendaView = 'day';
+        loadAgenda().catch(function (e) { showAlert(e.message, 'error'); });
+      });
+      el.monthSelectedNewBtn.addEventListener('click', function () {
+        openNewAppointmentScreen({
+          date: state.monthSelectedDateIso || state.agendaCursorIso || getLocalTodayIso()
+        });
       });
 
       el.filterStatus.addEventListener('change', function () { loadAgenda().catch(function (e) { showAlert(e.message, 'error'); }); });
@@ -4609,6 +7123,7 @@ export function renderPanelPage(): string {
       el.ncNewPhone.addEventListener('input', updateNewConsultationSummary);
       el.ncDate.addEventListener('change', loadNewConsultationSlots);
       el.ncModality.addEventListener('change', updateNewConsultationSummary);
+      el.ncPrice.addEventListener('input', updateNewConsultationSummary);
       el.ncStart.addEventListener('input', function () {
         var sm = toMins(el.ncStart.value);
         if (sm !== null) {
@@ -4669,6 +7184,7 @@ export function renderPanelPage(): string {
           endTime: endVal,
           durationMinutes: eMins - sMins,
           modality: el.ncModality.value,
+          priceCents: parseBrlInputToCents(el.ncPrice.value),
           notes: el.ncNotes.value.trim() || null
         };
 
@@ -4891,6 +7407,7 @@ export function renderPanelPage(): string {
           guardianCpf: guardianCpfDigits || null,
           preferredModality: el.pfMod.value || null,
           billingPlan: el.pfPlan.value,
+          customSessionPriceCents: parseBrlInputToCents(el.pfCustomPrice.value),
           tags: state.pfTags.slice()
         };
 
@@ -4925,6 +7442,89 @@ export function renderPanelPage(): string {
       });
 
       el.adClose.addEventListener('click', function () { el.apptDetailModal.classList.add('hidden'); });
+
+      /* ---------- Listeners Financeiro, Pix e Recibo ---------- */
+      el.finPrevMonth.addEventListener('click', function () {
+        state.financeMonth = addMonthsIso(state.financeMonth || getLocalTodayIso().slice(0, 7), -1);
+        loadFinance().catch(function (e) { showAlert(e.message, 'error'); });
+      });
+      el.finNextMonth.addEventListener('click', function () {
+        state.financeMonth = addMonthsIso(state.financeMonth || getLocalTodayIso().slice(0, 7), 1);
+        loadFinance().catch(function (e) { showAlert(e.message, 'error'); });
+      });
+      el.finFilterStatus.addEventListener('change', function () {
+        loadFinance().catch(function (e) { showAlert(e.message, 'error'); });
+      });
+      el.refreshFinanceBtn.addEventListener('click', function () {
+        loadFinance().catch(function (e) { showAlert(e.message, 'error'); });
+      });
+
+      el.pxClose.addEventListener('click', function () { el.pixChargeModal.classList.add('hidden'); });
+      el.pxCopyBtn.addEventListener('click', async function () {
+        if (!el.pxBrcode.value) return;
+        try {
+          await navigator.clipboard.writeText(el.pxBrcode.value);
+          el.pxCopyBtn.textContent = 'Código Pix copiado!';
+          setTimeout(function () { el.pxCopyBtn.textContent = 'Copiar código Pix'; }, 1800);
+        } catch {
+          showBoxError(el.pxError, 'Não foi possível copiar automaticamente; selecione e copie o código acima.');
+        }
+      });
+      el.pxEmailBtn.addEventListener('click', async function () {
+        if (!state.pixCurrentApptId) return;
+        showBoxError(el.pxError, '');
+        el.pxSuccess.className = 'alert alert-ok';
+        el.pxSuccess.textContent = '';
+        el.pxEmailBtn.disabled = true;
+        var prevTxt = el.pxEmailBtn.textContent;
+        el.pxEmailBtn.textContent = 'Enviando...';
+        try {
+          var res = await apiFetch('/api/panel/appointments/' + encodeURIComponent(state.pixCurrentApptId) + '/send-pix-email', {
+            method: 'POST'
+          });
+          el.pxSuccess.textContent = 'Cobrança enviada por e-mail para ' + res.to + '.';
+          el.pxSuccess.classList.add('visible');
+        } catch (err) {
+          showBoxError(el.pxError, err.message);
+        } finally {
+          el.pxEmailBtn.disabled = false;
+          el.pxEmailBtn.textContent = prevTxt;
+        }
+      });
+
+      el.payClose.addEventListener('click', function () { el.payModal.classList.add('hidden'); });
+      el.payCancelBtn.addEventListener('click', function () { el.payModal.classList.add('hidden'); });
+      el.payConfirmBtn.addEventListener('click', async function () {
+        if (!state.payCurrentApptId) return;
+        showBoxError(el.payError, '');
+        el.payConfirmBtn.disabled = true;
+        try {
+          await apiFetch('/api/panel/appointments/' + encodeURIComponent(state.payCurrentApptId) + '/pay', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              paymentMethod: el.payMethod.value,
+              paymentNotes: el.payNotes.value.trim() || null
+            })
+          });
+          el.payModal.classList.add('hidden');
+          showAlert('Pagamento registrado com sucesso.', 'ok');
+          if (state.activeTab === 'finance') {
+            await loadFinance();
+          } else if (state.activeTab === 'agenda') {
+            await loadAgenda();
+          } else if (state.activeTab === 'overview') {
+            await loadOverview();
+          }
+        } catch (err) {
+          showBoxError(el.payError, err.message);
+        } finally {
+          el.payConfirmBtn.disabled = false;
+        }
+      });
+
+      el.rcClose.addEventListener('click', function () { el.receiptModal.classList.add('hidden'); });
+      el.rcPrintBtn.addEventListener('click', function () { window.print(); });
 
       /* ---------- Listeners Horários & Bloqueios ---------- */
       document.querySelectorAll('[data-ov-reason]').forEach(function (btn) {
@@ -5030,6 +7630,242 @@ export function renderPanelPage(): string {
       el.saveAvailabilityBtnBottom.addEventListener('click', saveWeeklyRules);
 
       /* ---------- Listeners Configurações ---------- */
+      document.querySelectorAll('[data-cfg-pane]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var pane = btn.getAttribute('data-cfg-pane');
+          switchSettingsPane(pane);
+          if (pane === 'gcal' && state.profile && state.profile.googleCalendarConnected && state.googleCalendars.length === 0) {
+            loadGoogleCalendarsSettings().catch(function () {});
+          }
+          if (pane === 'documents') {
+            loadDocumentTemplates().catch(function (e) { showAlert(e.message, 'error'); });
+          }
+        });
+      });
+
+      /* ---------- Listeners Prontuário & Documentos ---------- */
+      el.recAnamnesisSaveBtn.addEventListener('click', async function () {
+        if (!state.currentPatientId) return;
+        el.recAnamnesisMsg.className = 'alert';
+        el.recAnamnesisMsg.textContent = '';
+        el.recAnamnesisSaveBtn.disabled = true;
+        try {
+          var res = await apiFetch('/api/panel/patients/' + encodeURIComponent(state.currentPatientId) + '/anamnesis', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              anamnesisNotes: el.recAnamnesis.value.trim() || null,
+              clinicalHistory: el.recHistory.value.trim() || null
+            })
+          });
+          if (state.currentPatientDetail) {
+            state.currentPatientDetail.anamnesisNotes = res.anamnesisNotes;
+            state.currentPatientDetail.clinicalHistory = res.clinicalHistory;
+          }
+          el.recAnamnesisMsg.className = 'alert alert-ok visible';
+          el.recAnamnesisMsg.textContent = 'Anamnese e histórico salvos com sucesso.';
+        } catch (err) {
+          el.recAnamnesisMsg.className = 'alert alert-error visible';
+          el.recAnamnesisMsg.textContent = err.message;
+        } finally {
+          el.recAnamnesisSaveBtn.disabled = false;
+        }
+      });
+
+      el.recEvoNewBtn.addEventListener('click', function () {
+        openEvolutionForm(null);
+      });
+      el.recEvoCancelBtn.addEventListener('click', function () {
+        el.recEvoFormBox.classList.add('hidden');
+        state.editingEvolutionId = null;
+        showBoxError(el.recEvoError, '');
+      });
+      el.recEvoSaveBtn.addEventListener('click', async function () {
+        if (!state.currentPatientId) return;
+        showBoxError(el.recEvoError, '');
+        var sessionDateIso = getDateIso(el.recEvoDate);
+        if (!sessionDateIso) {
+          showBoxError(el.recEvoError, 'Informe a data da sessão no formato dd/mm/aaaa.');
+          el.recEvoDate.focus();
+          return;
+        }
+        var content = el.recEvoContent.value.trim();
+        if (!content) {
+          showBoxError(el.recEvoError, 'Descreva o conteúdo da evolução clínica.');
+          el.recEvoContent.focus();
+          return;
+        }
+        el.recEvoSaveBtn.disabled = true;
+        try {
+          var payload = {
+            sessionDate: sessionDateIso,
+            appointmentId: el.recEvoAppt.value || null,
+            title: el.recEvoTitle.value.trim() || null,
+            content: content
+          };
+          if (state.editingEvolutionId) {
+            await apiFetch('/api/panel/evolutions/' + encodeURIComponent(state.editingEvolutionId), {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            showAlert('Evolução atualizada com sucesso.', 'ok');
+          } else {
+            await apiFetch('/api/panel/patients/' + encodeURIComponent(state.currentPatientId) + '/evolutions', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            showAlert('Evolução registrada com sucesso.', 'ok');
+          }
+          el.recEvoFormBox.classList.add('hidden');
+          state.editingEvolutionId = null;
+          await loadPatientEvolutions();
+        } catch (err) {
+          showBoxError(el.recEvoError, err.message);
+        } finally {
+          el.recEvoSaveBtn.disabled = false;
+        }
+      });
+
+      el.docTplNewBtn.addEventListener('click', function () {
+        openTemplateEditor(null, false);
+      });
+      el.dtplClose.addEventListener('click', function () {
+        el.docTemplateModal.classList.add('hidden');
+      });
+      el.dtplCancelBtn.addEventListener('click', function () {
+        el.docTemplateModal.classList.add('hidden');
+      });
+      document.querySelectorAll('[data-insert-var]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          insertTextAtCursor(el.dtplBody, btn.getAttribute('data-insert-var') || '');
+        });
+      });
+      el.dtplSaveBtn.addEventListener('click', async function () {
+        showBoxError(el.dtplError, '');
+        var title = el.dtplTitle.value.trim();
+        var body = el.dtplBody.value.trim();
+        if (title.length < 2) {
+          showBoxError(el.dtplError, 'Informe o título do modelo com pelo menos 2 caracteres.');
+          el.dtplTitle.focus();
+          return;
+        }
+        if (!body) {
+          showBoxError(el.dtplError, 'Informe o texto-base do modelo.');
+          el.dtplBody.focus();
+          return;
+        }
+        el.dtplSaveBtn.disabled = true;
+        try {
+          var payload = {
+            title: title,
+            category: el.dtplCategory.value,
+            body: body
+          };
+          if (state.editingTemplateId) {
+            await apiFetch('/api/panel/document-templates/' + encodeURIComponent(state.editingTemplateId), {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            showAlert('Modelo atualizado com sucesso.', 'ok');
+          } else {
+            await apiFetch('/api/panel/document-templates', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            showAlert('Modelo criado com sucesso.', 'ok');
+          }
+          el.docTemplateModal.classList.add('hidden');
+          state.editingTemplateId = null;
+          await loadDocumentTemplates(true);
+          if (state.currentPatientId) {
+            renderTemplateSelectorForPatient();
+          }
+        } catch (err) {
+          showBoxError(el.dtplError, err.message);
+        } finally {
+          el.dtplSaveBtn.disabled = false;
+        }
+      });
+
+      el.pdocTemplate.addEventListener('change', function () {
+        var tplId = el.pdocTemplate.value;
+        if (!tplId) return;
+        var tpl = (state.docTemplates || []).find(function (t) { return t.id === tplId; });
+        if (!tpl) return;
+        el.pdocTitle.value = tpl.title || '';
+        el.pdocCategory.value = tpl.category || 'OUTRO';
+        el.pdocContent.value = computeDocVarsPreview(tpl.body || '');
+      });
+      document.querySelectorAll('[data-pdoc-var]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var rawToken = btn.getAttribute('data-pdoc-var') || '';
+          insertTextAtCursor(el.pdocContent, computeDocVarsPreview(rawToken));
+        });
+      });
+      el.pdocIssueBtn.addEventListener('click', async function () {
+        if (!state.currentPatientId) return;
+        showBoxError(el.pdocError, '');
+        var title = el.pdocTitle.value.trim();
+        var content = el.pdocContent.value.trim();
+        if (title.length < 2) {
+          showBoxError(el.pdocError, 'Informe o título do documento.');
+          el.pdocTitle.focus();
+          return;
+        }
+        if (!content) {
+          showBoxError(el.pdocError, 'Informe o texto final do documento.');
+          el.pdocContent.focus();
+          return;
+        }
+        el.pdocIssueBtn.disabled = true;
+        try {
+          var res = await apiFetch('/api/panel/patients/' + encodeURIComponent(state.currentPatientId) + '/documents', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              templateId: el.pdocTemplate.value || null,
+              title: title,
+              category: el.pdocCategory.value,
+              content: content
+            })
+          });
+          showAlert('Documento emitido e salvo com sucesso.', 'ok');
+          await loadPatientDocuments();
+          if (res && res.document) {
+            openDocumentViewModal(res.document);
+          }
+        } catch (err) {
+          showBoxError(el.pdocError, err.message);
+        } finally {
+          el.pdocIssueBtn.disabled = false;
+        }
+      });
+
+      el.dvClose.addEventListener('click', function () {
+        el.docViewModal.classList.add('hidden');
+      });
+      el.dvPrintBtn.addEventListener('click', function () {
+        window.print();
+      });
+
+      el.cfgSlug.addEventListener('input', updateSettingsLinkPreview);
+
+      el.cfgCopyLinkBtn.addEventListener('click', async function () {
+        var url = getCurrentSettingsPublicUrl();
+        if (!url) return;
+        try {
+          await navigator.clipboard.writeText(url);
+          el.cfgCopyLinkBtn.textContent = 'Copiado!';
+          setTimeout(function () { el.cfgCopyLinkBtn.textContent = 'Copiar link'; }, 1800);
+        } catch {
+          showAlert('Copie manualmente o link: ' + url, 'ok');
+        }
+      });
+
       el.cfgGcalRefreshBtn.addEventListener('click', function () {
         loadGoogleCalendarsSettings();
       });
@@ -5054,26 +7890,117 @@ export function renderPanelPage(): string {
         renderRemindersEditor();
       });
 
+      function focusSettingsValidationError(pane, inputEl, message) {
+        switchSettingsPane(pane);
+        if (inputEl && typeof inputEl.focus === 'function') {
+          inputEl.focus();
+        }
+        showAlert(message, 'error');
+      }
+
+      function resolveServerSettingsErrorTarget(err) {
+        var fieldTargetMap = {
+          name: { pane: 'profile', inputEl: el.cfgName },
+          crp: { pane: 'profile', inputEl: el.cfgCrp },
+          phone: { pane: 'profile', inputEl: el.cfgPhone },
+          clinicAddress: { pane: 'profile', inputEl: el.cfgAddress },
+          slug: { pane: 'link', inputEl: el.cfgSlug },
+          sessionDurationMinutes: { pane: 'schedule', inputEl: el.cfgDuration },
+          bufferMinutes: { pane: 'schedule', inputEl: el.cfgBuffer },
+          minAdvanceHours: { pane: 'schedule', inputEl: el.cfgAdvance },
+          bookingWindowDays: { pane: 'schedule', inputEl: el.cfgWindow },
+          bookingOpenUntil: { pane: 'schedule', inputEl: el.cfgUntil },
+          isBookingOpen: { pane: 'schedule', inputEl: el.cfgOpen },
+          requireBookingApproval: { pane: 'schedule', inputEl: el.cfgRequireApproval },
+          offersOnline: { pane: 'schedule', inputEl: el.cfgOffersOnline },
+          offersInPerson: { pane: 'schedule', inputEl: el.cfgOffersInperson },
+          googleCalendarId: { pane: 'gcal', inputEl: el.cfgGcalId },
+          googleCalendarReminders: { pane: 'gcal', inputEl: el.cfgRemCustom },
+          autoCreateGoogleMeet: { pane: 'gcal', inputEl: el.cfgMeet },
+          invitePatientToGoogleEvent: { pane: 'gcal', inputEl: el.cfgInvitePatient },
+          defaultSessionPriceCents: { pane: 'finance', inputEl: el.cfgDefaultPrice },
+          pixKeyType: { pane: 'finance', inputEl: el.cfgPixKeyType },
+          pixKey: { pane: 'finance', inputEl: el.cfgPixKey },
+          pixRecipientName: { pane: 'finance', inputEl: el.cfgPixName },
+          pixRecipientCity: { pane: 'finance', inputEl: el.cfgPixCity }
+        };
+
+        var details = err && err.details;
+        if (details && typeof details === 'object') {
+          var keys = Object.keys(details);
+          for (var i = 0; i < keys.length; i += 1) {
+            var k = keys[i];
+            if (Array.isArray(details[k]) && details[k].length > 0 && fieldTargetMap[k]) {
+              return fieldTargetMap[k];
+            }
+          }
+        }
+
+        var msg = String((err && err.message) || '').toLowerCase();
+        if (err && err.status === 409) {
+          return fieldTargetMap.slug;
+        }
+        if (msg.includes('slug') || msg.includes('link')) return fieldTargetMap.slug;
+        if (msg.includes('nome')) return fieldTargetMap.name;
+        if (msg.includes('telefone') || msg.includes('whatsapp')) return fieldTargetMap.phone;
+        if (msg.includes('endereço do consultório')) return fieldTargetMap.clinicAddress;
+        if (msg.includes('duração')) return fieldTargetMap.sessionDurationMinutes;
+        if (msg.includes('intervalo')) return fieldTargetMap.bufferMinutes;
+        if (msg.includes('antecedência')) return fieldTargetMap.minAdvanceHours;
+        if (msg.includes('janela')) return fieldTargetMap.bookingWindowDays;
+        if (msg.includes('data')) return fieldTargetMap.bookingOpenUntil;
+        if (msg.includes('modalidade')) return fieldTargetMap.offersOnline;
+        if (msg.includes('lembrete') || msg.includes('calendário')) return fieldTargetMap.googleCalendarId;
+        if (msg.includes('pix')) return fieldTargetMap.pixKey;
+        if (msg.includes('valor')) return fieldTargetMap.defaultSessionPriceCents;
+        return null;
+      }
+
       el.settingsForm.addEventListener('submit', async function (event) {
         event.preventDefault();
         showAlert('');
-        var phoneDigits = extractBrPhoneDigits(el.cfgPhone.value);
-        if (el.cfgPhone.value.trim() && phoneDigits.length !== 10 && phoneDigits.length !== 11) {
-          showAlert('Telefone do consultório inválido. Informe DDD e número com 10 ou 11 dígitos.', 'error');
+        var trimmedName = el.cfgName.value.trim();
+        if (trimmedName.length < 2 || trimmedName.length > 120) {
+          focusSettingsValidationError('profile', el.cfgName, 'Informe o nome de exibição com pelo menos 2 caracteres.');
           return;
         }
-        if (!el.cfgOffersOnline.checked && !el.cfgOffersInperson.checked) {
-          showAlert('Mantenha ao menos uma modalidade ativa: Online ou Presencial.', 'error');
+        var phoneDigits = extractBrPhoneDigits(el.cfgPhone.value);
+        if (el.cfgPhone.value.trim() && phoneDigits.length !== 10 && phoneDigits.length !== 11) {
+          focusSettingsValidationError('profile', el.cfgPhone, 'Telefone do consultório inválido. Informe DDD e número com 10 ou 11 dígitos.');
           return;
         }
         var slugVal = el.cfgSlug.value.trim().toLowerCase();
         if (slugVal.length < 3 || slugVal.length > 60 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slugVal)) {
-          showAlert('Endereço do link inválido. Use apenas letras minúsculas, números e hífen, com pelo menos 3 caracteres.', 'error');
+          focusSettingsValidationError('link', el.cfgSlug, 'Endereço do link inválido. Use apenas letras minúsculas, números e hífen, com pelo menos 3 caracteres.');
+          return;
+        }
+        if (!el.cfgOffersOnline.checked && !el.cfgOffersInperson.checked) {
+          focusSettingsValidationError('schedule', el.cfgOffersOnline, 'Mantenha ao menos uma modalidade ativa: Online ou Presencial.');
+          return;
+        }
+        var durVal = Number(el.cfgDuration.value);
+        if (!Number.isInteger(durVal) || durVal < 15 || durVal > 180) {
+          focusSettingsValidationError('schedule', el.cfgDuration, 'Duração padrão da sessão deve ficar entre 15 e 180 minutos.');
+          return;
+        }
+        var bufVal = Number(el.cfgBuffer.value);
+        if (!Number.isInteger(bufVal) || bufVal < 0 || bufVal > 120) {
+          focusSettingsValidationError('schedule', el.cfgBuffer, 'Intervalo entre sessões deve ficar entre 0 e 120 minutos.');
+          return;
+        }
+        var advVal = Number(el.cfgAdvance.value);
+        if (!Number.isInteger(advVal) || advVal < 0 || advVal > 168) {
+          focusSettingsValidationError('schedule', el.cfgAdvance, 'Antecedência mínima deve ficar entre 0 e 168 horas.');
+          return;
+        }
+        var winVal = Number(el.cfgWindow.value);
+        if (!Number.isInteger(winVal) || winVal < 1 || winVal > 365) {
+          focusSettingsValidationError('schedule', el.cfgWindow, 'Janela máxima de agendamento deve ficar entre 1 e 365 dias.');
           return;
         }
         var untilIso = getDateIso(el.cfgUntil);
         if (el.cfgUntil.value.trim() && !untilIso) {
-          showAlert('Data limite inválida. Use o formato dd/mm/aaaa.', 'error');
+          focusSettingsValidationError('schedule', el.cfgUntil, 'Data limite inválida. Use o formato dd/mm/aaaa.');
           return;
         }
 
@@ -5083,20 +8010,25 @@ export function renderPanelPage(): string {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              name: el.cfgName.value.trim(),
+              name: trimmedName,
               crp: el.cfgCrp.value.trim() || null,
               phone: phoneDigits || null,
               slug: slugVal,
-              sessionDurationMinutes: Number(el.cfgDuration.value),
-              bufferMinutes: Number(el.cfgBuffer.value),
-              minAdvanceHours: Number(el.cfgAdvance.value),
-              bookingWindowDays: Number(el.cfgWindow.value),
+              sessionDurationMinutes: durVal,
+              bufferMinutes: bufVal,
+              minAdvanceHours: advVal,
+              bookingWindowDays: winVal,
               bookingOpenUntil: untilIso || null,
               clinicAddress: el.cfgAddress.value.trim() || null,
               requireBookingApproval: el.cfgRequireApproval.checked,
               isBookingOpen: el.cfgOpen.checked,
               offersOnline: el.cfgOffersOnline.checked,
               offersInPerson: el.cfgOffersInperson.checked,
+              defaultSessionPriceCents: parseBrlInputToCents(el.cfgDefaultPrice.value),
+              pixKeyType: el.cfgPixKeyType.value || null,
+              pixKey: el.cfgPixKey.value.trim() || null,
+              pixRecipientName: el.cfgPixName.value.trim() || null,
+              pixRecipientCity: el.cfgPixCity.value.trim() || null,
               autoCreateGoogleMeet: el.cfgMeet.checked,
               googleCalendarId: state.profile && state.profile.googleCalendarConnected ? (el.cfgGcalId.value || 'primary') : undefined,
               googleCalendarReminders: state.profile && state.profile.googleCalendarConnected
@@ -5118,7 +8050,12 @@ export function renderPanelPage(): string {
           renderProfileHeader();
           showAlert('Configurações atualizadas com sucesso.', 'ok');
         } catch (err) {
-          showAlert(err.message, 'error');
+          var target = resolveServerSettingsErrorTarget(err);
+          if (target) {
+            focusSettingsValidationError(target.pane, target.inputEl, err.message);
+          } else {
+            showAlert(err.message, 'error');
+          }
         } finally {
           el.saveSettingsBtn.disabled = false;
         }
@@ -5139,9 +8076,9 @@ export function renderPanelPage(): string {
         }
 
         try {
-          await loadSummary();
+          await loadOverview();
         } catch (err) {
-          showAlert(err && err.message ? err.message : 'Erro ao carregar resumo do painel.', 'error');
+          showAlert(err && err.message ? err.message : 'Erro ao carregar visão geral do painel.', 'error');
         }
       }
 

@@ -75,6 +75,7 @@ export interface CreateCalendarEventInput {
   modality?: AppointmentModality;
   initialStatus?: AppointmentStatus;
   notes?: string | null;
+  priceCents?: number | null;
   bypassScheduleRules?: boolean;
   lgpdConsentAt?: Date;
 }

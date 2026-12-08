@@ -21,6 +21,9 @@ import { registerWebhookRoutes } from './modules/webhook/webhook.routes';
 import { CalendarProviderFactory } from './providers/calendar/calendar.factory';
 import { GoogleCalendarClient } from './providers/calendar/google-calendar.client';
 import { OAuthCalendarApiFactory } from './providers/calendar/oauth-google-calendar.provider';
+import { AppointmentConfirmationEmailService } from './providers/email/appointment-confirmation-email';
+import { createEmailProvider } from './providers/email/email.factory';
+import { EmailProvider } from './providers/email/email.provider';
 import { createWhatsAppProvider } from './providers/whatsapp/whatsapp.factory';
 import { WhatsAppProvider } from './providers/whatsapp/whatsapp.provider';
 
@@ -28,6 +31,7 @@ export interface AppDependencies {
   env: AppEnv;
   prisma: PrismaClient;
   whatsappProvider?: WhatsAppProvider;
+  emailProvider?: EmailProvider;
   googleCalendarClient?: GoogleCalendarClient;
   googleOAuthClient?: GoogleOAuthClient;
   oauthCalendarApiFactory?: OAuthCalendarApiFactory;
@@ -43,6 +47,12 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
 
   const whatsappProvider =
     deps.whatsappProvider ?? createWhatsAppProvider(deps.env);
+  const emailProvider =
+    deps.emailProvider ?? createEmailProvider(deps.env, app.log);
+  const confirmationEmailService = new AppointmentConfirmationEmailService(
+    emailProvider,
+    app.log,
+  );
   const calendarFactory = new CalendarProviderFactory(
     deps.prisma,
     deps.env,
@@ -64,7 +74,11 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     deps.env,
     deps.googleOAuthClient,
   );
-  const panelService = new PanelService(deps.prisma, schedulingService);
+  const panelService = new PanelService(
+    deps.prisma,
+    schedulingService,
+    confirmationEmailService,
+  );
   const reminderService = new ReminderService(deps.prisma, whatsappProvider, {
     hoursBefore: deps.env.REMINDER_HOURS_BEFORE,
     logger: app.log,
@@ -84,6 +98,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   const publicBookingService = new PublicBookingService(
     deps.prisma,
     schedulingService,
+    confirmationEmailService,
   );
 
   await registerHealthRoutes(app, deps.prisma);

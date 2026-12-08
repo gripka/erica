@@ -92,6 +92,7 @@ export function renderPublicBookingPage(options: {
     body {
       margin: 0;
       min-height: 100vh;
+      overflow-x: clip;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       background: var(--bg);
       color: var(--text);
@@ -126,6 +127,10 @@ export function renderPublicBookingPage(options: {
       gap: 14px;
     }
 
+    .prof-row > div {
+      min-width: 0;
+    }
+
     .prof-avatar {
       width: 58px;
       height: 58px;
@@ -158,12 +163,14 @@ export function renderPublicBookingPage(options: {
       font-size: 1.45rem;
       line-height: 1.25;
       letter-spacing: -0.01em;
+      overflow-wrap: anywhere;
     }
 
     .meta {
       margin: 0;
       color: var(--muted);
       font-size: 0.92rem;
+      overflow-wrap: anywhere;
     }
 
     .steps {
@@ -259,8 +266,9 @@ export function renderPublicBookingPage(options: {
 
     .weekdays, .cal-grid {
       display: grid;
-      grid-template-columns: repeat(7, 1fr);
+      grid-template-columns: repeat(7, minmax(0, 1fr));
       gap: 6px;
+      width: 100%;
     }
 
     .weekdays {
@@ -273,6 +281,7 @@ export function renderPublicBookingPage(options: {
       font-weight: 600;
       color: var(--muted);
       padding: 4px 0;
+      min-width: 0;
     }
 
     .cal-day {
@@ -280,7 +289,8 @@ export function renderPublicBookingPage(options: {
       border: 1px solid transparent;
       background: transparent;
       border-radius: 10px;
-      height: 42px;
+      height: 44px;
+      min-width: 0;
       font-size: 0.92rem;
       font-weight: 500;
       color: #b0bdb7;
@@ -577,6 +587,71 @@ export function renderPublicBookingPage(options: {
       margin-top: 14px;
       color: var(--muted);
       font-size: 0.78rem;
+    }
+
+    @media (max-width: 768px) {
+      .icon-btn {
+        width: 44px;
+        height: 44px;
+      }
+      .cal-day {
+        height: 44px;
+      }
+      .slot-btn,
+      .modality-opt,
+      .field input[type="text"],
+      .field input[type="tel"],
+      .field input[type="email"] {
+        min-height: 44px;
+      }
+      .btn {
+        min-height: 48px;
+      }
+      .link-btn {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .container {
+        padding: 12px 10px 30px;
+      }
+      .header {
+        padding: 18px 16px 14px;
+      }
+      .content {
+        padding: 16px;
+      }
+      .steps {
+        padding: 10px 12px;
+        gap: 6px;
+      }
+      .step-pill {
+        font-size: 0.75rem;
+        padding: 7px 4px;
+      }
+      .weekdays, .cal-grid {
+        gap: 4px;
+      }
+      .summary-chip {
+        padding: 10px 12px;
+      }
+      .detail-row {
+        flex-direction: column;
+        gap: 2px;
+      }
+      .detail-value {
+        text-align: left;
+        overflow-wrap: anywhere;
+      }
+    }
+
+    @media (max-width: 400px) {
+      .modality-grid {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>

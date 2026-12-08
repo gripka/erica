@@ -53,6 +53,11 @@ function makeProfessional(overrides: Partial<Professional> = {}): Professional {
     offersOnline: true,
     offersInPerson: true,
     clinicAddress: 'Rua das Flores, 100 - Centro',
+    defaultSessionPriceCents: null,
+    pixKey: null,
+    pixKeyType: null,
+    pixRecipientName: null,
+    pixRecipientCity: null,
     isActive: true,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -726,14 +731,77 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(html).toContain('id="confirm-action-modal"');
     expect(html).toContain('id="cm-confirm-btn"');
     expect(html).toContain('id="cm-reason"');
+    expect(html).toContain('id="tab-overview"');
+    expect(html).toContain('id="ovw-today-count"');
+    expect(html).toContain('id="ovw-pending-count"');
+    expect(html).toContain('id="ovw-month-received"');
+    expect(html).toContain('id="ovw-month-pending"');
+    expect(html).toContain('id="ovw-today-list"');
+    expect(html).toContain('id="ovw-pending-list"');
+    expect(html).toContain('id="ovw-copy-link-btn"');
+    expect(html).toContain('id="ovw-new-appt-btn"');
+    expect(html).toContain('Agenda de hoje');
+    expect(html).toContain('Aguardando aprovação');
+    expect(html).toContain('Copiar link público');
     expect(html).toContain('id="tab-new-appointment"');
     expect(html).toContain('id="tab-requests"');
     expect(html).toContain('id="agenda-month-pane"');
+    expect(html).toContain('id="month-selected-day-panel"');
+    expect(html).toContain('id="month-selected-day-title"');
+    expect(html).toContain('id="month-selected-day-sub"');
+    expect(html).toContain('id="month-selected-day-list"');
+    expect(html).toContain('id="month-selected-open-day-btn"');
+    expect(html).toContain('id="month-selected-new-btn"');
+    expect(html).toContain('class="wd-compact"');
+    expect(html).toContain('month-mobile-indicators');
+    expect(html).toContain('month-dot');
+    expect(html).toContain('month-count-badge');
+    expect(html).toContain('@media (max-width: 640px)');
+    expect(html).toContain('Agenda do dia');
     expect(html).toContain('id="ptbr-cal-popover"');
     expect(html).toContain('id="cfg-gcal-id"');
     expect(html).toContain('id="cfg-rem-default"');
     expect(html).toContain('id="cfg-rem-custom"');
     expect(html).toContain('id="cfg-invite-patient"');
+    expect(html).toContain('id="cfg-nav-profile"');
+    expect(html).toContain('id="cfg-nav-link"');
+    expect(html).toContain('id="cfg-nav-schedule"');
+    expect(html).toContain('id="cfg-nav-gcal"');
+    expect(html).toContain('id="cfg-nav-finance"');
+    expect(html).toContain('id="cfg-nav-documents"');
+    expect(html).toContain('id="cfg-pane-profile"');
+    expect(html).toContain('id="cfg-pane-link"');
+    expect(html).toContain('id="cfg-pane-schedule"');
+    expect(html).toContain('id="cfg-pane-gcal"');
+    expect(html).toContain('id="cfg-pane-finance"');
+    expect(html).toContain('id="cfg-pane-documents"');
+    expect(html).toContain('id="pf-pane-records"');
+    expect(html).toContain('id="pf-pane-documents"');
+    expect(html).toContain('id="doc-template-modal"');
+    expect(html).toContain('id="doc-view-modal"');
+    expect(html).toContain('Modelos de documento');
+    expect(html).toContain('Res. CFP 06/2019');
+    expect(html).toContain('Prontuário');
+    expect(html).toContain('Emitir e salvar');
+    expect(html).toContain('id="cfg-default-price"');
+    expect(html).toContain('id="tab-finance"');
+    expect(html).toContain('id="fin-tbody"');
+    expect(html).toContain('id="pf-custom-price"');
+    expect(html).toContain('id="nc-price"');
+    expect(html).toContain('id="pix-charge-modal"');
+    expect(html).toContain('id="pay-modal"');
+    expect(html).toContain('id="receipt-modal"');
+    expect(html).toContain('id="rc-print-btn"');
+    expect(html).toContain('id="cfg-public-url-preview"');
+    expect(html).toContain('id="cfg-copy-link-btn"');
+    expect(html).toContain('id="cfg-open-link-btn"');
+    expect(html).toContain('id="cfg-gcal-status-badge"');
+    expect(html).toContain('id="cfg-gcal-connect-btn"');
+    expect(html).toContain('Gerencie as configurações do seu consultório');
+    expect(html).toContain('Perfil e endereço');
+    expect(html).toContain('Link público');
+    expect(html).toContain('Atendimento e horários');
+    expect(html).toContain('Salvar alterações');
     expect(html).toContain('id="tab-patient-form"');
     expect(html).toContain('id="patients-tbody"');
     expect(html).toContain('id="patient-cols-btn"');
@@ -753,6 +821,17 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(html).toContain('data-ov-reason="Feriado"');
     expect(html).toContain('Situação');
     expect(html).toContain('Etiquetas');
+    expect(html).toContain('max-height: 90dvh');
+    expect(html).toContain('@media (max-width: 768px)');
+    expect(html).toContain('@media (max-width: 480px)');
+    expect(html).toContain('metrics-grid-3');
+    expect(html).toContain('min-height: 44px');
+    expect(html).toContain('overflow-x: clip');
+    expect(html).toContain('.agenda-header-controls');
+    expect(html).toContain('.fin-month-controls');
+    expect(html).toContain('.inline-input-row');
+    expect(html).toContain('.shift-row select');
+    expect(html).not.toContain('minmax(90px, 1fr)');
 
     const forbiddenPanelStrings = [
       'Bloqueio (BLOCK)',
@@ -2067,5 +2146,154 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
       headers: { cookie },
     });
     expect(crossTenantRes.statusCode).toBe(404);
+  });
+
+  it('returns consolidated GET /api/panel/overview isolated strictly by professional_id', async () => {
+    const profA = makeProfessional({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      slug: 'dra-alice',
+      defaultSessionPriceCents: 18000,
+    });
+    const profB = makeProfessional({
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      slug: 'dr-bruno',
+      email: 'bruno@exemplo.com',
+      googleSub: 'sub-bruno',
+    });
+
+    const nowDt = DateTime.now().setZone('America/Sao_Paulo');
+    const todayStart = nowDt.startOf('day');
+    const todayAppt1 = {
+      id: '11111111-0000-4000-8000-000000000001',
+      professionalId: profA.id,
+      patientId: 'pat-a1',
+      startsAt: todayStart.plus({ hours: 9 }).toJSDate(),
+      endsAt: todayStart.plus({ hours: 9, minutes: 50 }).toJSDate(),
+      status: 'CONFIRMED',
+      modality: 'ONLINE',
+      googleEventId: null,
+      meetingUrl: null,
+      notes: null,
+      rejectionReason: null,
+      priceCents: 20000,
+      paymentStatus: 'PAID',
+      paymentMethod: 'PIX',
+      paidAt: todayStart.plus({ hours: 9 }).toJSDate(),
+      paymentNotes: null,
+      lgpdConsentAt: null,
+      patient: {
+        id: 'pat-a1',
+        name: 'Ana Paula',
+        phone: '5511999991111',
+        email: 'ana@exemplo.com',
+        cpf: null,
+        customSessionPriceCents: null,
+      },
+    };
+    const todayAppt2Cancelled = {
+      ...todayAppt1,
+      id: '11111111-0000-4000-8000-000000000002',
+      startsAt: todayStart.plus({ hours: 10 }).toJSDate(),
+      endsAt: todayStart.plus({ hours: 10, minutes: 50 }).toJSDate(),
+      status: 'CANCELLED',
+      paymentStatus: 'PENDING',
+    };
+    const pendingApptA = {
+      ...todayAppt1,
+      id: '11111111-0000-4000-8000-000000000003',
+      startsAt: todayStart.plus({ days: 1, hours: 14 }).toJSDate(),
+      endsAt: todayStart.plus({ days: 1, hours: 14, minutes: 50 }).toJSDate(),
+      status: 'PENDING',
+      paymentStatus: 'PENDING',
+      paidAt: null,
+      paymentMethod: null,
+      priceCents: 18000,
+      patient: {
+        id: 'pat-a2',
+        name: 'Rafael Costa',
+        phone: '5511988882222',
+        email: null,
+        cpf: null,
+        customSessionPriceCents: null,
+      },
+    };
+    const profBAppt = {
+      ...todayAppt1,
+      id: '22222222-0000-4000-8000-000000000001',
+      professionalId: profB.id,
+      status: 'PENDING',
+      priceCents: 99900,
+    };
+
+    const allAppts = [todayAppt1, todayAppt2Cancelled, pendingApptA, profBAppt];
+
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockImplementation(async ({ where }: { where: { id?: string } }) => {
+          if (where.id === profA.id) return profA;
+          if (where.id === profB.id) return profB;
+          return null;
+        }),
+        findUnique: vi.fn().mockImplementation(async ({ where }: { where: { id?: string } }) => {
+          if (where.id === profA.id) return profA;
+          if (where.id === profB.id) return profB;
+          return null;
+        }),
+      },
+      appointment: {
+        findMany: vi.fn().mockImplementation(async ({ where }: { where: { professionalId: string; status?: unknown; startsAt?: { gte: Date; lt: Date } } }) => {
+          return allAppts.filter((a) => {
+            if (a.professionalId !== where.professionalId) return false;
+            if (where.status === 'PENDING' && a.status !== 'PENDING') return false;
+            if (
+              typeof where.status === 'object' &&
+              where.status !== null &&
+              'not' in where.status &&
+              a.status === (where.status as { not: string }).not
+            ) {
+              return false;
+            }
+            if (where.startsAt) {
+              if (a.startsAt < where.startsAt.gte || a.startsAt >= where.startsAt.lt) {
+                return false;
+              }
+            }
+            return true;
+          });
+        }),
+        count: vi.fn().mockImplementation(async ({ where }: { where: { professionalId: string; status: string } }) => {
+          return allAppts.filter(
+            (a) => a.professionalId === where.professionalId && a.status === where.status,
+          ).length;
+        }),
+      },
+    } as unknown as PrismaClient;
+
+    const app = await buildApp({ env: makeEnv(), prisma });
+
+    const unauthRes = await app.inject({
+      method: 'GET',
+      url: '/api/panel/overview',
+    });
+    expect(unauthRes.statusCode).toBe(401);
+
+    const cookieA = `agenda_session=${signToken({ pid: profA.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/panel/overview',
+      headers: { cookie: cookieA },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.todayCount).toBe(1);
+    expect(body.pendingApprovalsCount).toBe(1);
+    expect(body.todayAppointments).toHaveLength(1);
+    expect(body.todayAppointments[0].patient.name).toBe('Ana Paula');
+    expect(body.pendingAppointments).toHaveLength(1);
+    expect(body.pendingAppointments[0].patient.name).toBe('Rafael Costa');
+    expect(body.monthSummary.receivedCents).toBe(20000);
+    // Note: pendingApptA only enters monthSummary when startsAt is in current month
+    expect(typeof body.monthSummary.pendingCents).toBe('number');
+    expect(typeof body.monthSummary.overdueCents).toBe('number');
   });
 });

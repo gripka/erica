@@ -7,6 +7,7 @@ import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { createRequireProfessionalAuth } from '../auth/auth.middleware';
 import { AuthService } from '../auth/auth.service';
+import { DOCUMENT_CATEGORIES } from '../clinical/document-templates';
 import { renderPanelPage } from './panel.page';
 import { PanelError, PanelService } from './panel.service';
 
@@ -50,6 +51,11 @@ const updateProfileSchema = z.object({
   offersOnline: z.boolean().optional(),
   offersInPerson: z.boolean().optional(),
   clinicAddress: z.string().trim().max(255).nullable().optional(),
+  defaultSessionPriceCents: z.number().int().min(0).max(10_000_000).nullable().optional(),
+  pixKey: z.string().trim().max(140).nullable().optional(),
+  pixKeyType: z.enum(['CPF', 'CNPJ', 'EMAIL', 'PHONE', 'RANDOM']).nullable().optional(),
+  pixRecipientName: z.string().trim().max(60).nullable().optional(),
+  pixRecipientCity: z.string().trim().max(40).nullable().optional(),
 });
 
 const updateAvailabilitySchema = z.object({
@@ -117,6 +123,7 @@ const createManualAppointmentSchema = z
     endTime: timeStringSchema.optional(),
     modality: z.nativeEnum(AppointmentModality).default(AppointmentModality.ONLINE),
     durationMinutes: z.number().int().min(15).max(240).optional(),
+    priceCents: z.number().int().min(0).max(10_000_000).nullable().optional(),
     notes: z.string().trim().max(1000).nullable().optional(),
   })
   .refine((data) => Boolean(data.patientId) !== Boolean(data.newPatient), {
@@ -137,6 +144,25 @@ const billingPlanSchema = z.enum([
   'INSURANCE',
   'SOCIAL',
 ]);
+
+const monthIsoSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}$/, 'Formato esperado YYYY-MM');
+
+const financeQuerySchema = z.object({
+  month: monthIsoSchema.optional(),
+  paymentStatus: z.enum(['ALL', 'PENDING', 'PAID', 'EXEMPT']).optional(),
+});
+
+const payAppointmentSchema = z.object({
+  paymentMethod: z.enum(['PIX', 'CARD', 'CASH', 'TRANSFER']),
+  paidAt: z.string().trim().max(40).nullable().optional(),
+  paymentNotes: z.string().trim().max(300).nullable().optional(),
+});
+
+const exemptAppointmentSchema = z.object({
+  paymentNotes: z.string().trim().max(300).nullable().optional(),
+});
 
 const patientsQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
@@ -166,6 +192,7 @@ const expandedPatientFieldsShape = {
   gender: z.string().trim().max(40).nullable().optional(),
   tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
   billingPlan: billingPlanSchema.optional(),
+  customSessionPriceCents: z.number().int().min(0).max(10_000_000).nullable().optional(),
   sendReminders: z.boolean().optional(),
   zipCode: z.string().trim().max(15).nullable().optional(),
   street: z.string().trim().max(160).nullable().optional(),
@@ -202,6 +229,54 @@ const updatePatientSchema = z.object({
   ...expandedPatientFieldsShape,
 });
 
+const documentCategorySchema = z.enum(DOCUMENT_CATEGORIES);
+
+const updateAnamnesisSchema = z.object({
+  anamnesisNotes: z.string().trim().max(10000).nullable().optional(),
+  clinicalHistory: z.string().trim().max(10000).nullable().optional(),
+});
+
+const evolutionParamsSchema = z.object({
+  evolutionId: z.string().uuid(),
+});
+
+const createEvolutionSchema = z.object({
+  sessionDate: dateIsoSchema,
+  appointmentId: z.string().uuid().nullable().optional(),
+  title: z.string().trim().max(160).nullable().optional(),
+  content: z.string().trim().min(1, 'Informe o conteúdo da evolução').max(10000),
+});
+
+const updateEvolutionSchema = z.object({
+  sessionDate: dateIsoSchema.optional(),
+  appointmentId: z.string().uuid().nullable().optional(),
+  title: z.string().trim().max(160).nullable().optional(),
+  content: z.string().trim().min(1, 'O conteúdo não pode ficar vazio').max(10000).optional(),
+});
+
+const createDocumentTemplateSchema = z.object({
+  title: z.string().trim().min(2, 'Informe o título do modelo').max(140),
+  category: documentCategorySchema,
+  body: z.string().trim().min(1, 'Informe o corpo do modelo').max(20000),
+});
+
+const updateDocumentTemplateSchema = z.object({
+  title: z.string().trim().min(2, 'Informe o título do modelo').max(140).optional(),
+  category: documentCategorySchema.optional(),
+  body: z.string().trim().min(1, 'O corpo do modelo não pode ficar vazio').max(20000).optional(),
+});
+
+const documentParamsSchema = z.object({
+  docId: z.string().uuid(),
+});
+
+const createPatientDocumentSchema = z.object({
+  templateId: z.string().uuid().nullable().optional(),
+  title: z.string().trim().min(2).max(160).optional(),
+  category: documentCategorySchema.optional(),
+  content: z.string().trim().max(25000).optional(),
+});
+
 export async function registerPanelRoutes(
   app: FastifyInstance,
   deps: {
@@ -233,6 +308,13 @@ export async function registerPanelRoutes(
         request.professional!.id,
       );
       return reply.status(200).send(summary);
+    });
+
+    panelApp.get('/api/panel/overview', async (request, reply) => {
+      const overview = await deps.panelService.getOverview(
+        request.professional!.id,
+      );
+      return reply.status(200).send(overview);
     });
 
     panelApp.get('/api/panel/me', async (request, reply) => {
@@ -359,6 +441,7 @@ export async function registerPanelRoutes(
           endTime: body.data.endTime,
           modality: body.data.modality,
           durationMinutes: body.data.durationMinutes,
+          priceCents: body.data.priceCents,
           notes: body.data.notes,
         },
       );
@@ -491,5 +574,279 @@ export async function registerPanelRoutes(
       );
       return reply.status(200).send(updated);
     });
+
+    panelApp.get('/api/panel/finance', async (request, reply) => {
+      const query = financeQuerySchema.safeParse(request.query);
+      if (!query.success) {
+        return reply.status(400).send({ error: 'Filtros financeiros inválidos.' });
+      }
+      const result = await deps.panelService.getFinance(
+        request.professional!.id,
+        query.data,
+      );
+      return reply.status(200).send(result);
+    });
+
+    panelApp.post('/api/panel/appointments/:id/pix', async (request, reply) => {
+      const params = appointmentParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.status(400).send({ error: 'ID inválido.' });
+      }
+      const result = await deps.panelService.generateAppointmentPix(
+        request.professional!.id,
+        params.data.id,
+      );
+      return reply.status(200).send(result);
+    });
+
+    panelApp.post(
+      '/api/panel/appointments/:id/send-pix-email',
+      async (request, reply) => {
+        const params = appointmentParamsSchema.safeParse(request.params);
+        if (!params.success) {
+          return reply.status(400).send({ error: 'ID inválido.' });
+        }
+        const result = await deps.panelService.sendAppointmentPixEmail(
+          request.professional!.id,
+          params.data.id,
+        );
+        return reply.status(200).send(result);
+      },
+    );
+
+    panelApp.post('/api/panel/appointments/:id/pay', async (request, reply) => {
+      const params = appointmentParamsSchema.safeParse(request.params);
+      const body = payAppointmentSchema.safeParse(request.body ?? {});
+      if (!params.success || !body.success) {
+        const firstIssue = body.success
+          ? undefined
+          : body.error.issues[0]?.message;
+        return reply.status(400).send({
+          error: firstIssue ?? 'Dados de pagamento inválidos.',
+        });
+      }
+      const result = await deps.panelService.markAppointmentPaid(
+        request.professional!.id,
+        params.data.id,
+        body.data,
+      );
+      return reply.status(200).send(result);
+    });
+
+    panelApp.post(
+      '/api/panel/appointments/:id/exempt',
+      async (request, reply) => {
+        const params = appointmentParamsSchema.safeParse(request.params);
+        const body = exemptAppointmentSchema.safeParse(request.body ?? {});
+        if (!params.success || !body.success) {
+          return reply.status(400).send({ error: 'Dados inválidos.' });
+        }
+        const result = await deps.panelService.markAppointmentExempt(
+          request.professional!.id,
+          params.data.id,
+          body.data,
+        );
+        return reply.status(200).send(result);
+      },
+    );
+
+    panelApp.patch(
+      '/api/panel/patients/:id/anamnesis',
+      async (request, reply) => {
+        const params = uuidIdParamsSchema.safeParse(request.params);
+        const body = updateAnamnesisSchema.safeParse(request.body ?? {});
+        if (!params.success || !body.success) {
+          return reply.status(400).send({ error: 'Dados inválidos de anamnese.' });
+        }
+        const result = await deps.panelService.updatePatientAnamnesis(
+          request.professional!.id,
+          params.data.id,
+          body.data,
+        );
+        return reply.status(200).send(result);
+      },
+    );
+
+    panelApp.get(
+      '/api/panel/patients/:id/evolutions',
+      async (request, reply) => {
+        const params = uuidIdParamsSchema.safeParse(request.params);
+        if (!params.success) {
+          return reply.status(400).send({ error: 'ID inválido.' });
+        }
+        const result = await deps.panelService.listPatientEvolutions(
+          request.professional!.id,
+          params.data.id,
+        );
+        return reply.status(200).send(result);
+      },
+    );
+
+    panelApp.post(
+      '/api/panel/patients/:id/evolutions',
+      async (request, reply) => {
+        const params = uuidIdParamsSchema.safeParse(request.params);
+        const body = createEvolutionSchema.safeParse(request.body ?? {});
+        if (!params.success || !body.success) {
+          const firstIssue = body.success
+            ? undefined
+            : body.error.issues[0]?.message;
+          return reply.status(400).send({
+            error: firstIssue ?? 'Dados inválidos de evolução clínica.',
+          });
+        }
+        const result = await deps.panelService.createPatientEvolution(
+          request.professional!.id,
+          params.data.id,
+          body.data,
+        );
+        return reply.status(201).send(result);
+      },
+    );
+
+    panelApp.patch(
+      '/api/panel/evolutions/:evolutionId',
+      async (request, reply) => {
+        const params = evolutionParamsSchema.safeParse(request.params);
+        const body = updateEvolutionSchema.safeParse(request.body ?? {});
+        if (!params.success || !body.success) {
+          const firstIssue = body.success
+            ? undefined
+            : body.error.issues[0]?.message;
+          return reply.status(400).send({
+            error: firstIssue ?? 'Dados inválidos.',
+          });
+        }
+        const result = await deps.panelService.updateEvolution(
+          request.professional!.id,
+          params.data.evolutionId,
+          body.data,
+        );
+        return reply.status(200).send(result);
+      },
+    );
+
+    panelApp.delete(
+      '/api/panel/evolutions/:evolutionId',
+      async (request, reply) => {
+        const params = evolutionParamsSchema.safeParse(request.params);
+        if (!params.success) {
+          return reply.status(400).send({ error: 'ID inválido.' });
+        }
+        const result = await deps.panelService.deleteEvolution(
+          request.professional!.id,
+          params.data.evolutionId,
+        );
+        return reply.status(200).send(result);
+      },
+    );
+
+    panelApp.get('/api/panel/document-templates', async (request, reply) => {
+      const result = await deps.panelService.listDocumentTemplates(
+        request.professional!.id,
+      );
+      return reply.status(200).send(result);
+    });
+
+    panelApp.post('/api/panel/document-templates', async (request, reply) => {
+      const body = createDocumentTemplateSchema.safeParse(request.body ?? {});
+      if (!body.success) {
+        const firstIssue = body.error.issues[0]?.message;
+        return reply.status(400).send({
+          error: firstIssue ?? 'Dados inválidos do modelo.',
+        });
+      }
+      const result = await deps.panelService.createDocumentTemplate(
+        request.professional!.id,
+        body.data,
+      );
+      return reply.status(201).send(result);
+    });
+
+    panelApp.patch(
+      '/api/panel/document-templates/:id',
+      async (request, reply) => {
+        const params = uuidIdParamsSchema.safeParse(request.params);
+        const body = updateDocumentTemplateSchema.safeParse(request.body ?? {});
+        if (!params.success || !body.success) {
+          const firstIssue = body.success
+            ? undefined
+            : body.error.issues[0]?.message;
+          return reply.status(400).send({
+            error: firstIssue ?? 'Dados inválidos.',
+          });
+        }
+        const result = await deps.panelService.updateDocumentTemplate(
+          request.professional!.id,
+          params.data.id,
+          body.data,
+        );
+        return reply.status(200).send(result);
+      },
+    );
+
+    panelApp.delete(
+      '/api/panel/document-templates/:id',
+      async (request, reply) => {
+        const params = uuidIdParamsSchema.safeParse(request.params);
+        if (!params.success) {
+          return reply.status(400).send({ error: 'ID inválido.' });
+        }
+        const result = await deps.panelService.deleteDocumentTemplate(
+          request.professional!.id,
+          params.data.id,
+        );
+        return reply.status(200).send(result);
+      },
+    );
+
+    panelApp.get(
+      '/api/panel/patients/:id/documents',
+      async (request, reply) => {
+        const params = uuidIdParamsSchema.safeParse(request.params);
+        if (!params.success) {
+          return reply.status(400).send({ error: 'ID inválido.' });
+        }
+        const result = await deps.panelService.listPatientDocuments(
+          request.professional!.id,
+          params.data.id,
+        );
+        return reply.status(200).send(result);
+      },
+    );
+
+    panelApp.post(
+      '/api/panel/patients/:id/documents',
+      async (request, reply) => {
+        const params = uuidIdParamsSchema.safeParse(request.params);
+        const body = createPatientDocumentSchema.safeParse(request.body ?? {});
+        if (!params.success || !body.success) {
+          return reply.status(400).send({
+            error: 'Dados inválidos para emissão de documento.',
+          });
+        }
+        const result = await deps.panelService.createPatientDocument(
+          request.professional!.id,
+          params.data.id,
+          body.data,
+        );
+        return reply.status(201).send(result);
+      },
+    );
+
+    panelApp.delete(
+      '/api/panel/documents/:docId',
+      async (request, reply) => {
+        const params = documentParamsSchema.safeParse(request.params);
+        if (!params.success) {
+          return reply.status(400).send({ error: 'ID inválido.' });
+        }
+        const result = await deps.panelService.deleteIssuedDocument(
+          request.professional!.id,
+          params.data.docId,
+        );
+        return reply.status(200).send(result);
+      },
+    );
   });
 }

@@ -26,6 +26,19 @@ import {
   normalizeGoogleCalendarReminders,
 } from '../../providers/calendar/calendar.provider';
 import { SlotUnavailableError } from '../../providers/calendar/local-calendar.provider';
+import { AppointmentConfirmationEmailService } from '../../providers/email/appointment-confirmation-email';
+import {
+  DEFAULT_CFP_DOCUMENT_TEMPLATES,
+  DOCUMENT_CATEGORIES,
+  DocumentCategory,
+  renderDocumentVariables,
+} from '../clinical/document-templates';
+import {
+  formatBrlCents,
+  generatePixBrCode,
+  generatePixQrCodeDataUrl,
+  PixKeyType,
+} from '../finance/pix';
 import { SchedulingService } from '../scheduling/scheduling.service';
 
 export class PanelError extends Error {
@@ -57,6 +70,11 @@ export interface UpdatePanelProfileInput {
   offersOnline?: boolean;
   offersInPerson?: boolean;
   clinicAddress?: string | null;
+  defaultSessionPriceCents?: number | null;
+  pixKey?: string | null;
+  pixKeyType?: PixKeyType | null;
+  pixRecipientName?: string | null;
+  pixRecipientCity?: string | null;
 }
 
 export interface ExpandedPatientFieldsInput {
@@ -68,6 +86,7 @@ export interface ExpandedPatientFieldsInput {
   gender?: string | null;
   tags?: string[];
   billingPlan?: 'PER_SESSION' | 'MONTHLY' | 'INSURANCE' | 'SOCIAL';
+  customSessionPriceCents?: number | null;
   sendReminders?: boolean;
   zipCode?: string | null;
   street?: string | null;
@@ -114,6 +133,7 @@ export interface CreateManualAppointmentInput {
   endTime?: string;
   modality: AppointmentModality;
   durationMinutes?: number;
+  priceCents?: number | null;
   notes?: string | null;
 }
 
@@ -180,6 +200,7 @@ export class PanelService {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly schedulingService: SchedulingService,
+    private readonly confirmationEmailService?: AppointmentConfirmationEmailService,
   ) {}
 
   private async findProfessionalOrThrow(
@@ -223,6 +244,11 @@ export class PanelService {
       offersOnline: professional.offersOnline,
       offersInPerson: professional.offersInPerson,
       clinicAddress: professional.clinicAddress,
+      defaultSessionPriceCents: professional.defaultSessionPriceCents ?? null,
+      pixKey: professional.pixKey ?? null,
+      pixKeyType: professional.pixKeyType ?? null,
+      pixRecipientName: professional.pixRecipientName ?? null,
+      pixRecipientCity: professional.pixRecipientCity ?? null,
       publicBookingPath: `/agendar/${professional.slug}`,
     };
   }
@@ -347,6 +373,26 @@ export class PanelService {
           input.clinicAddress !== undefined
             ? input.clinicAddress && input.clinicAddress.trim().length > 0
               ? input.clinicAddress.trim()
+              : null
+            : undefined,
+        defaultSessionPriceCents: input.defaultSessionPriceCents,
+        pixKey:
+          input.pixKey !== undefined
+            ? input.pixKey && input.pixKey.trim().length > 0
+              ? input.pixKey.trim()
+              : null
+            : undefined,
+        pixKeyType: input.pixKeyType,
+        pixRecipientName:
+          input.pixRecipientName !== undefined
+            ? input.pixRecipientName && input.pixRecipientName.trim().length > 0
+              ? input.pixRecipientName.trim()
+              : null
+            : undefined,
+        pixRecipientCity:
+          input.pixRecipientCity !== undefined
+            ? input.pixRecipientCity && input.pixRecipientCity.trim().length > 0
+              ? input.pixRecipientCity.trim()
               : null
             : undefined,
       },
@@ -552,12 +598,18 @@ export class PanelService {
       meetingUrl: string | null;
       notes?: string | null;
       rejectionReason?: string | null;
+      priceCents?: number | null;
+      paymentStatus?: string;
+      paymentMethod?: string | null;
+      paidAt?: Date | null;
+      paymentNotes?: string | null;
       lgpdConsentAt: Date | null;
       patient: {
         id: string;
         name: string | null;
         phone: string;
         email: string | null;
+        cpf?: string | null;
       };
     },
     professional: Professional,
@@ -588,12 +640,18 @@ export class PanelService {
       meetingUrl: appt.meetingUrl,
       notes: appt.notes ?? null,
       rejectionReason: appt.rejectionReason ?? null,
+      priceCents: appt.priceCents ?? null,
+      paymentStatus: appt.paymentStatus ?? 'PENDING',
+      paymentMethod: appt.paymentMethod ?? null,
+      paidAt: appt.paidAt ? appt.paidAt.toISOString() : null,
+      paymentNotes: appt.paymentNotes ?? null,
       lgpdConsentAt: appt.lgpdConsentAt?.toISOString() ?? null,
       patient: {
         id: appt.patient.id,
         name: appt.patient.name ?? 'Paciente',
         phone: appt.patient.phone,
         email: appt.patient.email,
+        cpf: appt.patient.cpf ?? null,
         whatsappUrl: buildDirectWhatsAppUrl(appt.patient.phone),
       },
     };
@@ -731,6 +789,76 @@ export class PanelService {
     };
   }
 
+  async getOverview(professionalId: string, now = new Date()) {
+    const professional = await this.findProfessionalOrThrow(professionalId);
+    const zone = professional.timezone || 'America/Sao_Paulo';
+    const nowDt = DateTime.fromJSDate(now, { zone });
+    const todayStart = nowDt.startOf('day').toJSDate();
+    const todayEnd = nowDt.plus({ days: 1 }).startOf('day').toJSDate();
+    const currentMonth = nowDt.toFormat('yyyy-MM');
+
+    const [
+      todayAppointmentsRaw,
+      pendingApprovalsCount,
+      pendingAppointmentsRaw,
+      financeData,
+    ] = await Promise.all([
+      this.prisma.appointment.findMany({
+        where: {
+          professionalId,
+          status: { not: AppointmentStatus.CANCELLED },
+          startsAt: { gte: todayStart, lt: todayEnd },
+        },
+        include: {
+          patient: true,
+        },
+        orderBy: { startsAt: 'asc' },
+      }),
+      this.prisma.appointment.count({
+        where: {
+          professionalId,
+          status: AppointmentStatus.PENDING,
+        },
+      }),
+      this.prisma.appointment.findMany({
+        where: {
+          professionalId,
+          status: AppointmentStatus.PENDING,
+        },
+        include: {
+          patient: true,
+        },
+        orderBy: { startsAt: 'asc' },
+        take: 5,
+      }),
+      this.getFinance(
+        professionalId,
+        { month: currentMonth, paymentStatus: 'ALL' },
+        now,
+      ),
+    ]);
+
+    const todayCount = todayAppointmentsRaw.filter(
+      (a) =>
+        a.status === AppointmentStatus.CONFIRMED ||
+        a.status === AppointmentStatus.COMPLETED,
+    ).length;
+
+    return {
+      todayDateIso: nowDt.toISODate()!,
+      todayFullLabel: formatFullDatePtBr(now, zone),
+      todayCount,
+      pendingApprovalsCount,
+      monthSummary: financeData.summary,
+      todayAppointments: todayAppointmentsRaw.map((appt) =>
+        this.serializeAppointment(appt, professional),
+      ),
+      pendingAppointments: pendingAppointmentsRaw.map((appt) =>
+        this.serializeAppointment(appt, professional),
+      ),
+    };
+  }
+
   async listBookingRequests(professionalId: string) {
     const professional = await this.findProfessionalOrThrow(professionalId);
     const requests = await this.prisma.appointment.findMany({
@@ -847,6 +975,22 @@ export class PanelService {
     ) {
       msg += ` Endereço: ${appointment.professional.clinicAddress}.`;
     }
+
+    await this.confirmationEmailService?.sendInitialConfirmation({
+      professionalId,
+      appointmentId: mergedAppt.id,
+      professionalName: appointment.professional.name,
+      professionalCrp: appointment.professional.crp,
+      professionalEmail: appointment.professional.email,
+      clinicAddress: appointment.professional.clinicAddress,
+      patientName,
+      patientEmail: mergedAppt.patient.email,
+      startsAt: mergedAppt.startsAt,
+      endsAt: mergedAppt.endsAt,
+      timezone: appointment.professional.timezone,
+      modality: mergedAppt.modality,
+      meetingUrl: mergedAppt.meetingUrl,
+    });
 
     return {
       appointment: this.serializeAppointment(mergedAppt, appointment.professional),
@@ -1070,6 +1214,7 @@ export class PanelService {
     let patientId: string;
     let patientName: string;
     let patientEmail: string | null = null;
+    let patientCustomPriceCents: number | null = null;
 
     if (input.patientId) {
       const existingPatient = await this.prisma.patient.findFirst({
@@ -1084,6 +1229,7 @@ export class PanelService {
       patientId = existingPatient.id;
       patientName = existingPatient.name ?? 'Paciente';
       patientEmail = existingPatient.email ?? null;
+      patientCustomPriceCents = existingPatient.customSessionPriceCents ?? null;
     } else if (input.newPatient) {
       const validPhone = parseValidBrazilianPhone(input.newPatient.phone);
       if (!validPhone) {
@@ -1104,12 +1250,18 @@ export class PanelService {
       patientId = patient.id;
       patientName = patient.name ?? trimmedName;
       patientEmail = patient.email ?? null;
+      patientCustomPriceCents = patient.customSessionPriceCents ?? null;
     } else {
       throw new PanelError(
         'Selecione um paciente ou informe os dados do novo paciente.',
         400,
       );
     }
+
+    const resolvedPriceCents =
+      input.priceCents !== undefined
+        ? input.priceCents
+        : (patientCustomPriceCents ?? professional.defaultSessionPriceCents ?? null);
 
     let created;
     try {
@@ -1122,6 +1274,7 @@ export class PanelService {
         endsAt,
         modality: input.modality,
         initialStatus: AppointmentStatus.CONFIRMED,
+        priceCents: resolvedPriceCents,
         notes: input.notes ?? null,
         bypassScheduleRules: true,
       });
@@ -1140,6 +1293,22 @@ export class PanelService {
       include: {
         patient: true,
       },
+    });
+
+    await this.confirmationEmailService?.sendInitialConfirmation({
+      professionalId,
+      appointmentId: created.appointmentId,
+      professionalName: professional.name,
+      professionalCrp: professional.crp,
+      professionalEmail: professional.email,
+      clinicAddress: professional.clinicAddress,
+      patientName: saved?.patient.name ?? patientName,
+      patientEmail: saved?.patient.email ?? patientEmail,
+      startsAt: created.startsAt,
+      endsAt: created.endsAt,
+      timezone: professional.timezone,
+      modality: input.modality,
+      meetingUrl: saved?.meetingUrl ?? created.meetingUrl ?? null,
     });
 
     if (saved) {
@@ -1345,6 +1514,7 @@ export class PanelService {
           birthDate: patient.birthDate ? toDateOnlyIso(patient.birthDate) : null,
           tags: Array.isArray(patient.tags) ? patient.tags : [],
           billingPlan: patient.billingPlan ?? 'PER_SESSION',
+          customSessionPriceCents: patient.customSessionPriceCents ?? null,
           sendReminders: patient.sendReminders ?? true,
           notes: patient.notes,
           preferredModality: patient.preferredModality,
@@ -1396,6 +1566,7 @@ export class PanelService {
         birthDate: patient.birthDate ? toDateOnlyIso(patient.birthDate) : null,
         tags: Array.isArray(patient.tags) ? patient.tags : [],
         billingPlan: patient.billingPlan ?? 'PER_SESSION',
+        customSessionPriceCents: patient.customSessionPriceCents ?? null,
         sendReminders: patient.sendReminders ?? true,
         notes: patient.notes,
         preferredModality: patient.preferredModality,
@@ -1410,6 +1581,8 @@ export class PanelService {
         guardianRelationship: patient.guardianRelationship ?? null,
         guardianPhone: patient.guardianPhone ?? null,
         guardianCpf: patient.guardianCpf ?? null,
+        anamnesisNotes: patient.anamnesisNotes ?? null,
+        clinicalHistory: patient.clinicalHistory ?? null,
         whatsappUrl: buildDirectWhatsAppUrl(patient.phone),
         createdAt: patient.createdAt.toISOString(),
       },
@@ -1565,6 +1738,7 @@ export class PanelService {
       status: input.status,
       patientGroup: input.patientGroup,
       billingPlan: input.billingPlan,
+      customSessionPriceCents: input.customSessionPriceCents,
       sendReminders: input.sendReminders,
       preferredModality: input.preferredModality,
     };
@@ -1615,6 +1789,7 @@ export class PanelService {
         birthDate: extra.birthDate ?? null,
         tags: extra.tags ?? [],
         billingPlan: extra.billingPlan ?? 'PER_SESSION',
+        customSessionPriceCents: extra.customSessionPriceCents ?? null,
         sendReminders: extra.sendReminders ?? true,
         notes: extra.notes ?? null,
         preferredModality: extra.preferredModality ?? null,
@@ -1696,6 +1871,7 @@ export class PanelService {
         birthDate: extra.birthDate,
         tags: extra.tags,
         billingPlan: extra.billingPlan,
+        customSessionPriceCents: extra.customSessionPriceCents,
         sendReminders: extra.sendReminders,
         notes: extra.notes,
         preferredModality: extra.preferredModality,
@@ -1714,5 +1890,868 @@ export class PanelService {
     });
 
     return this.getPatientDetail(professionalId, patientId);
+  }
+
+  async getFinance(
+    professionalId: string,
+    filters: {
+      month?: string;
+      paymentStatus?: 'ALL' | 'PENDING' | 'PAID' | 'EXEMPT';
+    } = {},
+    now = new Date(),
+  ) {
+    const professional = await this.findProfessionalOrThrow(professionalId);
+    const nowDt = DateTime.fromJSDate(now, { zone: professional.timezone });
+    const monthIso = filters.month || nowDt.toFormat('yyyy-MM');
+    const monthDt = DateTime.fromFormat(monthIso, 'yyyy-MM', {
+      zone: professional.timezone,
+    }).startOf('month');
+
+    if (!monthDt.isValid) {
+      throw new PanelError('Mês inválido. Use o formato YYYY-MM.', 400);
+    }
+
+    const monthStart = monthDt.toJSDate();
+    const monthEnd = monthDt.plus({ months: 1 }).toJSDate();
+
+    const appointments = await this.prisma.appointment.findMany({
+      where: {
+        professionalId,
+        status: { not: AppointmentStatus.CANCELLED },
+        startsAt: {
+          gte: monthStart,
+          lt: monthEnd,
+        },
+      },
+      include: {
+        patient: true,
+      },
+      orderBy: { startsAt: 'asc' },
+    });
+
+    let receivedCents = 0;
+    let pendingCents = 0;
+    let overdueCents = 0;
+
+    const allItems = appointments.map((appt) => {
+      const effectivePrice =
+        appt.priceCents ??
+        appt.patient.customSessionPriceCents ??
+        professional.defaultSessionPriceCents ??
+        0;
+      const paymentStatus = appt.paymentStatus || 'PENDING';
+      const isOverdue =
+        paymentStatus === 'PENDING' &&
+        (appt.status === AppointmentStatus.COMPLETED ||
+          appt.endsAt.getTime() < now.getTime());
+
+      if (paymentStatus === 'PAID') {
+        receivedCents += effectivePrice;
+      } else if (paymentStatus === 'PENDING') {
+        pendingCents += effectivePrice;
+        if (isOverdue) {
+          overdueCents += effectivePrice;
+        }
+      }
+
+      const serialized = this.serializeAppointment(
+        {
+          ...appt,
+          priceCents: appt.priceCents ?? (effectivePrice > 0 ? effectivePrice : null),
+        },
+        professional,
+      );
+
+      return {
+        ...serialized,
+        isOverdue,
+      };
+    });
+
+    const filteredItems =
+      filters.paymentStatus && filters.paymentStatus !== 'ALL'
+        ? allItems.filter((item) => item.paymentStatus === filters.paymentStatus)
+        : allItems;
+
+    return {
+      month: monthDt.toFormat('yyyy-MM'),
+      monthLabel: `${MONTH_FULL_PT_BR[monthDt.month] ?? ''} de ${monthDt.year}`,
+      summary: {
+        receivedCents,
+        pendingCents,
+        overdueCents,
+      },
+      items: filteredItems,
+    };
+  }
+
+  private async buildAppointmentPixPayload(
+    professionalId: string,
+    appointmentId: string,
+  ) {
+    const appointment = await this.prisma.appointment.findFirst({
+      where: {
+        id: appointmentId,
+        professionalId,
+      },
+      include: {
+        professional: true,
+        patient: true,
+      },
+    });
+
+    if (!appointment) {
+      throw new PanelError('Consulta não encontrada.', 404);
+    }
+    if (appointment.status === AppointmentStatus.CANCELLED) {
+      throw new PanelError('Não é possível gerar cobrança para uma consulta cancelada.', 400);
+    }
+
+    const { professional, patient } = appointment;
+    const pixKey = professional.pixKey?.trim();
+    if (!pixKey) {
+      throw new PanelError(
+        'Configure sua chave Pix em Configurações antes de gerar cobranças.',
+        400,
+      );
+    }
+
+    const amountCents =
+      appointment.priceCents ??
+      patient.customSessionPriceCents ??
+      professional.defaultSessionPriceCents ??
+      0;
+
+    if (!amountCents || amountCents <= 0) {
+      throw new PanelError(
+        'Defina um valor maior que zero para esta consulta antes de gerar o Pix.',
+        400,
+      );
+    }
+
+    const recipientName =
+      professional.pixRecipientName?.trim() || professional.name;
+    const recipientCity = professional.pixRecipientCity?.trim() || 'SAO PAULO';
+    const txId = `SESSAO${appointment.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 18)}`;
+
+    const brCode = generatePixBrCode({
+      pixKey,
+      pixKeyType: professional.pixKeyType,
+      recipientName,
+      recipientCity,
+      amountCents,
+      txId,
+    });
+
+    return {
+      appointment,
+      professional,
+      patient,
+      amountCents,
+      amountFormatted: formatBrlCents(amountCents),
+      brCode,
+    };
+  }
+
+  async generateAppointmentPix(professionalId: string, appointmentId: string) {
+    const ctx = await this.buildAppointmentPixPayload(
+      professionalId,
+      appointmentId,
+    );
+    const qrCodeDataUrl = await generatePixQrCodeDataUrl(ctx.brCode);
+
+    const dateLabel = formatFullDatePtBr(
+      ctx.appointment.startsAt,
+      ctx.professional.timezone,
+    );
+    const timeLabel = formatTimePtBr(
+      ctx.appointment.startsAt,
+      ctx.professional.timezone,
+    );
+    const patientName = ctx.patient.name ?? 'Paciente';
+    const waText = `Olá, ${patientName}! Segue a cobrança via Pix referente à sessão de ${dateLabel} às ${timeLabel} no valor de ${ctx.amountFormatted}.\n\nPix Copia e Cola:\n${ctx.brCode}`;
+
+    return {
+      brCode: ctx.brCode,
+      qrCodeDataUrl,
+      amountCents: ctx.amountCents,
+      amountFormatted: ctx.amountFormatted,
+      whatsappUrl: buildPatientWhatsAppUrl(ctx.patient.phone, waText),
+      patientEmail: ctx.patient.email ?? null,
+    };
+  }
+
+  async sendAppointmentPixEmail(
+    professionalId: string,
+    appointmentId: string,
+  ) {
+    const ctx = await this.buildAppointmentPixPayload(
+      professionalId,
+      appointmentId,
+    );
+    const patientEmail = ctx.patient.email?.trim();
+    if (!patientEmail) {
+      throw new PanelError(
+        'Este paciente não possui e-mail cadastrado para receber a cobrança.',
+        400,
+      );
+    }
+    if (!this.confirmationEmailService) {
+      throw new PanelError(
+        'Serviço de envio de e-mail não está configurado no servidor.',
+        503,
+      );
+    }
+
+    let result;
+    try {
+      result = await this.confirmationEmailService.sendPixCharge({
+        professionalId,
+        appointmentId: ctx.appointment.id,
+        professionalName: ctx.professional.name,
+        professionalCrp: ctx.professional.crp,
+        professionalEmail: ctx.professional.email,
+        patientName: ctx.patient.name ?? 'Paciente',
+        patientEmail,
+        startsAt: ctx.appointment.startsAt,
+        endsAt: ctx.appointment.endsAt,
+        timezone: ctx.professional.timezone,
+        amountCents: ctx.amountCents,
+        brCode: ctx.brCode,
+      });
+    } catch (error) {
+      throw new PanelError(
+        error instanceof Error
+          ? `Falha ao enviar e-mail da cobrança: ${error.message}`
+          : 'Falha temporária ao enviar e-mail da cobrança.',
+        502,
+      );
+    }
+
+    if (!result.sent) {
+      throw new PanelError(
+        'Envio de e-mail está desativado ou sem credenciais configuradas no servidor.',
+        503,
+      );
+    }
+
+    return {
+      sent: true,
+      to: patientEmail,
+      messageId: result.messageId ?? null,
+    };
+  }
+
+  async markAppointmentPaid(
+    professionalId: string,
+    appointmentId: string,
+    input: {
+      paymentMethod: 'PIX' | 'CARD' | 'CASH' | 'TRANSFER';
+      paidAt?: string | null;
+      paymentNotes?: string | null;
+    },
+  ) {
+    const appointment = await this.prisma.appointment.findFirst({
+      where: {
+        id: appointmentId,
+        professionalId,
+      },
+      include: {
+        professional: true,
+        patient: true,
+      },
+    });
+
+    if (!appointment) {
+      throw new PanelError('Consulta não encontrada.', 404);
+    }
+    if (appointment.status === AppointmentStatus.CANCELLED) {
+      throw new PanelError('Não é possível registrar pagamento para consulta cancelada.', 400);
+    }
+
+    let paidAtDate = new Date();
+    if (input.paidAt && input.paidAt.trim().length > 0) {
+      const parsed = DateTime.fromISO(input.paidAt.trim(), {
+        zone: appointment.professional.timezone,
+      });
+      if (!parsed.isValid) {
+        throw new PanelError('Data de pagamento inválida.', 400);
+      }
+      paidAtDate = parsed.toJSDate();
+    }
+
+    const effectivePrice =
+      appointment.priceCents ??
+      appointment.patient.customSessionPriceCents ??
+      appointment.professional.defaultSessionPriceCents ??
+      null;
+
+    const updated = await this.prisma.appointment.update({
+      where: { id: appointment.id },
+      data: {
+        priceCents: effectivePrice,
+        paymentStatus: 'PAID',
+        paymentMethod: input.paymentMethod,
+        paidAt: paidAtDate,
+        paymentNotes: this.trimOrNull(input.paymentNotes) ?? null,
+      },
+      include: {
+        patient: true,
+      },
+    });
+
+    return {
+      appointment: this.serializeAppointment(updated, appointment.professional),
+    };
+  }
+
+  async markAppointmentExempt(
+    professionalId: string,
+    appointmentId: string,
+    input: { paymentNotes?: string | null } = {},
+  ) {
+    const appointment = await this.prisma.appointment.findFirst({
+      where: {
+        id: appointmentId,
+        professionalId,
+      },
+      include: {
+        professional: true,
+        patient: true,
+      },
+    });
+
+    if (!appointment) {
+      throw new PanelError('Consulta não encontrada.', 404);
+    }
+    if (appointment.status === AppointmentStatus.CANCELLED) {
+      throw new PanelError('Não é possível isentar uma consulta cancelada.', 400);
+    }
+
+    const updated = await this.prisma.appointment.update({
+      where: { id: appointment.id },
+      data: {
+        paymentStatus: 'EXEMPT',
+        paymentMethod: null,
+        paidAt: null,
+        paymentNotes: this.trimOrNull(input.paymentNotes) ?? null,
+      },
+      include: {
+        patient: true,
+      },
+    });
+
+    return {
+      appointment: this.serializeAppointment(updated, appointment.professional),
+    };
+  }
+
+  private normalizeDocumentCategory(raw: string): DocumentCategory {
+    const upper = raw.trim().toUpperCase() as DocumentCategory;
+    return DOCUMENT_CATEGORIES.includes(upper) ? upper : 'OUTRO';
+  }
+
+  async updatePatientAnamnesis(
+    professionalId: string,
+    patientId: string,
+    input: {
+      anamnesisNotes?: string | null;
+      clinicalHistory?: string | null;
+    },
+  ) {
+    const existing = await this.prisma.patient.findFirst({
+      where: {
+        id: patientId,
+        professionalId,
+      },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      throw new PanelError('Paciente não encontrado.', 404);
+    }
+
+    const updated = await this.prisma.patient.update({
+      where: { id: existing.id },
+      data: {
+        ...(input.anamnesisNotes !== undefined
+          ? { anamnesisNotes: this.trimOrNull(input.anamnesisNotes) ?? null }
+          : {}),
+        ...(input.clinicalHistory !== undefined
+          ? { clinicalHistory: this.trimOrNull(input.clinicalHistory) ?? null }
+          : {}),
+      },
+      select: {
+        id: true,
+        anamnesisNotes: true,
+        clinicalHistory: true,
+        updatedAt: true,
+      },
+    });
+
+    return {
+      patientId: updated.id,
+      anamnesisNotes: updated.anamnesisNotes ?? null,
+      clinicalHistory: updated.clinicalHistory ?? null,
+      updatedAt: updated.updatedAt.toISOString(),
+    };
+  }
+
+  private serializeEvolution(evo: {
+    id: string;
+    patientId: string;
+    appointmentId: string | null;
+    sessionDate: Date;
+    title: string | null;
+    content: string;
+    createdAt: Date;
+    updatedAt: Date;
+  }) {
+    const sessionDateIso = toDateOnlyIso(evo.sessionDate);
+    return {
+      id: evo.id,
+      patientId: evo.patientId,
+      appointmentId: evo.appointmentId ?? null,
+      sessionDate: sessionDateIso,
+      title: evo.title ?? null,
+      content: evo.content,
+      createdAt: evo.createdAt.toISOString(),
+      updatedAt: evo.updatedAt.toISOString(),
+    };
+  }
+
+  async listPatientEvolutions(professionalId: string, patientId: string) {
+    const patient = await this.prisma.patient.findFirst({
+      where: { id: patientId, professionalId },
+      select: { id: true },
+    });
+    if (!patient) {
+      throw new PanelError('Paciente não encontrado.', 404);
+    }
+
+    const evolutions = await this.prisma.clinicalEvolution.findMany({
+      where: {
+        professionalId,
+        patientId: patient.id,
+      },
+      orderBy: [{ sessionDate: 'desc' }, { createdAt: 'desc' }],
+    });
+
+    return {
+      evolutions: evolutions.map((e) => this.serializeEvolution(e)),
+    };
+  }
+
+  async createPatientEvolution(
+    professionalId: string,
+    patientId: string,
+    input: {
+      sessionDate: string;
+      appointmentId?: string | null;
+      title?: string | null;
+      content: string;
+    },
+  ) {
+    const patient = await this.prisma.patient.findFirst({
+      where: { id: patientId, professionalId },
+      select: { id: true },
+    });
+    if (!patient) {
+      throw new PanelError('Paciente não encontrado.', 404);
+    }
+
+    const content = input.content.trim();
+    if (!content) {
+      throw new PanelError('Descreva o conteúdo da evolução clínica.', 400);
+    }
+
+    let linkedAppointmentId: string | null = null;
+    if (input.appointmentId) {
+      const appt = await this.prisma.appointment.findFirst({
+        where: {
+          id: input.appointmentId,
+          professionalId,
+          patientId: patient.id,
+        },
+        select: { id: true },
+      });
+      if (!appt) {
+        throw new PanelError('Sessão vinculada não encontrada para este paciente.', 404);
+      }
+      linkedAppointmentId = appt.id;
+    }
+
+    const created = await this.prisma.clinicalEvolution.create({
+      data: {
+        professionalId,
+        patientId: patient.id,
+        appointmentId: linkedAppointmentId,
+        sessionDate: dateOnlyIsoToUtcDate(input.sessionDate),
+        title: this.trimOrNull(input.title) ?? null,
+        content,
+      },
+    });
+
+    return {
+      evolution: this.serializeEvolution(created),
+    };
+  }
+
+  async updateEvolution(
+    professionalId: string,
+    evolutionId: string,
+    input: {
+      sessionDate?: string;
+      appointmentId?: string | null;
+      title?: string | null;
+      content?: string;
+    },
+  ) {
+    const existing = await this.prisma.clinicalEvolution.findFirst({
+      where: { id: evolutionId, professionalId },
+    });
+    if (!existing) {
+      throw new PanelError('Evolução clínica não encontrada.', 404);
+    }
+
+    if (input.content !== undefined && input.content.trim().length === 0) {
+      throw new PanelError('O conteúdo da evolução não pode ficar em branco.', 400);
+    }
+
+    let linkedAppointmentId: string | null | undefined;
+    if (input.appointmentId !== undefined) {
+      if (input.appointmentId === null || input.appointmentId === '') {
+        linkedAppointmentId = null;
+      } else {
+        const appt = await this.prisma.appointment.findFirst({
+          where: {
+            id: input.appointmentId,
+            professionalId,
+            patientId: existing.patientId,
+          },
+          select: { id: true },
+        });
+        if (!appt) {
+          throw new PanelError('Sessão vinculada não encontrada para este paciente.', 404);
+        }
+        linkedAppointmentId = appt.id;
+      }
+    }
+
+    const updated = await this.prisma.clinicalEvolution.update({
+      where: { id: existing.id },
+      data: {
+        ...(input.sessionDate !== undefined
+          ? { sessionDate: dateOnlyIsoToUtcDate(input.sessionDate) }
+          : {}),
+        ...(linkedAppointmentId !== undefined
+          ? { appointmentId: linkedAppointmentId }
+          : {}),
+        ...(input.title !== undefined
+          ? { title: this.trimOrNull(input.title) ?? null }
+          : {}),
+        ...(input.content !== undefined ? { content: input.content.trim() } : {}),
+      },
+    });
+
+    return {
+      evolution: this.serializeEvolution(updated),
+    };
+  }
+
+  async deleteEvolution(professionalId: string, evolutionId: string) {
+    const existing = await this.prisma.clinicalEvolution.findFirst({
+      where: { id: evolutionId, professionalId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new PanelError('Evolução clínica não encontrada.', 404);
+    }
+
+    await this.prisma.clinicalEvolution.delete({
+      where: { id: existing.id },
+    });
+
+    return { deleted: true, id: existing.id };
+  }
+
+  private serializeDocumentTemplate(tpl: {
+    id: string;
+    title: string;
+    category: string;
+    isDefault: boolean;
+    body: string;
+    createdAt: Date;
+    updatedAt: Date;
+  }) {
+    return {
+      id: tpl.id,
+      title: tpl.title,
+      category: this.normalizeDocumentCategory(tpl.category),
+      isDefault: tpl.isDefault,
+      body: tpl.body,
+      createdAt: tpl.createdAt.toISOString(),
+      updatedAt: tpl.updatedAt.toISOString(),
+    };
+  }
+
+  async ensureDefaultDocumentTemplates(professionalId: string): Promise<void> {
+    const existingCount = await this.prisma.documentTemplate.count({
+      where: { professionalId },
+    });
+    if (existingCount > 0) return;
+
+    await this.prisma.documentTemplate.createMany({
+      data: DEFAULT_CFP_DOCUMENT_TEMPLATES.map((tpl) => ({
+        professionalId,
+        title: tpl.title,
+        category: tpl.category,
+        isDefault: true,
+        body: tpl.body,
+      })),
+    });
+  }
+
+  async listDocumentTemplates(professionalId: string) {
+    await this.findProfessionalOrThrow(professionalId);
+    await this.ensureDefaultDocumentTemplates(professionalId);
+
+    const templates = await this.prisma.documentTemplate.findMany({
+      where: { professionalId },
+      orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
+    });
+
+    return {
+      templates: templates.map((tpl) => this.serializeDocumentTemplate(tpl)),
+    };
+  }
+
+  async createDocumentTemplate(
+    professionalId: string,
+    input: {
+      title: string;
+      category: DocumentCategory;
+      body: string;
+    },
+  ) {
+    await this.findProfessionalOrThrow(professionalId);
+    const title = input.title.trim();
+    const body = input.body.trim();
+    if (title.length < 2 || !body) {
+      throw new PanelError('Informe o título e o texto do modelo.', 400);
+    }
+
+    const created = await this.prisma.documentTemplate.create({
+      data: {
+        professionalId,
+        title,
+        category: this.normalizeDocumentCategory(input.category),
+        isDefault: false,
+        body,
+      },
+    });
+
+    return {
+      template: this.serializeDocumentTemplate(created),
+    };
+  }
+
+  async updateDocumentTemplate(
+    professionalId: string,
+    templateId: string,
+    input: {
+      title?: string;
+      category?: DocumentCategory;
+      body?: string;
+    },
+  ) {
+    const existing = await this.prisma.documentTemplate.findFirst({
+      where: { id: templateId, professionalId },
+    });
+    if (!existing) {
+      throw new PanelError('Modelo de documento não encontrado.', 404);
+    }
+
+    if (input.title !== undefined && input.title.trim().length < 2) {
+      throw new PanelError('Informe um título válido para o modelo.', 400);
+    }
+    if (input.body !== undefined && input.body.trim().length === 0) {
+      throw new PanelError('O corpo do modelo não pode ficar vazio.', 400);
+    }
+
+    const updated = await this.prisma.documentTemplate.update({
+      where: { id: existing.id },
+      data: {
+        ...(input.title !== undefined ? { title: input.title.trim() } : {}),
+        ...(input.category !== undefined
+          ? { category: this.normalizeDocumentCategory(input.category) }
+          : {}),
+        ...(input.body !== undefined ? { body: input.body.trim() } : {}),
+      },
+    });
+
+    return {
+      template: this.serializeDocumentTemplate(updated),
+    };
+  }
+
+  async deleteDocumentTemplate(professionalId: string, templateId: string) {
+    const existing = await this.prisma.documentTemplate.findFirst({
+      where: { id: templateId, professionalId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new PanelError('Modelo de documento não encontrado.', 404);
+    }
+
+    await this.prisma.documentTemplate.delete({
+      where: { id: existing.id },
+    });
+
+    return { deleted: true, id: existing.id };
+  }
+
+  private serializeIssuedDocument(
+    doc: {
+      id: string;
+      patientId: string;
+      templateId: string | null;
+      title: string;
+      category: string;
+      content: string;
+      issuedAt: Date;
+      createdAt: Date;
+    },
+    timezone: string,
+  ) {
+    return {
+      id: doc.id,
+      patientId: doc.patientId,
+      templateId: doc.templateId ?? null,
+      title: doc.title,
+      category: this.normalizeDocumentCategory(doc.category),
+      content: doc.content,
+      issuedAt: doc.issuedAt.toISOString(),
+      issuedDateBr: DateTime.fromJSDate(doc.issuedAt, { zone: timezone }).toFormat(
+        'dd/MM/yyyy',
+      ),
+      createdAt: doc.createdAt.toISOString(),
+    };
+  }
+
+  async listPatientDocuments(professionalId: string, patientId: string) {
+    const professional = await this.findProfessionalOrThrow(professionalId);
+    const patient = await this.prisma.patient.findFirst({
+      where: { id: patientId, professionalId },
+      select: { id: true },
+    });
+    if (!patient) {
+      throw new PanelError('Paciente não encontrado.', 404);
+    }
+
+    const documents = await this.prisma.issuedDocument.findMany({
+      where: {
+        professionalId,
+        patientId: patient.id,
+      },
+      orderBy: { issuedAt: 'desc' },
+    });
+
+    return {
+      documents: documents.map((doc) =>
+        this.serializeIssuedDocument(doc, professional.timezone),
+      ),
+    };
+  }
+
+  async createPatientDocument(
+    professionalId: string,
+    patientId: string,
+    input: {
+      templateId?: string | null;
+      title?: string;
+      category?: DocumentCategory;
+      content?: string;
+    },
+  ) {
+    const professional = await this.findProfessionalOrThrow(professionalId);
+    const patient = await this.prisma.patient.findFirst({
+      where: { id: patientId, professionalId },
+      select: {
+        id: true,
+        name: true,
+        cpf: true,
+        birthDate: true,
+      },
+    });
+    if (!patient) {
+      throw new PanelError('Paciente não encontrado.', 404);
+    }
+
+    let templateRecord: {
+      id: string;
+      title: string;
+      category: string;
+      body: string;
+    } | null = null;
+    if (input.templateId) {
+      templateRecord = await this.prisma.documentTemplate.findFirst({
+        where: { id: input.templateId, professionalId },
+        select: { id: true, title: true, category: true, body: true },
+      });
+      if (!templateRecord) {
+        throw new PanelError('Modelo de documento não encontrado.', 404);
+      }
+    }
+
+    const resolvedTitle =
+      input.title?.trim() || templateRecord?.title || 'Documento psicológico';
+    const resolvedCategory = this.normalizeDocumentCategory(
+      input.category ?? templateRecord?.category ?? 'OUTRO',
+    );
+    const rawBody = input.content?.trim() || templateRecord?.body?.trim() || '';
+    if (!rawBody) {
+      throw new PanelError('Informe o conteúdo do documento antes de emitir.', 400);
+    }
+
+    const renderedContent = renderDocumentVariables(rawBody, {
+      patientName: patient.name ?? 'Paciente',
+      patientCpf: patient.cpf,
+      patientBirthDate: patient.birthDate,
+      professionalName: professional.name,
+      professionalCrp: professional.crp,
+      timezone: professional.timezone,
+    });
+
+    const created = await this.prisma.issuedDocument.create({
+      data: {
+        professionalId,
+        patientId: patient.id,
+        templateId: templateRecord?.id ?? null,
+        title: resolvedTitle,
+        category: resolvedCategory,
+        content: renderedContent,
+      },
+    });
+
+    return {
+      document: this.serializeIssuedDocument(created, professional.timezone),
+    };
+  }
+
+  async deleteIssuedDocument(professionalId: string, docId: string) {
+    const existing = await this.prisma.issuedDocument.findFirst({
+      where: { id: docId, professionalId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new PanelError('Documento não encontrado.', 404);
+    }
+
+    await this.prisma.issuedDocument.delete({
+      where: { id: existing.id },
+    });
+
+    return { deleted: true, id: existing.id };
   }
 }

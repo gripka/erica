@@ -1,0 +1,63 @@
+import nodemailer from 'nodemailer';
+import { EmailProvider, SendEmailInput, SendEmailResult } from './email.provider';
+
+export interface SmtpEmailConfig {
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  pass: string;
+  from: string;
+}
+
+export interface SmtpTransporterLike {
+  sendMail(options: {
+    from: string;
+    to: string;
+    replyTo?: string;
+    subject: string;
+    text: string;
+    html?: string;
+  }): Promise<{ messageId?: string }>;
+}
+
+export class SmtpEmailProvider implements EmailProvider {
+  readonly name = 'smtp';
+  private readonly transporter: SmtpTransporterLike;
+
+  constructor(
+    private readonly config: SmtpEmailConfig,
+    transporter?: SmtpTransporterLike,
+  ) {
+    this.transporter =
+      transporter ??
+      nodemailer.createTransport({
+        host: config.host,
+        port: config.port,
+        secure: config.secure,
+        auth: {
+          user: config.user,
+          pass: config.pass,
+        },
+        connectionTimeout: 5000,
+        greetingTimeout: 5000,
+        socketTimeout: 7000,
+      });
+  }
+
+  async sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
+    const info = await this.transporter.sendMail({
+      from: this.config.from,
+      to: input.to,
+      replyTo: input.replyTo,
+      subject: input.subject,
+      text: input.text,
+      html: input.html,
+    });
+
+    return {
+      sent: true,
+      messageId: info.messageId,
+    };
+  }
+}

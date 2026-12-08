@@ -231,6 +231,7 @@ export class LocalCalendarProvider implements CalendarProvider {
             endsAt: input.endsAt,
             status: input.initialStatus ?? AppointmentStatus.CONFIRMED,
             modality: input.modality ?? AppointmentModality.ONLINE,
+            ...(input.priceCents !== undefined ? { priceCents: input.priceCents } : {}),
             ...(input.notes && input.notes.trim().length > 0
               ? { notes: input.notes.trim() }
               : {}),

@@ -174,6 +174,7 @@ export class SchedulingService {
     modality?: AppointmentModality;
     initialStatus?: AppointmentStatus;
     notes?: string | null;
+    priceCents?: number | null;
     bypassScheduleRules?: boolean;
     lgpdConsentAt?: Date;
   }): Promise<CreatedCalendarEvent> {
@@ -188,6 +189,7 @@ export class SchedulingService {
       modality: params.modality,
       initialStatus: params.initialStatus,
       notes: params.notes,
+      priceCents: params.priceCents,
       bypassScheduleRules: params.bypassScheduleRules,
       lgpdConsentAt: params.lgpdConsentAt,
     });

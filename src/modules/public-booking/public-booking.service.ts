@@ -13,6 +13,7 @@ import {
 } from '../../lib/phone';
 import { AvailableDay } from '../../providers/calendar/calendar.provider';
 import { SlotUnavailableError } from '../../providers/calendar/local-calendar.provider';
+import { AppointmentConfirmationEmailService } from '../../providers/email/appointment-confirmation-email';
 import { SchedulingService } from '../scheduling/scheduling.service';
 
 export class PublicBookingError extends Error {
@@ -170,6 +171,7 @@ export class PublicBookingService {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly schedulingService: SchedulingService,
+    private readonly confirmationEmailService?: AppointmentConfirmationEmailService,
   ) {}
 
   async getPublicProfessionalHeader(
@@ -386,6 +388,8 @@ export class PublicBookingService {
       : AppointmentStatus.CONFIRMED;
 
     const lgpdConsentAt = new Date();
+    const resolvedPriceCents =
+      patient.customSessionPriceCents ?? professional.defaultSessionPriceCents ?? null;
     let created;
     try {
       created = await this.schedulingService.bookAppointment({
@@ -397,6 +401,7 @@ export class PublicBookingService {
         endsAt: matchingSlot.endsAt,
         modality,
         initialStatus,
+        priceCents: resolvedPriceCents,
         lgpdConsentAt,
       });
     } catch (error) {
@@ -414,6 +419,24 @@ export class PublicBookingService {
       !requiresApproval && modality === AppointmentModality.ONLINE
         ? (created.meetingUrl ?? null)
         : null;
+
+    if (initialStatus === AppointmentStatus.CONFIRMED) {
+      await this.confirmationEmailService?.sendInitialConfirmation({
+        professionalId: professional.id,
+        appointmentId: created.appointmentId,
+        professionalName: professional.name,
+        professionalCrp: professional.crp,
+        professionalEmail: professional.email,
+        clinicAddress,
+        patientName: trimmedName,
+        patientEmail: patient.email ?? null,
+        startsAt: created.startsAt,
+        endsAt: created.endsAt,
+        timezone: professional.timezone,
+        modality,
+        meetingUrl,
+      });
+    }
 
     const whatsappUrl = buildWhatsAppConfirmationUrl({
       professionalPhone: professional.phone,
