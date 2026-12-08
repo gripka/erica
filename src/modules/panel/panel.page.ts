@@ -1903,7 +1903,11 @@ export function renderPanelPage(): string {
         width: 100%;
       }
       .settings-footer .btn,
-      #pf-actions-bar .btn {
+      #pf-actions-bar .btn,
+      .pf-header-actions .btn {
+        width: 100%;
+      }
+      .pf-header-actions {
         width: 100%;
       }
       .receipt-sheet {
@@ -2065,6 +2069,217 @@ export function renderPanelPage(): string {
       }
       .doc-print-sheet {
         padding: 14px;
+      }
+      .ovw-hero-actions {
+        width: 100%;
+      }
+      .ovw-hero-actions .btn {
+        flex: 1 1 140px;
+      }
+      .item-actions {
+        gap: 8px;
+      }
+    }
+
+    @keyframes panelFadeSlide {
+      0% {
+        opacity: 0;
+        transform: translateY(4px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes modalBackdropIn {
+      0% {
+        opacity: 0;
+      }
+      100% {
+        opacity: 1;
+      }
+    }
+
+    @keyframes modalCardIn {
+      0% {
+        opacity: 0;
+        transform: translateY(6px) scale(0.99);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    section[id^="tab-"]:not(.hidden),
+    .settings-pane:not(.hidden),
+    .pf-pane:not(.hidden),
+    .month-day-panel:not(.hidden),
+    .alert.visible {
+      animation: panelFadeSlide 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .modal-backdrop:not(.hidden) {
+      animation: modalBackdropIn 150ms ease-out;
+      backdrop-filter: blur(2px);
+    }
+
+    .modal-backdrop:not(.hidden) .modal-card {
+      animation: modalCardIn 170ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .btn,
+    .nav-item,
+    .settings-nav-btn,
+    .pf-nav-btn,
+    .view-toggle button,
+    .doc-var-btn,
+    .google-btn,
+    .month-cell,
+    .metric-card,
+    .item-card {
+      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+    }
+
+    .btn:not(:disabled):active,
+    .doc-var-btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn:focus-visible,
+    .nav-item:focus-visible,
+    .settings-nav-btn:focus-visible,
+    .pf-nav-btn:focus-visible,
+    .view-toggle button:focus-visible,
+    .month-day-btn:focus-visible,
+    .doc-var-btn:focus-visible,
+    .google-btn:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+      outline: 2px solid rgba(31, 111, 91, 0.35);
+      outline-offset: 2px;
+    }
+
+    .btn.is-copied {
+      background: var(--primary-soft) !important;
+      color: var(--primary) !important;
+      border-color: #9dd4c4 !important;
+    }
+
+    .table-scroll-wrap {
+      scroll-behavior: smooth;
+      overscroll-behavior-x: contain;
+    }
+
+    .panel-card,
+    .metric-card,
+    .item-card,
+    .topbar-left,
+    .topbar-left > div,
+    .summary-hero > div,
+    .item-card > div {
+      min-width: 0;
+    }
+
+    .receipt-row {
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .receipt-row > span:last-child,
+    .receipt-row > strong {
+      overflow-wrap: anywhere;
+    }
+
+    .pf-header-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .pay-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+
+    .pay-badge-PAID {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #b9dfd4;
+    }
+
+    .pay-badge-PENDING {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border: 1px solid var(--warn-border);
+    }
+
+    .pay-badge-EXEMPT {
+      background: #f1f5f3;
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .pay-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .pay-dot-PAID { background: #1f6f5b; }
+    .pay-dot-PENDING { background: #d97706; }
+    .pay-dot-EXEMPT { background: #94a3b8; }
+
+    .month-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .week-slot-pay {
+      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 768px) {
+      .ovw-hero-actions {
+        width: 100%;
+      }
+      .ovw-hero-actions .btn {
+        flex: 1 1 150px;
+      }
+      .table-scroll-wrap {
+        border-radius: 10px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      .btn:not(:disabled):active,
+      .doc-var-btn:active {
+        transform: none !important;
       }
     }
 
@@ -2561,7 +2776,10 @@ export function renderPanelPage(): string {
             <h2 id="pf-title" class="section-title">Novo paciente</h2>
             <span id="pf-status-badge" class="badge">Ativo</span>
           </div>
-          <button id="pf-save-top-btn" class="btn btn-primary btn-sm" type="submit" form="pf-form">Salvar alterações</button>
+          <div class="pf-header-actions">
+            <button id="pf-export-btn" class="btn btn-secondary btn-sm hidden" type="button">Exportar dados</button>
+            <button id="pf-save-top-btn" class="btn btn-primary btn-sm" type="submit" form="pf-form">Salvar alterações</button>
+          </div>
         </div>
 
         <div id="pf-error" class="alert alert-error"></div>
@@ -3456,6 +3674,27 @@ export function renderPanelPage(): string {
         TRANSFER: 'Transferência'
       };
 
+      var PAYMENT_STATUS_LABELS = {
+        PAID: 'Pago',
+        PENDING: 'Pendente',
+        EXEMPT: 'Isento'
+      };
+
+      function createPaymentBadge(appt) {
+        if (!appt || appt.status === 'CANCELLED') return null;
+        var st = appt.paymentStatus || 'PENDING';
+        var label = PAYMENT_STATUS_LABELS[st] || 'Pendente';
+        var badge = document.createElement('span');
+        badge.className = 'pay-badge pay-badge-' + st;
+        badge.title = 'Pagamento: ' + label;
+        var dot = document.createElement('span');
+        dot.className = 'pay-dot pay-dot-' + st;
+        dot.setAttribute('aria-hidden', 'true');
+        badge.appendChild(dot);
+        badge.appendChild(document.createTextNode(label));
+        return badge;
+      }
+
       var DOC_CATEGORY_LABELS = {
         ATESTADO: 'Atestado psicológico',
         DECLARACAO_ACOMPANHAMENTO: 'Declaração de acompanhamento',
@@ -3912,6 +4151,7 @@ export function renderPanelPage(): string {
         pfBackBtn: document.getElementById('pf-back-btn'),
         pfTitle: document.getElementById('pf-title'),
         pfStatusBadge: document.getElementById('pf-status-badge'),
+        pfExportBtn: document.getElementById('pf-export-btn'),
         pfSaveTopBtn: document.getElementById('pf-save-top-btn'),
         pfError: document.getElementById('pf-error'),
         pfNavPersonal: document.getElementById('pf-nav-personal'),
@@ -4804,11 +5044,9 @@ export function renderPanelPage(): string {
         modBadge.textContent = appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online';
         title.appendChild(modBadge);
 
-        if (appt.paymentStatus === 'PAID') {
-          var paidBadge = document.createElement('span');
-          paidBadge.className = 'badge';
-          paidBadge.textContent = 'Pago';
-          title.appendChild(paidBadge);
+        var payBadge = createPaymentBadge(appt);
+        if (payBadge) {
+          title.appendChild(payBadge);
         }
 
         var timeRange = appt.time + (appt.endTime ? ' – ' + appt.endTime : '');
@@ -4911,7 +5149,8 @@ export function renderPanelPage(): string {
         }
 
         if (appt.status !== 'CANCELLED') {
-          if (appt.paymentStatus === 'PENDING') {
+          var currentPayStatus = appt.paymentStatus || 'PENDING';
+          if (currentPayStatus === 'PENDING') {
             var pixApptBtn = document.createElement('button');
             pixApptBtn.type = 'button';
             pixApptBtn.className = 'btn btn-secondary btn-sm';
@@ -4931,7 +5170,17 @@ export function renderPanelPage(): string {
               openPayModal(appt);
             });
             actions.appendChild(payApptBtn);
-          } else if (appt.paymentStatus === 'PAID') {
+
+            var exemptApptBtn = document.createElement('button');
+            exemptApptBtn.type = 'button';
+            exemptApptBtn.className = 'btn btn-secondary btn-sm';
+            exemptApptBtn.textContent = 'Isentar';
+            exemptApptBtn.addEventListener('click', function () {
+              el.apptDetailModal.classList.add('hidden');
+              requestExemptSession(appt);
+            });
+            actions.appendChild(exemptApptBtn);
+          } else if (currentPayStatus === 'PAID') {
             var receiptApptBtn = document.createElement('button');
             receiptApptBtn.type = 'button';
             receiptApptBtn.className = 'btn btn-secondary btn-sm';
@@ -5013,6 +5262,11 @@ export function renderPanelPage(): string {
             pill.className = 'status-pill status-' + appt.status;
             pill.textContent = STATUS_LABELS[appt.status] || appt.status;
             title.appendChild(pill);
+
+            var ovwPayBadge = createPaymentBadge(appt);
+            if (ovwPayBadge) {
+              title.appendChild(ovwPayBadge);
+            }
 
             var meta = document.createElement('div');
             meta.className = 'item-meta';
@@ -5369,16 +5623,16 @@ export function renderPanelPage(): string {
           modBadge.textContent = appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online';
           title.appendChild(modBadge);
 
+          var dayPayBadge = createPaymentBadge(appt);
+          if (dayPayBadge) {
+            title.appendChild(dayPayBadge);
+          }
+
           var meta = document.createElement('div');
           meta.className = 'item-meta';
           var metaParts = [appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online'];
           if (appt.priceCents !== null && appt.priceCents !== undefined) {
             metaParts.push(formatBrlFromCents(appt.priceCents));
-          }
-          if (appt.paymentStatus === 'PAID') {
-            metaParts.push('Pago');
-          } else if (appt.paymentStatus === 'EXEMPT') {
-            metaParts.push('Isento');
           }
           meta.textContent = metaParts.join(' • ');
 
@@ -5542,7 +5796,19 @@ export function renderPanelPage(): string {
                 var pill = document.createElement('button');
                 pill.type = 'button';
                 pill.className = 'month-pill status-' + appt.status;
-                pill.textContent = appt.time + ' ' + appt.patient.name;
+                if (appt.status !== 'CANCELLED') {
+                  var paySt = appt.paymentStatus || 'PENDING';
+                  var pDot = document.createElement('span');
+                  pDot.className = 'pay-dot pay-dot-' + paySt;
+                  pDot.setAttribute('aria-hidden', 'true');
+                  pill.appendChild(pDot);
+                  pill.title = appt.time + ' • ' + appt.patient.name + ' • Pagamento: ' + (PAYMENT_STATUS_LABELS[paySt] || 'Pendente');
+                }
+                var pillTxt = document.createElement('span');
+                pillTxt.style.overflow = 'hidden';
+                pillTxt.style.textOverflow = 'ellipsis';
+                pillTxt.textContent = appt.time + ' ' + appt.patient.name;
+                pill.appendChild(pillTxt);
                 pill.addEventListener('click', function (ev) {
                   ev.stopPropagation();
                   openApptDetailModal(appt);
@@ -5647,6 +5913,13 @@ export function renderPanelPage(): string {
                   item.appendChild(t);
                   item.appendChild(n);
                   item.appendChild(m);
+                  var weekPayBadge = createPaymentBadge(appt);
+                  if (weekPayBadge) {
+                    var payRow = document.createElement('div');
+                    payRow.className = 'week-slot-pay';
+                    payRow.appendChild(weekPayBadge);
+                    item.appendChild(payRow);
+                  }
                   item.addEventListener('click', function () { openApptDetailModal(appt); });
                   body.appendChild(item);
                 });
@@ -6257,6 +6530,7 @@ export function renderPanelPage(): string {
         state.currentPatientId = null;
         el.pfForm.reset();
         el.pfTitle.textContent = 'Novo paciente';
+        el.pfExportBtn.classList.add('hidden');
         el.pfSaveTopBtn.textContent = 'Cadastrar paciente';
         el.pfSaveBtn.textContent = 'Cadastrar paciente';
         el.pfStatus.value = 'ACTIVE';
@@ -6292,6 +6566,7 @@ export function renderPanelPage(): string {
         state.currentPatientDetail = p;
         state.currentPatientAppointments = data.appointments || [];
         el.pfTitle.textContent = p.name || 'Ficha do paciente';
+        el.pfExportBtn.classList.remove('hidden');
         el.pfSaveTopBtn.textContent = 'Salvar alterações';
         el.pfSaveBtn.textContent = 'Salvar alterações';
 
@@ -6945,6 +7220,16 @@ export function renderPanelPage(): string {
         el.payModal.classList.remove('hidden');
       }
 
+      async function refreshAfterPaymentChange() {
+        var jobs = [loadFinance(), loadOverview()];
+        if (state.activeTab === 'agenda') {
+          jobs.push(loadAgenda());
+        } else if (state.activeTab === 'patient-form' && state.currentPatientId) {
+          jobs.push(openPatientProfile(state.currentPatientId, state.pfPane || 'sessions'));
+        }
+        await Promise.all(jobs);
+      }
+
       function requestExemptSession(item) {
         openConfirmModal({
           title: 'Isentar sessão?',
@@ -6962,7 +7247,7 @@ export function renderPanelPage(): string {
               body: JSON.stringify({})
             });
             showAlert('Sessão marcada como isenta.', 'ok');
-            await loadFinance();
+            await refreshAfterPaymentChange();
           }
         });
       }
@@ -7021,13 +7306,24 @@ export function renderPanelPage(): string {
       el.sidebarCloseBtn.addEventListener('click', function () { toggleMobileSidebar(false); });
       el.sidebarBackdrop.addEventListener('click', function () { toggleMobileSidebar(false); });
 
+      function flashButtonCopied(btn, copiedText, defaultText) {
+        if (!btn) return;
+        if (btn._copyTimer) clearTimeout(btn._copyTimer);
+        btn.textContent = copiedText;
+        btn.classList.add('is-copied');
+        btn._copyTimer = setTimeout(function () {
+          btn.textContent = defaultText;
+          btn.classList.remove('is-copied');
+          btn._copyTimer = null;
+        }, 1800);
+      }
+
       el.copyLinkBtn.addEventListener('click', async function () {
         if (!state.profile) return;
         var url = window.location.origin + state.profile.publicBookingPath;
         try {
           await navigator.clipboard.writeText(url);
-          el.copyLinkBtn.textContent = 'Copiado!';
-          setTimeout(function () { el.copyLinkBtn.textContent = 'Copiar link'; }, 1800);
+          flashButtonCopied(el.copyLinkBtn, 'Copiado!', 'Copiar link');
         } catch {
           showAlert('Copie manualmente o link: ' + url, 'ok');
         }
@@ -7050,8 +7346,7 @@ export function renderPanelPage(): string {
         var url = window.location.origin + state.profile.publicBookingPath;
         try {
           await navigator.clipboard.writeText(url);
-          el.ovwCopyLinkBtn.textContent = 'Link copiado!';
-          setTimeout(function () { el.ovwCopyLinkBtn.textContent = 'Copiar link público'; }, 1800);
+          flashButtonCopied(el.ovwCopyLinkBtn, 'Link copiado!', 'Copiar link público');
         } catch {
           showAlert('Copie manualmente o link: ' + url, 'ok');
         }
@@ -7277,6 +7572,41 @@ export function renderPanelPage(): string {
       el.newPatientOpenBtn.addEventListener('click', openNewPatientProfile);
       el.pfBackBtn.addEventListener('click', function () { switchTab('patients'); });
       el.pfCancelBtn.addEventListener('click', function () { switchTab('patients'); });
+      el.pfExportBtn.addEventListener('click', async function () {
+        if (!state.currentPatientId) return;
+        showBoxError(el.pfError, '');
+        el.pfExportBtn.disabled = true;
+        var prevTxt = el.pfExportBtn.textContent;
+        el.pfExportBtn.textContent = 'Exportando...';
+        try {
+          var data = await apiFetch('/api/panel/patients/' + encodeURIComponent(state.currentPatientId) + '/export');
+          var rawName = (data && data.patient && data.patient.name) ? String(data.patient.name) : 'paciente';
+          var safeSlug = rawName
+            .normalize('NFD')
+            .replace(/[\\u0300-\\u036f]/g, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '')
+            .slice(0, 48) || 'paciente';
+          var datePart = (data && data.exportedAt ? String(data.exportedAt) : new Date().toISOString()).slice(0, 10);
+          var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
+          var dlUrl = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = dlUrl;
+          a.download = 'dados-paciente-' + safeSlug + '-' + datePart + '.json';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(function () { URL.revokeObjectURL(dlUrl); }, 1000);
+          flashButtonCopied(el.pfExportBtn, 'Dados exportados!', 'Exportar dados');
+          showAlert('Dados do paciente exportados com sucesso.', 'ok');
+        } catch (err) {
+          el.pfExportBtn.textContent = prevTxt || 'Exportar dados';
+          showBoxError(el.pfError, err && err.message ? err.message : 'Não foi possível exportar os dados.');
+        } finally {
+          el.pfExportBtn.disabled = false;
+        }
+      });
 
       document.querySelectorAll('.pf-nav-btn').forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -7464,8 +7794,7 @@ export function renderPanelPage(): string {
         if (!el.pxBrcode.value) return;
         try {
           await navigator.clipboard.writeText(el.pxBrcode.value);
-          el.pxCopyBtn.textContent = 'Código Pix copiado!';
-          setTimeout(function () { el.pxCopyBtn.textContent = 'Copiar código Pix'; }, 1800);
+          flashButtonCopied(el.pxCopyBtn, 'Código Pix copiado!', 'Copiar código Pix');
         } catch {
           showBoxError(el.pxError, 'Não foi possível copiar automaticamente; selecione e copie o código acima.');
         }
@@ -7509,13 +7838,7 @@ export function renderPanelPage(): string {
           });
           el.payModal.classList.add('hidden');
           showAlert('Pagamento registrado com sucesso.', 'ok');
-          if (state.activeTab === 'finance') {
-            await loadFinance();
-          } else if (state.activeTab === 'agenda') {
-            await loadAgenda();
-          } else if (state.activeTab === 'overview') {
-            await loadOverview();
-          }
+          await refreshAfterPaymentChange();
         } catch (err) {
           showBoxError(el.payError, err.message);
         } finally {
@@ -7859,8 +8182,7 @@ export function renderPanelPage(): string {
         if (!url) return;
         try {
           await navigator.clipboard.writeText(url);
-          el.cfgCopyLinkBtn.textContent = 'Copiado!';
-          setTimeout(function () { el.cfgCopyLinkBtn.textContent = 'Copiar link'; }, 1800);
+          flashButtonCopied(el.cfgCopyLinkBtn, 'Copiado!', 'Copiar link');
         } catch {
           showAlert('Copie manualmente o link: ' + url, 'ok');
         }

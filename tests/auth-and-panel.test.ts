@@ -813,6 +813,17 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(html).toContain('list="ov-reason-options"');
     expect(html).toContain('id="ov-reason-options"');
     expect(html).toContain('value="Feriado"');
+    expect(html).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(html).toContain('@keyframes panelFadeSlide');
+    expect(html).toContain('@keyframes modalCardIn');
+    expect(html).toContain('.btn.is-copied');
+    expect(html).toContain('flashButtonCopied');
+    expect(html).toContain('id="pf-export-btn"');
+    expect(html).toContain('Exportar dados');
+    expect(html).toContain('createPaymentBadge');
+    expect(html).toContain('pay-badge-PENDING');
+    expect(html).toContain('pay-badge-EXEMPT');
+    expect(html).toContain('refreshAfterPaymentChange');
     expect(html).toContain('value="Recesso"');
     expect(html).toContain('value="Congresso / Evento"');
     expect(html).toContain('value="Viagem"');

@@ -566,6 +566,36 @@ export async function registerPanelRoutes(
       return reply.status(200).send(detail);
     });
 
+    panelApp.get('/api/panel/patients/:id/export', async (request, reply) => {
+      const params = uuidIdParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.status(400).send({ error: 'ID de paciente inválido.' });
+      }
+
+      const payload = await deps.panelService.exportPatientData(
+        request.professional!.id,
+        params.data.id,
+      );
+
+      const safeSlug = (payload.patient.name || 'paciente')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 48) || 'paciente';
+      const datePart = payload.exportedAt.slice(0, 10);
+
+      return reply
+        .status(200)
+        .header('content-type', 'application/json; charset=utf-8')
+        .header(
+          'content-disposition',
+          `attachment; filename="dados-paciente-${safeSlug}-${datePart}.json"`,
+        )
+        .send(payload);
+    });
+
     panelApp.patch('/api/panel/patients/:id', async (request, reply) => {
       const params = uuidIdParamsSchema.safeParse(request.params);
       const body = updatePatientSchema.safeParse(request.body);

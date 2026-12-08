@@ -510,6 +510,8 @@ describe('Public booking API & web page', () => {
     for (const id of referencedIds) {
       expect(idsInHtml.has(id)).toBe(true);
     }
+    expect(html).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(html).toContain('@keyframes bookingFadeSlide');
   });
 
   it('creates PENDING booking without Meet and reserves slot when requireBookingApproval is true', async () => {

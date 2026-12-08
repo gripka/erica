@@ -572,4 +572,281 @@ describe('Clinical Records (Anamnesis & Evolutions) and CFP 06/2019 Documents', 
     });
     expect(delTplRes.statusCode).toBe(200);
   });
+
+  it('exports full LGPD patient data decrypted with strict professional_id isolation and no sensitive tokens', async () => {
+    const profA = makeProfessional({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      googleAccessTokenEnc: 'enc-access-secret',
+      googleRefreshTokenEnc: 'enc-refresh-secret',
+    });
+    const profB = makeProfessional({
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      slug: 'outro-prof',
+      email: 'outro@exemplo.com',
+      googleSub: 'sub-b',
+    });
+
+    const patientA = {
+      id: '11111111-1111-4111-8111-111111111111',
+      professionalId: profA.id,
+      phone: '5511999991111',
+      name: 'Mariana Ávila',
+      socialName: null,
+      status: 'ACTIVE',
+      patientGroup: 'ADULT',
+      secondaryPhone: null,
+      email: 'mariana@exemplo.com',
+      cpf: '12345678901',
+      rg: null,
+      gender: 'Feminino',
+      birthDate: new Date('1991-04-12T00:00:00.000Z'),
+      tags: ['Ansiedade'],
+      billingPlan: 'PER_SESSION',
+      customSessionPriceCents: 20000,
+      sendReminders: true,
+      notes: 'Observação cadastral.',
+      preferredModality: 'ONLINE',
+      zipCode: '01310100',
+      street: 'Av. Paulista',
+      addressNumber: '1000',
+      addressComplement: null,
+      neighborhood: 'Bela Vista',
+      city: 'São Paulo',
+      state: 'SP',
+      guardianName: null,
+      guardianRelationship: null,
+      guardianPhone: null,
+      guardianCpf: null,
+      anamnesisNotes: null as string | null,
+      clinicalHistory: null as string | null,
+      createdAt: new Date('2026-10-01T10:00:00.000Z'),
+      updatedAt: new Date('2026-12-01T10:00:00.000Z'),
+    };
+    const patientsDb = [patientA];
+
+    const appointmentsDb = [
+      {
+        id: '33333333-3333-4333-8333-333333333333',
+        professionalId: profA.id,
+        patientId: patientA.id,
+        startsAt: new Date('2026-12-05T14:00:00.000Z'),
+        endsAt: new Date('2026-12-05T14:50:00.000Z'),
+        status: 'COMPLETED',
+        modality: 'ONLINE',
+        googleEventId: 'gcal-evt-1',
+        meetingUrl: 'https://meet.google.com/abc-defg-hij',
+        notes: 'Sessão de acompanhamento',
+        rejectionReason: null,
+        priceCents: 20000,
+        paymentStatus: 'PAID',
+        paymentMethod: 'PIX',
+        paidAt: new Date('2026-12-05T15:00:00.000Z'),
+        paymentNotes: 'Pago via Pix',
+        lgpdConsentAt: new Date('2026-10-01T10:05:00.000Z'),
+      },
+    ];
+    const evolutionsDb: Array<{
+      id: string;
+      professionalId: string;
+      patientId: string;
+      appointmentId: string | null;
+      sessionDate: Date;
+      title: string | null;
+      content: string;
+      createdAt: Date;
+      updatedAt: Date;
+    }> = [];
+    const docsDb: Array<{
+      id: string;
+      professionalId: string;
+      patientId: string;
+      templateId: string | null;
+      title: string;
+      category: string;
+      content: string;
+      issuedAt: Date;
+      createdAt: Date;
+    }> = [];
+
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockImplementation(async ({ where }: { where: { id?: string } }) => {
+          if (where.id === profA.id) return profA;
+          if (where.id === profB.id) return profB;
+          return null;
+        }),
+        findUnique: vi.fn().mockImplementation(async ({ where }: { where: { id?: string } }) => {
+          if (where.id === profA.id) return profA;
+          if (where.id === profB.id) return profB;
+          return null;
+        }),
+      },
+      patient: {
+        findFirst: vi.fn().mockImplementation(async ({ where }: { where: { id?: string; professionalId?: string } }) => {
+          return (
+            patientsDb.find(
+              (p) =>
+                (!where.id || p.id === where.id) &&
+                (!where.professionalId || p.professionalId === where.professionalId),
+            ) ?? null
+          );
+        }),
+        update: vi.fn().mockImplementation(async ({ where, data }: { where: { id: string; professionalId?: string }; data: Record<string, unknown> }) => {
+          const idx = patientsDb.findIndex(
+            (p) =>
+              p.id === where.id &&
+              (!where.professionalId || p.professionalId === where.professionalId),
+          );
+          patientsDb[idx] = { ...patientsDb[idx]!, ...data, updatedAt: new Date() };
+          return patientsDb[idx]!;
+        }),
+      },
+      appointment: {
+        findMany: vi.fn().mockImplementation(async ({ where }: { where: { professionalId: string; patientId: string } }) => {
+          return appointmentsDb.filter(
+            (a) =>
+              a.professionalId === where.professionalId &&
+              a.patientId === where.patientId,
+          );
+        }),
+      },
+      clinicalEvolution: {
+        findMany: vi.fn().mockImplementation(async ({ where }: { where: { professionalId: string; patientId: string } }) => {
+          return evolutionsDb.filter(
+            (e) =>
+              e.professionalId === where.professionalId &&
+              e.patientId === where.patientId,
+          );
+        }),
+        create: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+          const created = {
+            id: '44444444-0000-4000-8000-000000000001',
+            professionalId: String(data.professionalId),
+            patientId: String(data.patientId),
+            appointmentId: (data.appointmentId as string | null) ?? null,
+            sessionDate: data.sessionDate as Date,
+            title: (data.title as string | null) ?? null,
+            content: String(data.content),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          };
+          evolutionsDb.push(created);
+          return created;
+        }),
+      },
+      issuedDocument: {
+        findMany: vi.fn().mockImplementation(async ({ where }: { where: { professionalId: string; patientId: string } }) => {
+          return docsDb.filter(
+            (d) =>
+              d.professionalId === where.professionalId &&
+              d.patientId === where.patientId,
+          );
+        }),
+        create: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+          const created = {
+            id: '66666666-0000-4000-8000-000000000001',
+            professionalId: String(data.professionalId),
+            patientId: String(data.patientId),
+            templateId: null,
+            title: String(data.title),
+            category: String(data.category),
+            content: String(data.content),
+            issuedAt: new Date(),
+            createdAt: new Date(),
+          };
+          docsDb.push(created);
+          return created;
+        }),
+      },
+    } as unknown as PrismaClient;
+
+    const app = await buildApp({ env: makeEnv(), prisma });
+    const cookieA = `agenda_session=${signToken({ pid: profA.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+    const cookieB = `agenda_session=${signToken({ pid: profB.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+
+    await app.inject({
+      method: 'PATCH',
+      url: `/api/panel/patients/${patientA.id}/anamnesis`,
+      headers: { cookie: cookieA },
+      payload: {
+        anamnesisNotes: 'Anamnese confidencial para exportação LGPD.',
+        clinicalHistory: 'Histórico clínico reservado.',
+      },
+    });
+
+    await app.inject({
+      method: 'POST',
+      url: `/api/panel/patients/${patientA.id}/evolutions`,
+      headers: { cookie: cookieA },
+      payload: {
+        sessionDate: '2026-12-05',
+        title: 'Evolução 1',
+        content: 'Conteúdo clínico sigiloso da sessão.',
+      },
+    });
+
+    await app.inject({
+      method: 'POST',
+      url: `/api/panel/patients/${patientA.id}/documents`,
+      headers: { cookie: cookieA },
+      payload: {
+        title: 'Declaração emitida',
+        category: 'DECLARACAO_COMPARECIMENTO',
+        content: 'Declaro para os devidos fins que {{paciente_nome}} compareceu.',
+      },
+    });
+
+    const exportRes = await app.inject({
+      method: 'GET',
+      url: `/api/panel/patients/${patientA.id}/export`,
+      headers: { cookie: cookieA },
+    });
+    expect(exportRes.statusCode).toBe(200);
+    expect(exportRes.headers['cache-control']).toBe('no-store');
+    expect(exportRes.headers['content-disposition']).toMatch(
+      /attachment; filename="dados-paciente-mariana-avila-\d{4}-\d{2}-\d{2}\.json"/,
+    );
+
+    const body = exportRes.json();
+    expect(body.patient.name).toBe('Mariana Ávila');
+    expect(body.patient.address.city).toBe('São Paulo');
+    expect(body.clinicalRecord.anamnesisNotes).toBe(
+      'Anamnese confidencial para exportação LGPD.',
+    );
+    expect(body.clinicalRecord.clinicalHistory).toBe('Histórico clínico reservado.');
+    expect(body.clinicalRecord.evolutions).toHaveLength(1);
+    expect(body.clinicalRecord.evolutions[0].content).toBe(
+      'Conteúdo clínico sigiloso da sessão.',
+    );
+    expect(body.issuedDocuments).toHaveLength(1);
+    expect(body.issuedDocuments[0].content).toBe(
+      'Declaro para os devidos fins que Mariana Ávila compareceu.',
+    );
+    expect(body.appointments).toHaveLength(1);
+    expect(body.payments).toHaveLength(1);
+    expect(body.payments[0]).toMatchObject({
+      paymentStatus: 'PAID',
+      paymentMethod: 'PIX',
+      amountCents: 20000,
+      receiptAvailable: true,
+    });
+    expect(exportRes.body).not.toContain('enc-access-secret');
+    expect(exportRes.body).not.toContain('enc-refresh-secret');
+
+    // Cross-tenant isolation: Prof B gets 404
+    const crossExport = await app.inject({
+      method: 'GET',
+      url: `/api/panel/patients/${patientA.id}/export`,
+      headers: { cookie: cookieB },
+    });
+    expect(crossExport.statusCode).toBe(404);
+
+    // Invalid UUID -> 400
+    const badExport = await app.inject({
+      method: 'GET',
+      url: '/api/panel/patients/nao-eh-uuid/export',
+      headers: { cookie: cookieA },
+    });
+    expect(badExport.statusCode).toBe(400);
+  });
 });

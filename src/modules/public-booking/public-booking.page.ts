@@ -653,6 +653,78 @@ export function renderPublicBookingPage(options: {
         grid-template-columns: 1fr;
       }
     }
+
+    @keyframes bookingFadeSlide {
+      0% {
+        opacity: 0;
+        transform: translateY(4px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    section[id^="step-"]:not(.hidden),
+    #closed-state:not(.hidden),
+    .alert.visible,
+    .hint-text:not(.hidden) {
+      animation: bookingFadeSlide 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .step-pill,
+    .icon-btn,
+    .cal-day,
+    .slot-btn,
+    .modality-opt,
+    .btn,
+    .link-btn,
+    .field input {
+      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+    }
+
+    .btn:not(:disabled):active,
+    .slot-btn:active,
+    .cal-day.available:active {
+      transform: translateY(1px);
+    }
+
+    .btn:focus-visible,
+    .icon-btn:focus-visible,
+    .cal-day.available:focus-visible,
+    .slot-btn:focus-visible,
+    .link-btn:focus-visible,
+    .modality-opt:focus-within,
+    .lgpd-box:focus-within {
+      outline: 2px solid rgba(31, 111, 91, 0.35);
+      outline-offset: 2px;
+    }
+
+    .detail-label {
+      flex-shrink: 0;
+    }
+
+    .detail-value,
+    .summary-chip {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      .btn:not(:disabled):active,
+      .slot-btn:active,
+      .cal-day.available:active {
+        transform: none !important;
+      }
+    }
   </style>
 </head>
 <body>

@@ -2842,4 +2842,146 @@ export class PanelService {
 
     return { deleted: true, id: existing.id };
   }
+
+  async exportPatientData(professionalId: string, patientId: string) {
+    const professional = await this.findProfessionalOrThrow(professionalId);
+    const patient = await this.prisma.patient.findFirst({
+      where: {
+        id: patientId,
+        professionalId,
+      },
+    });
+
+    if (!patient) {
+      throw new PanelError('Paciente não encontrado.', 404);
+    }
+
+    const [appointments, evolutions, issuedDocuments] = await Promise.all([
+      this.prisma.appointment.findMany({
+        where: {
+          professionalId,
+          patientId: patient.id,
+        },
+        orderBy: { startsAt: 'desc' },
+      }),
+      this.prisma.clinicalEvolution.findMany({
+        where: {
+          professionalId,
+          patientId: patient.id,
+        },
+        orderBy: [{ sessionDate: 'desc' }, { createdAt: 'desc' }],
+      }),
+      this.prisma.issuedDocument.findMany({
+        where: {
+          professionalId,
+          patientId: patient.id,
+        },
+        orderBy: { issuedAt: 'desc' },
+      }),
+    ]);
+
+    const serializedAppointments = appointments.map((appt) =>
+      this.serializeAppointment(
+        {
+          ...appt,
+          patient,
+        },
+        professional,
+      ),
+    );
+
+    const payments = appointments
+      .filter((appt) => appt.status !== AppointmentStatus.CANCELLED)
+      .map((appt) => {
+        const effectivePrice =
+          appt.priceCents ??
+          patient.customSessionPriceCents ??
+          professional.defaultSessionPriceCents ??
+          null;
+        const startDt = DateTime.fromJSDate(appt.startsAt, {
+          zone: professional.timezone,
+        });
+        const paymentStatus = appt.paymentStatus || 'PENDING';
+        return {
+          appointmentId: appt.id,
+          dateIso: startDt.toISODate()!,
+          time: formatTimePtBr(appt.startsAt, professional.timezone),
+          amountCents: effectivePrice,
+          amountFormatted:
+            effectivePrice !== null ? formatBrlCents(effectivePrice) : null,
+          paymentStatus,
+          paymentMethod: appt.paymentMethod ?? null,
+          paidAt: appt.paidAt ? appt.paidAt.toISOString() : null,
+          paymentNotes: appt.paymentNotes ?? null,
+          receiptAvailable: paymentStatus === 'PAID',
+        };
+      });
+
+    return {
+      exportedAt: new Date().toISOString(),
+      lgpdNotice:
+        'Exportação integral dos dados pessoais, atendimentos, registros financeiros e prontuário clínico vinculados ao profissional responsável, conforme a Lei Geral de Proteção de Dados.',
+      professional: {
+        name: professional.name,
+        crp: professional.crp ?? null,
+        email: professional.email ?? null,
+        timezone: professional.timezone,
+      },
+      patient: {
+        id: patient.id,
+        name: patient.name ?? '',
+        socialName: patient.socialName ?? null,
+        status: patient.status ?? 'ACTIVE',
+        patientGroup: patient.patientGroup ?? 'ADULT',
+        phone: patient.phone,
+        secondaryPhone: patient.secondaryPhone ?? null,
+        email: patient.email,
+        cpf: patient.cpf,
+        rg: patient.rg ?? null,
+        gender: patient.gender ?? null,
+        birthDate: patient.birthDate ? toDateOnlyIso(patient.birthDate) : null,
+        tags: Array.isArray(patient.tags) ? patient.tags : [],
+        billingPlan: patient.billingPlan ?? 'PER_SESSION',
+        customSessionPriceCents: patient.customSessionPriceCents ?? null,
+        sendReminders: patient.sendReminders ?? true,
+        notes: patient.notes,
+        preferredModality: patient.preferredModality,
+        address: {
+          zipCode: patient.zipCode ?? null,
+          street: patient.street ?? null,
+          number: patient.addressNumber ?? null,
+          complement: patient.addressComplement ?? null,
+          neighborhood: patient.neighborhood ?? null,
+          city: patient.city ?? null,
+          state: patient.state ?? null,
+        },
+        guardian: {
+          name: patient.guardianName ?? null,
+          relationship: patient.guardianRelationship ?? null,
+          phone: patient.guardianPhone ?? null,
+          cpf: patient.guardianCpf ?? null,
+        },
+        createdAt: patient.createdAt.toISOString(),
+        updatedAt: patient.updatedAt.toISOString(),
+      },
+      clinicalRecord: {
+        anamnesisNotes: this.decryptClinicalNullable(
+          patient.anamnesisNotes,
+          professionalId,
+        ),
+        clinicalHistory: this.decryptClinicalNullable(
+          patient.clinicalHistory,
+          professionalId,
+        ),
+        evolutions: evolutions.map((evo) =>
+          this.serializeEvolution(evo, professionalId),
+        ),
+      },
+      issuedDocuments: issuedDocuments.map((doc) =>
+        this.serializeIssuedDocument(doc, professional.timezone, professionalId),
+      ),
+      appointments: serializedAppointments,
+      payments,
+    };
+  }
 }
