@@ -15,6 +15,7 @@ import {
 } from '../src/modules/scheduling/slot-calculator';
 import {
   computeBrazilNationalHolidaysFallback,
+  getRollingHolidayYears,
   HolidaysService,
 } from '../src/services/holidays.service';
 
@@ -352,7 +353,33 @@ describe('Brazilian National Holidays Blocking, Cache & Per-Professional Release
     expect(slotsABefore.statusCode).toBe(200);
     expect(slotsABefore.json().slots).toEqual([]);
 
-    // 2. Prof A lists holidays -> blocked by default
+    const publicProfABefore = await app.inject({
+      method: 'GET',
+      url: '/api/public/professionals/prof-a',
+    });
+    expect(publicProfABefore.statusCode).toBe(200);
+    expect(
+      (publicProfABefore.json().availableDays as Array<{ dateIso: string }>).some(
+        (d) => d.dateIso === holidayIso,
+      ),
+    ).toBe(false);
+
+    const previewABefore = await app.inject({
+      method: 'GET',
+      url: `/api/panel/slots-preview?date=${holidayIso}`,
+      headers: { cookie: cookieA },
+    });
+    expect(previewABefore.statusCode).toBe(200);
+    expect(previewABefore.json().holiday).toEqual({
+      date: holidayIso,
+      name: 'Natal',
+      isOpen: false,
+      customStartTime: null,
+      customEndTime: null,
+    });
+    expect(previewABefore.json().freeSlots).toEqual([]);
+
+    // 2. Prof A lists holidays -> blocked by default with holiday name
     const listA1 = await app.inject({
       method: 'GET',
       url: `/api/panel/holidays?year=${nextYear}`,
@@ -360,12 +387,13 @@ describe('Brazilian National Holidays Blocking, Cache & Per-Professional Release
     });
     expect(listA1.statusCode).toBe(200);
     expect(listA1.json().source).toBe('api');
-    const natalA1 = (listA1.json().holidays as Array<{ date: string; isOpen: boolean }>).find(
-      (h) => h.date === holidayIso,
-    );
+    const natalA1 = (
+      listA1.json().holidays as Array<{ date: string; name: string; isOpen: boolean }>
+    ).find((h) => h.date === holidayIso);
+    expect(natalA1?.name).toBe('Natal');
     expect(natalA1?.isOpen).toBe(false);
 
-    // 3. Prof A opens holiday date -> Prof A gets slots, Prof B stays blocked
+    // 3. Prof A opens holiday date -> Prof A gets slots and open status, Prof B stays blocked
     const openRes = await app.inject({
       method: 'POST',
       url: `/api/panel/holidays/${holidayIso}/open`,
@@ -373,7 +401,37 @@ describe('Brazilian National Holidays Blocking, Cache & Per-Professional Release
       payload: {},
     });
     expect(openRes.statusCode).toBe(200);
+    expect(openRes.json().name).toBe('Natal');
     expect(openRes.json().isOpen).toBe(true);
+
+    const listA2 = await app.inject({
+      method: 'GET',
+      url: `/api/panel/holidays?year=${nextYear}`,
+      headers: { cookie: cookieA },
+    });
+    const natalA2 = (
+      listA2.json().holidays as Array<{ date: string; name: string; isOpen: boolean }>
+    ).find((h) => h.date === holidayIso);
+    expect(natalA2?.name).toBe('Natal');
+    expect(natalA2?.isOpen).toBe(true);
+
+    const previewAAfter = await app.inject({
+      method: 'GET',
+      url: `/api/panel/slots-preview?date=${holidayIso}`,
+      headers: { cookie: cookieA },
+    });
+    expect(previewAAfter.statusCode).toBe(200);
+    expect(previewAAfter.json().holiday).toEqual({
+      date: holidayIso,
+      name: 'Natal',
+      isOpen: true,
+      customStartTime: null,
+      customEndTime: null,
+    });
+    expect(previewAAfter.json().freeSlots.map((s: { time: string }) => s.time)).toEqual([
+      '09:00',
+      '10:00',
+    ]);
 
     const slotsAAfter = await app.inject({
       method: 'GET',
@@ -384,36 +442,125 @@ describe('Brazilian National Holidays Blocking, Cache & Per-Professional Release
       '10:00',
     ]);
 
+    const publicProfAAfter = await app.inject({
+      method: 'GET',
+      url: '/api/public/professionals/prof-a',
+    });
+    expect(
+      (publicProfAAfter.json().availableDays as Array<{ dateIso: string }>).some(
+        (d) => d.dateIso === holidayIso,
+      ),
+    ).toBe(true);
+
     const slotsBAfter = await app.inject({
       method: 'GET',
       url: `/api/public/professionals/prof-b/slots?date=${holidayIso}`,
     });
     expect(slotsBAfter.json().slots).toEqual([]);
 
+    const previewBAfter = await app.inject({
+      method: 'GET',
+      url: `/api/panel/slots-preview?date=${holidayIso}`,
+      headers: { cookie: cookieB },
+    });
+    expect(previewBAfter.statusCode).toBe(200);
+    expect(previewBAfter.json().holiday).toEqual({
+      date: holidayIso,
+      name: 'Natal',
+      isOpen: false,
+      customStartTime: null,
+      customEndTime: null,
+    });
+    expect(previewBAfter.json().freeSlots).toEqual([]);
+
     const listB = await app.inject({
       method: 'GET',
       url: `/api/panel/holidays?year=${nextYear}`,
       headers: { cookie: cookieB },
     });
-    const natalB = (listB.json().holidays as Array<{ date: string; isOpen: boolean }>).find(
-      (h) => h.date === holidayIso,
-    );
+    const natalB = (
+      listB.json().holidays as Array<{ date: string; name: string; isOpen: boolean }>
+    ).find((h) => h.date === holidayIso);
+    expect(natalB?.name).toBe('Natal');
     expect(natalB?.isOpen).toBe(false);
 
-    // 4. Prof A reverts to default block
+    // 4. Prof A reverts to default block -> holiday name preserved, slots cleared
     const closeRes = await app.inject({
       method: 'DELETE',
       url: `/api/panel/holidays/${holidayIso}/open`,
       headers: { cookie: cookieA },
     });
     expect(closeRes.statusCode).toBe(200);
+    expect(closeRes.json().name).toBe('Natal');
     expect(closeRes.json().isOpen).toBe(false);
+
+    const previewAReverted = await app.inject({
+      method: 'GET',
+      url: `/api/panel/slots-preview?date=${holidayIso}`,
+      headers: { cookie: cookieA },
+    });
+    expect(previewAReverted.json().holiday?.isOpen).toBe(false);
+    expect(previewAReverted.json().freeSlots).toEqual([]);
 
     const slotsAReverted = await app.inject({
       method: 'GET',
       url: `/api/public/professionals/prof-a/slots?date=${holidayIso}`,
     });
     expect(slotsAReverted.json().slots).toEqual([]);
+
+    // 5. Rolling years & on-demand future year resolution
+    expect(getRollingHolidayYears(new Date('2026-06-15T12:00:00.000Z'))).toEqual({
+      currentYear: 2026,
+      nextYear: 2027,
+      years: [2026, 2027],
+    });
+    expect(getRollingHolidayYears(new Date('2029-11-20T12:00:00.000Z'))).toEqual({
+      currentYear: 2029,
+      nextYear: 2030,
+      years: [2029, 2030],
+    });
+
+    const mockRollingFetch = vi.fn().mockImplementation(async (url: string) => ({
+      ok: true,
+      json: async () => {
+        const yr = String(url).slice(-4);
+        return [{ date: `${yr}-01-01`, name: 'Confraternização Universal' }];
+      },
+    }));
+    const rollingService = new HolidaysService({
+      fetchFn: mockRollingFetch as unknown as typeof fetch,
+    });
+    const rollingRes = await rollingService.getHolidaysForCurrentAndNextYear(
+      new Date('2029-11-20T12:00:00.000Z'),
+    );
+    expect(rollingRes.years).toEqual([2029, 2030]);
+    expect(rollingRes.byYear[2029]?.holidays[0]?.date).toBe('2029-01-01');
+    expect(rollingRes.byYear[2030]?.holidays[0]?.date).toBe('2030-01-01');
+
+    const currentYear = new Date().getUTCFullYear();
+    const listDefaultA = await app.inject({
+      method: 'GET',
+      url: '/api/panel/holidays',
+      headers: { cookie: cookieA },
+    });
+    expect(listDefaultA.statusCode).toBe(200);
+    expect(listDefaultA.json().currentYear).toBe(currentYear);
+    expect(listDefaultA.json().nextYear).toBe(currentYear + 1);
+    expect(listDefaultA.json().availableYears).toEqual([currentYear, currentYear + 1]);
+
+    const onDemandRes = await app.inject({
+      method: 'GET',
+      url: '/api/panel/holidays?year=2031',
+      headers: { cookie: cookieA },
+    });
+    expect(onDemandRes.statusCode).toBe(200);
+    expect(onDemandRes.json().year).toBe(2031);
+    expect(onDemandRes.json().availableYears).toEqual([
+      currentYear,
+      currentYear + 1,
+      2031,
+    ]);
+    expect(onDemandRes.json().holidays.length).toBeGreaterThanOrEqual(12);
 
     // Non-holiday date rejected with 404
     const nonHolidayRes = await app.inject({
@@ -423,5 +570,78 @@ describe('Brazilian National Holidays Blocking, Cache & Per-Professional Release
       payload: {},
     });
     expect(nonHolidayRes.statusCode).toBe(404);
+  });
+
+  it('renders /painel with holiday color states, holiday name tags/banners, valid inline JS, and matching DOM IDs', async () => {
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        findUnique: vi.fn().mockResolvedValue(null),
+      },
+    } as unknown as PrismaClient;
+
+    const app = await buildApp({ env: makeEnv(), prisma });
+    const res = await app.inject({ method: 'GET', url: '/painel' });
+    expect(res.statusCode).toBe(200);
+    const html = res.body;
+
+    // Holiday visual styles, containers, and pt-BR status/action copy
+    expect(html).toContain('holiday-blocked');
+    expect(html).toContain('holiday-open');
+    expect(html).toContain('month-holiday-tag');
+    expect(html).toContain('month-holiday-lock');
+    expect(html).toContain('holiday-slim-bar');
+    expect(html).toContain('holiday-day-banner');
+    expect(html).toContain('week-holiday-chip');
+    expect(html).toContain('holiday-card');
+    expect(html).toContain('id="month-selected-day-holiday"');
+    expect(html).toContain('id="holidays-summary"');
+    expect(html).toContain('Feriado nacional');
+    expect(html).toContain('Aberto para atendimento');
+    expect(html).toContain('Abrir para atendimento');
+    expect(html).toContain('Voltar para bloqueado');
+    expect(html).toContain('Abrir dia');
+    expect(html).toContain('Bloquear dia');
+
+    // Privacy Mode (blur) button, localStorage persistence, and blur classes
+    expect(html).toContain('id="privacy-toggle-btn"');
+    expect(html).toContain('agenda_psico_privacy_mode_v1');
+    expect(html).toContain('privacy-mode');
+    expect(html).toContain('privacy-blur');
+
+    // Refactored row/modal hierarchy, dynamic holiday years selector, and zero decorative emojis
+    expect(html).toContain('.appt-row');
+    expect(html).toContain('buildAppointmentRow');
+    expect(html).toContain('buildAppointmentDetailSections');
+    expect(html).toContain('id="ad-summary"');
+    expect(html).toContain('ad-section');
+    expect(html).toContain("'Atendimento'");
+    expect(html).toContain("'Situação da sessão'");
+    expect(html).toContain("'Financeiro'");
+    expect(html).toContain('syncHolidaysYearOptions');
+    expect(html).not.toContain('&#128197;');
+    expect(html).not.toContain('&#9776;');
+    expect(html).not.toContain('&#10003;');
+    expect(html).not.toContain('⏳');
+    expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+
+    const scripts = Array.from(
+      html.matchAll(/<script>([\s\S]*?)<\/script>/g),
+    ).map((m) => m[1]!);
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const scriptContent of scripts) {
+      expect(() => new Function(scriptContent)).not.toThrow();
+    }
+
+    const idsInHtml = new Set(
+      Array.from(html.matchAll(/\sid="([^"]+)"/g)).map((m) => m[1]!),
+    );
+    const referencedIds = Array.from(
+      html.matchAll(/document\.getElementById\('([^']+)'\)/g),
+    ).map((m) => m[1]!);
+    expect(referencedIds.length).toBeGreaterThan(0);
+    for (const id of referencedIds) {
+      expect(idsInHtml.has(id)).toBe(true);
+    }
   });
 });

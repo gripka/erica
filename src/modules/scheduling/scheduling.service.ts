@@ -5,6 +5,7 @@ import { CalendarProviderFactory } from '../../providers/calendar/calendar.facto
 import {
   AvailableDay,
   CreatedCalendarEvent,
+  CreateDedicatedGoogleCalendarInput,
   GoogleCalendarListItem,
   TimeSlot,
 } from '../../providers/calendar/calendar.provider';
@@ -229,6 +230,17 @@ export class SchedulingService {
       return [];
     }
     return provider.listCalendars(professional);
+  }
+
+  async createDedicatedGoogleCalendar(
+    professional: Professional,
+    input: CreateDedicatedGoogleCalendarInput,
+  ): Promise<GoogleCalendarListItem> {
+    const provider = this.getCalendarProvider(professional);
+    if (!provider.createDedicatedCalendar) {
+      throw new Error('Criação de agenda dedicada disponível apenas com Google Calendar conectado.');
+    }
+    return provider.createDedicatedCalendar(professional, input);
   }
 
   async cancelAppointment(

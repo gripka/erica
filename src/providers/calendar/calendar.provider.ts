@@ -20,6 +20,20 @@ export interface GoogleCalendarListItem {
   accessRole: 'owner' | 'writer';
 }
 
+export const DEFAULT_DEDICATED_CALENDAR_REMINDERS: GoogleReminderOverride[] = [
+  { method: 'popup', minutes: 30 },
+  { method: 'popup', minutes: 10 },
+];
+
+export interface CreateDedicatedGoogleCalendarInput {
+  summary: string;
+  description?: string;
+  timeZone: string;
+  backgroundColor?: string;
+  foregroundColor?: string;
+  defaultReminders?: GoogleReminderOverride[];
+}
+
 export function normalizeGoogleCalendarReminders(
   raw: unknown,
 ): GoogleCalendarRemindersConfig {
@@ -125,6 +139,11 @@ export interface CalendarProvider {
   ): Promise<{ googleEventId: string | null; meetingUrl: string | null }>;
 
   listCalendars?(professional: Professional): Promise<GoogleCalendarListItem[]>;
+
+  createDedicatedCalendar?(
+    professional: Professional,
+    input: CreateDedicatedGoogleCalendarInput,
+  ): Promise<GoogleCalendarListItem>;
 
   cancelEvent(input: CancelCalendarEventInput): Promise<void>;
 }

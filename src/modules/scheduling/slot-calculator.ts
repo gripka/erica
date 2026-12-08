@@ -43,6 +43,37 @@ interface MinuteInterval {
   end: number;
 }
 
+export interface BufferedBusyInterval {
+  startMs: number;
+  endMs: number;
+  endWithBufferMs: number;
+}
+
+export function normalizeBufferMinutes(
+  bufferMinutes: number | null | undefined,
+): number {
+  if (typeof bufferMinutes !== 'number' || !Number.isFinite(bufferMinutes)) {
+    return 0;
+  }
+  return Math.max(0, Math.floor(bufferMinutes));
+}
+
+export function computeBusyIntervalsWithBuffer(
+  appointments: BusyAppointmentInput[],
+  bufferMinutes: number,
+): BufferedBusyInterval[] {
+  const bufferMs = normalizeBufferMinutes(bufferMinutes) * 60_000;
+  return appointments.map((appt) => {
+    const startMs = appt.startsAt.getTime();
+    const endMs = appt.endsAt.getTime();
+    return {
+      startMs,
+      endMs,
+      endWithBufferMs: endMs + bufferMs,
+    };
+  });
+}
+
 function coalesceIntervals(intervals: MinuteInterval[]): MinuteInterval[] {
   const valid = intervals
     .filter((item) => item.end > item.start)
@@ -199,10 +230,11 @@ export function calculateSlotsForDate(params: {
     return [];
   }
 
+  const safeBufferMinutes = normalizeBufferMinutes(professional.bufferMinutes);
   const sessionMs = professional.sessionDurationMinutes * 60_000;
-  const bufferMs = professional.bufferMinutes * 60_000;
+  const bufferMs = safeBufferMinutes * 60_000;
   const stepMinutes =
-    professional.sessionDurationMinutes + professional.bufferMinutes;
+    professional.sessionDurationMinutes + safeBufferMinutes;
 
   if (professional.sessionDurationMinutes <= 0 || stepMinutes <= 0) {
     return [];
@@ -212,10 +244,10 @@ export function calculateSlotsForDate(params: {
     now.getTime() + professional.minAdvanceHours * 60 * 60_000;
 
   // Busy intervals include buffer time after each existing confirmed appointment
-  const busyIntervals = appointments.map((appt) => ({
-    startMs: appt.startsAt.getTime(),
-    endWithBufferMs: appt.endsAt.getTime() + bufferMs,
-  }));
+  const busyIntervals = computeBusyIntervalsWithBuffer(
+    appointments,
+    safeBufferMinutes,
+  );
 
   // External personal commitments (Google Calendar) block direct overlap without adding session buffer
   const externalBusyMs = externalBusyIntervals.map((item) => ({
