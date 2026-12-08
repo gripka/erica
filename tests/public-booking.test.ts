@@ -512,6 +512,19 @@ describe('Public booking API & web page', () => {
     }
     expect(html).toContain('@media (prefers-reduced-motion: reduce)');
     expect(html).toContain('@keyframes bookingFadeSlide');
+    expect(html).toContain('id="booking-review-card"');
+    expect(html).toContain('id="rev-prof"');
+    expect(html).toContain('id="rev-date"');
+    expect(html).toContain('id="rev-time"');
+    expect(html).toContain('id="rev-modality"');
+    expect(html).toContain('Resumo antes de confirmar');
+    expect(html).toContain('updateBookingReview');
+    expect(html).toContain('isSubmitting');
+    expect(html).toContain(
+      '<span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>',
+    );
+    expect(html).toContain('const leadingBlanks = firstDay.getUTCDay();');
+    expect(html).not.toContain('jsWeekday === 0 ? 6');
   });
 
   it('creates PENDING booking without Meet and reserves slot when requireBookingApproval is true', async () => {

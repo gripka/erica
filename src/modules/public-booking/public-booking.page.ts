@@ -635,10 +635,17 @@ export function renderPublicBookingPage(options: {
       .weekdays, .cal-grid {
         gap: 4px;
       }
+      .weekdays span {
+        font-size: 0.72rem;
+      }
       .summary-chip {
         padding: 10px 12px;
       }
       .detail-row {
+        flex-direction: column;
+        gap: 2px;
+      }
+      .review-row {
         flex-direction: column;
         gap: 2px;
       }
@@ -710,6 +717,34 @@ export function renderPublicBookingPage(options: {
       overflow-wrap: anywhere;
     }
 
+    .review-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-muted);
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+
+    .review-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin: 0 0 8px;
+    }
+
+    .review-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      padding: 4px 0;
+      font-size: 0.88rem;
+    }
+
+    .review-row + .review-row {
+      border-top: 1px solid #e7eeea;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *,
       *::before,
@@ -767,7 +802,7 @@ export function renderPublicBookingPage(options: {
             <button id="next-month" class="icon-btn" type="button" aria-label="Próximo mês">&rsaquo;</button>
           </div>
           <div class="weekdays">
-            <span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span>
+            <span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>
           </div>
           <div id="cal-grid" class="cal-grid"></div>
         </section>
@@ -818,6 +853,33 @@ export function renderPublicBookingPage(options: {
                 </label>
               </div>
               <div id="clinic-address-preview" class="address-box hidden"></div>
+            </div>
+            <div id="booking-review-card" class="review-card">
+              <div class="review-title">Resumo antes de confirmar</div>
+              <div class="review-row">
+                <span class="detail-label">Profissional</span>
+                <span id="rev-prof" class="detail-value"></span>
+              </div>
+              <div class="review-row">
+                <span class="detail-label">Data</span>
+                <span id="rev-date" class="detail-value"></span>
+              </div>
+              <div class="review-row">
+                <span class="detail-label">Horário</span>
+                <span id="rev-time" class="detail-value"></span>
+              </div>
+              <div class="review-row">
+                <span class="detail-label">Modalidade</span>
+                <span id="rev-modality" class="detail-value"></span>
+              </div>
+              <div id="rev-address-row" class="review-row hidden">
+                <span class="detail-label">Endereço</span>
+                <span id="rev-address" class="detail-value"></span>
+              </div>
+              <div id="rev-approval-row" class="review-row">
+                <span class="detail-label">Confirmação</span>
+                <span id="rev-approval" class="detail-value"></span>
+              </div>
             </div>
             <label class="lgpd-box">
               <input id="lgpd-consent" type="checkbox" required />
@@ -893,6 +955,7 @@ export function renderPublicBookingPage(options: {
         selectedModality: 'ONLINE',
         hintTimer: null,
         lastHintPhone: '',
+        isSubmitting: false,
       };
 
       const el = {
@@ -932,6 +995,15 @@ export function renderPublicBookingPage(options: {
         modOnline: document.getElementById('mod-online'),
         modInperson: document.getElementById('mod-inperson'),
         clinicAddressPreview: document.getElementById('clinic-address-preview'),
+        bookingReviewCard: document.getElementById('booking-review-card'),
+        revProf: document.getElementById('rev-prof'),
+        revDate: document.getElementById('rev-date'),
+        revTime: document.getElementById('rev-time'),
+        revModality: document.getElementById('rev-modality'),
+        revAddressRow: document.getElementById('rev-address-row'),
+        revAddress: document.getElementById('rev-address'),
+        revApprovalRow: document.getElementById('rev-approval-row'),
+        revApproval: document.getElementById('rev-approval'),
         lgpdConsent: document.getElementById('lgpd-consent'),
         submitBtn: document.getElementById('submit-btn'),
         successIcon: document.getElementById('success-icon'),
@@ -1013,8 +1085,7 @@ export function renderPublicBookingPage(options: {
         el.calGrid.textContent = '';
 
         const firstDay = new Date(Date.UTC(year, month - 1, 1));
-        const jsWeekday = firstDay.getUTCDay();
-        const leadingBlanks = jsWeekday === 0 ? 6 : jsWeekday - 1;
+        const leadingBlanks = firstDay.getUTCDay(); // 0=Dom .. 6=Sáb
         const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
 
         for (let i = 0; i < leadingBlanks; i += 1) {
@@ -1088,6 +1159,7 @@ export function renderPublicBookingPage(options: {
             btn.addEventListener('click', function () {
               state.selectedTime = slot.time;
               el.summaryDateTime.textContent = (dayInfo ? dayInfo.label : dateIso) + ' às ' + slot.time;
+              updateBookingReview();
               showError('');
               showStep(3);
             });
@@ -1138,6 +1210,7 @@ export function renderPublicBookingPage(options: {
           el.profMeta.textContent = 'Sessão de ' + data.sessionDurationMinutes + ' min • ' + formatTimezoneLabel(data.timezone);
 
           configureModalityOptions(data);
+          updateBookingReview();
 
           state.availableMap = new Map();
           const monthSet = new Set();
@@ -1207,6 +1280,34 @@ export function renderPublicBookingPage(options: {
         return '(' + digits.slice(0, 2) + ') ' + digits.slice(2, 7) + '-' + digits.slice(7);
       }
 
+      function getSubmitDefaultLabel() {
+        return state.professional && state.professional.requireBookingApproval
+          ? 'Enviar pedido de agendamento'
+          : 'Confirmar agendamento';
+      }
+
+      function updateBookingReview() {
+        var prof = state.professional || {};
+        el.revProf.textContent = prof.name || el.profName.textContent || 'Profissional';
+        var dayInfo = state.selectedDate ? state.availableMap.get(state.selectedDate) : null;
+        el.revDate.textContent = dayInfo ? dayInfo.label : (state.selectedDate || '—');
+        var durSuffix = prof.sessionDurationMinutes ? ' (' + prof.sessionDurationMinutes + ' min)' : '';
+        el.revTime.textContent = state.selectedTime ? state.selectedTime + durSuffix : '—';
+        el.revModality.textContent = state.selectedModality === 'IN_PERSON' ? 'Presencial' : 'Online';
+        if (state.selectedModality === 'IN_PERSON' && prof.clinicAddress) {
+          el.revAddress.textContent = prof.clinicAddress;
+          el.revAddressRow.classList.remove('hidden');
+        } else {
+          el.revAddressRow.classList.add('hidden');
+        }
+        el.revApproval.textContent = prof.requireBookingApproval
+          ? 'Sujeito à confirmação do profissional'
+          : 'Confirmação imediata';
+        if (!state.isSubmitting) {
+          el.submitBtn.textContent = getSubmitDefaultLabel();
+        }
+      }
+
       function updateModalityUI() {
         el.modOnlineLabel.classList.toggle('active', state.selectedModality === 'ONLINE');
         el.modInpersonLabel.classList.toggle('active', state.selectedModality === 'IN_PERSON');
@@ -1220,6 +1321,7 @@ export function renderPublicBookingPage(options: {
         } else {
           el.clinicAddressPreview.classList.add('hidden');
         }
+        updateBookingReview();
       }
 
       function configureModalityOptions(prof) {
@@ -1310,6 +1412,7 @@ export function renderPublicBookingPage(options: {
 
       el.bookingForm.addEventListener('submit', async function (event) {
         event.preventDefault();
+        if (state.isSubmitting) return;
         showError('');
 
         if (!state.selectedDate || !state.selectedTime) {
@@ -1339,8 +1442,18 @@ export function renderPublicBookingPage(options: {
           return;
         }
 
+        if (!el.lgpdConsent.checked) {
+          showError('Aceite o aviso de privacidade para continuar.');
+          el.lgpdConsent.focus();
+          return;
+        }
+
+        state.isSubmitting = true;
         el.submitBtn.disabled = true;
-        el.submitBtn.textContent = 'Confirmando...';
+        el.submitBtn.setAttribute('aria-busy', 'true');
+        el.submitBtn.textContent = state.professional && state.professional.requireBookingApproval
+          ? 'Enviando pedido...'
+          : 'Confirmando agendamento...';
 
         try {
           const payload = {
@@ -1373,7 +1486,7 @@ export function renderPublicBookingPage(options: {
               }
               throw new Error(conflictMsg);
             }
-            throw new Error(data.error || 'Não foi possível confirmar o agendamento.');
+            throw new Error(data.error || 'Não foi possível concluir o agendamento. Tente novamente.');
           }
 
           const appt = data.appointment;
@@ -1428,10 +1541,15 @@ export function renderPublicBookingPage(options: {
 
           showStep('success');
         } catch (err) {
-          showError(err && err.message ? err.message : 'Erro ao confirmar agendamento.');
+          var fallbackErr = err && err.name === 'TypeError'
+            ? 'Não foi possível conectar ao servidor. Verifique sua internet e tente novamente.'
+            : (err && err.message ? err.message : 'Não foi possível concluir o agendamento.');
+          showError(fallbackErr);
         } finally {
+          state.isSubmitting = false;
           el.submitBtn.disabled = false;
-          el.submitBtn.textContent = 'Confirmar agendamento';
+          el.submitBtn.removeAttribute('aria-busy');
+          el.submitBtn.textContent = getSubmitDefaultLabel();
         }
       });
 
