@@ -55,6 +55,7 @@ export interface OAuthGoogleCalendarApi {
   deleteEvent(params: {
     calendarId: string;
     eventId: string;
+    sendUpdates?: 'all' | 'none';
   }): Promise<void>;
 
   listCalendars?(): Promise<GoogleCalendarListItem[]>;
@@ -200,9 +201,10 @@ export function createPrismaOAuthCalendarApiFactory(params: {
       },
 
       async insertEvent(input) {
-        const sendUpdates =
-          input.sendUpdates ??
-          (input.attendees && input.attendees.length > 0 ? 'all' : 'none');
+        const hasAttendees = Boolean(input.attendees && input.attendees.length > 0);
+        const sendUpdates: 'all' | 'none' =
+          input.sendUpdates === 'all' && hasAttendees ? 'all' : 'none';
+        const includeAttendees = sendUpdates === 'all' && hasAttendees;
 
         const response = await calendar.events.insert({
           calendarId: input.calendarId,
@@ -221,7 +223,7 @@ export function createPrismaOAuthCalendarApiFactory(params: {
               timeZone: input.timeZone,
             },
             ...(input.reminders ? { reminders: input.reminders } : {}),
-            ...(input.attendees && input.attendees.length > 0
+            ...(includeAttendees
               ? { attendees: input.attendees }
               : {}),
             ...(input.createGoogleMeet
@@ -252,10 +254,12 @@ export function createPrismaOAuthCalendarApiFactory(params: {
       },
 
       async deleteEvent(input) {
+        const sendUpdates = input.sendUpdates ?? 'none';
         try {
           await calendar.events.delete({
             calendarId: input.calendarId,
             eventId: input.eventId,
+            sendUpdates,
           });
         } catch (error) {
           const status = getHttpStatusCode(error);
@@ -265,6 +269,7 @@ export function createPrismaOAuthCalendarApiFactory(params: {
                 await calendar.events.delete({
                   calendarId: 'primary',
                   eventId: input.eventId,
+                  sendUpdates,
                 });
               } catch (fallbackError) {
                 const fallbackStatus = getHttpStatusCode(fallbackError);
@@ -751,12 +756,16 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
       appointment.professional.googleCalendarConnected
     ) {
       const calendarId = this.getCalendarId(appointment.professional);
+      const sendUpdates = appointment.professional.invitePatientToGoogleEvent
+        ? ('all' as const)
+        : ('none' as const);
       try {
         const api = await this.apiFactory(appointment.professional);
         try {
           await api.deleteEvent({
             calendarId,
             eventId: appointment.googleEventId,
+            sendUpdates,
           });
         } catch (err) {
           const status = getHttpStatusCode(err);
@@ -766,6 +775,7 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
                 .deleteEvent({
                   calendarId: 'primary',
                   eventId: appointment.googleEventId,
+                  sendUpdates,
                 })
                 .catch(() => undefined);
             }

@@ -3139,7 +3139,7 @@ export function renderPanelPage(): string {
                     <input id="cfg-invite-patient" type="checkbox" />
                     <div>
                       <div>Convidar paciente por e-mail no evento do Google Calendar</div>
-                      <div class="item-meta" style="font-weight:400;font-size:0.8rem;">Aplica-se apenas quando o paciente tiver um e-mail cadastrado.</div>
+                      <div class="item-meta" style="font-weight:400;font-size:0.8rem;">Aplica-se apenas quando o paciente tiver um e-mail cadastrado. Se desmarcado, o evento e o link do Google Meet continuam sendo criados normalmente e o paciente recebe apenas a confirmação em português por e-mail.</div>
                     </div>
                   </label>
                   <label class="check-row">

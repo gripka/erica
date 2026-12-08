@@ -1799,8 +1799,8 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
       }),
     ).resolves.toBeUndefined();
     expect(deleteCalls).toEqual([
-      { calendarId: 'consultorio@group.calendar.google.com', eventId: 'old-primary-evt-9' },
-      { calendarId: 'primary', eventId: 'old-primary-evt-9' },
+      { calendarId: 'consultorio@group.calendar.google.com', eventId: 'old-primary-evt-9', sendUpdates: 'none' },
+      { calendarId: 'primary', eventId: 'old-primary-evt-9', sendUpdates: 'none' },
     ]);
   });
 

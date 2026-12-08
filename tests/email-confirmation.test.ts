@@ -5,10 +5,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app';
 import { AppEnv, loadEnv } from '../src/config/env';
 import { signToken } from '../src/lib/crypto';
-import { OAuthGoogleCalendarApi } from '../src/providers/calendar/oauth-google-calendar.provider';
+import { OAuthGoogleCalendarApi, OAuthGoogleCalendarProvider } from '../src/providers/calendar/oauth-google-calendar.provider';
+import { LocalCalendarProvider } from '../src/providers/calendar/local-calendar.provider';
 import {
   AppointmentConfirmationEmailService,
   buildInitialConfirmationEmailContent,
+  buildPixChargeEmailContent,
 } from '../src/providers/email/appointment-confirmation-email';
 import { DisabledEmailProvider } from '../src/providers/email/disabled-email.provider';
 import { createEmailProvider } from '../src/providers/email/email.factory';
@@ -266,6 +268,49 @@ describe('Initial Confirmation Email Provider & Service', () => {
     expect(onlineContent.text).toContain('https://meet.google.com/abc-defg-hij');
     expect(onlineContent.text).toContain('confirmação inicial');
     expect(onlineContent.text).toContain('WhatsApp');
+    expect(onlineContent.text).toContain('Atenciosamente');
+    expect(onlineContent.html).toContain('Atenciosamente');
+    for (const forbidden of [
+      'Invitation',
+      'Updated invitation',
+      'Join with Google Meet',
+      'When:',
+      'Who:',
+    ]) {
+      expect(onlineContent.subject).not.toContain(forbidden);
+      expect(onlineContent.text).not.toContain(forbidden);
+      expect(onlineContent.html).not.toContain(forbidden);
+    }
+
+    const pixContent = buildPixChargeEmailContent({
+      professionalId: 'prof-1',
+      appointmentId: 'apt-pix-1',
+      professionalName: 'Dra. Beatriz Oliveira',
+      professionalCrp: '06/12345',
+      patientName: 'Marina Souza',
+      patientEmail: 'marina@exemplo.com',
+      startsAt,
+      endsAt,
+      timezone: 'America/Sao_Paulo',
+      amountCents: 18000,
+      brCode: '00020101021126330014br.gov.bcb.pix6304ABCD',
+    });
+    expect(pixContent.subject).toContain('Cobrança via Pix');
+    expect(pixContent.text).toContain('Horário de Brasília');
+    expect(pixContent.text).toContain('Atenciosamente');
+    expect(pixContent.html).toContain('Atenciosamente');
+    expect(pixContent.text).not.toContain('(' + 'Pix Copia e Cola' + ')');
+
+    for (const html of [onlineContent.html, pixContent.html]) {
+      expect(html).toContain('name="viewport"');
+      expect(html).toContain('table-layout:fixed');
+      expect(html).toContain('box-sizing:border-box');
+      expect(html).toContain('max-width:100%');
+      expect(html).toContain('overflow-wrap:anywhere');
+      expect(html).toContain('word-break:break-word');
+      expect(html).toContain('word-break:break-all');
+      expect(html).not.toContain('width:140px;');
+    }
 
     const inPersonContent = buildInitialConfirmationEmailContent({
       professionalId: 'prof-1',
@@ -563,5 +608,168 @@ describe('Initial Confirmation Email Provider & Service', () => {
     });
     expect(smtpFailRes.statusCode).toBe(201);
     expect(smtpFailRes.json().appointment.status).toBe('CONFIRMED');
+  });
+
+  it('respects invitePatientToGoogleEvent across insert, approved sync, and cancel while still creating Google Meet', async () => {
+    const targetDt = DateTime.now()
+      .setZone('America/Sao_Paulo')
+      .startOf('day')
+      .plus({ days: 3 });
+    const targetDateIso = targetDt.toISODate()!;
+    const startsAt = DateTime.fromISO(`${targetDateIso}T14:00:00`, {
+      zone: 'America/Sao_Paulo',
+    }).toJSDate();
+    const endsAt = DateTime.fromISO(`${targetDateIso}T14:50:00`, {
+      zone: 'America/Sao_Paulo',
+    }).toJSDate();
+
+    const profNoInvite = makeProfessional({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      calendarProvider: 'GOOGLE',
+      googleCalendarConnected: true,
+      autoCreateGoogleMeet: true,
+      invitePatientToGoogleEvent: false,
+      isBookingOpen: true,
+    });
+    const profWithInvite = makeProfessional({
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      slug: 'dra-convite',
+      calendarProvider: 'GOOGLE',
+      googleCalendarConnected: true,
+      autoCreateGoogleMeet: true,
+      invitePatientToGoogleEvent: true,
+      isBookingOpen: true,
+    });
+
+    const insertCalls: Array<Record<string, unknown>> = [];
+    const deleteCalls: Array<Record<string, unknown>> = [];
+
+    const fakeApi: OAuthGoogleCalendarApi = {
+      queryFreeBusy: vi.fn().mockResolvedValue([]),
+      insertEvent: vi.fn().mockImplementation(async (params) => {
+        insertCalls.push(params as unknown as Record<string, unknown>);
+        return {
+          eventId: `g-ev-${insertCalls.length}`,
+          meetingUrl: params.createGoogleMeet
+            ? `https://meet.google.com/meet-${insertCalls.length}`
+            : null,
+        };
+      }),
+      deleteEvent: vi.fn().mockImplementation(async (params) => {
+        deleteCalls.push(params as unknown as Record<string, unknown>);
+      }),
+    };
+
+    let currentProf = profNoInvite;
+    const appointmentsDb: Array<Record<string, unknown>> = [];
+    const prismaMock = {
+      professional: {
+        findUnique: vi.fn().mockImplementation(async ({ where }: { where: { id: string } }) => {
+          if (where.id === profNoInvite.id) return profNoInvite;
+          if (where.id === profWithInvite.id) return profWithInvite;
+          return currentProf;
+        }),
+      },
+      availabilityRule: {
+        findMany: vi.fn().mockResolvedValue([
+          { dayOfWeek: targetDt.weekday, startTime: '08:00', endTime: '18:00', isActive: true },
+        ]),
+      },
+      availabilityOverride: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+      appointment: {
+        findMany: vi.fn().mockResolvedValue([]),
+        findFirst: vi.fn().mockImplementation(async ({ where }: { where: { id: string } }) => {
+          return appointmentsDb.find((a) => a.id === where.id) ?? null;
+        }),
+        create: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+          const rec = {
+            id: `11111111-1111-4111-8111-11111111111${appointmentsDb.length + 1}`,
+            googleEventId: null,
+            meetingUrl: null,
+            ...data,
+            professional:
+              data.professionalId === profWithInvite.id ? profWithInvite : profNoInvite,
+          };
+          appointmentsDb.push(rec);
+          return rec;
+        }),
+        update: vi.fn().mockImplementation(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+          const idx = appointmentsDb.findIndex((a) => a.id === where.id);
+          if (idx >= 0) {
+            appointmentsDb[idx] = { ...appointmentsDb[idx], ...data };
+          }
+          return appointmentsDb[idx];
+        }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      $transaction: vi.fn().mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) =>
+        fn(prismaMock),
+      ),
+    } as unknown as PrismaClient;
+
+    const provider = new OAuthGoogleCalendarProvider(
+      prismaMock,
+      new LocalCalendarProvider(prismaMock),
+      async () => fakeApi,
+      { warn: vi.fn(), error: vi.fn() },
+    );
+
+    // 1. invitePatientToGoogleEvent = false -> creates event + Meet, no attendees, sendUpdates: 'none'
+    const noInviteCreated = await provider.createEvent({
+      professionalId: profNoInvite.id,
+      patientId: 'pat-1',
+      patientName: 'Mariana Costa',
+      patientEmail: 'mariana@exemplo.com',
+      startsAt,
+      endsAt,
+      modality: AppointmentModality.ONLINE,
+    });
+    expect(noInviteCreated.meetingUrl).toBe('https://meet.google.com/meet-1');
+    expect(insertCalls[0]?.attendees).toBeUndefined();
+    expect(insertCalls[0]?.sendUpdates).toBe('none');
+    expect(insertCalls[0]?.createGoogleMeet).toBe(true);
+
+    await provider.cancelEvent({
+      professionalId: profNoInvite.id,
+      appointmentId: noInviteCreated.appointmentId,
+    });
+    expect(deleteCalls[0]?.sendUpdates).toBe('none');
+
+    // 2. invitePatientToGoogleEvent = true with valid email -> attendees + sendUpdates: 'all'
+    const withInviteCreated = await provider.createEvent({
+      professionalId: profWithInvite.id,
+      patientId: 'pat-2',
+      patientName: 'Lucas Ribeiro',
+      patientEmail: 'lucas@exemplo.com',
+      startsAt,
+      endsAt,
+      modality: AppointmentModality.ONLINE,
+    });
+    expect(withInviteCreated.meetingUrl).toBe('https://meet.google.com/meet-2');
+    expect(insertCalls[1]?.attendees).toEqual([
+      { email: 'lucas@exemplo.com', displayName: 'Lucas Ribeiro' },
+    ]);
+    expect(insertCalls[1]?.sendUpdates).toBe('all');
+
+    await provider.cancelEvent({
+      professionalId: profWithInvite.id,
+      appointmentId: withInviteCreated.appointmentId,
+    });
+    expect(deleteCalls[1]?.sendUpdates).toBe('all');
+
+    // 3. invitePatientToGoogleEvent = true with missing/invalid email -> falls back to sendUpdates: 'none'
+    await provider.syncApprovedEvent({
+      professionalId: profWithInvite.id,
+      appointmentId: withInviteCreated.appointmentId,
+      patientName: 'Lucas Sem Email Valido',
+      patientEmail: 'email-invalido',
+      startsAt,
+      endsAt,
+      modality: AppointmentModality.ONLINE,
+    });
+    expect(insertCalls[2]?.attendees).toBeUndefined();
+    expect(insertCalls[2]?.sendUpdates).toBe('none');
   });
 });

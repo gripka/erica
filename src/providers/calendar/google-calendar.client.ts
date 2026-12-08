@@ -106,6 +106,7 @@ export class GoogleApisCalendarClient implements GoogleCalendarClient {
   }): Promise<{ eventId: string }> {
     const response = await this.calendar.events.insert({
       calendarId: params.calendarId,
+      sendUpdates: 'none',
       requestBody: {
         summary: params.summary,
         start: {
@@ -135,6 +136,7 @@ export class GoogleApisCalendarClient implements GoogleCalendarClient {
       await this.calendar.events.delete({
         calendarId: params.calendarId,
         eventId: params.eventId,
+        sendUpdates: 'none',
       });
     } catch (error) {
       const status = getHttpStatusCode(error);
