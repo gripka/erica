@@ -10,6 +10,7 @@ import {
   calculateAvailableDays,
   calculateSlotsForDate,
 } from '../../modules/scheduling/slot-calculator';
+import { HolidaysService } from '../../services/holidays.service';
 import {
   AvailableDay,
   CalendarProvider,
@@ -325,6 +326,7 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
     private readonly localProvider: LocalCalendarProvider,
     private readonly apiFactory: OAuthCalendarApiFactory,
     logger?: CalendarLogger,
+    private readonly holidaysService?: HolidaysService,
   ) {
     this.logger = logger ?? defaultLogger;
   }
@@ -448,7 +450,7 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
     const todayDateOnly = dateOnlyIsoToUtcDate(todayDt.toISODate()!);
     const windowEndDateOnly = dateOnlyIsoToUtcDate(windowEndDt.toISODate()!);
 
-    const [rules, overrides, appointments] = await Promise.all([
+    const [rules, overrides, appointments, holidayDates] = await Promise.all([
       this.prisma.availabilityRule.findMany({
         where: { professionalId: professional.id, isActive: true },
       }),
@@ -470,6 +472,12 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
         },
         select: { startsAt: true, endsAt: true },
       }),
+      this.holidaysService
+        ? this.holidaysService.getHolidayDateSetForRange(
+            todayDt.toISODate()!,
+            windowEndDt.toISODate()!,
+          )
+        : Promise.resolve(undefined),
     ]);
 
     let externalBusyIntervals: BusyAppointmentInput[] = [];
@@ -501,6 +509,7 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
       overrides,
       appointments,
       externalBusyIntervals,
+      holidayDates,
       maxDays,
       now,
     });
@@ -526,7 +535,7 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
     const dayEndDt = dayStartDt.plus({ days: 1 });
     const targetDateOnly = dateOnlyIsoToUtcDate(dateIso);
 
-    const [rules, overrides, appointments] = await Promise.all([
+    const [rules, overrides, appointments, holidayDates] = await Promise.all([
       this.prisma.availabilityRule.findMany({
         where: {
           professionalId: professional.id,
@@ -549,6 +558,9 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
         },
         select: { startsAt: true, endsAt: true },
       }),
+      this.holidaysService
+        ? this.holidaysService.getHolidayDateSetForRange(dateIso, dateIso)
+        : Promise.resolve(undefined),
     ]);
 
     let externalBusyIntervals: BusyAppointmentInput[] = [];
@@ -581,6 +593,7 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
       overrides,
       appointments,
       externalBusyIntervals,
+      holidayDates,
       dateIso,
       now,
     });

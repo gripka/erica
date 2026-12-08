@@ -91,6 +91,7 @@ export function calculateSlotsForDate(params: {
   overrides: OverrideInput[];
   appointments: BusyAppointmentInput[];
   externalBusyIntervals?: BusyAppointmentInput[];
+  holidayDates?: ReadonlySet<string>;
   dateIso: string;
   now?: Date;
 }): TimeSlot[] {
@@ -100,6 +101,7 @@ export function calculateSlotsForDate(params: {
     overrides,
     appointments,
     externalBusyIntervals = [],
+    holidayDates,
     dateIso,
   } = params;
   const now = params.now ?? new Date();
@@ -142,6 +144,21 @@ export function calculateSlotsForDate(params: {
   const dayOverrides = overrides.filter(
     (override) => toDateOnlyIso(override.date) === dateIso,
   );
+
+  // 2b. National holidays are blocked by default unless the professional explicitly opens the date
+  const isHoliday = Boolean(holidayDates?.has(dateIso));
+  if (isHoliday) {
+    const hasAnyOpenOverride = dayOverrides.some((o) => o.type === 'OPEN');
+    if (!hasAnyOpenOverride) {
+      return [];
+    }
+    const hasFullDayOpenOverride = dayOverrides.some(
+      (o) => o.type === 'OPEN' && o.startTime === null && o.endTime === null,
+    );
+    if (!hasFullDayOpenOverride) {
+      openIntervals = [];
+    }
+  }
 
   // 3. Add OPEN overrides
   for (const override of dayOverrides) {
@@ -262,6 +279,7 @@ export function calculateAvailableDays(params: {
   overrides: OverrideInput[];
   appointments: BusyAppointmentInput[];
   externalBusyIntervals?: BusyAppointmentInput[];
+  holidayDates?: ReadonlySet<string>;
   maxDays?: number;
   now?: Date;
 }): AvailableDay[] {
@@ -271,6 +289,7 @@ export function calculateAvailableDays(params: {
     overrides,
     appointments,
     externalBusyIntervals = [],
+    holidayDates,
   } = params;
   const maxDays = params.maxDays ?? MAX_OFFERED_DAYS;
   const now = params.now ?? new Date();
@@ -310,6 +329,7 @@ export function calculateAvailableDays(params: {
       overrides,
       appointments,
       externalBusyIntervals,
+      holidayDates,
       dateIso,
       now,
     });

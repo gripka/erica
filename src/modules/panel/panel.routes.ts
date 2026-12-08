@@ -102,6 +102,19 @@ const slotsPreviewQuerySchema = z.object({
   date: dateIsoSchema,
 });
 
+const holidaysQuerySchema = z.object({
+  year: z.coerce.number().int().min(2020).max(2100).optional(),
+});
+
+const holidayDateParamsSchema = z.object({
+  date: dateIsoSchema,
+});
+
+const openHolidayBodySchema = z.object({
+  startTime: timeStringSchema.nullable().optional(),
+  endTime: timeStringSchema.nullable().optional(),
+});
+
 const createManualAppointmentSchema = z
   .object({
     patientId: z.string().uuid().optional(),
@@ -392,6 +405,49 @@ export async function registerPanelRoutes(
         body.data,
       );
       return reply.status(200).send(updated);
+    });
+
+    panelApp.get('/api/panel/holidays', async (request, reply) => {
+      const query = holidaysQuerySchema.safeParse(request.query);
+      if (!query.success) {
+        return reply.status(400).send({ error: 'Ano inválido.' });
+      }
+      const result = await deps.panelService.listHolidays(
+        request.professional!.id,
+        query.data.year,
+      );
+      return reply.status(200).send(result);
+    });
+
+    panelApp.post('/api/panel/holidays/:date/open', async (request, reply) => {
+      const params = holidayDateParamsSchema.safeParse(request.params);
+      const body = openHolidayBodySchema.safeParse(request.body ?? {});
+      if (!params.success || !body.success) {
+        const firstIssue = body.success
+          ? undefined
+          : body.error.issues[0]?.message;
+        return reply.status(400).send({
+          error: firstIssue ?? 'Parâmetros inválidos para liberação de feriado.',
+        });
+      }
+      const result = await deps.panelService.openHolidayDate(
+        request.professional!.id,
+        params.data.date,
+        body.data,
+      );
+      return reply.status(200).send(result);
+    });
+
+    panelApp.delete('/api/panel/holidays/:date/open', async (request, reply) => {
+      const params = holidayDateParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.status(400).send({ error: 'Data inválida.' });
+      }
+      const result = await deps.panelService.closeHolidayDate(
+        request.professional!.id,
+        params.data.date,
+      );
+      return reply.status(200).send(result);
     });
 
     panelApp.get('/api/panel/booking-requests', async (request, reply) => {

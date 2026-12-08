@@ -44,6 +44,7 @@ import {
   generatePixQrCodeDataUrl,
   PixKeyType,
 } from '../finance/pix';
+import { HolidaysService } from '../../services/holidays.service';
 import { SchedulingService } from '../scheduling/scheduling.service';
 
 export class PanelError extends Error {
@@ -207,7 +208,15 @@ export class PanelService {
     private readonly schedulingService: SchedulingService,
     private readonly confirmationEmailService?: AppointmentConfirmationEmailService,
     private readonly clinicalCrypto?: ClinicalEncryptionKeySet,
+    private readonly holidaysService?: HolidaysService,
   ) {}
+
+  private getHolidaysService(): HolidaysService {
+    return (
+      this.holidaysService ??
+      new HolidaysService({ disableExternalFetch: true })
+    );
+  }
 
   private encryptClinicalNullable(
     value: string | null | undefined,
@@ -575,10 +584,17 @@ export class PanelService {
         const startTime = ov.startTime ?? null;
         const endTime = ov.endTime ?? null;
         if (ov.type === 'OPEN' && (!startTime || !endTime)) {
-          throw new PanelError(
-            'Aberturas extras exigem horário inicial e final.',
-            400,
+          const isNationalHoliday = Boolean(
+            !startTime &&
+              !endTime &&
+              (await this.getHolidaysService().getHolidayByDate(ov.date)),
           );
+          if (!isNationalHoliday) {
+            throw new PanelError(
+              'Aberturas extras exigem horário inicial e final.',
+              400,
+            );
+          }
         }
         if ((startTime && !endTime) || (!startTime && endTime)) {
           throw new PanelError(
@@ -636,6 +652,163 @@ export class PanelService {
     });
 
     return this.getAvailability(professionalId);
+  }
+
+  async listHolidays(professionalId: string, year?: number, now = new Date()) {
+    const professional = await this.findProfessionalOrThrow(professionalId);
+    const nowDt = DateTime.fromJSDate(now, { zone: professional.timezone });
+    const todayIso = nowDt.toISODate()!;
+    const targetYear = year ?? nowDt.year;
+
+    if (!Number.isInteger(targetYear) || targetYear < 2020 || targetYear > 2100) {
+      throw new PanelError('Ano inválido para consulta de feriados.', 400);
+    }
+
+    const yearStart = dateOnlyIsoToUtcDate(`${targetYear}-01-01`);
+    const yearEnd = dateOnlyIsoToUtcDate(`${targetYear}-12-31`);
+
+    const [holidaysResult, overrides, activeRules] = await Promise.all([
+      this.getHolidaysService().getHolidaysForYear(targetYear),
+      this.prisma.availabilityOverride.findMany({
+        where: {
+          professionalId,
+          date: { gte: yearStart, lte: yearEnd },
+        },
+      }),
+      this.prisma.availabilityRule.findMany({
+        where: {
+          professionalId,
+          isActive: true,
+        },
+        select: { dayOfWeek: true },
+      }),
+    ]);
+
+    const activeWeekdays = new Set(activeRules.map((r) => r.dayOfWeek));
+    const overrideByDate = new Map(
+      overrides.map((o) => [toDateOnlyIso(o.date), o] as const),
+    );
+
+    const holidays = holidaysResult.holidays.map((h) => {
+      const dt = DateTime.fromISO(h.date, { zone: professional.timezone });
+      const override = overrideByDate.get(h.date);
+      const isOpen = override?.type === AvailabilityOverrideType.OPEN;
+      return {
+        date: h.date,
+        name: h.name,
+        weekday: WEEKDAY_FULL_PT_BR[dt.weekday] ?? '',
+        hasWeeklyRule: activeWeekdays.has(dt.weekday),
+        isOpen,
+        customStartTime: isOpen ? (override.startTime ?? null) : null,
+        customEndTime: isOpen ? (override.endTime ?? null) : null,
+        isPast: h.date < todayIso,
+      };
+    });
+
+    return {
+      year: targetYear,
+      source: holidaysResult.source,
+      holidays,
+    };
+  }
+
+  async openHolidayDate(
+    professionalId: string,
+    dateIso: string,
+    input: { startTime?: string | null; endTime?: string | null } = {},
+    now = new Date(),
+  ) {
+    const professional = await this.findProfessionalOrThrow(professionalId);
+    const dt = DateTime.fromISO(dateIso, { zone: professional.timezone });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateIso) || !dt.isValid) {
+      throw new PanelError('Data de feriado inválida.', 400);
+    }
+
+    const todayIso = DateTime.fromJSDate(now, {
+      zone: professional.timezone,
+    }).toISODate()!;
+    if (dateIso < todayIso) {
+      throw new PanelError(
+        'Não é possível liberar um feriado em data passada.',
+        400,
+      );
+    }
+
+    const holiday = await this.getHolidaysService().getHolidayByDate(dateIso);
+    if (!holiday) {
+      throw new PanelError(
+        'Feriado nacional não encontrado para esta data.',
+        404,
+      );
+    }
+
+    const startTime = input.startTime?.trim() || null;
+    const endTime = input.endTime?.trim() || null;
+    if ((startTime && !endTime) || (!startTime && endTime)) {
+      throw new PanelError(
+        'Informe horário inicial e final juntos, ou deixe ambos vazios para seguir a grade normal.',
+        400,
+      );
+    }
+    if (
+      startTime &&
+      endTime &&
+      timeToMinutes(endTime) <= timeToMinutes(startTime)
+    ) {
+      throw new PanelError(
+        'Horário final deve ser maior que o horário inicial.',
+        400,
+      );
+    }
+
+    const targetDateOnly = dateOnlyIsoToUtcDate(dateIso);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.availabilityOverride.deleteMany({
+        where: {
+          professionalId,
+          date: targetDateOnly,
+        },
+      });
+      await tx.availabilityOverride.create({
+        data: {
+          professionalId,
+          date: targetDateOnly,
+          type: AvailabilityOverrideType.OPEN,
+          startTime,
+          endTime,
+          reason: `Feriado liberado: ${holiday.name}`,
+        },
+      });
+    });
+
+    return {
+      date: dateIso,
+      name: holiday.name,
+      isOpen: true,
+      customStartTime: startTime,
+      customEndTime: endTime,
+    };
+  }
+
+  async closeHolidayDate(professionalId: string, dateIso: string) {
+    await this.findProfessionalOrThrow(professionalId);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateIso)) {
+      throw new PanelError('Data inválida.', 400);
+    }
+
+    const targetDateOnly = dateOnlyIsoToUtcDate(dateIso);
+    await this.prisma.availabilityOverride.deleteMany({
+      where: {
+        professionalId,
+        date: targetDateOnly,
+        type: AvailabilityOverrideType.OPEN,
+      },
+    });
+
+    return {
+      date: dateIso,
+      isOpen: false,
+    };
   }
 
   private serializeAppointment(

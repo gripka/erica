@@ -2256,6 +2256,38 @@ export function renderPanelPage(): string {
       flex-wrap: wrap;
     }
 
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 24px 16px;
+      text-align: center;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      background: var(--surface-muted);
+    }
+
+    .empty-state-title {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .empty-state-sub {
+      font-size: 0.84rem;
+      color: var(--muted);
+      max-width: 420px;
+      line-height: 1.45;
+    }
+
+    .price-hint {
+      margin-top: 4px;
+      font-size: 0.78rem;
+      color: var(--primary);
+    }
+
     @media (max-width: 768px) {
       .ovw-hero-actions {
         width: 100%;
@@ -2512,12 +2544,13 @@ export function renderPanelPage(): string {
                   </select>
                 </div>
                 <div class="field">
-                  <label for="nc-price">Valor da sessão em R$ (opcional)</label>
+                  <label for="nc-price">Valor da sessão</label>
                   <input id="nc-price" type="text" inputmode="numeric" placeholder="0,00" />
+                  <div id="nc-price-hint" class="price-hint"></div>
                 </div>
               </div>
               <div class="field" style="margin-top:10px;">
-                <label for="nc-notes">Observação (opcional)</label>
+                <label for="nc-notes">Observações da sessão</label>
                 <textarea id="nc-notes" rows="3" maxlength="1000" placeholder="Ex.: Primeira entrevista ou lembrete logístico. Evite dados clínicos sensíveis."></textarea>
               </div>
             </div>
@@ -2765,7 +2798,7 @@ export function renderPanelPage(): string {
             <tbody id="fin-tbody"></tbody>
           </table>
         </div>
-        <div id="fin-empty" class="empty hidden">Nenhuma sessão encontrada neste mês para o filtro selecionado.</div>
+        <div id="fin-empty" class="empty hidden">Nenhuma cobrança encontrada neste mês para o filtro selecionado.</div>
       </section>
 
       <!-- TAB: FICHA DO PACIENTE (CRIAR / EDITAR EM 2 COLUNAS) -->
@@ -2777,6 +2810,7 @@ export function renderPanelPage(): string {
             <span id="pf-status-badge" class="badge">Ativo</span>
           </div>
           <div class="pf-header-actions">
+            <button id="pf-header-new-appt-btn" class="btn btn-primary btn-sm hidden" type="button">+ Nova consulta</button>
             <button id="pf-export-btn" class="btn btn-secondary btn-sm hidden" type="button">Exportar dados</button>
             <button id="pf-save-top-btn" class="btn btn-primary btn-sm" type="submit" form="pf-form">Salvar alterações</button>
           </div>
@@ -3193,6 +3227,22 @@ export function renderPanelPage(): string {
           <button class="tag-suggest-btn" type="button" data-ov-reason="Abertura extra de horário">Abertura extra de horário</button>
         </div>
         <div id="overrides-list" class="list"></div>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:22px 0;" />
+
+        <div id="holidays-section">
+          <div class="section-header" style="margin-bottom:6px;">
+            <div>
+              <h2 class="section-title">Feriados nacionais</h2>
+              <p class="item-meta" style="margin:2px 0 0;">Feriados nacionais ficam bloqueados por padrão para novos agendamentos. Libere apenas as datas em que desejar atender.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <select id="holidays-year-select" aria-label="Ano dos feriados" style="min-width:96px;"></select>
+              <button id="holidays-refresh-btn" class="btn btn-secondary btn-sm" type="button">Atualizar</button>
+            </div>
+          </div>
+          <div id="holidays-list" class="list" style="margin-top:12px;"></div>
+        </div>
       </section>
 
       <!-- TAB: CONFIGURAÇÕES -->
@@ -4083,6 +4133,7 @@ export function renderPanelPage(): string {
         ncFreeSlots: document.getElementById('nc-free-slots'),
         ncModality: document.getElementById('nc-modality'),
         ncPrice: document.getElementById('nc-price'),
+        ncPriceHint: document.getElementById('nc-price-hint'),
         ncNotes: document.getElementById('nc-notes'),
         ncConflictBadge: document.getElementById('nc-conflict-badge'),
         ncSumDate: document.getElementById('nc-sum-date'),
@@ -4129,6 +4180,9 @@ export function renderPanelPage(): string {
         requestsList: document.getElementById('requests-list'),
         weeklyEditor: document.getElementById('weekly-editor'),
         overridesList: document.getElementById('overrides-list'),
+        holidaysYearSelect: document.getElementById('holidays-year-select'),
+        holidaysRefreshBtn: document.getElementById('holidays-refresh-btn'),
+        holidaysList: document.getElementById('holidays-list'),
         ovDate: document.getElementById('ov-date'),
         ovType: document.getElementById('ov-type'),
         ovStart: document.getElementById('ov-start'),
@@ -4151,6 +4205,7 @@ export function renderPanelPage(): string {
         pfBackBtn: document.getElementById('pf-back-btn'),
         pfTitle: document.getElementById('pf-title'),
         pfStatusBadge: document.getElementById('pf-status-badge'),
+        pfHeaderNewApptBtn: document.getElementById('pf-header-new-appt-btn'),
         pfExportBtn: document.getElementById('pf-export-btn'),
         pfSaveTopBtn: document.getElementById('pf-save-top-btn'),
         pfError: document.getElementById('pf-error'),
@@ -5457,10 +5512,49 @@ export function renderPanelPage(): string {
         updateNewConsultationSummary();
       }
 
+      function createEmptyState(title, subtitle, actionLabel, onAction) {
+        var wrap = document.createElement('div');
+        wrap.className = 'empty-state';
+        var t = document.createElement('div');
+        t.className = 'empty-state-title';
+        t.textContent = title;
+        wrap.appendChild(t);
+        if (subtitle) {
+          var sub = document.createElement('div');
+          sub.className = 'empty-state-sub';
+          sub.textContent = subtitle;
+          wrap.appendChild(sub);
+        }
+        if (actionLabel && typeof onAction === 'function') {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-secondary btn-sm';
+          btn.style.marginTop = '4px';
+          btn.textContent = actionLabel;
+          btn.addEventListener('click', onAction);
+          wrap.appendChild(btn);
+        }
+        return wrap;
+      }
+
+      function updateNewAppointmentPriceHint(patient) {
+        if (!el.ncPriceHint) return;
+        if (patient && patient.customSessionPriceCents !== null && patient.customSessionPriceCents !== undefined) {
+          el.ncPriceHint.textContent = 'Valor personalizado deste paciente.';
+          return;
+        }
+        if (state.profile && state.profile.defaultSessionPriceCents !== null && state.profile.defaultSessionPriceCents !== undefined) {
+          el.ncPriceHint.textContent = 'Valor padrão do consultório.';
+          return;
+        }
+        el.ncPriceHint.textContent = '';
+      }
+
       function filterNewConsultPatientAutocomplete() {
         var q = el.ncPatientSearch.value.trim().toLowerCase();
         state.ncSelectedPatient = null;
         el.ncSelectedPatient.textContent = '';
+        updateNewAppointmentPriceHint(null);
         if (!q) {
           el.ncAutocomplete.classList.add('hidden');
           updateNewConsultationSummary();
@@ -5503,6 +5597,7 @@ export function renderPanelPage(): string {
               ? p.customSessionPriceCents
               : (state.profile && state.profile.defaultSessionPriceCents);
             el.ncPrice.value = formatCentsToInput(patPrice);
+            updateNewAppointmentPriceHint(p);
             updateNewConsultationSummary();
           });
           el.ncAutocomplete.appendChild(btn);
@@ -5555,10 +5650,12 @@ export function renderPanelPage(): string {
             ? prefill.patient.customSessionPriceCents
             : (state.profile && state.profile.defaultSessionPriceCents);
           el.ncPrice.value = formatCentsToInput(prePrice);
+          updateNewAppointmentPriceHint(prefill.patient);
         } else {
           state.ncSelectedPatient = null;
           el.ncSelectedPatient.textContent = '';
           el.ncPrice.value = formatCentsToInput(state.profile && state.profile.defaultSessionPriceCents);
+          updateNewAppointmentPriceHint(null);
         }
 
         switchTab('new-appointment', true);
@@ -5576,7 +5673,7 @@ export function renderPanelPage(): string {
       /* ---------- Tab: Agenda (Mês | Semana | Dia | Lista) ---------- */
       function renderMonthSelectedDayPanel() {
         var targetIso = state.monthSelectedDateIso || state.agendaCursorIso || getLocalTodayIso();
-        el.monthSelectedDayTitle.textContent = 'Agenda do dia (' + formatDateBr(targetIso) + ')';
+        el.monthSelectedDayTitle.textContent = 'Agenda do dia • ' + formatDateBr(targetIso);
         var dayAppts = state.monthByDate[targetIso] || [];
         var countLabel = dayAppts.length === 0
           ? 'Nenhuma sessão agendada'
@@ -5585,10 +5682,14 @@ export function renderPanelPage(): string {
 
         el.monthSelectedDayList.textContent = '';
         if (dayAppts.length === 0) {
-          var empty = document.createElement('div');
-          empty.className = 'empty';
-          empty.textContent = 'Nenhuma sessão agendada para este dia.';
-          el.monthSelectedDayList.appendChild(empty);
+          el.monthSelectedDayList.appendChild(
+            createEmptyState(
+              'Nenhuma sessão neste dia',
+              'Agende um novo horário diretamente para esta data.',
+              '+ Nova consulta',
+              function () { openNewAppointmentScreen({ date: targetIso }); }
+            )
+          );
           return;
         }
 
@@ -6177,7 +6278,9 @@ export function renderPanelPage(): string {
 
           var meta = document.createElement('div');
           meta.className = 'item-meta';
-          var rangeText = ov.startTime && ov.endTime ? ov.startTime + ' - ' + ov.endTime : 'Dia inteiro';
+          var rangeText = ov.startTime && ov.endTime
+            ? ov.startTime + ' - ' + ov.endTime
+            : (ov.type === 'OPEN' ? 'Abertura em feriado • grade normal' : 'Dia inteiro');
           meta.textContent = rangeText + (ov.reason ? ' • ' + ov.reason : '');
 
           main.appendChild(title);
@@ -6223,6 +6326,7 @@ export function renderPanelPage(): string {
           state.savedOverrides = cloneList(data.overrides || []);
           state.overrides = cloneList(data.overrides || []);
           renderAvailabilityEditor();
+          loadHolidays().catch(function () {});
           showAlert(successMessage, 'ok');
           return true;
         } catch (err) {
@@ -6235,6 +6339,137 @@ export function renderPanelPage(): string {
         }
       }
 
+      function initHolidaysYearOptions() {
+        if (!el.holidaysYearSelect || el.holidaysYearSelect.options.length > 0) return;
+        var baseYear = Number((getLocalTodayIso() || '').slice(0, 4)) || new Date().getFullYear();
+        [baseYear, baseYear + 1].forEach(function (y) {
+          var opt = document.createElement('option');
+          opt.value = String(y);
+          opt.textContent = String(y);
+          el.holidaysYearSelect.appendChild(opt);
+        });
+        el.holidaysYearSelect.value = String(baseYear);
+      }
+
+      function renderHolidaysList(holidays) {
+        if (!el.holidaysList) return;
+        el.holidaysList.textContent = '';
+        if (!holidays || holidays.length === 0) {
+          el.holidaysList.appendChild(
+            createEmptyState('Nenhum feriado encontrado', 'Tente atualizar a lista para este ano.')
+          );
+          return;
+        }
+
+        holidays.forEach(function (h) {
+          var card = document.createElement('div');
+          card.className = 'item-card';
+
+          var main = document.createElement('div');
+          main.className = 'item-main';
+
+          var title = document.createElement('div');
+          title.className = 'item-title';
+
+          var dateText = document.createElement('span');
+          dateText.textContent = formatDateBr(h.date) + ' — ' + h.name;
+          title.appendChild(dateText);
+
+          var badge = document.createElement('span');
+          if (h.isPast) {
+            badge.className = 'pay-badge pay-badge-EXEMPT';
+            badge.textContent = 'Passado';
+          } else if (h.isOpen) {
+            badge.className = 'badge';
+            badge.textContent = 'Liberado';
+          } else {
+            badge.className = 'badge badge-warn';
+            badge.textContent = 'Bloqueado por padrão';
+          }
+          title.appendChild(badge);
+
+          var meta = document.createElement('div');
+          meta.className = 'item-meta';
+          var metaParts = [];
+          if (h.weekday) metaParts.push(h.weekday);
+          if (h.isOpen) {
+            if (h.customStartTime && h.customEndTime) {
+              metaParts.push('Horário liberado: ' + h.customStartTime + ' às ' + h.customEndTime);
+            } else {
+              metaParts.push('Seguindo grade semanal normal');
+            }
+          } else if (!h.isPast) {
+            metaParts.push('Sem agendamentos enquanto não for liberado');
+          }
+          meta.textContent = metaParts.join(' • ');
+
+          main.appendChild(title);
+          main.appendChild(meta);
+          card.appendChild(main);
+
+          if (!h.isPast) {
+            var actions = document.createElement('div');
+            actions.className = 'item-actions';
+
+            if (h.isOpen) {
+              var closeBtn = document.createElement('button');
+              closeBtn.type = 'button';
+              closeBtn.className = 'btn btn-secondary btn-sm';
+              closeBtn.textContent = 'Voltar ao bloqueio';
+              closeBtn.addEventListener('click', async function () {
+                closeBtn.disabled = true;
+                try {
+                  await apiFetch('/api/panel/holidays/' + encodeURIComponent(h.date) + '/open', {
+                    method: 'DELETE'
+                  });
+                  showAlert('Feriado ' + formatDateBr(h.date) + ' voltou ao bloqueio padrão.', 'ok');
+                  await Promise.all([loadAvailability(), loadHolidays()]);
+                } catch (err) {
+                  showAlert(err.message, 'error');
+                } finally {
+                  closeBtn.disabled = false;
+                }
+              });
+              actions.appendChild(closeBtn);
+            } else {
+              var openBtn = document.createElement('button');
+              openBtn.type = 'button';
+              openBtn.className = 'btn btn-primary btn-sm';
+              openBtn.textContent = 'Liberar data';
+              openBtn.addEventListener('click', async function () {
+                openBtn.disabled = true;
+                try {
+                  var body = h.hasWeeklyRule ? {} : { startTime: '08:00', endTime: '18:00' };
+                  await apiFetch('/api/panel/holidays/' + encodeURIComponent(h.date) + '/open', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                  });
+                  showAlert('Data ' + formatDateBr(h.date) + ' liberada para agendamentos.', 'ok');
+                  await Promise.all([loadAvailability(), loadHolidays()]);
+                } catch (err) {
+                  showAlert(err.message, 'error');
+                } finally {
+                  openBtn.disabled = false;
+                }
+              });
+              actions.appendChild(openBtn);
+            }
+
+            card.appendChild(actions);
+          }
+
+          el.holidaysList.appendChild(card);
+        });
+      }
+
+      async function loadHolidays() {
+        initHolidaysYearOptions();
+        var yearVal = el.holidaysYearSelect ? Number(el.holidaysYearSelect.value) : new Date().getFullYear();
+        var data = await apiFetch('/api/panel/holidays?year=' + encodeURIComponent(String(yearVal)));
+        renderHolidaysList(data.holidays || []);
+      }
+
       async function loadAvailability() {
         var data = await apiFetch('/api/panel/availability');
         state.savedRules = cloneList(data.rules || []);
@@ -6243,6 +6478,7 @@ export function renderPanelPage(): string {
         state.overrides = cloneList(data.overrides || []);
         state.rulesDirty = false;
         renderAvailabilityEditor();
+        await loadHolidays().catch(function () {});
       }
 
       /* ---------- Tab: Pacientes & Ficha Dedicada ---------- */
@@ -6530,6 +6766,7 @@ export function renderPanelPage(): string {
         state.currentPatientId = null;
         el.pfForm.reset();
         el.pfTitle.textContent = 'Novo paciente';
+        el.pfHeaderNewApptBtn.classList.add('hidden');
         el.pfExportBtn.classList.add('hidden');
         el.pfSaveTopBtn.textContent = 'Cadastrar paciente';
         el.pfSaveBtn.textContent = 'Cadastrar paciente';
@@ -6566,6 +6803,7 @@ export function renderPanelPage(): string {
         state.currentPatientDetail = p;
         state.currentPatientAppointments = data.appointments || [];
         el.pfTitle.textContent = p.name || 'Ficha do paciente';
+        el.pfHeaderNewApptBtn.classList.remove('hidden');
         el.pfExportBtn.classList.remove('hidden');
         el.pfSaveTopBtn.textContent = 'Salvar alterações';
         el.pfSaveBtn.textContent = 'Salvar alterações';
@@ -6624,10 +6862,14 @@ export function renderPanelPage(): string {
         el.pdocContent.value = '';
         el.pfSessionsList.textContent = '';
         if (!data.appointments || data.appointments.length === 0) {
-          var empty = document.createElement('div');
-          empty.className = 'empty';
-          empty.textContent = 'Nenhuma sessão registrada para este paciente.';
-          el.pfSessionsList.appendChild(empty);
+          el.pfSessionsList.appendChild(
+            createEmptyState(
+              'Nenhuma sessão registrada',
+              'Agende a primeira consulta para este paciente com os dados já preenchidos.',
+              '+ Nova consulta',
+              openNewAppointmentForCurrentPatient
+            )
+          );
         } else {
           data.appointments.forEach(function (appt) {
             el.pfSessionsList.appendChild(buildAppointmentCard(appt, async function () {
@@ -6707,10 +6949,14 @@ export function renderPanelPage(): string {
       function renderPatientEvolutions() {
         el.recEvoList.textContent = '';
         if (!state.patientEvolutions || state.patientEvolutions.length === 0) {
-          var empty = document.createElement('div');
-          empty.className = 'empty';
-          empty.textContent = 'Nenhuma evolução clínica registrada para este paciente.';
-          el.recEvoList.appendChild(empty);
+          el.recEvoList.appendChild(
+            createEmptyState(
+              'Nenhuma evolução clínica registrada',
+              'Registre o acompanhamento das sessões neste prontuário.',
+              '+ Nova evolução',
+              function () { el.recEvoNewBtn.click(); }
+            )
+          );
           return;
         }
         state.patientEvolutions.forEach(function (evo) {
@@ -7003,10 +7249,12 @@ export function renderPanelPage(): string {
       function renderPatientDocuments() {
         el.pdocList.textContent = '';
         if (!state.patientDocuments || state.patientDocuments.length === 0) {
-          var empty = document.createElement('div');
-          empty.className = 'empty';
-          empty.textContent = 'Nenhum documento emitido para este paciente.';
-          el.pdocList.appendChild(empty);
+          el.pdocList.appendChild(
+            createEmptyState(
+              'Nenhum documento emitido',
+              'Selecione um modelo acima ou redija o texto para emitir e imprimir.'
+            )
+          );
           return;
         }
         state.patientDocuments.forEach(function (doc) {
@@ -7638,16 +7886,28 @@ export function renderPanelPage(): string {
         });
       });
 
-      el.pfNewApptBtn.addEventListener('click', function () {
-        var pat = state.patients.find(function (x) { return x.id === state.currentPatientId; }) || {
+      function openNewAppointmentForCurrentPatient() {
+        if (!state.currentPatientId) return;
+        var base = state.currentPatientDetail ||
+          state.patients.find(function (x) { return x.id === state.currentPatientId; }) ||
+          {};
+        var formCustomPrice = parseBrlInputToCents(el.pfCustomPrice.value);
+        var pat = {
           id: state.currentPatientId,
-          name: el.pfName.value,
-          phone: extractBrPhoneDigits(el.pfPhone.value),
-          email: el.pfEmail.value.trim() || null,
-          preferredModality: el.pfMod.value || null
+          name: (el.pfName.value || base.name || '').trim() || 'Paciente',
+          phone: extractBrPhoneDigits(el.pfPhone.value || base.phone || ''),
+          email: el.pfEmail.value.trim() || base.email || null,
+          preferredModality: el.pfMod.value || base.preferredModality || null,
+          customSessionPriceCents:
+            formCustomPrice !== null
+              ? formCustomPrice
+              : (base.customSessionPriceCents !== undefined ? base.customSessionPriceCents : null)
         };
         openNewAppointmentScreen({ patient: pat });
-      });
+      }
+
+      el.pfHeaderNewApptBtn.addEventListener('click', openNewAppointmentForCurrentPatient);
+      el.pfNewApptBtn.addEventListener('click', openNewAppointmentForCurrentPatient);
 
       el.pfForm.addEventListener('submit', async function (event) {
         event.preventDefault();
@@ -7951,6 +8211,16 @@ export function renderPanelPage(): string {
 
       el.saveAvailabilityBtn.addEventListener('click', saveWeeklyRules);
       el.saveAvailabilityBtnBottom.addEventListener('click', saveWeeklyRules);
+      if (el.holidaysYearSelect) {
+        el.holidaysYearSelect.addEventListener('change', function () {
+          loadHolidays().catch(function (e) { showAlert(e.message, 'error'); });
+        });
+      }
+      if (el.holidaysRefreshBtn) {
+        el.holidaysRefreshBtn.addEventListener('click', function () {
+          loadHolidays().catch(function (e) { showAlert(e.message, 'error'); });
+        });
+      }
 
       /* ---------- Listeners Configurações ---------- */
       document.querySelectorAll('[data-cfg-pane]').forEach(function (btn) {

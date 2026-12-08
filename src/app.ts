@@ -27,6 +27,7 @@ import { createEmailProvider } from './providers/email/email.factory';
 import { EmailProvider } from './providers/email/email.provider';
 import { createWhatsAppProvider } from './providers/whatsapp/whatsapp.factory';
 import { WhatsAppProvider } from './providers/whatsapp/whatsapp.provider';
+import { HolidaysService } from './services/holidays.service';
 
 export interface AppDependencies {
   env: AppEnv;
@@ -36,6 +37,7 @@ export interface AppDependencies {
   googleCalendarClient?: GoogleCalendarClient;
   googleOAuthClient?: GoogleOAuthClient;
   oauthCalendarApiFactory?: OAuthCalendarApiFactory;
+  holidaysService?: HolidaysService;
 }
 
 const LOG_REDACT_PATHS = [
@@ -143,6 +145,11 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     emailProvider,
     app.log,
   );
+  const holidaysService =
+    deps.holidaysService ??
+    new HolidaysService({
+      disableExternalFetch: deps.env.NODE_ENV === 'test',
+    });
   const calendarFactory = new CalendarProviderFactory(
     deps.prisma,
     deps.env,
@@ -150,6 +157,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     {
       oauthCalendarApiFactory: deps.oauthCalendarApiFactory,
       logger: app.log,
+      holidaysService,
     },
   );
   const schedulingService = new SchedulingService(deps.prisma, calendarFactory);
@@ -170,6 +178,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     schedulingService,
     confirmationEmailService,
     clinicalCrypto,
+    holidaysService,
   );
   const reminderService = new ReminderService(deps.prisma, whatsappProvider, {
     hoursBefore: deps.env.REMINDER_HOURS_BEFORE,

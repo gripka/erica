@@ -824,6 +824,16 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(html).toContain('pay-badge-PENDING');
     expect(html).toContain('pay-badge-EXEMPT');
     expect(html).toContain('refreshAfterPaymentChange');
+    expect(html).toContain('id="pf-header-new-appt-btn"');
+    expect(html).toContain('id="nc-price-hint"');
+    expect(html).toContain('openNewAppointmentForCurrentPatient');
+    expect(html).toContain('createEmptyState');
+    expect(html).toContain('Valor personalizado deste paciente.');
+    expect(html).toContain('id="holidays-year-select"');
+    expect(html).toContain('id="holidays-refresh-btn"');
+    expect(html).toContain('id="holidays-list"');
+    expect(html).toContain('Feriados nacionais');
+    expect(html).toContain('loadHolidays');
     expect(html).toContain('value="Recesso"');
     expect(html).toContain('value="Congresso / Evento"');
     expect(html).toContain('value="Viagem"');

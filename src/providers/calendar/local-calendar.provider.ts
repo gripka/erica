@@ -11,6 +11,7 @@ import {
   calculateAvailableDays,
   calculateSlotsForDate,
 } from '../../modules/scheduling/slot-calculator';
+import { HolidaysService } from '../../services/holidays.service';
 import {
   AvailableDay,
   CalendarProvider,
@@ -28,7 +29,10 @@ export class SlotUnavailableError extends Error {
 }
 
 export class LocalCalendarProvider implements CalendarProvider {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly holidaysService?: HolidaysService,
+  ) {}
 
   async getAvailableDays(
     professional: Professional,
@@ -45,7 +49,7 @@ export class LocalCalendarProvider implements CalendarProvider {
     const todayDateOnly = dateOnlyIsoToUtcDate(todayDt.toISODate()!);
     const windowEndDateOnly = dateOnlyIsoToUtcDate(windowEndDt.toISODate()!);
 
-    const [rules, overrides, appointments] = await Promise.all([
+    const [rules, overrides, appointments, holidayDates] = await Promise.all([
       this.prisma.availabilityRule.findMany({
         where: { professionalId: professional.id, isActive: true },
       }),
@@ -67,6 +71,12 @@ export class LocalCalendarProvider implements CalendarProvider {
         },
         select: { startsAt: true, endsAt: true },
       }),
+      this.holidaysService
+        ? this.holidaysService.getHolidayDateSetForRange(
+            todayDt.toISODate()!,
+            windowEndDt.toISODate()!,
+          )
+        : Promise.resolve(undefined),
     ]);
 
     return calculateAvailableDays({
@@ -74,6 +84,7 @@ export class LocalCalendarProvider implements CalendarProvider {
       rules,
       overrides,
       appointments,
+      holidayDates,
       maxDays,
       now,
     });
@@ -95,7 +106,7 @@ export class LocalCalendarProvider implements CalendarProvider {
     const dayEndDt = dayStartDt.plus({ days: 1 });
     const targetDateOnly = dateOnlyIsoToUtcDate(dateIso);
 
-    const [rules, overrides, appointments] = await Promise.all([
+    const [rules, overrides, appointments, holidayDates] = await Promise.all([
       this.prisma.availabilityRule.findMany({
         where: {
           professionalId: professional.id,
@@ -118,6 +129,9 @@ export class LocalCalendarProvider implements CalendarProvider {
         },
         select: { startsAt: true, endsAt: true },
       }),
+      this.holidaysService
+        ? this.holidaysService.getHolidayDateSetForRange(dateIso, dateIso)
+        : Promise.resolve(undefined),
     ]);
 
     return calculateSlotsForDate({
@@ -125,6 +139,7 @@ export class LocalCalendarProvider implements CalendarProvider {
       rules,
       overrides,
       appointments,
+      holidayDates,
       dateIso,
       now,
     });
@@ -153,7 +168,7 @@ export class LocalCalendarProvider implements CalendarProvider {
           const dayStartDt = dateDt.startOf('day');
           const dayEndDt = dayStartDt.plus({ days: 1 });
 
-          const [rules, overrides, appointments] = await Promise.all([
+          const [rules, overrides, appointments, holidayDates] = await Promise.all([
             tx.availabilityRule.findMany({
               where: {
                 professionalId: professional.id,
@@ -176,6 +191,9 @@ export class LocalCalendarProvider implements CalendarProvider {
               },
               select: { startsAt: true, endsAt: true },
             }),
+            this.holidaysService
+              ? this.holidaysService.getHolidayDateSetForRange(dateIso, dateIso)
+              : Promise.resolve(undefined),
           ]);
 
           const availableSlots = calculateSlotsForDate({
@@ -183,6 +201,7 @@ export class LocalCalendarProvider implements CalendarProvider {
             rules,
             overrides,
             appointments,
+            holidayDates,
             dateIso,
             now: new Date(),
           });

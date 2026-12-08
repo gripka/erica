@@ -1,5 +1,6 @@
 import { CalendarProviderType, PrismaClient, Professional } from '@prisma/client';
 import { AppEnv } from '../../config/env';
+import { HolidaysService } from '../../services/holidays.service';
 import { CalendarProvider } from './calendar.provider';
 import {
   GoogleApisCalendarClient,
@@ -27,9 +28,13 @@ export class CalendarProviderFactory {
     options?: {
       oauthCalendarApiFactory?: OAuthCalendarApiFactory;
       logger?: CalendarLogger;
+      holidaysService?: HolidaysService;
     },
   ) {
-    this.localProvider = new LocalCalendarProvider(prisma);
+    this.localProvider = new LocalCalendarProvider(
+      prisma,
+      options?.holidaysService,
+    );
     this.calendarMode = env.CALENDAR_PROVIDER;
 
     if (env.CALENDAR_PROVIDER === 'google') {
@@ -44,6 +49,7 @@ export class CalendarProviderFactory {
         prisma,
         this.localProvider,
         client,
+        options?.holidaysService,
       );
     } else {
       this.googleProvider = null;
@@ -55,6 +61,7 @@ export class CalendarProviderFactory {
         this.localProvider,
         options.oauthCalendarApiFactory,
         options.logger,
+        options?.holidaysService,
       );
     } else if (
       env.GOOGLE_OAUTH_CLIENT_ID &&
@@ -73,6 +80,7 @@ export class CalendarProviderFactory {
         this.localProvider,
         apiFactory,
         options?.logger,
+        options?.holidaysService,
       );
     } else {
       this.oauthGoogleProvider = null;
