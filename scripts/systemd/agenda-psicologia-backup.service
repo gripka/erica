@@ -1,0 +1,9 @@
+[Unit]
+Description=Backup local leve e seguro do PostgreSQL (agenda-psicologia)
+After=docker.service
+
+[Service]
+Type=oneshot
+Nice=15
+IOSchedulingClass=idle
+ExecStart=/home/gripka/agenda-psicologia/scripts/backup-db.sh
