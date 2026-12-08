@@ -4,25 +4,26 @@ export function renderPanelPage(): string {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Painel do Psicólogo — Agenda</title>
+  <title>Clarea — Painel do Psicólogo</title>
+  <link rel="icon" type="image/png" href="/clarea.png" />
   <style>
     :root {
-      --bg: #f4f7f5;
+      --bg: #f6f8f7;
       --surface: #ffffff;
-      --surface-muted: #f8faf9;
+      --surface-muted: #f9fbfa;
       --text: #16221e;
       --muted: #566862;
-      --border: #dce5e0;
+      --border: #e1e8e4;
       --primary: #1f6f5b;
       --primary-hover: #185948;
       --primary-soft: #e6f3ef;
-      --whatsapp: #16a34a;
-      --whatsapp-hover: #15803d;
+      --whatsapp: #15803d;
+      --whatsapp-hover: #166534;
       --danger: #b91c1c;
       --danger-solid: #dc2626;
       --danger-hover: #b91c1c;
       --danger-bg: #fef2f2;
-      --danger-border: #fecaca;
+      --danger-border: #f3c6c6;
       --warn-bg: #fffbeb;
       --warn-border: #fde68a;
       --warn-text: #92400e;
@@ -30,6 +31,16 @@ export function renderPanelPage(): string {
       --warn-hover: #b45309;
       --info-bg: #eff6ff;
       --info-text: #1d4ed8;
+      --holiday-bg: #f5f3ff;
+      --holiday-border: #d8cdf8;
+      --holiday-accent: #6d28d9;
+      --holiday-pill-bg: #ede9fe;
+      --holiday-pill-text: #5b21b6;
+      --holiday-open-bg: #eef9f5;
+      --holiday-open-border: #8fd0bc;
+      --holiday-open-accent: #1f6f5b;
+      --holiday-open-pill-bg: #dff4ec;
+      --holiday-open-pill-text: #145a49;
     }
 
     * { box-sizing: border-box; }
@@ -58,10 +69,18 @@ export function renderPanelPage(): string {
       max-width: 440px;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 18px;
+      border-radius: 16px;
       padding: 32px 26px;
       text-align: center;
-      box-shadow: 0 10px 30px rgba(17, 36, 29, 0.06);
+      box-shadow: 0 1px 3px rgba(17, 36, 29, 0.05);
+    }
+
+    .login-logo {
+      display: block;
+      height: 84px;
+      width: auto;
+      margin: 0 auto 14px;
+      object-fit: contain;
     }
 
     .login-card h1 { margin: 0 0 8px; font-size: 1.45rem; }
@@ -85,6 +104,30 @@ export function renderPanelPage(): string {
     }
 
     .google-btn:hover { background: var(--surface-muted); }
+
+    .login-legal-links {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 12px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .login-legal-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .login-legal-links a:hover {
+      color: var(--primary);
+      text-decoration: underline;
+    }
 
     .badge {
       display: inline-flex;
@@ -229,10 +272,10 @@ export function renderPanelPage(): string {
     .topbar {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: 14px;
       padding: 14px 18px;
       margin-bottom: 18px;
-      box-shadow: 0 6px 20px rgba(17, 36, 29, 0.04);
+      box-shadow: 0 1px 2px rgba(17, 36, 29, 0.04);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -365,11 +408,11 @@ export function renderPanelPage(): string {
     .metric-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: 12px;
       padding: 16px;
       min-width: 0;
       max-width: 100%;
-      box-shadow: 0 4px 14px rgba(17, 36, 29, 0.03);
+      box-shadow: 0 1px 2px rgba(17, 36, 29, 0.03);
     }
 
     .metric-card.metric-card-alert {
@@ -425,11 +468,11 @@ export function renderPanelPage(): string {
     .panel-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: 14px;
       padding: 20px;
       min-width: 0;
       max-width: 100%;
-      box-shadow: 0 6px 20px rgba(17, 36, 29, 0.04);
+      box-shadow: 0 1px 2px rgba(17, 36, 29, 0.04);
     }
 
     .section-header {
@@ -481,11 +524,12 @@ export function renderPanelPage(): string {
 
     .btn-primary { background: var(--primary); color: #ffffff; }
     .btn-primary:hover { background: var(--primary-hover); }
-    .btn-whatsapp { background: var(--whatsapp); color: #ffffff; }
-    .btn-whatsapp:hover { background: var(--whatsapp-hover); }
+    .btn-whatsapp { background: var(--surface); border-color: #b9dfd4; color: var(--primary); }
+    .btn-whatsapp:hover { background: var(--primary-soft); }
     .btn-secondary { background: var(--surface); border-color: var(--border); color: var(--text); }
     .btn-secondary:hover { background: var(--surface-muted); }
-    .btn-danger { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
+    .btn-danger { background: transparent; border-color: var(--danger-border); color: var(--danger); }
+    .btn-danger:hover { background: var(--danger-bg); }
     .btn-danger-solid { background: var(--danger-solid); border-color: var(--danger-solid); color: #ffffff; }
     .btn-danger-solid:hover { background: var(--danger-hover); }
     .btn-warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
@@ -624,7 +668,24 @@ export function renderPanelPage(): string {
 
     .ptbr-cal-day.other { color: #a7b4ae; }
     .ptbr-cal-day.today { border-color: var(--primary); }
-    .ptbr-cal-day.selected { background: var(--primary); color: #ffffff; }
+    .ptbr-cal-day.holiday-blocked {
+      background: var(--holiday-bg);
+      border-color: var(--holiday-border);
+      color: var(--holiday-pill-text);
+    }
+    .ptbr-cal-day.holiday-open {
+      background: var(--holiday-open-bg);
+      border-color: var(--holiday-open-border);
+      border-top: 2px solid var(--holiday-accent);
+      color: var(--holiday-open-pill-text);
+    }
+    .ptbr-cal-day.selected,
+    .ptbr-cal-day.selected.holiday-blocked,
+    .ptbr-cal-day.selected.holiday-open {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
     .ptbr-cal-day:disabled { opacity: 0.35; cursor: not-allowed; }
 
     .ptbr-cal-foot {
@@ -714,9 +775,9 @@ export function renderPanelPage(): string {
 
     .item-card {
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-      background: var(--surface-muted);
+      border-radius: 10px;
+      padding: 13px 14px;
+      background: var(--surface);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -726,6 +787,233 @@ export function renderPanelPage(): string {
 
     .item-card.clickable { cursor: pointer; }
     .item-card.clickable:hover { border-color: var(--primary); }
+
+    .appt-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .appt-row.clickable { cursor: pointer; }
+    .appt-row.clickable:hover {
+      border-color: #b7d6cb;
+      background: #fbfdfc;
+    }
+
+    .appt-row-main {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+      flex: 1 1 220px;
+      overflow-wrap: anywhere;
+    }
+
+    .appt-row-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 8px;
+      font-size: 0.92rem;
+    }
+
+    .appt-row-time {
+      font-weight: 700;
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .appt-row-name {
+      font-weight: 650;
+      color: var(--text);
+    }
+
+    .appt-row-mod {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .appt-row-meta {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .appt-row-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .ad-summary {
+      padding-bottom: 14px;
+    }
+
+    .ad-summary-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 8px;
+      margin-bottom: 6px;
+    }
+
+    .ad-summary-name {
+      font-size: 1.04rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .ad-summary-meta {
+      font-size: 0.86rem;
+      color: var(--muted);
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    .ad-sections {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .ad-section {
+      padding: 14px 0;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .ad-section-title {
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .ad-actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ad-finance-summary {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.88rem;
+      color: var(--text);
+    }
+
+    .gcal-dedicated-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      background: var(--surface);
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .gcal-dedicated-head {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .gcal-dedicated-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .color-swatches {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .color-swatch {
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 1px solid rgba(15, 25, 21, 0.16);
+      cursor: pointer;
+      padding: 0;
+      transition: transform 150ms ease, box-shadow 150ms ease;
+    }
+
+    .color-swatch:hover {
+      transform: scale(1.06);
+    }
+
+    .color-swatch.active {
+      box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--primary);
+    }
+
+    .ad-transcript-toggle {
+      appearance: none;
+      width: 100%;
+      background: transparent;
+      border: none;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 700;
+      text-align: left;
+    }
+
+    .ad-transcript-chevron {
+      transition: transform 150ms ease;
+      color: var(--muted);
+    }
+
+    .ad-transcript-toggle[aria-expanded="true"] .ad-transcript-chevron {
+      transform: rotate(180deg);
+    }
+
+    .ad-transcript-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .ad-transcript-tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ad-transcript-textarea {
+      width: 100%;
+      min-height: 130px;
+      resize: vertical;
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
 
     .pending-alert-card {
       width: 100%;
@@ -776,19 +1064,20 @@ export function renderPanelPage(): string {
 
     .status-pill {
       display: inline-block;
-      padding: 3px 9px;
+      padding: 2px 8px;
       border-radius: 999px;
-      font-size: 0.74rem;
-      font-weight: 700;
-      background: #e5e7eb;
-      color: #374151;
+      font-size: 0.72rem;
+      font-weight: 650;
+      background: #f1f5f3;
+      color: #42534d;
+      border: 1px solid var(--border);
     }
 
-    .status-PENDING { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
-    .status-CONFIRMED { background: var(--primary-soft); color: var(--primary); }
-    .status-COMPLETED { background: #dbeafe; color: #1d4ed8; }
-    .status-CANCELLED { background: var(--danger-bg); color: var(--danger); }
-    .status-NO_SHOW { background: #ffedd5; color: #9a3412; }
+    .status-PENDING { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
+    .status-CONFIRMED { background: var(--primary-soft); color: var(--primary); border-color: #cde3db; }
+    .status-COMPLETED { background: #eff6ff; color: #1d4ed8; border-color: #dbeafe; }
+    .status-CANCELLED { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
+    .status-NO_SHOW { background: #fff7ed; color: #9a3412; border-color: #fed7aa; }
 
     .view-toggle {
       display: inline-flex;
@@ -893,6 +1182,119 @@ export function renderPanelPage(): string {
       color: var(--text);
     }
 
+    .month-cell.holiday-blocked {
+      background: #fdfcff;
+      border-color: var(--holiday-border);
+    }
+
+    .month-cell.holiday-open {
+      background: #f8fcfa;
+      border-color: var(--holiday-open-border);
+    }
+
+    .month-cell.selected.holiday-blocked {
+      background: #f4efff;
+      border-color: var(--holiday-accent);
+      box-shadow: 0 0 0 2px rgba(109, 40, 217, 0.2);
+    }
+
+    .month-cell.selected.holiday-open {
+      background: #eaf7f2;
+      border-color: var(--holiday-open-accent);
+      box-shadow: 0 0 0 2px rgba(31, 111, 91, 0.2);
+    }
+
+    .month-cell.other-month.holiday-blocked,
+    .month-cell.other-month.holiday-open {
+      opacity: 0.86;
+    }
+
+    .month-holiday-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      width: fit-content;
+      max-width: 100%;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      line-height: 1.3;
+      overflow: hidden;
+    }
+
+    .month-holiday-tag.is-blocked {
+      background: #f3f0ff;
+      color: var(--holiday-pill-text);
+      border: 1px solid #e2dafc;
+    }
+
+    .month-holiday-tag.is-open {
+      background: #eaf7f2;
+      color: var(--holiday-open-pill-text);
+      border: 1px solid #c3e6da;
+    }
+
+    .month-holiday-tag-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    .month-holiday-lock {
+      width: 10px;
+      height: 10px;
+      flex-shrink: 0;
+    }
+
+    .month-holiday-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      flex-shrink: 0;
+      background: var(--holiday-accent);
+    }
+
+    .month-holiday-tag.is-open .month-holiday-dot {
+      background: var(--holiday-open-accent);
+    }
+
+    .agenda-holiday-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+    }
+
+    .legend-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    .legend-swatch.is-blocked {
+      background: var(--holiday-pill-bg);
+      border: 1px solid var(--holiday-accent);
+    }
+
+    .legend-swatch.is-open {
+      background: var(--holiday-open-pill-bg);
+      border: 1px solid var(--holiday-open-accent);
+      border-top: 3px solid var(--holiday-accent);
+    }
+
     .month-cell-desktop {
       display: flex;
       flex-direction: column;
@@ -934,6 +1336,11 @@ export function renderPanelPage(): string {
     .month-dot.status-COMPLETED { background: #1d4ed8; }
     .month-dot.status-CANCELLED { background: var(--danger-solid); }
     .month-dot.status-NO_SHOW { background: #c2410c; }
+    .month-dot.holiday-dot-blocked { background: #7c3aed; }
+    .month-dot.holiday-dot-open {
+      background: #1f6f5b;
+      box-shadow: 0 0 0 1.5px #7c3aed;
+    }
 
     .month-count-badge {
       display: inline-flex;
@@ -1051,6 +1458,118 @@ export function renderPanelPage(): string {
     .week-col.today {
       border-color: var(--primary);
       background: #f2f9f6;
+    }
+
+    .week-col.holiday-blocked {
+      background: var(--surface-muted);
+      border-color: var(--holiday-border);
+    }
+
+    .week-col.holiday-open {
+      background: var(--surface-muted);
+      border-color: var(--holiday-open-border);
+    }
+
+    .holiday-slim-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-height: 28px;
+      max-height: 32px;
+      padding: 3px 8px;
+      border-radius: 9px;
+      margin-bottom: 10px;
+      font-size: 0.72rem;
+      line-height: 1.2;
+      border: 1px solid var(--holiday-border);
+      background: #f5f3ff;
+      color: var(--holiday-pill-text);
+      overflow: hidden;
+      width: 100%;
+    }
+
+    .holiday-slim-bar.is-open {
+      border-color: #c3e6da;
+      background: #eef9f5;
+      color: var(--holiday-open-pill-text);
+    }
+
+    .holiday-slim-bar.is-past {
+      border-color: var(--border);
+      background: #f4f6f5;
+      color: var(--muted);
+    }
+
+    .holiday-slim-bar.week-holiday-chip {
+      border-radius: 0;
+      border-left: none;
+      border-right: none;
+      border-top: none;
+      margin: 0;
+    }
+
+    .holiday-slim-info {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .holiday-slim-name {
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .holiday-slim-btn {
+      appearance: none;
+      flex-shrink: 0;
+      white-space: nowrap;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      line-height: 1.2;
+      cursor: pointer;
+      border: 1px solid currentColor;
+      background: rgba(255, 255, 255, 0.72);
+      color: inherit;
+      font-family: inherit;
+    }
+
+    .holiday-slim-btn:hover:not(:disabled) {
+      background: #ffffff;
+    }
+
+    .holiday-slim-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .privacy-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .privacy-toggle-btn.is-active {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-color: #9dd4c4;
+    }
+
+    .privacy-blur {
+      transition: filter 150ms ease;
+    }
+
+    body.privacy-mode .privacy-blur {
+      filter: blur(5px);
+      user-select: none;
     }
 
     .week-col-head {
@@ -1188,10 +1707,10 @@ export function renderPanelPage(): string {
       position: sticky;
       top: 16px;
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: 14px;
       padding: 18px;
       background: var(--surface);
-      box-shadow: 0 6px 20px rgba(17, 36, 29, 0.04);
+      box-shadow: 0 1px 2px rgba(17, 36, 29, 0.04);
     }
 
     .sum-row {
@@ -1273,9 +1792,9 @@ export function renderPanelPage(): string {
       -webkit-overflow-scrolling: touch;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: 14px;
       padding: 22px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+      box-shadow: 0 12px 32px rgba(15, 25, 21, 0.14);
     }
 
     .modal-card.compact { max-width: 460px; }
@@ -1939,14 +2458,38 @@ export function renderPanelPage(): string {
       .item-card > .item-actions {
         width: 100%;
       }
+      .appt-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+      }
+      .appt-row-actions {
+        width: 100%;
+      }
+      .appt-row-actions .btn {
+        flex: 1 1 auto;
+      }
+      .ad-actions-row .btn {
+        flex: 1 1 auto;
+      }
       #requests-wa-link {
         width: 100%;
       }
       .shift-row > .btn-sm {
         width: 100%;
       }
-      .inline-input-row .btn {
+      .inline-input-row .btn,
+      .holiday-day-banner:not(.holiday-slim-bar) .holiday-banner-actions .btn,
+      .holiday-card .item-actions .btn,
+      .waiting-list-item .item-actions .btn {
         width: 100%;
+      }
+      .waiting-list-item {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .agenda-holiday-legend {
+        gap: 8px;
       }
     }
 
@@ -2012,6 +2555,20 @@ export function renderPanelPage(): string {
     }
 
     @media (max-width: 640px) {
+      .appt-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .appt-row-actions {
+        width: 100%;
+      }
+      .holiday-day-banner:not(.holiday-slim-bar) {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .holiday-day-banner:not(.holiday-slim-bar) .holiday-banner-actions {
+        justify-content: flex-start;
+      }
       .wd-full {
         display: none;
       }
@@ -2288,6 +2845,269 @@ export function renderPanelPage(): string {
       color: var(--primary);
     }
 
+    .holiday-day-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--holiday-border);
+      border-left: 4px solid var(--holiday-accent);
+      background: var(--holiday-bg);
+      margin-bottom: 12px;
+      width: 100%;
+    }
+
+    .holiday-day-banner.is-open {
+      border-color: var(--holiday-open-border);
+      border-left-color: var(--holiday-open-accent);
+      border-top: 2px solid var(--holiday-accent);
+      background: var(--holiday-open-bg);
+    }
+
+    .holiday-day-banner.is-past {
+      border-color: var(--border);
+      border-left-color: #94a3b8;
+      background: var(--surface-muted);
+    }
+
+    .holiday-banner-main {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+      flex: 1 1 240px;
+    }
+
+    .holiday-banner-eyebrow {
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--holiday-pill-text);
+    }
+
+    .holiday-day-banner.is-open .holiday-banner-eyebrow {
+      color: var(--holiday-open-pill-text);
+    }
+
+    .holiday-day-banner.is-past .holiday-banner-eyebrow {
+      color: var(--muted);
+    }
+
+    .holiday-banner-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .holiday-banner-name {
+      font-size: 0.96rem;
+      font-weight: 800;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+
+    .holiday-banner-sub {
+      font-size: 0.83rem;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+
+    .holiday-banner-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .holiday-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+
+    .holiday-status-pill.is-blocked {
+      background: var(--holiday-pill-bg);
+      color: var(--holiday-pill-text);
+      border: 1px solid var(--holiday-border);
+    }
+
+    .holiday-status-pill.is-open {
+      background: var(--holiday-open-pill-bg);
+      color: var(--holiday-open-pill-text);
+      border: 1px solid var(--holiday-open-border);
+    }
+
+    .holiday-status-pill.is-past {
+      background: #f1f5f3;
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .holidays-summary {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .holiday-card {
+      border-left: 4px solid var(--holiday-accent);
+      background: var(--holiday-bg);
+      border-color: var(--holiday-border);
+    }
+
+    .holiday-card.is-open {
+      border-color: var(--holiday-open-border);
+      border-left-color: var(--holiday-open-accent);
+      border-top: 2px solid var(--holiday-accent);
+      background: var(--holiday-open-bg);
+    }
+
+    .holiday-card.is-past {
+      border-color: var(--border);
+      border-left-color: #94a3b8;
+      background: var(--surface-muted);
+      opacity: 0.85;
+    }
+
+    .holiday-day-banner,
+    .holiday-card,
+    .holiday-slim-bar,
+    .week-holiday-chip,
+    .presession-box,
+    .waiting-list-banner {
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .nc-recurrence-box {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .presession-box {
+      border-top: 1px solid var(--border);
+      padding: 14px 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .presession-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .presession-title {
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .presession-fin-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.84rem;
+      color: var(--text);
+    }
+
+    .presession-evo-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .presession-excerpt {
+      white-space: pre-wrap;
+      font-size: 0.85rem;
+      line-height: 1.45;
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      overflow-wrap: anywhere;
+    }
+
+    .waiting-list-banner {
+      border: 1px solid #bde0d5;
+      border-left: 3px solid var(--primary);
+      border-radius: 12px;
+      background: #f4fbf8;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 2px rgba(17, 36, 29, 0.04);
+    }
+
+    .waiting-list-banner-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .waiting-list-banner-title {
+      margin: 0;
+      font-size: 0.96rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .waiting-list-banner-sub {
+      margin: 2px 0 0;
+      font-size: 0.83rem;
+      color: var(--muted);
+    }
+
+    .waiting-list-items {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .waiting-list-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .waiting-list-item-main {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      overflow-wrap: anywhere;
+    }
+
     @media (max-width: 768px) {
       .ovw-hero-actions {
         width: 100%;
@@ -2343,6 +3163,7 @@ export function renderPanelPage(): string {
 <body>
   <section id="login-view" class="login-wrap hidden">
     <main class="login-card">
+      <img class="login-logo" src="/clarea.png" alt="Clarea Psicologia" />
       <span class="badge" style="margin-bottom:10px;">Área do Profissional</span>
       <h1>Painel da Agenda</h1>
       <p>Entre com sua conta Google para gerenciar consultas, pacientes, horários e sincronizar automaticamente com o Google Calendar.</p>
@@ -2356,6 +3177,13 @@ export function renderPanelPage(): string {
         </svg>
         Entrar com Google
       </a>
+      <footer class="login-legal-links" aria-label="Documentos legais">
+        <a href="/">Início</a>
+        <span aria-hidden="true">&middot;</span>
+        <a href="/privacidade">Política de Privacidade</a>
+        <span aria-hidden="true">&middot;</span>
+        <a href="/termos">Termos de Serviço</a>
+      </footer>
     </main>
   </section>
 
@@ -2382,14 +3210,16 @@ export function renderPanelPage(): string {
       <div class="sidebar-footer">
         <strong>Link público do paciente</strong>
         <a id="public-link" href="#" target="_blank" rel="noopener noreferrer"></a>
-        <button id="copy-link-btn" class="btn btn-primary btn-sm" style="width:100%;" type="button">Copiar link</button>
+        <button id="copy-link-btn" class="btn btn-secondary btn-sm" style="width:100%;" type="button">Copiar link</button>
       </div>
     </aside>
 
     <div class="main-area">
       <header class="topbar">
         <div class="topbar-left">
-          <button id="menu-toggle-btn" class="menu-toggle" type="button" aria-label="Abrir menu">&#9776;</button>
+          <button id="menu-toggle-btn" class="menu-toggle" type="button" aria-label="Abrir menu">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+          </button>
           <img id="top-avatar" class="avatar hidden" alt="Foto do profissional" referrerpolicy="no-referrer" />
           <div>
             <h1 id="top-name" class="prof-name">Painel</h1>
@@ -2397,6 +3227,11 @@ export function renderPanelPage(): string {
           </div>
         </div>
         <div class="topbar-actions">
+          <button id="privacy-toggle-btn" class="btn btn-secondary btn-sm privacy-toggle-btn" type="button" aria-pressed="false" aria-label="Ativar modo privacidade" title="Modo privacidade">
+            <svg id="privacy-icon-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg id="privacy-icon-closed" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+            <span id="privacy-toggle-label">Privacidade</span>
+          </button>
           <span id="gcal-badge" class="badge">Google Calendar</span>
           <a class="btn btn-secondary btn-sm" href="/auth/google">Reconectar</a>
           <button id="new-appt-open-btn" class="btn btn-primary btn-sm" type="button">+ Nova consulta</button>
@@ -2405,6 +3240,7 @@ export function renderPanelPage(): string {
       </header>
 
       <div id="global-alert" class="alert"></div>
+      <div id="waiting-list-banner" class="waiting-list-banner hidden" role="region" aria-label="Sugestões da lista de espera"></div>
 
       <!-- TAB: PAINEL (VISÃO GERAL) -->
       <section id="tab-overview">
@@ -2431,17 +3267,17 @@ export function renderPanelPage(): string {
             <div id="ovw-pending-count" class="metric-value">0</div>
             <div id="ovw-pending-sub" class="metric-sub">Aguardando aprovação</div>
             <div class="metric-card-action">
-              <button id="ovw-pending-action-btn" class="btn btn-warn-solid btn-sm hidden" type="button">Aprovar pedidos</button>
+              <button id="ovw-pending-action-btn" class="btn btn-secondary btn-sm hidden" type="button">Aprovar pedidos</button>
             </div>
           </div>
           <div class="metric-card">
             <div class="metric-label">Recebido no mês</div>
-            <div id="ovw-month-received" class="metric-value">R$ 0,00</div>
+            <div id="ovw-month-received" class="metric-value privacy-blur">R$ 0,00</div>
             <div class="metric-sub">Sessões pagas neste mês</div>
           </div>
           <div class="metric-card">
             <div class="metric-label">A receber</div>
-            <div id="ovw-month-pending" class="metric-value">R$ 0,00</div>
+            <div id="ovw-month-pending" class="metric-value privacy-blur">R$ 0,00</div>
             <div id="ovw-month-overdue" class="metric-sub">Em atraso: R$ 0,00</div>
           </div>
         </div>
@@ -2504,7 +3340,7 @@ export function renderPanelPage(): string {
                   <label for="nc-date">Data *</label>
                   <div class="date-field-wrap">
                     <input id="nc-date" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" required autocomplete="off" />
-                    <button class="date-cal-btn" type="button" data-date-btn="nc-date" aria-label="Abrir calendário">&#128197;</button>
+                    <button class="date-cal-btn" type="button" data-date-btn="nc-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
                   </div>
                 </div>
                 <div class="grid-2" style="gap:8px;">
@@ -2530,6 +3366,28 @@ export function renderPanelPage(): string {
               <div style="margin-top:12px;">
                 <span class="item-meta">Horários livres neste dia:</span>
                 <div id="nc-free-slots" class="free-chips"></div>
+              </div>
+              <div class="nc-recurrence-box">
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="nc-recurrence-freq">Repetição</label>
+                    <select id="nc-recurrence-freq">
+                      <option value="">Sessão única</option>
+                      <option value="WEEKLY">Semanal — a cada 7 dias</option>
+                      <option value="BIWEEKLY">Quinzenal — a cada 14 dias</option>
+                    </select>
+                  </div>
+                  <div id="nc-recurrence-options" class="hidden">
+                    <div class="field">
+                      <label for="nc-recurrence-count">Quantidade de sessões</label>
+                      <input id="nc-recurrence-count" type="number" min="2" max="52" value="4" />
+                    </div>
+                  </div>
+                </div>
+                <label id="nc-skip-holidays-row" class="check-row hidden" style="margin-top:10px;">
+                  <input id="nc-skip-blocked-holidays" type="checkbox" checked />
+                  <span>Pular feriados bloqueados</span>
+                </label>
               </div>
             </div>
 
@@ -2563,6 +3421,7 @@ export function renderPanelPage(): string {
             <div class="sum-row"><span>Horário</span><strong id="nc-sum-time">—</strong></div>
             <div class="sum-row"><span>Paciente</span><strong id="nc-sum-patient">—</strong></div>
             <div class="sum-row"><span>Modalidade</span><strong id="nc-sum-modality">Online</strong></div>
+            <div id="nc-sum-recurrence-row" class="sum-row hidden"><span>Repetição</span><strong id="nc-sum-recurrence">Sessão única</strong></div>
             <div class="sum-row" style="border-bottom:none;"><span>Valor</span><strong id="nc-sum-price">Não informado</strong></div>
             <div id="nc-error" class="alert alert-error" style="margin-top:12px;"></div>
             <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;">
@@ -2602,6 +3461,10 @@ export function renderPanelPage(): string {
         </div>
 
         <div id="agenda-month-pane">
+          <div class="agenda-holiday-legend" aria-label="Legenda de feriados">
+            <span class="legend-item"><span class="legend-swatch is-blocked" aria-hidden="true"></span><span>Feriado bloqueado</span></span>
+            <span class="legend-item"><span class="legend-swatch is-open" aria-hidden="true"></span><span>Feriado aberto para atendimento</span></span>
+          </div>
           <div class="month-weekdays">
             <span><span class="wd-full">Dom</span><span class="wd-compact" aria-hidden="true">D</span></span>
             <span><span class="wd-full">Seg</span><span class="wd-compact" aria-hidden="true">S</span></span>
@@ -2623,6 +3486,7 @@ export function renderPanelPage(): string {
                 <button id="month-selected-open-day-btn" class="btn btn-secondary btn-sm" type="button">Ver visão Dia</button>
               </div>
             </div>
+            <div id="month-selected-day-holiday" class="holiday-slim-bar holiday-day-banner hidden"></div>
             <div id="month-selected-day-list" class="list"></div>
           </div>
         </div>
@@ -2652,14 +3516,14 @@ export function renderPanelPage(): string {
               <label for="filter-from">De</label>
               <div class="date-field-wrap">
                 <input id="filter-from" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" />
-                <button class="date-cal-btn" type="button" data-date-btn="filter-from" aria-label="Abrir calendário">&#128197;</button>
+                <button class="date-cal-btn" type="button" data-date-btn="filter-from" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
               </div>
             </div>
             <div class="field">
               <label for="filter-to">Até</label>
               <div class="date-field-wrap">
                 <input id="filter-to" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" />
-                <button class="date-cal-btn" type="button" data-date-btn="filter-to" aria-label="Abrir calendário">&#128197;</button>
+                <button class="date-cal-btn" type="button" data-date-btn="filter-to" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
               </div>
             </div>
           </div>
@@ -2679,7 +3543,7 @@ export function renderPanelPage(): string {
         <div id="requests-wa-banner" class="alert alert-ok">
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
             <span id="requests-wa-text">Ação concluída.</span>
-            <a id="requests-wa-link" class="btn btn-whatsapp btn-sm" href="#" target="_blank" rel="noopener noreferrer">Enviar aviso no WhatsApp</a>
+            <a id="requests-wa-link" class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener noreferrer">Enviar aviso no WhatsApp</a>
           </div>
         </div>
         <div id="requests-list" class="list"></div>
@@ -2716,7 +3580,7 @@ export function renderPanelPage(): string {
             <option value="ELDERLY">Idoso</option>
           </select>
           <div class="cols-wrap">
-            <button id="patient-cols-btn" class="btn btn-secondary btn-sm" type="button">Colunas &#9662;</button>
+            <button id="patient-cols-btn" class="btn btn-secondary btn-sm" type="button">Colunas <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
             <div id="patient-cols-popover" class="cols-popover hidden">
               <label><input type="checkbox" data-col-key="status" checked /> Situação</label>
               <label><input type="checkbox" data-col-key="age" checked /> Idade</label>
@@ -2757,17 +3621,17 @@ export function renderPanelPage(): string {
         <div class="metrics-grid metrics-grid-3">
           <div class="metric-card">
             <div class="metric-label">Recebido no mês</div>
-            <div id="fin-received" class="metric-value" style="color:var(--primary);">R$ 0,00</div>
+            <div id="fin-received" class="metric-value privacy-blur" style="color:var(--primary);">R$ 0,00</div>
             <div class="metric-sub">Sessões pagas</div>
           </div>
           <div class="metric-card">
             <div class="metric-label">A receber</div>
-            <div id="fin-pending" class="metric-value">R$ 0,00</div>
+            <div id="fin-pending" class="metric-value privacy-blur">R$ 0,00</div>
             <div class="metric-sub">Pendentes no mês</div>
           </div>
           <div class="metric-card">
             <div class="metric-label">Em atraso</div>
-            <div id="fin-overdue" class="metric-value" style="color:var(--danger);">R$ 0,00</div>
+            <div id="fin-overdue" class="metric-value privacy-blur" style="color:var(--danger);">R$ 0,00</div>
             <div class="metric-sub">Sessões já ocorridas sem pagamento</div>
           </div>
         </div>
@@ -2902,7 +3766,7 @@ export function renderPanelPage(): string {
                     <label for="pf-birth">Data de nascimento (opcional)</label>
                     <div class="date-field-wrap">
                       <input id="pf-birth" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" />
-                      <button class="date-cal-btn" type="button" data-date-btn="pf-birth" aria-label="Abrir calendário">&#128197;</button>
+                      <button class="date-cal-btn" type="button" data-date-btn="pf-birth" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
                     </div>
                   </div>
                   <div class="field">
@@ -3008,6 +3872,15 @@ export function renderPanelPage(): string {
                   </div>
                 </div>
 
+                <label class="check-row" style="margin:12px 0 10px;">
+                  <input id="pf-waiting-list" type="checkbox" />
+                  <span>Incluir na lista de espera para encaixes</span>
+                </label>
+                <div id="pf-waiting-list-pref-wrap" class="field hidden" style="margin-bottom:14px;">
+                  <label for="pf-waiting-list-pref">Preferência de turno ou horário (opcional)</label>
+                  <input id="pf-waiting-list-pref" type="text" maxlength="200" placeholder="Ex.: Manhã, Terças após 18h" />
+                </div>
+
                 <div class="field">
                   <label for="pf-tag-input">Etiquetas</label>
                   <div class="inline-input-row">
@@ -3078,7 +3951,7 @@ export function renderPanelPage(): string {
                       <label for="rec-evo-date">Data da sessão *</label>
                       <div class="date-field-wrap">
                         <input id="rec-evo-date" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" />
-                        <button class="date-cal-btn" type="button" data-date-btn="rec-evo-date" aria-label="Abrir calendário">&#128197;</button>
+                        <button class="date-cal-btn" type="button" data-date-btn="rec-evo-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
                       </div>
                     </div>
                     <div class="field">
@@ -3185,7 +4058,7 @@ export function renderPanelPage(): string {
             <label for="ov-date">Data</label>
             <div class="date-field-wrap">
               <input id="ov-date" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" />
-              <button class="date-cal-btn" type="button" data-date-btn="ov-date" aria-label="Abrir calendário">&#128197;</button>
+              <button class="date-cal-btn" type="button" data-date-btn="ov-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
             </div>
           </div>
           <div class="field">
@@ -3241,6 +4114,7 @@ export function renderPanelPage(): string {
               <button id="holidays-refresh-btn" class="btn btn-secondary btn-sm" type="button">Atualizar</button>
             </div>
           </div>
+          <div id="holidays-summary" class="holidays-summary hidden"></div>
           <div id="holidays-list" class="list" style="margin-top:12px;"></div>
         </div>
       </section>
@@ -3336,6 +4210,7 @@ export function renderPanelPage(): string {
                 <div class="field">
                   <label for="cfg-buffer">Intervalo entre sessões em minutos</label>
                   <input id="cfg-buffer" type="number" min="0" max="120" required />
+                  <div class="item-meta" style="font-size:0.76rem;">Tempo de respiro somado após cada sessão (ex.: 0, 5, 10, 15 ou 30 min).</div>
                 </div>
                 <div class="field">
                   <label for="cfg-advance">Antecedência mínima em horas</label>
@@ -3349,7 +4224,7 @@ export function renderPanelPage(): string {
                   <label for="cfg-until">Aceitar agendamentos até (opcional)</label>
                   <div class="date-field-wrap">
                     <input id="cfg-until" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" />
-                    <button class="date-cal-btn" type="button" data-date-btn="cfg-until" aria-label="Abrir calendário">&#128197;</button>
+                    <button class="date-cal-btn" type="button" data-date-btn="cfg-until" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
                   </div>
                 </div>
               </div>
@@ -3379,6 +4254,35 @@ export function renderPanelPage(): string {
                   <select id="cfg-gcal-id">
                     <option value="primary">Agenda principal</option>
                   </select>
+                </div>
+
+                <div class="gcal-dedicated-box">
+                  <div class="gcal-dedicated-head">
+                    <span class="gcal-dedicated-title">Criar agenda exclusiva para pacientes</span>
+                    <span class="item-meta" style="font-size:0.8rem;">Cria uma agenda secundária no Google Calendar separada da sua agenda pessoal, com privacidade privada e lembretes de 30 e 10 min antes.</span>
+                  </div>
+                  <div id="cfg-gcal-dedicated-msg" class="alert" style="margin-bottom:0;"></div>
+                  <div class="grid-2" style="align-items:end;">
+                    <div class="field">
+                      <label for="cfg-gcal-new-name">Nome da nova agenda</label>
+                      <input id="cfg-gcal-new-name" type="text" maxlength="100" value="Atendimentos — Consultório" placeholder="Atendimentos — Consultório" />
+                    </div>
+                    <div class="field">
+                      <label>Cor na lista de agendas</label>
+                      <div class="color-swatches" role="group" aria-label="Cor da agenda dedicada">
+                        <button type="button" class="color-swatch active" data-gcal-color="#1f6f5b" aria-label="Verde consultório" aria-pressed="true" style="background:#1f6f5b;"></button>
+                        <button type="button" class="color-swatch" data-gcal-color="#2563eb" aria-label="Azul" aria-pressed="false" style="background:#2563eb;"></button>
+                        <button type="button" class="color-swatch" data-gcal-color="#4f46e5" aria-label="Índigo" aria-pressed="false" style="background:#4f46e5;"></button>
+                        <button type="button" class="color-swatch" data-gcal-color="#7c3aed" aria-label="Violeta" aria-pressed="false" style="background:#7c3aed;"></button>
+                        <button type="button" class="color-swatch" data-gcal-color="#d97706" aria-label="Âmbar" aria-pressed="false" style="background:#d97706;"></button>
+                        <button type="button" class="color-swatch" data-gcal-color="#c2410c" aria-label="Terracota" aria-pressed="false" style="background:#c2410c;"></button>
+                        <button type="button" class="color-swatch" data-gcal-color="#475569" aria-label="Grafite" aria-pressed="false" style="background:#475569;"></button>
+                      </div>
+                    </div>
+                  </div>
+                  <div style="display:flex;justify-content:flex-start;">
+                    <button id="cfg-gcal-create-dedicated-btn" class="btn btn-secondary btn-sm" type="button">Criar agenda exclusiva</button>
+                  </div>
                 </div>
 
                 <div style="margin-bottom:14px;">
@@ -3475,12 +4379,36 @@ export function renderPanelPage(): string {
   <!-- MODAL: DETALHE DA CONSULTA -->
   <div id="appt-detail-modal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <div class="section-header">
+      <div class="section-header" style="margin-bottom:10px;">
         <h2 class="section-title">Detalhes da consulta</h2>
         <button id="ad-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
       </div>
       <div id="ad-error" class="alert alert-error"></div>
-      <div id="ad-body" class="list"></div>
+      <div id="ad-summary" class="ad-summary"></div>
+      <div id="ad-presession" class="presession-box hidden"></div>
+      <div id="ad-body" class="ad-sections"></div>
+      <div class="ad-section">
+        <button id="ad-transcript-toggle" class="ad-transcript-toggle" type="button" aria-expanded="false">
+          <span>Transcrição / Conteúdo da sessão</span>
+          <span style="display:inline-flex;align-items:center;gap:6px;">
+            <span id="ad-transcript-badge" class="badge">Vazia</span>
+            <svg class="ad-transcript-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </span>
+        </button>
+        <div id="ad-transcript-panel" class="ad-transcript-panel hidden">
+          <div class="ad-transcript-tools">
+            <span class="item-meta" style="font-size:0.78rem;">Conteúdo salvo de forma criptografada nesta consulta.</span>
+            <button id="ad-transcript-upload-btn" class="btn btn-secondary btn-sm" type="button">Carregar .txt / .vtt</button>
+            <input id="ad-transcript-file" class="hidden" type="file" accept=".txt,.vtt,text/plain,text/vtt" />
+          </div>
+          <textarea id="ad-transcript-input" class="ad-transcript-textarea privacy-blur" rows="6" maxlength="120000" placeholder="Cole aqui a transcrição ou notas brutas desta sessão..."></textarea>
+          <div id="ad-transcript-msg" class="alert" style="margin-bottom:0;"></div>
+          <div class="ad-actions-row">
+            <button id="ad-transcript-save-btn" class="btn btn-primary btn-sm" type="button">Salvar transcrição</button>
+            <button id="ad-transcript-to-evo-btn" class="btn btn-secondary btn-sm" type="button">Enviar para evolução clínica</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -3522,7 +4450,7 @@ export function renderPanelPage(): string {
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;">
         <button id="px-copy-btn" class="btn btn-primary" type="button">Copiar código Pix</button>
-        <a id="px-wa-btn" class="btn btn-whatsapp" href="#" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>
+        <a id="px-wa-btn" class="btn btn-secondary" href="#" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>
         <button id="px-email-btn" class="btn btn-secondary" type="button">Enviar cobrança por e-mail</button>
       </div>
     </div>
@@ -3766,6 +4694,15 @@ export function renderPanelPage(): string {
       ];
 
       var PATIENT_COLS_STORAGE_KEY = 'agenda_psico_patient_cols_v1';
+      var PRIVACY_MODE_STORAGE_KEY = 'agenda_psico_privacy_mode_v1';
+
+      function loadPrivacyMode() {
+        try {
+          return window.localStorage.getItem(PRIVACY_MODE_STORAGE_KEY) === '1';
+        } catch {
+          return false;
+        }
+      }
 
       function loadVisiblePatientCols() {
         var defaults = {
@@ -3801,6 +4738,10 @@ export function renderPanelPage(): string {
         overrides: [],
         rulesDirty: false,
         availabilitySaving: false,
+        holidaysByYear: {},
+        holidaysByDate: {},
+        holidayAvailableYears: [],
+        holidayTogglePending: {},
         patients: [],
         patientCols: loadVisiblePatientCols(),
         pfPane: 'personal',
@@ -3820,12 +4761,15 @@ export function renderPanelPage(): string {
         patientTimer: null,
         confirmHandler: null,
         confirmSubmitting: false,
+        apptDetailReqSeq: 0,
         pickerTarget: null,
         pickerMonthIso: '',
         googleCalendars: [],
+        selectedDedicatedCalColor: '#1f6f5b',
         remUseDefault: true,
         remOverrides: [],
         settingsPane: 'profile',
+        currentDetailAppt: null,
         financeMonth: '',
         financeItems: [],
         pixCurrentApptId: null,
@@ -4093,9 +5037,14 @@ export function renderPanelPage(): string {
         sidebarCloseBtn: document.getElementById('sidebar-close-btn'),
         navRequestsBadge: document.getElementById('nav-requests-badge'),
         globalAlert: document.getElementById('global-alert'),
+        waitingListBanner: document.getElementById('waiting-list-banner'),
         topAvatar: document.getElementById('top-avatar'),
         topName: document.getElementById('top-name'),
         topSub: document.getElementById('top-sub'),
+        privacyToggleBtn: document.getElementById('privacy-toggle-btn'),
+        privacyIconOpen: document.getElementById('privacy-icon-open'),
+        privacyIconClosed: document.getElementById('privacy-icon-closed'),
+        privacyToggleLabel: document.getElementById('privacy-toggle-label'),
         gcalBadge: document.getElementById('gcal-badge'),
         publicLink: document.getElementById('public-link'),
         copyLinkBtn: document.getElementById('copy-link-btn'),
@@ -4135,11 +5084,18 @@ export function renderPanelPage(): string {
         ncPrice: document.getElementById('nc-price'),
         ncPriceHint: document.getElementById('nc-price-hint'),
         ncNotes: document.getElementById('nc-notes'),
+        ncRecurrenceFreq: document.getElementById('nc-recurrence-freq'),
+        ncRecurrenceOptions: document.getElementById('nc-recurrence-options'),
+        ncRecurrenceCount: document.getElementById('nc-recurrence-count'),
+        ncSkipHolidaysRow: document.getElementById('nc-skip-holidays-row'),
+        ncSkipBlockedHolidays: document.getElementById('nc-skip-blocked-holidays'),
         ncConflictBadge: document.getElementById('nc-conflict-badge'),
         ncSumDate: document.getElementById('nc-sum-date'),
         ncSumTime: document.getElementById('nc-sum-time'),
         ncSumPatient: document.getElementById('nc-sum-patient'),
         ncSumModality: document.getElementById('nc-sum-modality'),
+        ncSumRecurrenceRow: document.getElementById('nc-sum-recurrence-row'),
+        ncSumRecurrence: document.getElementById('nc-sum-recurrence'),
         ncSumPrice: document.getElementById('nc-sum-price'),
         ncError: document.getElementById('nc-error'),
         ncSubmitBtn: document.getElementById('nc-submit-btn'),
@@ -4160,6 +5116,7 @@ export function renderPanelPage(): string {
         monthSelectedDayPanel: document.getElementById('month-selected-day-panel'),
         monthSelectedDayTitle: document.getElementById('month-selected-day-title'),
         monthSelectedDaySub: document.getElementById('month-selected-day-sub'),
+        monthSelectedDayHoliday: document.getElementById('month-selected-day-holiday'),
         monthSelectedDayList: document.getElementById('month-selected-day-list'),
         monthSelectedNewBtn: document.getElementById('month-selected-new-btn'),
         monthSelectedOpenDayBtn: document.getElementById('month-selected-open-day-btn'),
@@ -4182,6 +5139,7 @@ export function renderPanelPage(): string {
         overridesList: document.getElementById('overrides-list'),
         holidaysYearSelect: document.getElementById('holidays-year-select'),
         holidaysRefreshBtn: document.getElementById('holidays-refresh-btn'),
+        holidaysSummary: document.getElementById('holidays-summary'),
         holidaysList: document.getElementById('holidays-list'),
         ovDate: document.getElementById('ov-date'),
         ovType: document.getElementById('ov-type'),
@@ -4279,6 +5237,9 @@ export function renderPanelPage(): string {
         pfMod: document.getElementById('pf-mod'),
         pfPlan: document.getElementById('pf-plan'),
         pfCustomPrice: document.getElementById('pf-custom-price'),
+        pfWaitingList: document.getElementById('pf-waiting-list'),
+        pfWaitingListPrefWrap: document.getElementById('pf-waiting-list-pref-wrap'),
+        pfWaitingListPref: document.getElementById('pf-waiting-list-pref'),
         pfTagInput: document.getElementById('pf-tag-input'),
         pfTagAddBtn: document.getElementById('pf-tag-add-btn'),
         pfTagsList: document.getElementById('pf-tags-list'),
@@ -4341,6 +5302,9 @@ export function renderPanelPage(): string {
         cfgGcalRefreshBtn: document.getElementById('cfg-gcal-refresh-btn'),
         cfgGcalWarning: document.getElementById('cfg-gcal-warning'),
         cfgGcalId: document.getElementById('cfg-gcal-id'),
+        cfgGcalDedicatedMsg: document.getElementById('cfg-gcal-dedicated-msg'),
+        cfgGcalNewName: document.getElementById('cfg-gcal-new-name'),
+        cfgGcalCreateDedicatedBtn: document.getElementById('cfg-gcal-create-dedicated-btn'),
         cfgRemDefault: document.getElementById('cfg-rem-default'),
         cfgRemCustom: document.getElementById('cfg-rem-custom'),
         cfgRemCustomBox: document.getElementById('cfg-rem-custom-box'),
@@ -4352,7 +5316,18 @@ export function renderPanelPage(): string {
         apptDetailModal: document.getElementById('appt-detail-modal'),
         adClose: document.getElementById('ad-close'),
         adError: document.getElementById('ad-error'),
+        adSummary: document.getElementById('ad-summary'),
+        adPresession: document.getElementById('ad-presession'),
         adBody: document.getElementById('ad-body'),
+        adTranscriptToggle: document.getElementById('ad-transcript-toggle'),
+        adTranscriptBadge: document.getElementById('ad-transcript-badge'),
+        adTranscriptPanel: document.getElementById('ad-transcript-panel'),
+        adTranscriptUploadBtn: document.getElementById('ad-transcript-upload-btn'),
+        adTranscriptFile: document.getElementById('ad-transcript-file'),
+        adTranscriptInput: document.getElementById('ad-transcript-input'),
+        adTranscriptMsg: document.getElementById('ad-transcript-msg'),
+        adTranscriptSaveBtn: document.getElementById('ad-transcript-save-btn'),
+        adTranscriptToEvoBtn: document.getElementById('ad-transcript-to-evo-btn'),
         confirmActionModal: document.getElementById('confirm-action-modal'),
         cmTitle: document.getElementById('cm-title'),
         cmClose: document.getElementById('cm-close'),
@@ -4465,13 +5440,18 @@ export function renderPanelPage(): string {
         for (var i = 0; i < 42; i += 1) {
           (function (iso) {
             var isOther = iso.slice(0, 7) !== monthIso;
+            var holiday = getHolidayForDate(iso);
             var btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'ptbr-cal-day' +
               (isOther ? ' other' : '') +
               (iso === todayIso ? ' today' : '') +
+              (holiday ? (holiday.isOpen ? ' holiday-open' : ' holiday-blocked') : '') +
               (iso === selectedIso ? ' selected' : '');
             btn.textContent = String(Number(iso.slice(8, 10)));
+            if (holiday) {
+              btn.title = 'Feriado: ' + holiday.name + ' • ' + (holiday.isOpen ? 'Aberto para atendimento' : 'Bloqueado');
+            }
             if (minIso && iso < minIso) {
               btn.disabled = true;
             }
@@ -4481,6 +5461,14 @@ export function renderPanelPage(): string {
             });
             el.calPopGrid.appendChild(btn);
           })(addDaysIso(gridStart, i));
+        }
+
+        if (state.holidaysByYear[year] === undefined) {
+          ensureHolidaysLoadedForYears([year], false).then(function () {
+            if (!el.ptbrCalPopover.classList.contains('hidden') && state.pickerTarget) {
+              renderPickerPopover();
+            }
+          }).catch(function () {});
         }
       }
 
@@ -4682,7 +5670,7 @@ export function renderPanelPage(): string {
         el.cfgPhone.value = formatBrPhone(extractBrPhoneDigits(p.phone || ''));
         el.cfgSlug.value = p.slug || '';
         el.cfgDuration.value = String(p.sessionDurationMinutes);
-        el.cfgBuffer.value = String(p.bufferMinutes);
+        el.cfgBuffer.value = String(p.bufferMinutes !== null && p.bufferMinutes !== undefined ? p.bufferMinutes : 0);
         el.cfgAdvance.value = String(p.minAdvanceHours);
         el.cfgWindow.value = String(p.bookingWindowDays);
         setDateIso(el.cfgUntil, p.bookingOpenUntil || '', false);
@@ -5020,12 +6008,19 @@ export function renderPanelPage(): string {
             confirmBtnClass: 'btn-danger-solid',
             showReason: false,
             onConfirm: async function () {
-              await apiFetch('/api/panel/appointments/' + encodeURIComponent(appt.id) + '/status', {
+              var res = await apiFetch('/api/panel/appointments/' + encodeURIComponent(appt.id) + '/status', {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ status: 'CANCELLED' })
               });
               showAlert('Consulta cancelada e horário liberado.', 'ok');
+              if (res && Array.isArray(res.waitingListSuggestions) && res.waitingListSuggestions.length > 0) {
+                showWaitingListSuggestions(res.waitingListSuggestions, {
+                  dateIso: appt.dateIso,
+                  time: appt.time,
+                  modality: appt.modality
+                });
+              }
               if (onRefresh) await onRefresh();
             }
           });
@@ -5070,88 +6065,257 @@ export function renderPanelPage(): string {
               body: JSON.stringify({ reason: reason })
             });
             showAlert('Pedido recusado e horário liberado.', 'ok');
+            if (res && Array.isArray(res.waitingListSuggestions) && res.waitingListSuggestions.length > 0) {
+              showWaitingListSuggestions(res.waitingListSuggestions, {
+                dateIso: appt.dateIso,
+                time: appt.time,
+                modality: appt.modality
+              });
+            }
             if (onRefresh) await onRefresh(res, 'reject');
           }
         });
       }
 
-      function buildAppointmentCard(appt, onRefresh) {
-        var card = document.createElement('div');
-        card.className = 'item-card';
+      function buildAppointmentRow(appt, options) {
+        var opts = options || {};
+        var showDate = Boolean(opts.showDate);
+        var mode = opts.mode === 'request' ? 'request' : 'default';
+        var onRefresh = opts.onRefresh;
+
+        var row = document.createElement('div');
+        row.className = 'appt-row clickable';
+        row.setAttribute('role', 'button');
+        row.setAttribute('tabindex', '0');
 
         var main = document.createElement('div');
-        main.className = 'item-main';
+        main.className = 'appt-row-main';
 
-        var title = document.createElement('div');
-        title.className = 'item-title';
+        var head = document.createElement('div');
+        head.className = 'appt-row-head';
+
+        var timeSpan = document.createElement('span');
+        timeSpan.className = 'appt-row-time';
+        var timeRange = appt.time + (appt.endTime ? ' – ' + appt.endTime : '');
+        timeSpan.textContent = showDate
+          ? formatDateBr(appt.dateIso) + ' • ' + timeRange
+          : timeRange;
+        head.appendChild(timeSpan);
 
         var nameSpan = document.createElement('span');
+        nameSpan.className = 'appt-row-name privacy-blur';
         nameSpan.textContent = appt.patient.name;
-        title.appendChild(nameSpan);
+        head.appendChild(nameSpan);
+
+        var modSpan = document.createElement('span');
+        modSpan.className = 'appt-row-mod';
+        modSpan.textContent = appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online';
+        head.appendChild(modSpan);
 
         var pill = document.createElement('span');
         pill.className = 'status-pill status-' + appt.status;
         pill.textContent = STATUS_LABELS[appt.status] || appt.status;
-        title.appendChild(pill);
-
-        var modBadge = document.createElement('span');
-        modBadge.className = appt.modality === 'IN_PERSON' ? 'badge badge-warn' : 'badge badge-info';
-        modBadge.textContent = appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online';
-        title.appendChild(modBadge);
+        head.appendChild(pill);
 
         var payBadge = createPaymentBadge(appt);
         if (payBadge) {
-          title.appendChild(payBadge);
+          head.appendChild(payBadge);
         }
 
-        var timeRange = appt.time + (appt.endTime ? ' – ' + appt.endTime : '');
         var meta = document.createElement('div');
-        meta.className = 'item-meta';
-        meta.textContent =
-          formatDateBr(appt.dateIso) + ' (' + timeRange + ') • ' +
-          formatBrPhone(extractBrPhoneDigits(appt.patient.phone)) +
-          (appt.patient.email ? ' • ' + appt.patient.email : '') +
-          (appt.priceCents !== null && appt.priceCents !== undefined ? ' • ' + formatBrlFromCents(appt.priceCents) : '');
+        meta.className = 'appt-row-meta';
+        var phoneSpan = document.createElement('span');
+        phoneSpan.className = 'privacy-blur';
+        phoneSpan.textContent = formatBrPhone(extractBrPhoneDigits(appt.patient.phone));
+        meta.appendChild(phoneSpan);
 
-        main.appendChild(title);
+        if (appt.priceCents !== null && appt.priceCents !== undefined) {
+          meta.appendChild(document.createTextNode(' • '));
+          var priceSpan = document.createElement('span');
+          priceSpan.className = 'privacy-blur';
+          priceSpan.textContent = formatBrlFromCents(appt.priceCents);
+          meta.appendChild(priceSpan);
+        }
+
+        if (appt.notes) {
+          meta.appendChild(document.createTextNode(' • Obs.: ' + appt.notes));
+        }
+
+        main.appendChild(head);
         main.appendChild(meta);
 
+        var actions = document.createElement('div');
+        actions.className = 'appt-row-actions';
+
+        if (mode === 'request') {
+          var approveBtn = document.createElement('button');
+          approveBtn.type = 'button';
+          approveBtn.className = 'btn btn-primary btn-sm';
+          approveBtn.textContent = 'Aprovar';
+          approveBtn.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            requestStatusChange(appt, 'CONFIRMED', onRefresh);
+          });
+          actions.appendChild(approveBtn);
+
+          var rejectBtn = document.createElement('button');
+          rejectBtn.type = 'button';
+          rejectBtn.className = 'btn btn-danger btn-sm';
+          rejectBtn.textContent = 'Recusar';
+          rejectBtn.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            requestRejectBooking(appt, onRefresh);
+          });
+          actions.appendChild(rejectBtn);
+        } else {
+          if (appt.modality === 'ONLINE' && appt.meetingUrl && appt.status === 'CONFIRMED') {
+            var meet = document.createElement('a');
+            meet.className = 'btn btn-primary btn-sm';
+            meet.href = appt.meetingUrl;
+            meet.target = '_blank';
+            meet.rel = 'noopener noreferrer';
+            meet.textContent = 'Google Meet';
+            meet.addEventListener('click', function (ev) {
+              ev.stopPropagation();
+            });
+            actions.appendChild(meet);
+          }
+
+          var detailBtn = document.createElement('button');
+          detailBtn.type = 'button';
+          detailBtn.className = 'btn btn-secondary btn-sm';
+          detailBtn.textContent = 'Detalhes';
+          detailBtn.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            openApptDetailModal(appt, onRefresh);
+          });
+          actions.appendChild(detailBtn);
+        }
+
+        row.appendChild(main);
+        row.appendChild(actions);
+        row.addEventListener('click', function () {
+          openApptDetailModal(appt, onRefresh);
+        });
+        row.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            openApptDetailModal(appt, onRefresh);
+          }
+        });
+        return row;
+      }
+
+      function renderAppointmentDetailSummary(container, appt) {
+        if (!container) return;
+        container.textContent = '';
+
+        var head = document.createElement('div');
+        head.className = 'ad-summary-head';
+
+        var nameSpan = document.createElement('span');
+        nameSpan.className = 'ad-summary-name privacy-blur';
+        nameSpan.textContent = appt.patient.name;
+        head.appendChild(nameSpan);
+
+        var pill = document.createElement('span');
+        pill.className = 'status-pill status-' + appt.status;
+        pill.textContent = STATUS_LABELS[appt.status] || appt.status;
+        head.appendChild(pill);
+
+        var modSpan = document.createElement('span');
+        modSpan.className = 'badge ' + (appt.modality === 'IN_PERSON' ? 'badge-warn' : 'badge-info');
+        modSpan.textContent = appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online';
+        head.appendChild(modSpan);
+        container.appendChild(head);
+
+        var timeRange = appt.time + (appt.endTime ? ' – ' + appt.endTime : '');
+        var metaDate = document.createElement('div');
+        metaDate.className = 'ad-summary-meta';
+        metaDate.textContent = formatFullDatePtFromIso(appt.dateIso) + ' • ' + timeRange;
+        container.appendChild(metaDate);
+
+        var metaContact = document.createElement('div');
+        metaContact.className = 'ad-summary-meta';
+        var phoneSpan = document.createElement('span');
+        phoneSpan.className = 'privacy-blur';
+        phoneSpan.textContent = formatBrPhone(extractBrPhoneDigits(appt.patient.phone));
+        metaContact.appendChild(phoneSpan);
+        if (appt.patient.email) {
+          metaContact.appendChild(document.createTextNode(' • '));
+          var emailSpan = document.createElement('span');
+          emailSpan.className = 'privacy-blur';
+          emailSpan.textContent = appt.patient.email;
+          metaContact.appendChild(emailSpan);
+        }
+        container.appendChild(metaContact);
+
         if (appt.modality === 'IN_PERSON' && appt.clinicAddress) {
-          var addr = document.createElement('div');
-          addr.className = 'item-meta';
-          addr.textContent = 'Endereço: ' + appt.clinicAddress;
-          main.appendChild(addr);
+          var addrEl = document.createElement('div');
+          addrEl.className = 'ad-summary-meta';
+          addrEl.textContent = 'Endereço: ' + appt.clinicAddress;
+          container.appendChild(addrEl);
         }
 
         if (appt.notes) {
           var noteEl = document.createElement('div');
-          noteEl.className = 'item-meta';
+          noteEl.className = 'ad-summary-meta';
           noteEl.textContent = 'Obs.: ' + appt.notes;
-          main.appendChild(noteEl);
+          container.appendChild(noteEl);
+        }
+      }
+
+      function buildAppointmentDetailSections(appt, onRefresh) {
+        var frag = document.createDocumentFragment();
+
+        var hasMeet = appt.modality === 'ONLINE' && appt.meetingUrl && appt.status === 'CONFIRMED';
+        var hasWa = Boolean(appt.patient && appt.patient.whatsappUrl);
+        if (hasMeet || hasWa) {
+          var secCare = document.createElement('div');
+          secCare.className = 'ad-section';
+
+          var secCareTitle = document.createElement('div');
+          secCareTitle.className = 'ad-section-title';
+          secCareTitle.textContent = 'Atendimento';
+          secCare.appendChild(secCareTitle);
+
+          var careActions = document.createElement('div');
+          careActions.className = 'ad-actions-row';
+
+          if (hasMeet) {
+            var meet = document.createElement('a');
+            meet.className = 'btn btn-primary btn-sm';
+            meet.href = appt.meetingUrl;
+            meet.target = '_blank';
+            meet.rel = 'noopener noreferrer';
+            meet.textContent = 'Google Meet';
+            careActions.appendChild(meet);
+          }
+
+          if (hasWa) {
+            var wa = document.createElement('a');
+            wa.className = 'btn btn-secondary btn-sm';
+            wa.href = appt.patient.whatsappUrl;
+            wa.target = '_blank';
+            wa.rel = 'noopener noreferrer';
+            wa.textContent = 'WhatsApp';
+            careActions.appendChild(wa);
+          }
+
+          secCare.appendChild(careActions);
+          frag.appendChild(secCare);
         }
 
-        var actions = document.createElement('div');
-        actions.className = 'item-actions';
+        var secStatus = document.createElement('div');
+        secStatus.className = 'ad-section';
 
-        if (appt.modality === 'ONLINE' && appt.meetingUrl && appt.status === 'CONFIRMED') {
-          var meet = document.createElement('a');
-          meet.className = 'btn btn-primary btn-sm';
-          meet.href = appt.meetingUrl;
-          meet.target = '_blank';
-          meet.rel = 'noopener noreferrer';
-          meet.textContent = 'Google Meet';
-          actions.appendChild(meet);
-        }
+        var secStatusTitle = document.createElement('div');
+        secStatusTitle.className = 'ad-section-title';
+        secStatusTitle.textContent = 'Situação da sessão';
+        secStatus.appendChild(secStatusTitle);
 
-        if (appt.patient.whatsappUrl) {
-          var wa = document.createElement('a');
-          wa.className = 'btn btn-whatsapp btn-sm';
-          wa.href = appt.patient.whatsappUrl;
-          wa.target = '_blank';
-          wa.rel = 'noopener noreferrer';
-          wa.textContent = 'WhatsApp';
-          actions.appendChild(wa);
-        }
+        var statusActions = document.createElement('div');
+        statusActions.className = 'ad-actions-row';
 
         if (appt.status === 'PENDING') {
           var btnApp = document.createElement('button');
@@ -5159,14 +6323,14 @@ export function renderPanelPage(): string {
           btnApp.className = 'btn btn-primary btn-sm';
           btnApp.textContent = 'Aprovar';
           btnApp.addEventListener('click', function () { requestStatusChange(appt, 'CONFIRMED', onRefresh); });
-          actions.appendChild(btnApp);
+          statusActions.appendChild(btnApp);
 
           var btnRej = document.createElement('button');
           btnRej.type = 'button';
           btnRej.className = 'btn btn-danger btn-sm';
           btnRej.textContent = 'Recusar';
           btnRej.addEventListener('click', function () { requestRejectBooking(appt, onRefresh); });
-          actions.appendChild(btnRej);
+          statusActions.appendChild(btnRej);
         } else {
           if (appt.status !== 'CONFIRMED') {
             var btnConf = document.createElement('button');
@@ -5174,7 +6338,7 @@ export function renderPanelPage(): string {
             btnConf.className = 'btn btn-secondary btn-sm';
             btnConf.textContent = 'Confirmar';
             btnConf.addEventListener('click', function () { requestStatusChange(appt, 'CONFIRMED', onRefresh); });
-            actions.appendChild(btnConf);
+            statusActions.appendChild(btnConf);
           }
 
           if (appt.status === 'CONFIRMED') {
@@ -5183,14 +6347,14 @@ export function renderPanelPage(): string {
             btnDone.className = 'btn btn-secondary btn-sm';
             btnDone.textContent = 'Realizada';
             btnDone.addEventListener('click', function () { requestStatusChange(appt, 'COMPLETED', onRefresh); });
-            actions.appendChild(btnDone);
+            statusActions.appendChild(btnDone);
 
             var btnNoShow = document.createElement('button');
             btnNoShow.type = 'button';
-            btnNoShow.className = 'btn btn-warn btn-sm';
+            btnNoShow.className = 'btn btn-secondary btn-sm';
             btnNoShow.textContent = 'Falta';
             btnNoShow.addEventListener('click', function () { requestStatusChange(appt, 'NO_SHOW', onRefresh); });
-            actions.appendChild(btnNoShow);
+            statusActions.appendChild(btnNoShow);
           }
 
           if (appt.status !== 'CANCELLED') {
@@ -5199,13 +6363,57 @@ export function renderPanelPage(): string {
             btnCancel.className = 'btn btn-danger btn-sm';
             btnCancel.textContent = 'Cancelar';
             btnCancel.addEventListener('click', function () { requestStatusChange(appt, 'CANCELLED', onRefresh); });
-            actions.appendChild(btnCancel);
+            statusActions.appendChild(btnCancel);
           }
         }
 
+        secStatus.appendChild(statusActions);
+        frag.appendChild(secStatus);
+
         if (appt.status !== 'CANCELLED') {
+          var secFin = document.createElement('div');
+          secFin.className = 'ad-section';
+
+          var secFinTitle = document.createElement('div');
+          secFinTitle.className = 'ad-section-title';
+          secFinTitle.textContent = 'Financeiro';
+          secFin.appendChild(secFinTitle);
+
+          var finSummary = document.createElement('div');
+          finSummary.className = 'ad-finance-summary';
+          var currentPayBadge = createPaymentBadge(appt);
+          if (currentPayBadge) finSummary.appendChild(currentPayBadge);
+
+          var priceTextEl = document.createElement('strong');
+          priceTextEl.className = 'privacy-blur';
+          priceTextEl.textContent = appt.priceCents !== null && appt.priceCents !== undefined
+            ? formatBrlFromCents(appt.priceCents)
+            : 'Valor não informado';
+          finSummary.appendChild(priceTextEl);
+
+          if (appt.paymentMethod) {
+            var methodTxt = document.createElement('span');
+            methodTxt.className = 'item-meta';
+            methodTxt.textContent = '• ' + (PAYMENT_METHOD_LABELS[appt.paymentMethod] || appt.paymentMethod);
+            finSummary.appendChild(methodTxt);
+          }
+          secFin.appendChild(finSummary);
+
+          var finActions = document.createElement('div');
+          finActions.className = 'ad-actions-row';
           var currentPayStatus = appt.paymentStatus || 'PENDING';
+
           if (currentPayStatus === 'PENDING') {
+            var payApptBtn = document.createElement('button');
+            payApptBtn.type = 'button';
+            payApptBtn.className = 'btn btn-secondary btn-sm';
+            payApptBtn.textContent = 'Marcar como pago';
+            payApptBtn.addEventListener('click', function () {
+              el.apptDetailModal.classList.add('hidden');
+              openPayModal(appt);
+            });
+            finActions.appendChild(payApptBtn);
+
             var pixApptBtn = document.createElement('button');
             pixApptBtn.type = 'button';
             pixApptBtn.className = 'btn btn-secondary btn-sm';
@@ -5214,17 +6422,7 @@ export function renderPanelPage(): string {
               el.apptDetailModal.classList.add('hidden');
               openPixChargeModal(appt).catch(function (e) { showAlert(e.message, 'error'); });
             });
-            actions.appendChild(pixApptBtn);
-
-            var payApptBtn = document.createElement('button');
-            payApptBtn.type = 'button';
-            payApptBtn.className = 'btn btn-primary btn-sm';
-            payApptBtn.textContent = 'Marcar como pago';
-            payApptBtn.addEventListener('click', function () {
-              el.apptDetailModal.classList.add('hidden');
-              openPayModal(appt);
-            });
-            actions.appendChild(payApptBtn);
+            finActions.appendChild(pixApptBtn);
 
             var exemptApptBtn = document.createElement('button');
             exemptApptBtn.type = 'button';
@@ -5234,7 +6432,7 @@ export function renderPanelPage(): string {
               el.apptDetailModal.classList.add('hidden');
               requestExemptSession(appt);
             });
-            actions.appendChild(exemptApptBtn);
+            finActions.appendChild(exemptApptBtn);
           } else if (currentPayStatus === 'PAID') {
             var receiptApptBtn = document.createElement('button');
             receiptApptBtn.type = 'button';
@@ -5244,13 +6442,16 @@ export function renderPanelPage(): string {
               el.apptDetailModal.classList.add('hidden');
               openReceiptModal(appt);
             });
-            actions.appendChild(receiptApptBtn);
+            finActions.appendChild(receiptApptBtn);
           }
+
+          if (finActions.childNodes.length > 0) {
+            secFin.appendChild(finActions);
+          }
+          frag.appendChild(secFin);
         }
 
-        card.appendChild(main);
-        card.appendChild(actions);
-        return card;
+        return frag;
       }
 
       /* ---------- Tab: Painel (Visão geral) ---------- */
@@ -5265,7 +6466,12 @@ export function renderPanelPage(): string {
         var monthSummary = data.monthSummary || { receivedCents: 0, pendingCents: 0, overdueCents: 0 };
         el.ovwMonthReceived.textContent = formatBrlFromCents(monthSummary.receivedCents || 0);
         el.ovwMonthPending.textContent = formatBrlFromCents(monthSummary.pendingCents || 0);
-        el.ovwMonthOverdue.textContent = 'Em atraso: ' + formatBrlFromCents(monthSummary.overdueCents || 0);
+        el.ovwMonthOverdue.textContent = '';
+        el.ovwMonthOverdue.appendChild(document.createTextNode('Em atraso: '));
+        var overdueBlur = document.createElement('span');
+        overdueBlur.className = 'privacy-blur';
+        overdueBlur.textContent = formatBrlFromCents(monthSummary.overdueCents || 0);
+        el.ovwMonthOverdue.appendChild(overdueBlur);
 
         updatePendingBadges(data.pendingApprovalsCount || 0);
 
@@ -5289,72 +6495,10 @@ export function renderPanelPage(): string {
           el.ovwTodayList.appendChild(emptyBox);
         } else {
           todayList.forEach(function (appt) {
-            var card = document.createElement('div');
-            card.className = 'item-card clickable';
-            card.setAttribute('role', 'button');
-            card.setAttribute('tabindex', '0');
-
-            var main = document.createElement('div');
-            main.className = 'item-main';
-            var title = document.createElement('div');
-            title.className = 'item-title';
-
-            var timeEl = document.createElement('span');
-            timeEl.className = 'month-day-item-time';
-            timeEl.textContent = appt.time + (appt.endTime ? ' – ' + appt.endTime : '');
-            title.appendChild(timeEl);
-
-            var nameEl = document.createElement('span');
-            nameEl.textContent = appt.patient.name;
-            title.appendChild(nameEl);
-
-            var modBadge = document.createElement('span');
-            modBadge.className = appt.modality === 'IN_PERSON' ? 'badge badge-warn' : 'badge badge-info';
-            modBadge.textContent = appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online';
-            title.appendChild(modBadge);
-
-            var pill = document.createElement('span');
-            pill.className = 'status-pill status-' + appt.status;
-            pill.textContent = STATUS_LABELS[appt.status] || appt.status;
-            title.appendChild(pill);
-
-            var ovwPayBadge = createPaymentBadge(appt);
-            if (ovwPayBadge) {
-              title.appendChild(ovwPayBadge);
-            }
-
-            var meta = document.createElement('div');
-            meta.className = 'item-meta';
-            meta.textContent = formatBrPhone(extractBrPhoneDigits(appt.patient.phone)) +
-              (appt.priceCents !== null && appt.priceCents !== undefined ? ' • ' + formatBrlFromCents(appt.priceCents) : '');
-
-            main.appendChild(title);
-            main.appendChild(meta);
-
-            var actions = document.createElement('div');
-            actions.className = 'item-actions';
-            var detailBtn = document.createElement('button');
-            detailBtn.type = 'button';
-            detailBtn.className = 'btn btn-secondary btn-sm';
-            detailBtn.textContent = 'Detalhes';
-            detailBtn.addEventListener('click', function (ev) {
-              ev.stopPropagation();
-              openApptDetailModal(appt);
-            });
-            actions.appendChild(detailBtn);
-
-            card.appendChild(main);
-            card.appendChild(actions);
-            card.addEventListener('click', function () {
-              openApptDetailModal(appt);
-            });
-            card.addEventListener('keydown', function (ev) {
-              if (ev.key === 'Enter' || ev.key === ' ') {
-                ev.preventDefault();
-                openApptDetailModal(appt);
-              }
-            });
-            el.ovwTodayList.appendChild(card);
+            el.ovwTodayList.appendChild(buildAppointmentRow(appt, {
+              showDate: false,
+              onRefresh: loadOverview
+            }));
           });
         }
 
@@ -5367,53 +6511,11 @@ export function renderPanelPage(): string {
           el.ovwPendingList.appendChild(emptyPending);
         } else {
           pendingList.forEach(function (appt) {
-            var card = document.createElement('div');
-            card.className = 'item-card';
-
-            var main = document.createElement('div');
-            main.className = 'item-main';
-            var title = document.createElement('div');
-            title.className = 'item-title';
-            var nameEl = document.createElement('span');
-            nameEl.textContent = appt.patient.name;
-            title.appendChild(nameEl);
-
-            var modBadge = document.createElement('span');
-            modBadge.className = appt.modality === 'IN_PERSON' ? 'badge badge-warn' : 'badge badge-info';
-            modBadge.textContent = appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online';
-            title.appendChild(modBadge);
-
-            var meta = document.createElement('div');
-            meta.className = 'item-meta';
-            meta.textContent = formatDateBr(appt.dateIso) + ' às ' + appt.time + ' • ' + formatBrPhone(extractBrPhoneDigits(appt.patient.phone));
-
-            main.appendChild(title);
-            main.appendChild(meta);
-
-            var actions = document.createElement('div');
-            actions.className = 'item-actions';
-
-            var approveBtn = document.createElement('button');
-            approveBtn.type = 'button';
-            approveBtn.className = 'btn btn-primary btn-sm';
-            approveBtn.textContent = 'Aprovar';
-            approveBtn.addEventListener('click', function () {
-              requestStatusChange(appt, 'CONFIRMED', loadOverview);
-            });
-            actions.appendChild(approveBtn);
-
-            var rejectBtn = document.createElement('button');
-            rejectBtn.type = 'button';
-            rejectBtn.className = 'btn btn-danger btn-sm';
-            rejectBtn.textContent = 'Recusar';
-            rejectBtn.addEventListener('click', function () {
-              requestRejectBooking(appt, loadOverview);
-            });
-            actions.appendChild(rejectBtn);
-
-            card.appendChild(main);
-            card.appendChild(actions);
-            el.ovwPendingList.appendChild(card);
+            el.ovwPendingList.appendChild(buildAppointmentRow(appt, {
+              showDate: true,
+              mode: 'request',
+              onRefresh: loadOverview
+            }));
           });
         }
       }
@@ -5443,6 +6545,24 @@ export function renderPanelPage(): string {
           el.ncSumPatient.textContent = 'Selecione um paciente';
         }
 
+        var freqVal = el.ncRecurrenceFreq ? el.ncRecurrenceFreq.value : '';
+        var recCount = el.ncRecurrenceCount ? Number(el.ncRecurrenceCount.value || 4) : 4;
+        var skipHol = el.ncSkipBlockedHolidays ? Boolean(el.ncSkipBlockedHolidays.checked) : true;
+        if (el.ncRecurrenceOptions) el.ncRecurrenceOptions.classList.toggle('hidden', !freqVal);
+        if (el.ncSkipHolidaysRow) el.ncSkipHolidaysRow.classList.toggle('hidden', !freqVal);
+        if (el.ncSumRecurrenceRow && el.ncSumRecurrence) {
+          if (!freqVal) {
+            el.ncSumRecurrenceRow.classList.add('hidden');
+            el.ncSumRecurrence.textContent = 'Sessão única';
+            el.ncSubmitBtn.textContent = 'Agendar consulta';
+          } else {
+            var freqTxt = freqVal === 'BIWEEKLY' ? 'Quinzenal' : 'Semanal';
+            el.ncSumRecurrenceRow.classList.remove('hidden');
+            el.ncSumRecurrence.textContent = freqTxt + ' • ' + recCount + ' sessões' + (skipHol ? ' • pula feriados' : '');
+            el.ncSubmitBtn.textContent = 'Agendar ' + recCount + ' sessões';
+          }
+        }
+
         if (sMins === null || eMins === null || eMins <= sMins) {
           el.ncConflictBadge.textContent = 'Horário inválido';
           el.ncConflictBadge.className = 'badge badge-warn';
@@ -5456,9 +6576,19 @@ export function renderPanelPage(): string {
           return sMins < bEnd && eMins > bStart;
         });
 
+        var bufferConflictItem = !conflictItem && (state.ncBusyIntervals || []).find(function (b) {
+          var bStart = toMins(b.startTime);
+          var bEffEnd = toMins(b.effectiveEndTime || b.endTime);
+          if (bStart === null || bEffEnd === null) return false;
+          return sMins < bEffEnd && eMins > bStart;
+        });
+
         if (conflictItem) {
           el.ncConflictBadge.textContent = 'Conflito de horário (' + conflictItem.startTime + '–' + conflictItem.endTime + ')';
           el.ncConflictBadge.className = 'badge badge-danger';
+        } else if (bufferConflictItem) {
+          el.ncConflictBadge.textContent = 'Intervalo entre sessões (' + bufferConflictItem.endTime + '–' + bufferConflictItem.effectiveEndTime + ')';
+          el.ncConflictBadge.className = 'badge badge-warn';
         } else {
           el.ncConflictBadge.textContent = 'Horário livre';
           el.ncConflictBadge.className = 'badge';
@@ -5478,11 +6608,26 @@ export function renderPanelPage(): string {
           var data = await apiFetch('/api/panel/slots-preview?date=' + encodeURIComponent(dateIso));
           state.ncBusyIntervals = data.busyIntervals || [];
           el.ncFreeSlots.textContent = '';
+          if (data.holiday) {
+            var previewHoliday = Object.assign({
+              isPast: dateIso < getLocalTodayIso(),
+              hasWeeklyRule: true
+            }, data.holiday);
+            var hBanner = buildHolidayBanner(previewHoliday, {
+              onAfterToggle: function () {
+                return loadNewConsultationSlots();
+              }
+            });
+            hBanner.style.marginBottom = '10px';
+            el.ncFreeSlots.appendChild(hBanner);
+          }
           var slots = data.freeSlots || [];
           if (slots.length === 0) {
             var none = document.createElement('span');
             none.className = 'item-meta';
-            none.textContent = 'Sem horários livres na grade padrão. Você ainda pode agendar manualmente se não houver conflito.';
+            none.textContent = data.holiday && !data.holiday.isOpen
+              ? 'Feriado bloqueado por padrão para o paciente. Libere a data acima ou informe um horário manual ao lado.'
+              : 'Sem horários livres na grade padrão. Você ainda pode agendar manualmente se não houver conflito.';
             el.ncFreeSlots.appendChild(none);
           } else {
             var curStart = normalizeTime(el.ncStart.value);
@@ -5637,6 +6782,11 @@ export function renderPanelPage(): string {
           (state.profile && state.profile.offersOnline === false ? 'IN_PERSON' : 'ONLINE');
         el.ncAutocomplete.classList.add('hidden');
         el.ncAutocomplete.textContent = '';
+        if (el.ncRecurrenceFreq) el.ncRecurrenceFreq.value = '';
+        if (el.ncRecurrenceCount) el.ncRecurrenceCount.value = '4';
+        if (el.ncSkipBlockedHolidays) el.ncSkipBlockedHolidays.checked = true;
+        if (el.ncRecurrenceOptions) el.ncRecurrenceOptions.classList.add('hidden');
+        if (el.ncSkipHolidaysRow) el.ncSkipHolidaysRow.classList.add('hidden');
 
         setNcNewPatientMode(false);
         if (prefill && prefill.patient) {
@@ -5671,21 +6821,272 @@ export function renderPanelPage(): string {
       }
 
       /* ---------- Tab: Agenda (Mês | Semana | Dia | Lista) ---------- */
+      function rebuildHolidaysDateMap() {
+        var byDate = {};
+        Object.keys(state.holidaysByYear).forEach(function (yr) {
+          var list = state.holidaysByYear[yr] || [];
+          list.forEach(function (h) {
+            byDate[h.date] = h;
+          });
+        });
+        state.holidaysByDate = byDate;
+      }
+
+      async function ensureHolidaysLoadedForYears(years, forceRefresh) {
+        var unique = [];
+        (years || []).forEach(function (y) {
+          var yr = Number(y);
+          if (Number.isInteger(yr) && yr >= 2000 && yr <= 2100 && unique.indexOf(yr) === -1) {
+            if (forceRefresh || !Array.isArray(state.holidaysByYear[yr])) {
+              unique.push(yr);
+            }
+          }
+        });
+        if (unique.length === 0) return;
+
+        await Promise.all(unique.map(async function (yr) {
+          var data = await apiFetch('/api/panel/holidays?year=' + encodeURIComponent(String(yr)));
+          state.holidaysByYear[yr] = data.holidays || [];
+          if (Array.isArray(data.availableYears)) {
+            state.holidayAvailableYears = data.availableYears.slice();
+            syncHolidaysYearOptions(state.holidayAvailableYears);
+          }
+        }));
+        rebuildHolidaysDateMap();
+      }
+
+      function getHolidayForDate(dateIso) {
+        if (!dateIso) return null;
+        return state.holidaysByDate[dateIso] || null;
+      }
+
+      function getHolidayStatusLabel(holiday) {
+        if (holiday && holiday.isPast) return 'Passado';
+        if (holiday && holiday.isOpen) return 'Aberto para atendimento';
+        return 'Bloqueado';
+      }
+
+      function getHolidayScheduleDescription(holiday) {
+        if (!holiday) return '';
+        if (holiday.isPast) {
+          return holiday.isOpen
+            ? 'Este feriado esteve aberto para atendimento.'
+            : 'Este feriado permaneceu bloqueado para novos agendamentos.';
+        }
+        if (holiday.isOpen) {
+          if (holiday.customStartTime && holiday.customEndTime) {
+            return 'Pacientes podem agendar das ' + holiday.customStartTime + ' às ' + holiday.customEndTime + '.';
+          }
+          return 'Pacientes podem agendar seguindo sua grade semanal normal.';
+        }
+        return 'Bloqueado por padrão no agendamento público. Você pode liberar esta data quando quiser.';
+      }
+
+      async function toggleHolidayOpenState(holiday, shouldOpen, onAfterToggle) {
+        if (!holiday || !holiday.date || state.holidayTogglePending[holiday.date]) return;
+        state.holidayTogglePending[holiday.date] = true;
+        showAlert('');
+        try {
+          if (shouldOpen) {
+            var body = holiday.hasWeeklyRule === false ? { startTime: '08:00', endTime: '18:00' } : {};
+            await apiFetch('/api/panel/holidays/' + encodeURIComponent(holiday.date) + '/open', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body)
+            });
+            showAlert('Feriado ' + holiday.name + ' (' + formatDateBr(holiday.date) + ') aberto para atendimento.', 'ok');
+          } else {
+            await apiFetch('/api/panel/holidays/' + encodeURIComponent(holiday.date) + '/open', {
+              method: 'DELETE'
+            });
+            showAlert('Feriado ' + holiday.name + ' (' + formatDateBr(holiday.date) + ') voltou para bloqueado.', 'ok');
+          }
+          var yearNum = Number(holiday.date.slice(0, 4));
+          await ensureHolidaysLoadedForYears([yearNum], true);
+          if (typeof onAfterToggle === 'function') {
+            await onAfterToggle();
+          }
+          if (state.activeTab === 'agenda') {
+            await loadAgenda();
+          } else if (state.activeTab === 'availability') {
+            await loadAvailability();
+          } else if (state.activeTab === 'new-appointment' && typeof onAfterToggle !== 'function') {
+            await loadNewConsultationSlots();
+          }
+        } catch (err) {
+          showAlert(err && err.message ? err.message : 'Não foi possível atualizar o feriado.', 'error');
+        } finally {
+          delete state.holidayTogglePending[holiday.date];
+        }
+      }
+
+      function populateHolidayBannerElement(banner, holiday, options) {
+        banner.textContent = '';
+        var isPast = Boolean(holiday.isPast);
+        var isOpen = Boolean(holiday.isOpen);
+        banner.className = 'holiday-day-banner ' + (isPast ? 'is-past' : (isOpen ? 'is-open' : 'is-blocked'));
+
+        var main = document.createElement('div');
+        main.className = 'holiday-banner-main';
+
+        var eyebrow = document.createElement('div');
+        eyebrow.className = 'holiday-banner-eyebrow';
+        eyebrow.textContent = 'Feriado nacional';
+        main.appendChild(eyebrow);
+
+        var head = document.createElement('div');
+        head.className = 'holiday-banner-head';
+
+        var nameEl = document.createElement('strong');
+        nameEl.className = 'holiday-banner-name';
+        nameEl.textContent = holiday.name;
+        head.appendChild(nameEl);
+
+        var pill = document.createElement('span');
+        pill.className = 'holiday-status-pill ' + (isPast ? 'is-past' : (isOpen ? 'is-open' : 'is-blocked'));
+        pill.textContent = getHolidayStatusLabel(holiday);
+        head.appendChild(pill);
+
+        main.appendChild(head);
+
+        var sub = document.createElement('div');
+        sub.className = 'holiday-banner-sub';
+        sub.textContent = getHolidayScheduleDescription(holiday);
+        main.appendChild(sub);
+
+        banner.appendChild(main);
+
+        if (!isPast) {
+          var actions = document.createElement('div');
+          actions.className = 'holiday-banner-actions';
+
+          var toggleBtn = document.createElement('button');
+          toggleBtn.type = 'button';
+          toggleBtn.className = isOpen ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm';
+          toggleBtn.textContent = isOpen ? 'Voltar para bloqueado' : 'Abrir para atendimento';
+          toggleBtn.disabled = Boolean(state.holidayTogglePending[holiday.date]);
+          toggleBtn.addEventListener('click', async function () {
+            toggleBtn.disabled = true;
+            await toggleHolidayOpenState(holiday, !isOpen, options && options.onAfterToggle);
+          });
+          actions.appendChild(toggleBtn);
+          banner.appendChild(actions);
+        }
+
+        return banner;
+      }
+
+      function createHolidayLockIconSvg(size) {
+        var ns = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('width', String(size || 10));
+        svg.setAttribute('height', String(size || 10));
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '1.75');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('class', 'month-holiday-lock');
+        svg.setAttribute('aria-hidden', 'true');
+        var rect = document.createElementNS(ns, 'rect');
+        rect.setAttribute('x', '4');
+        rect.setAttribute('y', '11');
+        rect.setAttribute('width', '16');
+        rect.setAttribute('height', '10');
+        rect.setAttribute('rx', '2');
+        var path = document.createElementNS(ns, 'path');
+        path.setAttribute('d', 'M8 11V7a4 4 0 0 1 8 0v4');
+        svg.appendChild(rect);
+        svg.appendChild(path);
+        return svg;
+      }
+
+      function populateHolidaySlimBar(bar, holiday, options) {
+        bar.textContent = '';
+        var isPast = Boolean(holiday.isPast);
+        var isOpen = Boolean(holiday.isOpen);
+        var extra = options && options.extraClass ? ' ' + options.extraClass : '';
+        bar.className = 'holiday-slim-bar' + extra + ' ' + (isPast ? 'is-past' : (isOpen ? 'is-open' : 'is-blocked'));
+
+        var info = document.createElement('div');
+        info.className = 'holiday-slim-info';
+        info.title = holiday.name + ' • ' + getHolidayStatusLabel(holiday);
+
+        if (!isOpen && !isPast) {
+          info.appendChild(createHolidayLockIconSvg(11));
+        }
+
+        var nameSpan = document.createElement('span');
+        nameSpan.className = 'holiday-slim-name';
+        nameSpan.textContent = holiday.name;
+        info.appendChild(nameSpan);
+        bar.appendChild(info);
+
+        if (!isPast) {
+          var toggleBtn = document.createElement('button');
+          toggleBtn.type = 'button';
+          toggleBtn.className = 'holiday-slim-btn';
+          toggleBtn.textContent = isOpen ? 'Bloquear dia' : 'Abrir dia';
+          toggleBtn.disabled = Boolean(state.holidayTogglePending[holiday.date]);
+          toggleBtn.addEventListener('click', async function () {
+            toggleBtn.disabled = true;
+            await toggleHolidayOpenState(holiday, !isOpen, options && options.onAfterToggle);
+          });
+          bar.appendChild(toggleBtn);
+        }
+
+        return bar;
+      }
+
+      function buildHolidaySlimBar(holiday, options) {
+        var bar = document.createElement('div');
+        return populateHolidaySlimBar(bar, holiday, options);
+      }
+
+      function buildHolidayBanner(holiday, options) {
+        var elBanner = document.createElement('div');
+        return populateHolidayBannerElement(elBanner, holiday, options);
+      }
+
       function renderMonthSelectedDayPanel() {
         var targetIso = state.monthSelectedDateIso || state.agendaCursorIso || getLocalTodayIso();
         el.monthSelectedDayTitle.textContent = 'Agenda do dia • ' + formatDateBr(targetIso);
         var dayAppts = state.monthByDate[targetIso] || [];
+        var holiday = getHolidayForDate(targetIso);
         var countLabel = dayAppts.length === 0
           ? 'Nenhuma sessão agendada'
           : (dayAppts.length === 1 ? '1 sessão' : dayAppts.length + ' sessões');
-        el.monthSelectedDaySub.textContent = formatFullDatePtFromIso(targetIso) + ' • ' + countLabel;
+        var subParts = [formatFullDatePtFromIso(targetIso)];
+        if (holiday) {
+          subParts.push('Feriado: ' + holiday.name + ' • ' + getHolidayStatusLabel(holiday));
+        }
+        subParts.push(countLabel);
+        el.monthSelectedDaySub.textContent = subParts.join(' • ');
+
+        if (el.monthSelectedDayHoliday) {
+          if (holiday) {
+            populateHolidaySlimBar(el.monthSelectedDayHoliday, holiday, {
+              extraClass: 'holiday-day-banner'
+            });
+          } else {
+            el.monthSelectedDayHoliday.textContent = '';
+            el.monthSelectedDayHoliday.className = 'holiday-slim-bar holiday-day-banner hidden';
+          }
+        }
 
         el.monthSelectedDayList.textContent = '';
         if (dayAppts.length === 0) {
+          var emptyTitle = 'Nenhuma sessão neste dia';
+          var emptySub = 'Agende um novo horário diretamente para esta data.';
+          if (holiday && !holiday.isOpen && !holiday.isPast) {
+            emptyTitle = 'Feriado bloqueado (' + holiday.name + ')';
+            emptySub = 'A data está fechada no agendamento público, mas você pode abrir para atendimento acima ou criar uma consulta manual.';
+          }
           el.monthSelectedDayList.appendChild(
             createEmptyState(
-              'Nenhuma sessão neste dia',
-              'Agende um novo horário diretamente para esta data.',
+              emptyTitle,
+              emptySub,
               '+ Nova consulta',
               function () { openNewAppointmentScreen({ date: targetIso }); }
             )
@@ -5694,76 +7095,10 @@ export function renderPanelPage(): string {
         }
 
         dayAppts.forEach(function (appt) {
-          var card = document.createElement('div');
-          card.className = 'item-card clickable';
-          card.setAttribute('role', 'button');
-          card.setAttribute('tabindex', '0');
-
-          var main = document.createElement('div');
-          main.className = 'item-main';
-
-          var title = document.createElement('div');
-          title.className = 'item-title';
-
-          var timeSpan = document.createElement('span');
-          timeSpan.className = 'month-day-item-time';
-          timeSpan.textContent = appt.time + (appt.endTime ? ' – ' + appt.endTime : '');
-          title.appendChild(timeSpan);
-
-          var nameSpan = document.createElement('span');
-          nameSpan.textContent = appt.patient.name;
-          title.appendChild(nameSpan);
-
-          var statusPill = document.createElement('span');
-          statusPill.className = 'status-pill status-' + appt.status;
-          statusPill.textContent = STATUS_LABELS[appt.status] || appt.status;
-          title.appendChild(statusPill);
-
-          var modBadge = document.createElement('span');
-          modBadge.className = appt.modality === 'IN_PERSON' ? 'badge badge-warn' : 'badge badge-info';
-          modBadge.textContent = appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online';
-          title.appendChild(modBadge);
-
-          var dayPayBadge = createPaymentBadge(appt);
-          if (dayPayBadge) {
-            title.appendChild(dayPayBadge);
-          }
-
-          var meta = document.createElement('div');
-          meta.className = 'item-meta';
-          var metaParts = [appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online'];
-          if (appt.priceCents !== null && appt.priceCents !== undefined) {
-            metaParts.push(formatBrlFromCents(appt.priceCents));
-          }
-          meta.textContent = metaParts.join(' • ');
-
-          main.appendChild(title);
-          main.appendChild(meta);
-
-          var actions = document.createElement('div');
-          actions.className = 'item-actions';
-          var detailBtn = document.createElement('button');
-          detailBtn.type = 'button';
-          detailBtn.className = 'btn btn-secondary btn-sm';
-          detailBtn.textContent = 'Detalhes';
-          detailBtn.addEventListener('click', function (ev) {
-            ev.stopPropagation();
-            openApptDetailModal(appt);
-          });
-          actions.appendChild(detailBtn);
-
-          card.appendChild(main);
-          card.appendChild(actions);
-          card.addEventListener('click', function () {
-            openApptDetailModal(appt);
-          });
-          card.addEventListener('keydown', function (ev) {
-            if (ev.key === 'Enter' || ev.key === ' ') {
-              ev.preventDefault();
-              openApptDetailModal(appt);
-            }
-          });
-          el.monthSelectedDayList.appendChild(card);
+          el.monthSelectedDayList.appendChild(buildAppointmentRow(appt, {
+            showDate: false,
+            onRefresh: loadAgenda
+          }));
         });
       }
 
@@ -5778,18 +7113,300 @@ export function renderPanelPage(): string {
         renderMonthSelectedDayPanel();
       }
 
-      function openApptDetailModal(appt) {
+      function hideWaitingListSuggestions() {
+        if (!el.waitingListBanner) return;
+        el.waitingListBanner.textContent = '';
+        el.waitingListBanner.classList.add('hidden');
+      }
+
+      function showWaitingListSuggestions(suggestions, freedSlot) {
+        if (!el.waitingListBanner) return;
+        if (!Array.isArray(suggestions) || suggestions.length === 0) {
+          hideWaitingListSuggestions();
+          return;
+        }
+        el.waitingListBanner.textContent = '';
+
+        var head = document.createElement('div');
+        head.className = 'waiting-list-banner-head';
+
+        var titleBox = document.createElement('div');
+        var title = document.createElement('h3');
+        title.className = 'waiting-list-banner-title';
+        title.textContent = 'Vaga liberada — sugestões da lista de espera';
+        var sub = document.createElement('p');
+        sub.className = 'waiting-list-banner-sub';
+        sub.textContent = 'Horário disponível em ' + formatDateBr(freedSlot.dateIso) + ' às ' + freedSlot.time + '. Deseja encaixar alguém da lista de espera?';
+        titleBox.appendChild(title);
+        titleBox.appendChild(sub);
+
+        var closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'btn btn-secondary btn-sm';
+        closeBtn.textContent = '×';
+        closeBtn.setAttribute('aria-label', 'Fechar sugestões da lista de espera');
+        closeBtn.addEventListener('click', hideWaitingListSuggestions);
+
+        head.appendChild(titleBox);
+        head.appendChild(closeBtn);
+        el.waitingListBanner.appendChild(head);
+
+        var list = document.createElement('div');
+        list.className = 'waiting-list-items';
+
+        suggestions.slice(0, 6).forEach(function (item) {
+          var row = document.createElement('div');
+          row.className = 'waiting-list-item';
+
+          var main = document.createElement('div');
+          main.className = 'waiting-list-item-main';
+
+          var nameLine = document.createElement('div');
+          nameLine.style.fontWeight = '700';
+          nameLine.style.fontSize = '0.9rem';
+          var nameBlur = document.createElement('span');
+          nameBlur.className = 'privacy-blur';
+          nameBlur.textContent = item.name;
+          nameLine.appendChild(nameBlur);
+
+          var metaLine = document.createElement('div');
+          metaLine.className = 'item-meta';
+          metaLine.style.fontSize = '0.8rem';
+          var phoneBlur = document.createElement('span');
+          phoneBlur.className = 'privacy-blur';
+          phoneBlur.textContent = formatBrPhone(extractBrPhoneDigits(item.phone));
+          metaLine.appendChild(phoneBlur);
+          if (item.waitingListPreference) {
+            metaLine.appendChild(document.createTextNode(' • Preferência: ' + item.waitingListPreference));
+          }
+          if (item.preferredModality) {
+            metaLine.appendChild(document.createTextNode(' • ' + (item.preferredModality === 'IN_PERSON' ? 'Presencial' : 'Online')));
+          }
+
+          main.appendChild(nameLine);
+          main.appendChild(metaLine);
+
+          var actions = document.createElement('div');
+          actions.className = 'item-actions';
+
+          if (item.whatsappUrl) {
+            var waBtn = document.createElement('a');
+            waBtn.className = 'btn btn-secondary btn-sm';
+            waBtn.href = item.whatsappUrl;
+            waBtn.target = '_blank';
+            waBtn.rel = 'noopener noreferrer';
+            waBtn.textContent = 'WhatsApp';
+            actions.appendChild(waBtn);
+          }
+
+          var fitBtn = document.createElement('button');
+          fitBtn.type = 'button';
+          fitBtn.className = 'btn btn-primary btn-sm';
+          fitBtn.textContent = 'Encaixar neste horário';
+          fitBtn.addEventListener('click', function () {
+            var fullPatient = (state.patients || []).find(function (pat) {
+              return pat.id === item.id;
+            }) || item;
+            hideWaitingListSuggestions();
+            openNewAppointmentScreen({
+              date: freedSlot.dateIso,
+              time: freedSlot.time,
+              modality: item.preferredModality || freedSlot.modality,
+              patient: fullPatient
+            });
+          });
+          actions.appendChild(fitBtn);
+
+          row.appendChild(main);
+          row.appendChild(actions);
+          list.appendChild(row);
+        });
+
+        el.waitingListBanner.appendChild(list);
+        el.waitingListBanner.classList.remove('hidden');
+      }
+
+      function renderPreSessionSummary(container, summary) {
+        if (!container) return;
+        container.textContent = '';
+        if (!summary) {
+          container.classList.add('hidden');
+          return;
+        }
+
+        var head = document.createElement('div');
+        head.className = 'presession-head';
+        var title = document.createElement('span');
+        title.className = 'presession-title';
+        title.textContent = 'Resumo pré-sessão';
+        head.appendChild(title);
+        container.appendChild(head);
+
+        var fin = summary.financial || {};
+        var finRow = document.createElement('div');
+        finRow.className = 'presession-fin-row';
+        var finLabel = document.createElement('span');
+        finLabel.className = 'item-meta';
+        finLabel.textContent = 'Situação financeira:';
+        finRow.appendChild(finLabel);
+
+        var finStatus = fin.paymentStatus || 'PENDING';
+        var payBadge = document.createElement('span');
+        payBadge.className = 'pay-badge pay-badge-' + finStatus;
+        payBadge.textContent = PAYMENT_STATUS_LABELS[finStatus] || 'Pendente';
+        finRow.appendChild(payBadge);
+
+        if (fin.paymentMethod) {
+          var methodSpan = document.createElement('span');
+          methodSpan.className = 'item-meta';
+          methodSpan.textContent = PAYMENT_METHOD_LABELS[fin.paymentMethod] || fin.paymentMethod;
+          finRow.appendChild(methodSpan);
+        }
+
+        if (fin.priceCents !== null && fin.priceCents !== undefined) {
+          var priceBlur = document.createElement('strong');
+          priceBlur.className = 'privacy-blur';
+          priceBlur.textContent = formatBrlFromCents(fin.priceCents);
+          finRow.appendChild(priceBlur);
+        }
+        container.appendChild(finRow);
+
+        var evo = summary.lastEvolution;
+        var evoLabel = document.createElement('div');
+        evoLabel.className = 'presession-evo-label';
+        if (evo) {
+          evoLabel.textContent = 'Última evolução (' + formatDateBr(evo.sessionDate) + ')';
+          if (evo.title) {
+            evoLabel.appendChild(document.createTextNode(' • '));
+            var evoTitleBlur = document.createElement('span');
+            evoTitleBlur.className = 'privacy-blur';
+            evoTitleBlur.textContent = evo.title;
+            evoLabel.appendChild(evoTitleBlur);
+          }
+          container.appendChild(evoLabel);
+
+          var excerptEl = document.createElement('div');
+          excerptEl.className = 'presession-excerpt privacy-blur';
+          excerptEl.textContent = evo.excerpt || 'Sem texto registrado.';
+          container.appendChild(excerptEl);
+        } else {
+          evoLabel.textContent = 'Última evolução: Nenhuma evolução clínica registrada ainda.';
+          container.appendChild(evoLabel);
+        }
+
+        container.classList.remove('hidden');
+      }
+
+      function parseTranscriptFileContent(rawText, fileName) {
+        var text = String(rawText || '').replace(/\\r\\n/g, '\\n').replace(/\\r/g, '\\n');
+        var lowerName = String(fileName || '').toLowerCase();
+        if (lowerName.endsWith('.vtt') || /^WEBVTT\\b/i.test(text.trim())) {
+          var lines = text.split('\\n');
+          var cleaned = [];
+          var skippingHeader = true;
+          for (var i = 0; i < lines.length; i += 1) {
+            var ln = lines[i].trim();
+            if (skippingHeader) {
+              if (ln === '' && i > 0) {
+                skippingHeader = false;
+              } else if (i === 0 && /^WEBVTT/i.test(ln)) {
+                continue;
+              }
+              continue;
+            }
+            if (/^NOTE\\b/i.test(ln)) continue;
+            if (/^\\d{2}:\\d{2}(?::\\d{2})?\\.\\d{3}\\s*-->/.test(ln)) continue;
+            if (!ln) continue;
+            cleaned.push(ln);
+          }
+          return cleaned.join('\\n').trim();
+        }
+        return text.trim();
+      }
+
+      function updateTranscriptBadge(hasText) {
+        if (!el.adTranscriptBadge) return;
+        el.adTranscriptBadge.textContent = hasText ? 'Salva' : 'Vazia';
+        el.adTranscriptBadge.className = hasText ? 'badge' : 'badge badge-warn';
+      }
+
+      function showTranscriptMsg(msg, kind) {
+        if (!el.adTranscriptMsg) return;
+        if (!msg) {
+          el.adTranscriptMsg.textContent = '';
+          el.adTranscriptMsg.className = 'alert';
+          return;
+        }
+        el.adTranscriptMsg.textContent = msg;
+        el.adTranscriptMsg.className = 'alert visible ' + (kind === 'ok' ? 'alert-ok' : 'alert-error');
+      }
+
+      function openApptDetailModal(appt, onRefreshOverride) {
+        state.currentDetailAppt = appt;
         showBoxError(el.adError, '');
+        renderAppointmentDetailSummary(el.adSummary, appt);
         el.adBody.textContent = '';
-        el.adBody.appendChild(buildAppointmentCard(appt, async function () {
+        el.adBody.appendChild(buildAppointmentDetailSections(appt, async function (actionRes, actionKind) {
           el.apptDetailModal.classList.add('hidden');
+          if (typeof onRefreshOverride === 'function') {
+            await onRefreshOverride(actionRes, actionKind);
+            return;
+          }
           if (state.activeTab === 'overview') {
             await loadOverview();
+          } else if (state.activeTab === 'requests') {
+            await loadBookingRequests();
+          } else if (state.activeTab === 'patient-form' && state.currentPatientId) {
+            await openPatientProfile(state.currentPatientId, state.pfPane || 'sessions');
           } else {
             await loadAgenda();
           }
         }));
+        if (el.adPresession) {
+          el.adPresession.textContent = '';
+          var loadingMsg = document.createElement('span');
+          loadingMsg.className = 'item-meta';
+          loadingMsg.textContent = 'Carregando resumo pré-sessão...';
+          el.adPresession.appendChild(loadingMsg);
+          el.adPresession.classList.remove('hidden');
+        }
+        if (el.adTranscriptToggle && el.adTranscriptPanel) {
+          el.adTranscriptToggle.setAttribute('aria-expanded', 'false');
+          el.adTranscriptPanel.classList.add('hidden');
+        }
+        showTranscriptMsg('');
+        if (el.adTranscriptInput) {
+          el.adTranscriptInput.value = '';
+          el.adTranscriptInput.disabled = true;
+          el.adTranscriptInput.placeholder = 'Carregando transcrição...';
+        }
+        updateTranscriptBadge(Boolean(appt.hasTranscript));
         el.apptDetailModal.classList.remove('hidden');
+
+        var reqId = ++state.apptDetailReqSeq;
+        apiFetch('/api/panel/appointments/' + encodeURIComponent(appt.id))
+          .then(function (data) {
+            if (reqId !== state.apptDetailReqSeq || el.apptDetailModal.classList.contains('hidden')) return;
+            renderPreSessionSummary(el.adPresession, data && data.preSessionSummary);
+            if (el.adTranscriptInput) {
+              var loadedTranscript = (data && data.sessionTranscript) || '';
+              el.adTranscriptInput.value = loadedTranscript;
+              el.adTranscriptInput.disabled = false;
+              el.adTranscriptInput.placeholder = 'Cole aqui a transcrição ou notas brutas desta sessão...';
+              updateTranscriptBadge(Boolean(loadedTranscript.trim()));
+            }
+          })
+          .catch(function () {
+            if (reqId !== state.apptDetailReqSeq) return;
+            if (el.adPresession) {
+              el.adPresession.textContent = '';
+              el.adPresession.classList.add('hidden');
+            }
+            if (el.adTranscriptInput) {
+              el.adTranscriptInput.disabled = false;
+              el.adTranscriptInput.placeholder = 'Cole aqui a transcrição ou notas brutas desta sessão...';
+            }
+          });
       }
 
       async function loadAgenda() {
@@ -5820,8 +7437,13 @@ export function renderPanelPage(): string {
           var daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
           var totalCells = startOffset + daysInMonth > 35 ? 42 : 35;
           var gridEndIso = addDaysIso(gridStartIso, totalCells - 1);
+          var gridYears = [Number(gridStartIso.slice(0, 4)), Number(gridEndIso.slice(0, 4))];
 
-          var mData = await apiFetch('/api/panel/appointments?' + new URLSearchParams({ from: gridStartIso, to: gridEndIso }).toString());
+          var mResults = await Promise.all([
+            apiFetch('/api/panel/appointments?' + new URLSearchParams({ from: gridStartIso, to: gridEndIso }).toString()),
+            ensureHolidaysLoadedForYears(gridYears, false).catch(function () {})
+          ]);
+          var mData = mResults[0];
           var byDate = {};
           (mData.appointments || []).forEach(function (a) {
             if (!byDate[a.dateIso]) byDate[a.dateIso] = [];
@@ -5842,15 +7464,20 @@ export function renderPanelPage(): string {
             (function (cellIso) {
               var isOther = cellIso.slice(0, 7) !== monthIso;
               var isSelected = cellIso === state.monthSelectedDateIso;
+              var holiday = getHolidayForDate(cellIso);
               var cell = document.createElement('div');
               cell.className = 'month-cell' +
                 (isOther ? ' other-month' : '') +
                 (cellIso === todayIso ? ' today' : '') +
+                (holiday ? (holiday.isOpen ? ' holiday-open' : ' holiday-blocked') : '') +
                 (isSelected ? ' selected' : '');
               cell.setAttribute('data-date-iso', cellIso);
               cell.setAttribute('role', 'button');
               cell.setAttribute('tabindex', '0');
               cell.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+              if (holiday) {
+                cell.title = 'Feriado: ' + holiday.name + ' • ' + getHolidayStatusLabel(holiday);
+              }
               cell.addEventListener('click', function () {
                 selectMonthDay(cellIso);
               });
@@ -5868,7 +7495,9 @@ export function renderPanelPage(): string {
               dayBtn.type = 'button';
               dayBtn.className = 'month-day-btn';
               dayBtn.textContent = String(Number(cellIso.slice(8, 10)));
-              dayBtn.title = 'Selecionar dia ' + formatDateBr(cellIso);
+              dayBtn.title = holiday
+                ? formatDateBr(cellIso) + ' • Feriado: ' + holiday.name + ' (' + getHolidayStatusLabel(holiday) + ')'
+                : 'Selecionar dia ' + formatDateBr(cellIso);
               dayBtn.addEventListener('click', function (ev) {
                 ev.stopPropagation();
                 selectMonthDay(cellIso);
@@ -5893,6 +7522,24 @@ export function renderPanelPage(): string {
 
               var desktopWrap = document.createElement('div');
               desktopWrap.className = 'month-cell-desktop';
+              if (holiday) {
+                var hTag = document.createElement('div');
+                hTag.className = 'month-holiday-tag ' + (holiday.isOpen ? 'is-open' : 'is-blocked');
+                hTag.title = holiday.name + ' • ' + getHolidayStatusLabel(holiday);
+                if (!holiday.isOpen) {
+                  hTag.appendChild(createHolidayLockIconSvg(10));
+                } else {
+                  var hDot = document.createElement('span');
+                  hDot.className = 'month-holiday-dot';
+                  hDot.setAttribute('aria-hidden', 'true');
+                  hTag.appendChild(hDot);
+                }
+                var hText = document.createElement('span');
+                hText.className = 'month-holiday-tag-text';
+                hText.textContent = holiday.name;
+                hTag.appendChild(hText);
+                desktopWrap.appendChild(hTag);
+              }
               dayAppts.slice(0, 3).forEach(function (appt) {
                 var pill = document.createElement('button');
                 pill.type = 'button';
@@ -5908,7 +7555,11 @@ export function renderPanelPage(): string {
                 var pillTxt = document.createElement('span');
                 pillTxt.style.overflow = 'hidden';
                 pillTxt.style.textOverflow = 'ellipsis';
-                pillTxt.textContent = appt.time + ' ' + appt.patient.name;
+                pillTxt.appendChild(document.createTextNode(appt.time + ' '));
+                var pillPat = document.createElement('span');
+                pillPat.className = 'privacy-blur';
+                pillPat.textContent = appt.patient.name;
+                pillTxt.appendChild(pillPat);
                 pill.appendChild(pillTxt);
                 pill.addEventListener('click', function (ev) {
                   ev.stopPropagation();
@@ -5933,6 +7584,13 @@ export function renderPanelPage(): string {
 
               var mobileInd = document.createElement('div');
               mobileInd.className = 'month-mobile-indicators';
+              if (holiday) {
+                var mHolidayDot = document.createElement('span');
+                mHolidayDot.className = 'month-dot ' + (holiday.isOpen ? 'holiday-dot-open' : 'holiday-dot-blocked');
+                mHolidayDot.title = 'Feriado: ' + holiday.name + ' • ' + getHolidayStatusLabel(holiday);
+                mHolidayDot.setAttribute('aria-label', mHolidayDot.title);
+                mobileInd.appendChild(mHolidayDot);
+              }
               if (dayAppts.length > 0) {
                 dayAppts.slice(0, 3).forEach(function (appt) {
                   var dot = document.createElement('span');
@@ -5961,14 +7619,22 @@ export function renderPanelPage(): string {
           state.weekStartIso = weekStart;
           var weekEndIso = addDaysIso(weekStart, 6);
           el.calRangeLabel.textContent = formatDayMonth(weekStart) + ' a ' + formatDayMonth(weekEndIso);
-          var wData = await apiFetch('/api/panel/appointments?' + new URLSearchParams({ from: weekStart, to: weekEndIso }).toString());
+          var weekYears = [Number(weekStart.slice(0, 4)), Number(weekEndIso.slice(0, 4))];
+          var wResults = await Promise.all([
+            apiFetch('/api/panel/appointments?' + new URLSearchParams({ from: weekStart, to: weekEndIso }).toString()),
+            ensureHolidaysLoadedForYears(weekYears, false).catch(function () {})
+          ]);
+          var wData = wResults[0];
 
           el.weekGrid.textContent = '';
           for (var d = 0; d < 7; d += 1) {
             (function (dayOffset) {
               var dayIso = addDaysIso(weekStart, dayOffset);
+              var holiday = getHolidayForDate(dayIso);
               var col = document.createElement('div');
-              col.className = 'week-col' + (dayIso === todayIso ? ' today' : '');
+              col.className = 'week-col' +
+                (dayIso === todayIso ? ' today' : '') +
+                (holiday ? (holiday.isOpen ? ' holiday-open' : ' holiday-blocked') : '');
 
               var head = document.createElement('div');
               head.className = 'week-col-head';
@@ -5987,6 +7653,12 @@ export function renderPanelPage(): string {
               head.appendChild(addDayBtn);
               col.appendChild(head);
 
+              if (holiday) {
+                col.appendChild(buildHolidaySlimBar(holiday, {
+                  extraClass: 'week-holiday-chip'
+                }));
+              }
+
               var body = document.createElement('div');
               body.className = 'week-col-body';
               var dayAppts = (wData.appointments || []).filter(function (a) { return a.dateIso === dayIso; });
@@ -5995,7 +7667,7 @@ export function renderPanelPage(): string {
                 var none = document.createElement('div');
                 none.className = 'item-meta';
                 none.style.fontSize = '0.78rem';
-                none.textContent = 'Livre';
+                none.textContent = holiday && !holiday.isOpen ? 'Feriado bloqueado' : 'Livre';
                 body.appendChild(none);
               } else {
                 dayAppts.forEach(function (appt) {
@@ -6006,7 +7678,7 @@ export function renderPanelPage(): string {
                   t.className = 'week-slot-time';
                   t.textContent = appt.time + (appt.endTime ? ' – ' + appt.endTime : '');
                   var n = document.createElement('div');
-                  n.className = 'week-slot-name';
+                  n.className = 'week-slot-name privacy-blur';
                   n.textContent = appt.patient.name;
                   var m = document.createElement('div');
                   m.className = 'week-slot-mod';
@@ -6036,8 +7708,19 @@ export function renderPanelPage(): string {
         if (state.agendaView === 'day') {
           var targetDay = state.agendaCursorIso;
           el.calRangeLabel.textContent = formatFullDatePtFromIso(targetDay);
-          var dData = await apiFetch('/api/panel/appointments?' + new URLSearchParams({ from: targetDay, to: targetDay }).toString());
+          var dResults = await Promise.all([
+            apiFetch('/api/panel/appointments?' + new URLSearchParams({ from: targetDay, to: targetDay }).toString()),
+            ensureHolidaysLoadedForYears([Number(targetDay.slice(0, 4))], false).catch(function () {})
+          ]);
+          var dData = dResults[0];
           el.dayApptsList.textContent = '';
+
+          var dayHoliday = getHolidayForDate(targetDay);
+          if (dayHoliday) {
+            el.dayApptsList.appendChild(buildHolidaySlimBar(dayHoliday, {
+              extraClass: 'holiday-day-banner'
+            }));
+          }
 
           var dayHeaderRow = document.createElement('div');
           dayHeaderRow.style.display = 'flex';
@@ -6053,14 +7736,23 @@ export function renderPanelPage(): string {
           el.dayApptsList.appendChild(dayHeaderRow);
 
           if (!dData.appointments || dData.appointments.length === 0) {
-            var emptyDay = document.createElement('div');
-            emptyDay.className = 'empty';
-            emptyDay.textContent = 'Nenhuma consulta agendada para este dia.';
-            el.dayApptsList.appendChild(emptyDay);
+            el.dayApptsList.appendChild(
+              createEmptyState(
+                dayHoliday && !dayHoliday.isOpen ? 'Feriado bloqueado (' + dayHoliday.name + ')' : 'Nenhuma consulta agendada',
+                dayHoliday && !dayHoliday.isOpen
+                  ? 'A data está bloqueada no agendamento público. Você pode abri-la acima ou registrar uma consulta manual.'
+                  : 'Não há atendimentos registrados para este dia.',
+                '+ Nova consulta',
+                function () { openNewAppointmentScreen({ date: targetDay }); }
+              )
+            );
             return;
           }
           dData.appointments.forEach(function (appt) {
-            el.dayApptsList.appendChild(buildAppointmentCard(appt, loadAgenda));
+            el.dayApptsList.appendChild(buildAppointmentRow(appt, {
+              showDate: false,
+              onRefresh: loadAgenda
+            }));
           });
           return;
         }
@@ -6084,7 +7776,10 @@ export function renderPanelPage(): string {
         }
 
         listData.appointments.forEach(function (appt) {
-          el.apptsList.appendChild(buildAppointmentCard(appt, loadAgenda));
+          el.apptsList.appendChild(buildAppointmentRow(appt, {
+            showDate: true,
+            onRefresh: loadAgenda
+          }));
         });
       }
 
@@ -6104,18 +7799,22 @@ export function renderPanelPage(): string {
         }
 
         state.requests.forEach(function (appt) {
-          el.requestsList.appendChild(buildAppointmentCard(appt, async function (actionRes, actionKind) {
-            if (actionRes && actionRes.whatsappUrl) {
-              el.requestsWaText.textContent =
-                actionKind === 'approve'
-                  ? 'Consulta confirmada! Deseja enviar a confirmação pronta pelo WhatsApp para ' + appt.patient.name + '?'
-                  : 'Pedido recusado. Deseja avisar ' + appt.patient.name + ' pelo WhatsApp?';
-              el.requestsWaLink.href = actionRes.whatsappUrl;
-              el.requestsWaBanner.classList.add('visible');
-            } else {
-              el.requestsWaBanner.classList.remove('visible');
+          el.requestsList.appendChild(buildAppointmentRow(appt, {
+            showDate: true,
+            mode: 'request',
+            onRefresh: async function (actionRes, actionKind) {
+              if (actionRes && actionRes.whatsappUrl) {
+                el.requestsWaText.textContent =
+                  actionKind === 'approve'
+                    ? 'Consulta confirmada! Deseja enviar a confirmação pronta pelo WhatsApp para ' + appt.patient.name + '?'
+                    : 'Pedido recusado. Deseja avisar ' + appt.patient.name + ' pelo WhatsApp?';
+                el.requestsWaLink.href = actionRes.whatsappUrl;
+                el.requestsWaBanner.classList.add('visible');
+              } else {
+                el.requestsWaBanner.classList.remove('visible');
+              }
+              await loadBookingRequests();
             }
-            await loadBookingRequests();
           }));
         });
       }
@@ -6326,7 +8025,11 @@ export function renderPanelPage(): string {
           state.savedOverrides = cloneList(data.overrides || []);
           state.overrides = cloneList(data.overrides || []);
           renderAvailabilityEditor();
-          loadHolidays().catch(function () {});
+          ensureHolidaysLoadedForYears(Object.keys(state.holidaysByYear).map(Number), true).then(function () {
+            if (state.activeTab === 'availability') {
+              renderHolidaysList(state.holidaysByYear[Number(el.holidaysYearSelect ? el.holidaysYearSelect.value : 0)] || []);
+            }
+          }).catch(function () {});
           showAlert(successMessage, 'ok');
           return true;
         } catch (err) {
@@ -6339,20 +8042,91 @@ export function renderPanelPage(): string {
         }
       }
 
-      function initHolidaysYearOptions() {
-        if (!el.holidaysYearSelect || el.holidaysYearSelect.options.length > 0) return;
+      function computeDefaultHolidayYears() {
         var baseYear = Number((getLocalTodayIso() || '').slice(0, 4)) || new Date().getFullYear();
-        [baseYear, baseYear + 1].forEach(function (y) {
-          var opt = document.createElement('option');
-          opt.value = String(y);
-          opt.textContent = String(y);
-          el.holidaysYearSelect.appendChild(opt);
+        return [baseYear, baseYear + 1];
+      }
+
+      function syncHolidaysYearOptions(availableYears, preferredYear) {
+        if (!el.holidaysYearSelect) return;
+        var defaults = computeDefaultHolidayYears();
+        var merged = defaults.concat(state.holidayAvailableYears || []).concat(availableYears || []);
+        var unique = [];
+        merged.forEach(function (y) {
+          var yr = Number(y);
+          if (Number.isInteger(yr) && yr >= 2000 && yr <= 2100 && unique.indexOf(yr) === -1) {
+            unique.push(yr);
+          }
         });
-        el.holidaysYearSelect.value = String(baseYear);
+        unique.sort(function (a, b) { return a - b; });
+
+        var currentValues = Array.from(el.holidaysYearSelect.options || []).map(function (o) {
+          return Number(o.value);
+        });
+        var prevVal = Number(el.holidaysYearSelect.value);
+        var changed = currentValues.length !== unique.length || currentValues.some(function (v, idx) {
+          return v !== unique[idx];
+        });
+
+        if (changed) {
+          el.holidaysYearSelect.textContent = '';
+          unique.forEach(function (y) {
+            var opt = document.createElement('option');
+            opt.value = String(y);
+            opt.textContent = String(y);
+            el.holidaysYearSelect.appendChild(opt);
+          });
+        }
+
+        var desired = Number(preferredYear) || (unique.indexOf(prevVal) !== -1 ? prevVal : defaults[0]);
+        if (unique.indexOf(desired) === -1) desired = defaults[0];
+        el.holidaysYearSelect.value = String(desired);
+      }
+
+      function renderHolidaysSummary(holidays) {
+        if (!el.holidaysSummary) return;
+        el.holidaysSummary.textContent = '';
+        if (!holidays || holidays.length === 0) {
+          el.holidaysSummary.classList.add('hidden');
+          return;
+        }
+        var openCount = 0;
+        var blockedCount = 0;
+        var pastCount = 0;
+        holidays.forEach(function (h) {
+          if (h.isPast) pastCount += 1;
+          else if (h.isOpen) openCount += 1;
+          else blockedCount += 1;
+        });
+
+        var totalSpan = document.createElement('span');
+        totalSpan.className = 'badge';
+        totalSpan.textContent = holidays.length + ' feriados no ano';
+        el.holidaysSummary.appendChild(totalSpan);
+
+        var blockedSpan = document.createElement('span');
+        blockedSpan.className = 'holiday-status-pill is-blocked';
+        blockedSpan.textContent = blockedCount + (blockedCount === 1 ? ' bloqueado' : ' bloqueados');
+        el.holidaysSummary.appendChild(blockedSpan);
+
+        var openSpan = document.createElement('span');
+        openSpan.className = 'holiday-status-pill is-open';
+        openSpan.textContent = openCount + (openCount === 1 ? ' aberto para atendimento' : ' abertos para atendimento');
+        el.holidaysSummary.appendChild(openSpan);
+
+        if (pastCount > 0) {
+          var pastSpan = document.createElement('span');
+          pastSpan.className = 'holiday-status-pill is-past';
+          pastSpan.textContent = pastCount + (pastCount === 1 ? ' passado' : ' passados');
+          el.holidaysSummary.appendChild(pastSpan);
+        }
+
+        el.holidaysSummary.classList.remove('hidden');
       }
 
       function renderHolidaysList(holidays) {
         if (!el.holidaysList) return;
+        renderHolidaysSummary(holidays);
         el.holidaysList.textContent = '';
         if (!holidays || holidays.length === 0) {
           el.holidaysList.appendChild(
@@ -6363,7 +8137,7 @@ export function renderPanelPage(): string {
 
         holidays.forEach(function (h) {
           var card = document.createElement('div');
-          card.className = 'item-card';
+          card.className = 'item-card holiday-card ' + (h.isPast ? 'is-past' : (h.isOpen ? 'is-open' : 'is-blocked'));
 
           var main = document.createElement('div');
           main.className = 'item-main';
@@ -6376,31 +8150,15 @@ export function renderPanelPage(): string {
           title.appendChild(dateText);
 
           var badge = document.createElement('span');
-          if (h.isPast) {
-            badge.className = 'pay-badge pay-badge-EXEMPT';
-            badge.textContent = 'Passado';
-          } else if (h.isOpen) {
-            badge.className = 'badge';
-            badge.textContent = 'Liberado';
-          } else {
-            badge.className = 'badge badge-warn';
-            badge.textContent = 'Bloqueado por padrão';
-          }
+          badge.className = 'holiday-status-pill ' + (h.isPast ? 'is-past' : (h.isOpen ? 'is-open' : 'is-blocked'));
+          badge.textContent = getHolidayStatusLabel(h);
           title.appendChild(badge);
 
           var meta = document.createElement('div');
           meta.className = 'item-meta';
           var metaParts = [];
           if (h.weekday) metaParts.push(h.weekday);
-          if (h.isOpen) {
-            if (h.customStartTime && h.customEndTime) {
-              metaParts.push('Horário liberado: ' + h.customStartTime + ' às ' + h.customEndTime);
-            } else {
-              metaParts.push('Seguindo grade semanal normal');
-            }
-          } else if (!h.isPast) {
-            metaParts.push('Sem agendamentos enquanto não for liberado');
-          }
+          metaParts.push(getHolidayScheduleDescription(h));
           meta.textContent = metaParts.join(' • ');
 
           main.appendChild(title);
@@ -6411,51 +8169,16 @@ export function renderPanelPage(): string {
             var actions = document.createElement('div');
             actions.className = 'item-actions';
 
-            if (h.isOpen) {
-              var closeBtn = document.createElement('button');
-              closeBtn.type = 'button';
-              closeBtn.className = 'btn btn-secondary btn-sm';
-              closeBtn.textContent = 'Voltar ao bloqueio';
-              closeBtn.addEventListener('click', async function () {
-                closeBtn.disabled = true;
-                try {
-                  await apiFetch('/api/panel/holidays/' + encodeURIComponent(h.date) + '/open', {
-                    method: 'DELETE'
-                  });
-                  showAlert('Feriado ' + formatDateBr(h.date) + ' voltou ao bloqueio padrão.', 'ok');
-                  await Promise.all([loadAvailability(), loadHolidays()]);
-                } catch (err) {
-                  showAlert(err.message, 'error');
-                } finally {
-                  closeBtn.disabled = false;
-                }
-              });
-              actions.appendChild(closeBtn);
-            } else {
-              var openBtn = document.createElement('button');
-              openBtn.type = 'button';
-              openBtn.className = 'btn btn-primary btn-sm';
-              openBtn.textContent = 'Liberar data';
-              openBtn.addEventListener('click', async function () {
-                openBtn.disabled = true;
-                try {
-                  var body = h.hasWeeklyRule ? {} : { startTime: '08:00', endTime: '18:00' };
-                  await apiFetch('/api/panel/holidays/' + encodeURIComponent(h.date) + '/open', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(body)
-                  });
-                  showAlert('Data ' + formatDateBr(h.date) + ' liberada para agendamentos.', 'ok');
-                  await Promise.all([loadAvailability(), loadHolidays()]);
-                } catch (err) {
-                  showAlert(err.message, 'error');
-                } finally {
-                  openBtn.disabled = false;
-                }
-              });
-              actions.appendChild(openBtn);
-            }
-
+            var actionBtn = document.createElement('button');
+            actionBtn.type = 'button';
+            actionBtn.className = 'btn btn-secondary btn-sm';
+            actionBtn.textContent = h.isOpen ? 'Voltar para bloqueado' : 'Abrir para atendimento';
+            actionBtn.disabled = Boolean(state.holidayTogglePending[h.date]);
+            actionBtn.addEventListener('click', async function () {
+              actionBtn.disabled = true;
+              await toggleHolidayOpenState(h, !h.isOpen);
+            });
+            actions.appendChild(actionBtn);
             card.appendChild(actions);
           }
 
@@ -6463,11 +8186,12 @@ export function renderPanelPage(): string {
         });
       }
 
-      async function loadHolidays() {
-        initHolidaysYearOptions();
-        var yearVal = el.holidaysYearSelect ? Number(el.holidaysYearSelect.value) : new Date().getFullYear();
-        var data = await apiFetch('/api/panel/holidays?year=' + encodeURIComponent(String(yearVal)));
-        renderHolidaysList(data.holidays || []);
+      async function loadHolidays(forceRefresh) {
+        syncHolidaysYearOptions(state.holidayAvailableYears);
+        var yearVal = el.holidaysYearSelect ? Number(el.holidaysYearSelect.value) : computeDefaultHolidayYears()[0];
+        await ensureHolidaysLoadedForYears([yearVal], forceRefresh !== false);
+        syncHolidaysYearOptions(state.holidayAvailableYears, yearVal);
+        renderHolidaysList(state.holidaysByYear[yearVal] || []);
       }
 
       async function loadAvailability() {
@@ -6478,7 +8202,7 @@ export function renderPanelPage(): string {
         state.overrides = cloneList(data.overrides || []);
         state.rulesDirty = false;
         renderAvailabilityEditor();
-        await loadHolidays().catch(function () {});
+        await loadHolidays(true).catch(function () {});
       }
 
       /* ---------- Tab: Pacientes & Ficha Dedicada ---------- */
@@ -6572,12 +8296,13 @@ export function renderPanelPage(): string {
 
           var nameWrap = document.createElement('div');
           var nameStrong = document.createElement('div');
+          nameStrong.className = 'privacy-blur';
           nameStrong.style.fontWeight = '700';
           nameStrong.textContent = p.name;
           nameWrap.appendChild(nameStrong);
           if (p.socialName) {
             var sn = document.createElement('div');
-            sn.className = 'item-meta';
+            sn.className = 'item-meta privacy-blur';
             sn.style.fontSize = '0.76rem';
             sn.textContent = 'Nome social: ' + p.socialName;
             nameWrap.appendChild(sn);
@@ -6598,8 +8323,10 @@ export function renderPanelPage(): string {
             } else if (c.key === 'age') {
               td.textContent = formatAgeLabel(p.birthDate);
             } else if (c.key === 'email') {
+              td.className = 'privacy-blur';
               td.textContent = p.email || '—';
             } else if (c.key === 'phone') {
+              td.className = 'privacy-blur';
               td.textContent = formatBrPhone(extractBrPhoneDigits(p.phone));
               td.style.whiteSpace = 'nowrap';
             } else if (c.key === 'group') {
@@ -6774,6 +8501,9 @@ export function renderPanelPage(): string {
         el.pfGroup.value = 'ADULT';
         el.pfPlan.value = 'PER_SESSION';
         el.pfSendReminders.checked = true;
+        if (el.pfWaitingList) el.pfWaitingList.checked = false;
+        if (el.pfWaitingListPref) el.pfWaitingListPref.value = '';
+        if (el.pfWaitingListPrefWrap) el.pfWaitingListPrefWrap.classList.add('hidden');
         el.pfHasSocialName.checked = false;
         el.pfSocialNameWrap.classList.add('hidden');
         setDateIso(el.pfBirth, '', false);
@@ -6842,6 +8572,9 @@ export function renderPanelPage(): string {
         el.pfMod.value = p.preferredModality || '';
         el.pfPlan.value = p.billingPlan || 'PER_SESSION';
         el.pfCustomPrice.value = formatCentsToInput(p.customSessionPriceCents);
+        if (el.pfWaitingList) el.pfWaitingList.checked = Boolean(p.waitingList);
+        if (el.pfWaitingListPref) el.pfWaitingListPref.value = p.waitingListPreference || '';
+        if (el.pfWaitingListPrefWrap) el.pfWaitingListPrefWrap.classList.toggle('hidden', !p.waitingList);
         state.pfTags = Array.isArray(p.tags) ? p.tags.slice() : [];
         el.pfTagInput.value = '';
         renderProfileTags();
@@ -6872,8 +8605,11 @@ export function renderPanelPage(): string {
           );
         } else {
           data.appointments.forEach(function (appt) {
-            el.pfSessionsList.appendChild(buildAppointmentCard(appt, async function () {
-              await openPatientProfile(p.id, 'sessions');
+            el.pfSessionsList.appendChild(buildAppointmentRow(appt, {
+              showDate: true,
+              onRefresh: async function () {
+                await openPatientProfile(p.id, 'sessions');
+              }
             }));
           });
         }
@@ -7013,7 +8749,7 @@ export function renderPanelPage(): string {
         });
       }
 
-      function openEvolutionForm(evo) {
+      function openEvolutionForm(evo, prefill) {
         showBoxError(el.recEvoError, '');
         renderEvolutionAppointmentOptions();
         if (evo) {
@@ -7026,10 +8762,10 @@ export function renderPanelPage(): string {
         } else {
           state.editingEvolutionId = null;
           el.recEvoFormTitle.textContent = 'Nova evolução clínica';
-          setDateIso(el.recEvoDate, getLocalTodayIso(), false);
-          el.recEvoAppt.value = '';
-          el.recEvoTitle.value = '';
-          el.recEvoContent.value = '';
+          setDateIso(el.recEvoDate, (prefill && prefill.sessionDate) || getLocalTodayIso(), false);
+          el.recEvoAppt.value = (prefill && prefill.appointmentId) || '';
+          el.recEvoTitle.value = (prefill && prefill.title) || '';
+          el.recEvoContent.value = (prefill && prefill.content) || '';
         }
         el.recEvoFormBox.classList.remove('hidden');
         el.recEvoContent.focus();
@@ -7338,6 +9074,7 @@ export function renderPanelPage(): string {
 
           var tdPat = document.createElement('td');
           var patName = document.createElement('div');
+          patName.className = 'privacy-blur';
           patName.style.fontWeight = '700';
           patName.textContent = item.patient.name;
           var patMod = document.createElement('div');
@@ -7354,6 +9091,7 @@ export function renderPanelPage(): string {
           tr.appendChild(tdDate);
 
           var tdVal = document.createElement('td');
+          tdVal.className = 'privacy-blur';
           tdVal.style.fontWeight = '700';
           tdVal.style.whiteSpace = 'nowrap';
           tdVal.textContent = item.priceCents !== null && item.priceCents !== undefined ? formatBrlFromCents(item.priceCents) : 'Sem valor';
@@ -7402,7 +9140,7 @@ export function renderPanelPage(): string {
 
             var exBtn = document.createElement('button');
             exBtn.type = 'button';
-            exBtn.className = 'btn btn-warn btn-sm';
+            exBtn.className = 'btn btn-secondary btn-sm';
             exBtn.textContent = 'Isentar';
             exBtn.addEventListener('click', function () {
               requestExemptSession(item);
@@ -7667,6 +9405,9 @@ export function renderPanelPage(): string {
       el.ncDate.addEventListener('change', loadNewConsultationSlots);
       el.ncModality.addEventListener('change', updateNewConsultationSummary);
       el.ncPrice.addEventListener('input', updateNewConsultationSummary);
+      if (el.ncRecurrenceFreq) el.ncRecurrenceFreq.addEventListener('change', updateNewConsultationSummary);
+      if (el.ncRecurrenceCount) el.ncRecurrenceCount.addEventListener('input', updateNewConsultationSummary);
+      if (el.ncSkipBlockedHolidays) el.ncSkipBlockedHolidays.addEventListener('change', updateNewConsultationSummary);
       el.ncStart.addEventListener('input', function () {
         var sm = toMins(el.ncStart.value);
         if (sm !== null) {
@@ -7763,16 +9504,42 @@ export function renderPanelPage(): string {
           };
         }
 
+        var recFreq = el.ncRecurrenceFreq ? el.ncRecurrenceFreq.value : '';
+        if (recFreq) {
+          var recCount = el.ncRecurrenceCount ? Number(el.ncRecurrenceCount.value) : 0;
+          if (!Number.isInteger(recCount) || recCount < 2 || recCount > 52) {
+            showBoxError(el.ncError, 'A quantidade de sessões recorrentes deve estar entre 2 e 52.');
+            return;
+          }
+          var skipBlocked = el.ncSkipBlockedHolidays ? Boolean(el.ncSkipBlockedHolidays.checked) : true;
+          body.recurrence = {
+            frequency: recFreq,
+            occurrences: recCount,
+            skip_blocked_holidays: skipBlocked
+          };
+          body.skip_blocked_holidays = skipBlocked;
+        }
+
         el.ncSubmitBtn.disabled = true;
         try {
-          await apiFetch('/api/panel/appointments', {
+          var createRes = await apiFetch('/api/panel/appointments', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body)
           });
           apiFetch('/api/panel/patients').then(function (d) { state.patients = d.patients || []; }).catch(function () {});
           state.agendaCursorIso = dateIso;
-          showAlert('Consulta agendada com sucesso.', 'ok');
+          if (body.recurrence) {
+            var createdCount = Number((createRes && createRes.createdCount) || 0);
+            var skippedHol = (createRes && createRes.skippedHolidays) ? createRes.skippedHolidays.length : 0;
+            var skippedConf = (createRes && createRes.skippedConflicts) ? createRes.skippedConflicts.length : 0;
+            var msgParts = [createdCount === 1 ? '1 sessão recorrente agendada' : createdCount + ' sessões recorrentes agendadas'];
+            if (skippedHol > 0) msgParts.push(skippedHol + (skippedHol === 1 ? ' feriado bloqueado ignorado' : ' feriados bloqueados ignorados'));
+            if (skippedConf > 0) msgParts.push(skippedConf + (skippedConf === 1 ? ' conflito ignorado' : ' conflitos ignorados'));
+            showAlert(msgParts.join(' • ') + '.', 'ok');
+          } else {
+            showAlert('Consulta agendada com sucesso.', 'ok');
+          }
           switchTab('agenda');
         } catch (err) {
           showBoxError(el.ncError, err.message);
@@ -7867,6 +9634,13 @@ export function renderPanelPage(): string {
         el.pfSocialNameWrap.classList.toggle('hidden', !el.pfHasSocialName.checked);
         if (!el.pfHasSocialName.checked) el.pfSocialName.value = '';
       });
+      if (el.pfWaitingList) {
+        el.pfWaitingList.addEventListener('change', function () {
+          if (el.pfWaitingListPrefWrap) {
+            el.pfWaitingListPrefWrap.classList.toggle('hidden', !el.pfWaitingList.checked);
+          }
+        });
+      }
       el.pfBirth.addEventListener('change', updateProfileAgeField);
       el.pfZipSearchBtn.addEventListener('click', function () { lookupViaCep(false); });
       el.pfTagInput.addEventListener('keydown', function (ev) {
@@ -7998,6 +9772,10 @@ export function renderPanelPage(): string {
           preferredModality: el.pfMod.value || null,
           billingPlan: el.pfPlan.value,
           customSessionPriceCents: parseBrlInputToCents(el.pfCustomPrice.value),
+          waitingList: el.pfWaitingList ? Boolean(el.pfWaitingList.checked) : false,
+          waitingListPreference: (el.pfWaitingList && el.pfWaitingList.checked && el.pfWaitingListPref)
+            ? (el.pfWaitingListPref.value.trim() || null)
+            : null,
           tags: state.pfTags.slice()
         };
 
@@ -8199,6 +9977,11 @@ export function renderPanelPage(): string {
           state.overrides = cloneList(data.overrides || []);
           state.rulesDirty = false;
           renderAvailabilityEditor();
+          ensureHolidaysLoadedForYears(Object.keys(state.holidaysByYear).map(Number), true).then(function () {
+            if (state.activeTab === 'availability') {
+              renderHolidaysList(state.holidaysByYear[Number(el.holidaysYearSelect ? el.holidaysYearSelect.value : 0)] || []);
+            }
+          }).catch(function () {});
           showAlert('Grade semanal salva com sucesso.', 'ok');
         } catch (err) {
           showAlert(err.message, 'error');
@@ -8461,6 +10244,175 @@ export function renderPanelPage(): string {
       el.cfgGcalRefreshBtn.addEventListener('click', function () {
         loadGoogleCalendarsSettings();
       });
+
+      document.querySelectorAll('.color-swatch').forEach(function (swatchBtn) {
+        swatchBtn.addEventListener('click', function () {
+          var chosen = swatchBtn.getAttribute('data-gcal-color') || '#1f6f5b';
+          state.selectedDedicatedCalColor = chosen;
+          document.querySelectorAll('.color-swatch').forEach(function (b) {
+            var active = b === swatchBtn;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
+        });
+      });
+
+      if (el.cfgGcalCreateDedicatedBtn) {
+        el.cfgGcalCreateDedicatedBtn.addEventListener('click', async function () {
+          if (el.cfgGcalDedicatedMsg) {
+            el.cfgGcalDedicatedMsg.className = 'alert';
+            el.cfgGcalDedicatedMsg.textContent = '';
+          }
+          var calName = el.cfgGcalNewName ? el.cfgGcalNewName.value.trim() : '';
+          if (calName.length < 2) {
+            if (el.cfgGcalDedicatedMsg) {
+              el.cfgGcalDedicatedMsg.textContent = 'Informe um nome com pelo menos 2 caracteres para a nova agenda.';
+              el.cfgGcalDedicatedMsg.className = 'alert alert-error visible';
+            }
+            if (el.cfgGcalNewName) el.cfgGcalNewName.focus();
+            return;
+          }
+          el.cfgGcalCreateDedicatedBtn.disabled = true;
+          var prevText = el.cfgGcalCreateDedicatedBtn.textContent;
+          el.cfgGcalCreateDedicatedBtn.textContent = 'Criando agenda...';
+          try {
+            var res = await apiFetch('/api/panel/google-calendar/create-dedicated', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                name: calName,
+                backgroundColor: state.selectedDedicatedCalColor || '#1f6f5b'
+              })
+            });
+            if (res && res.calendar) {
+              var withoutNew = (state.googleCalendars || []).filter(function (c) {
+                return c.id !== res.calendar.id;
+              });
+              state.googleCalendars = withoutNew.concat([res.calendar]);
+            }
+            if (res && res.profile) {
+              state.profile = res.profile;
+              renderProfileHeader();
+            }
+            if (el.cfgGcalDedicatedMsg) {
+              el.cfgGcalDedicatedMsg.textContent = 'Agenda "' + ((res && res.calendar && res.calendar.summary) || calName) + '" criada e definida como destino com lembretes de 30 e 10 min antes.';
+              el.cfgGcalDedicatedMsg.className = 'alert alert-ok visible';
+            }
+            showAlert('Agenda exclusiva criada no Google Calendar e selecionada como destino.', 'ok');
+          } catch (err) {
+            if (el.cfgGcalDedicatedMsg) {
+              el.cfgGcalDedicatedMsg.textContent = (err && err.message) || 'Não foi possível criar a agenda exclusiva.';
+              el.cfgGcalDedicatedMsg.className = 'alert alert-error visible';
+            }
+          } finally {
+            el.cfgGcalCreateDedicatedBtn.disabled = false;
+            el.cfgGcalCreateDedicatedBtn.textContent = prevText;
+          }
+        });
+      }
+
+      if (el.adTranscriptToggle && el.adTranscriptPanel) {
+        el.adTranscriptToggle.addEventListener('click', function () {
+          var willOpen = el.adTranscriptPanel.classList.contains('hidden');
+          el.adTranscriptPanel.classList.toggle('hidden', !willOpen);
+          el.adTranscriptToggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        });
+      }
+
+      if (el.adTranscriptUploadBtn && el.adTranscriptFile) {
+        el.adTranscriptUploadBtn.addEventListener('click', function () {
+          el.adTranscriptFile.value = '';
+          el.adTranscriptFile.click();
+        });
+        el.adTranscriptFile.addEventListener('change', function () {
+          var file = el.adTranscriptFile.files && el.adTranscriptFile.files[0];
+          if (!file) return;
+          if (file.size > 512 * 1024) {
+            showTranscriptMsg('Arquivo muito grande. Selecione um arquivo de até 512 KB.', 'error');
+            return;
+          }
+          var reader = new FileReader();
+          reader.onload = function () {
+            var parsed = parseTranscriptFileContent(reader.result, file.name);
+            if (el.adTranscriptInput) {
+              el.adTranscriptInput.value = parsed.slice(0, 120000);
+            }
+            showTranscriptMsg('Arquivo carregado localmente. Clique em "Salvar transcrição" para gravar com criptografia.', 'ok');
+          };
+          reader.onerror = function () {
+            showTranscriptMsg('Não foi possível ler o arquivo selecionado.', 'error');
+          };
+          reader.readAsText(file, 'utf-8');
+        });
+      }
+
+      if (el.adTranscriptSaveBtn) {
+        el.adTranscriptSaveBtn.addEventListener('click', async function () {
+          var appt = state.currentDetailAppt;
+          if (!appt) return;
+          showTranscriptMsg('');
+          var rawVal = el.adTranscriptInput ? el.adTranscriptInput.value.trim() : '';
+          el.adTranscriptSaveBtn.disabled = true;
+          var prevLabel = el.adTranscriptSaveBtn.textContent;
+          el.adTranscriptSaveBtn.textContent = 'Salvando...';
+          try {
+            var res = await apiFetch('/api/panel/appointments/' + encodeURIComponent(appt.id) + '/transcript', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                sessionTranscript: rawVal || null
+              })
+            });
+            appt.hasTranscript = Boolean(res && res.hasTranscript);
+            updateTranscriptBadge(appt.hasTranscript);
+            showTranscriptMsg(
+              appt.hasTranscript
+                ? 'Transcrição salva com criptografia ponta a ponta.'
+                : 'Transcrição removida desta consulta.',
+              'ok'
+            );
+          } catch (err) {
+            showTranscriptMsg((err && err.message) || 'Não foi possível salvar a transcrição.', 'error');
+          } finally {
+            el.adTranscriptSaveBtn.disabled = false;
+            el.adTranscriptSaveBtn.textContent = prevLabel;
+          }
+        });
+      }
+
+      if (el.adTranscriptToEvoBtn) {
+        el.adTranscriptToEvoBtn.addEventListener('click', async function () {
+          var appt = state.currentDetailAppt;
+          if (!appt || !appt.patient || !appt.patient.id) return;
+          var rawVal = el.adTranscriptInput ? el.adTranscriptInput.value.trim() : '';
+          if (!rawVal) {
+            showTranscriptMsg('Cole ou carregue o conteúdo da sessão antes de enviar para o prontuário.', 'error');
+            return;
+          }
+          var truncated = rawVal.length > 10000;
+          var evoContent = truncated ? rawVal.slice(0, 10000) : rawVal;
+          el.adTranscriptToEvoBtn.disabled = true;
+          try {
+            el.apptDetailModal.classList.add('hidden');
+            await openPatientProfile(appt.patient.id, 'records');
+            openEvolutionForm(null, {
+              sessionDate: appt.dateIso,
+              appointmentId: appt.id,
+              title: 'Sessão de ' + formatDateBr(appt.dateIso),
+              content: evoContent
+            });
+            if (truncated) {
+              showAlert('Conteúdo ajustado para os primeiros 10.000 caracteres na nova evolução. Revise e salve no prontuário.', 'ok');
+            } else {
+              showAlert('Conteúdo copiado para uma nova evolução clínica vinculada à consulta. Revise e salve no prontuário.', 'ok');
+            }
+          } catch (err) {
+            showAlert((err && err.message) || 'Não foi possível abrir o prontuário do paciente.', 'error');
+          } finally {
+            el.adTranscriptToEvoBtn.disabled = false;
+          }
+        });
+      }
       el.cfgRemDefault.addEventListener('change', function () {
         if (el.cfgRemDefault.checked) {
           state.remUseDefault = true;
@@ -8653,7 +10605,43 @@ export function renderPanelPage(): string {
         }
       });
 
+      function applyPrivacyMode(enabled, persist) {
+        var active = Boolean(enabled);
+        state.privacyMode = active;
+        document.body.classList.toggle('privacy-mode', active);
+        if (el.privacyToggleBtn) {
+          el.privacyToggleBtn.classList.toggle('is-active', active);
+          el.privacyToggleBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          el.privacyToggleBtn.setAttribute(
+            'aria-label',
+            active ? 'Desativar modo privacidade' : 'Ativar modo privacidade'
+          );
+          el.privacyToggleBtn.title = active
+            ? 'Modo privacidade ativo'
+            : 'Ativar modo privacidade';
+        }
+        if (el.privacyIconOpen) el.privacyIconOpen.classList.toggle('hidden', active);
+        if (el.privacyIconClosed) el.privacyIconClosed.classList.toggle('hidden', !active);
+        if (el.privacyToggleLabel) {
+          el.privacyToggleLabel.textContent = active ? 'Privacidade ativa' : 'Privacidade';
+        }
+        if (persist) {
+          try {
+            window.localStorage.setItem(PRIVACY_MODE_STORAGE_KEY, active ? '1' : '0');
+          } catch {
+            // ignore storage errors
+          }
+        }
+      }
+
+      if (el.privacyToggleBtn) {
+        el.privacyToggleBtn.addEventListener('click', function () {
+          applyPrivacyMode(!state.privacyMode, true);
+        });
+      }
+
       async function init() {
+        applyPrivacyMode(loadPrivacyMode(), false);
         state.agendaCursorIso = getLocalTodayIso();
         state.weekStartIso = getMondayIsoFromIso(state.agendaCursorIso);
         try {

@@ -27,6 +27,7 @@ export function renderPublicBookingPage(options: {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${pageTitle}</title>
+  <link rel="icon" type="image/png" href="/clarea.png" />
   <style>
     * { box-sizing: border-box; }
     body {
@@ -44,11 +45,11 @@ export function renderPublicBookingPage(options: {
       width: 100%;
       max-width: 440px;
       background: #ffffff;
-      border: 1px solid #e2e8e5;
-      border-radius: 16px;
+      border: 1px solid #e1e8e4;
+      border-radius: 14px;
       padding: 32px 24px;
       text-align: center;
-      box-shadow: 0 8px 24px rgba(15, 35, 28, 0.06);
+      box-shadow: 0 1px 3px rgba(15, 35, 28, 0.05);
     }
     h1 { margin: 0 0 10px; font-size: 1.35rem; }
     p { margin: 0; color: #52635d; line-height: 1.5; }
@@ -69,21 +70,22 @@ export function renderPublicBookingPage(options: {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${pageTitle}</title>
+  <link rel="icon" type="image/png" href="/clarea.png" />
   <style>
     :root {
-      --bg: #f4f7f5;
+      --bg: #f6f8f7;
       --surface: #ffffff;
-      --surface-muted: #f8faf9;
+      --surface-muted: #f9fbfa;
       --text: #16221e;
       --muted: #566862;
-      --border: #dce5e0;
+      --border: #e1e8e4;
       --primary: #1f6f5b;
       --primary-hover: #185948;
       --primary-soft: #e6f3ef;
-      --whatsapp: #16a34a;
-      --whatsapp-hover: #15803d;
+      --whatsapp: #15803d;
+      --whatsapp-hover: #166534;
       --danger-bg: #fef2f2;
-      --danger-border: #fecaca;
+      --danger-border: #f3c6c6;
       --danger-text: #991b1b;
     }
 
@@ -110,15 +112,15 @@ export function renderPublicBookingPage(options: {
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 18px;
-      box-shadow: 0 10px 30px rgba(17, 36, 29, 0.06);
+      border-radius: 16px;
+      box-shadow: 0 1px 3px rgba(17, 36, 29, 0.05);
       overflow: hidden;
     }
 
     .header {
       padding: 24px 22px 18px;
       border-bottom: 1px solid var(--border);
-      background: linear-gradient(180deg, #fafcfb 0%, #ffffff 100%);
+      background: var(--surface);
     }
 
     .prof-row {
@@ -587,6 +589,29 @@ export function renderPublicBookingPage(options: {
       margin-top: 14px;
       color: var(--muted);
       font-size: 0.78rem;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 6px 10px;
+    }
+
+    .footer-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .footer-links a:hover {
+      color: var(--primary);
+      text-decoration: underline;
     }
 
     @media (max-width: 768px) {
@@ -892,7 +917,9 @@ export function renderPublicBookingPage(options: {
         </section>
 
         <section id="step-success" class="hidden">
-          <div id="success-icon" class="success-icon" aria-hidden="true">&#10003;</div>
+          <div id="success-icon" class="success-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+          </div>
           <h2 id="success-title" class="success-title">Horário reservado!</h2>
           <p id="success-sub" class="success-sub">Clique abaixo para enviar sua confirmação pelo WhatsApp ou salvar na sua agenda.</p>
           <div class="details-list">
@@ -926,15 +953,22 @@ export function renderPublicBookingPage(options: {
             </div>
           </div>
           <div class="actions">
-            <a id="wa-cta" class="btn btn-whatsapp" href="#" target="_blank" rel="noopener noreferrer">Confirmar no WhatsApp</a>
-            <a id="meet-cta" class="btn btn-primary hidden" href="#" target="_blank" rel="noopener noreferrer">Entrar no Google Meet</a>
+            <a id="wa-cta" class="btn btn-primary" href="#" target="_blank" rel="noopener noreferrer">Confirmar no WhatsApp</a>
+            <a id="meet-cta" class="btn btn-secondary hidden" href="#" target="_blank" rel="noopener noreferrer">Entrar no Google Meet</a>
             <a id="gcal-cta" class="btn btn-secondary" href="#" target="_blank" rel="noopener noreferrer">Adicionar ao Google Calendar</a>
             <button id="new-booking-btn" class="link-btn" type="button" style="margin-top:6px;">Fazer novo agendamento</button>
           </div>
         </section>
       </div>
     </div>
-    <p class="footer-note">Privacidade protegida conforme a LGPD &bull; Horário de Brasília</p>
+    <footer class="footer-note">
+      <div>Privacidade protegida conforme a LGPD &bull; Horário de Brasília</div>
+      <div class="footer-links" aria-label="Documentos legais">
+        <a href="/privacidade">Política de Privacidade</a>
+        <span aria-hidden="true">&middot;</span>
+        <a href="/termos">Termos de Serviço</a>
+      </div>
+    </footer>
   </main>
 
   <script>
@@ -1491,14 +1525,43 @@ export function renderPublicBookingPage(options: {
 
           const appt = data.appointment;
           const requiresApproval = Boolean(data.requiresApproval);
+          function renderSuccessIcon(kind) {
+            const ns = 'http://www.w3.org/2000/svg';
+            const svg = document.createElementNS(ns, 'svg');
+            svg.setAttribute('width', '24');
+            svg.setAttribute('height', '24');
+            svg.setAttribute('viewBox', '0 0 24 24');
+            svg.setAttribute('fill', 'none');
+            svg.setAttribute('stroke', 'currentColor');
+            svg.setAttribute('stroke-width', '1.75');
+            svg.setAttribute('stroke-linecap', 'round');
+            svg.setAttribute('stroke-linejoin', 'round');
+            svg.setAttribute('aria-hidden', 'true');
+            if (kind === 'pending') {
+              const circle = document.createElementNS(ns, 'circle');
+              circle.setAttribute('cx', '12');
+              circle.setAttribute('cy', '12');
+              circle.setAttribute('r', '9');
+              const poly = document.createElementNS(ns, 'polyline');
+              poly.setAttribute('points', '12 7 12 12 15 14');
+              svg.appendChild(circle);
+              svg.appendChild(poly);
+            } else {
+              const poly = document.createElementNS(ns, 'polyline');
+              poly.setAttribute('points', '20 6 9 17 4 12');
+              svg.appendChild(poly);
+            }
+            el.successIcon.textContent = '';
+            el.successIcon.appendChild(svg);
+          }
           if (requiresApproval) {
-            el.successIcon.textContent = '⏳';
+            renderSuccessIcon('pending');
             el.successIcon.classList.add('pending');
             el.successTitle.textContent = 'Pedido enviado — aguardando confirmação';
             el.successSub.textContent = 'Seu horário foi pré-reservado. O profissional analisará seu pedido e confirmará o atendimento em breve.';
             el.doneStatus.textContent = 'Aguardando aprovação';
           } else {
-            el.successIcon.innerHTML = '&#10003;';
+            renderSuccessIcon('confirmed');
             el.successIcon.classList.remove('pending');
             el.successTitle.textContent = 'Horário reservado!';
             el.successSub.textContent = 'Clique abaixo para enviar sua confirmação pelo WhatsApp ou salvar na sua agenda.';
