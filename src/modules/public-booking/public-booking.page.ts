@@ -92,6 +92,7 @@ export function renderPublicBookingPage(options: {
     body {
       margin: 0;
       min-height: 100vh;
+      overflow-x: clip;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       background: var(--bg);
       color: var(--text);
@@ -120,6 +121,32 @@ export function renderPublicBookingPage(options: {
       background: linear-gradient(180deg, #fafcfb 0%, #ffffff 100%);
     }
 
+    .prof-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .prof-row > div {
+      min-width: 0;
+    }
+
+    .prof-avatar {
+      width: 58px;
+      height: 58px;
+      border-radius: 999px;
+      object-fit: cover;
+      border: 2px solid var(--primary-soft);
+      flex-shrink: 0;
+    }
+
+    .prof-crp {
+      margin: 2px 0 4px;
+      color: var(--primary);
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
     .badge {
       display: inline-block;
       padding: 4px 10px;
@@ -136,12 +163,14 @@ export function renderPublicBookingPage(options: {
       font-size: 1.45rem;
       line-height: 1.25;
       letter-spacing: -0.01em;
+      overflow-wrap: anywhere;
     }
 
     .meta {
       margin: 0;
       color: var(--muted);
       font-size: 0.92rem;
+      overflow-wrap: anywhere;
     }
 
     .steps {
@@ -213,7 +242,6 @@ export function renderPublicBookingPage(options: {
     .cal-month {
       font-weight: 650;
       font-size: 1rem;
-      text-transform: capitalize;
     }
 
     .icon-btn {
@@ -238,8 +266,9 @@ export function renderPublicBookingPage(options: {
 
     .weekdays, .cal-grid {
       display: grid;
-      grid-template-columns: repeat(7, 1fr);
+      grid-template-columns: repeat(7, minmax(0, 1fr));
       gap: 6px;
+      width: 100%;
     }
 
     .weekdays {
@@ -252,6 +281,7 @@ export function renderPublicBookingPage(options: {
       font-weight: 600;
       color: var(--muted);
       padding: 4px 0;
+      min-width: 0;
     }
 
     .cal-day {
@@ -259,7 +289,8 @@ export function renderPublicBookingPage(options: {
       border: 1px solid transparent;
       background: transparent;
       border-radius: 10px;
-      height: 42px;
+      height: 44px;
+      min-width: 0;
       font-size: 0.92rem;
       font-weight: 500;
       color: #b0bdb7;
@@ -376,6 +407,56 @@ export function renderPublicBookingPage(options: {
       border-color: var(--primary);
     }
 
+    .hint-text {
+      margin: 6px 0 0;
+      font-size: 0.82rem;
+      color: var(--primary);
+      background: var(--primary-soft);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .modality-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .modality-opt {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      font-size: 0.94rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .modality-opt input {
+      accent-color: var(--primary);
+      margin: 0;
+    }
+
+    .modality-opt.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .address-box {
+      margin-top: 8px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
     .lgpd-box {
       display: flex;
       align-items: flex-start;
@@ -456,6 +537,12 @@ export function renderPublicBookingPage(options: {
       margin: 0 auto 14px;
     }
 
+    .success-icon.pending {
+      background: #fffbeb;
+      color: #b45309;
+      border: 1px solid #fde68a;
+    }
+
     .success-title {
       text-align: center;
       margin: 0 0 6px;
@@ -501,6 +588,178 @@ export function renderPublicBookingPage(options: {
       color: var(--muted);
       font-size: 0.78rem;
     }
+
+    @media (max-width: 768px) {
+      .icon-btn {
+        width: 44px;
+        height: 44px;
+      }
+      .cal-day {
+        height: 44px;
+      }
+      .slot-btn,
+      .modality-opt,
+      .field input[type="text"],
+      .field input[type="tel"],
+      .field input[type="email"] {
+        min-height: 44px;
+      }
+      .btn {
+        min-height: 48px;
+      }
+      .link-btn {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .container {
+        padding: 12px 10px 30px;
+      }
+      .header {
+        padding: 18px 16px 14px;
+      }
+      .content {
+        padding: 16px;
+      }
+      .steps {
+        padding: 10px 12px;
+        gap: 6px;
+      }
+      .step-pill {
+        font-size: 0.75rem;
+        padding: 7px 4px;
+      }
+      .weekdays, .cal-grid {
+        gap: 4px;
+      }
+      .weekdays span {
+        font-size: 0.72rem;
+      }
+      .summary-chip {
+        padding: 10px 12px;
+      }
+      .detail-row {
+        flex-direction: column;
+        gap: 2px;
+      }
+      .review-row {
+        flex-direction: column;
+        gap: 2px;
+      }
+      .detail-value {
+        text-align: left;
+        overflow-wrap: anywhere;
+      }
+    }
+
+    @media (max-width: 400px) {
+      .modality-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @keyframes bookingFadeSlide {
+      0% {
+        opacity: 0;
+        transform: translateY(4px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    section[id^="step-"]:not(.hidden),
+    #closed-state:not(.hidden),
+    .alert.visible,
+    .hint-text:not(.hidden) {
+      animation: bookingFadeSlide 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .step-pill,
+    .icon-btn,
+    .cal-day,
+    .slot-btn,
+    .modality-opt,
+    .btn,
+    .link-btn,
+    .field input {
+      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+    }
+
+    .btn:not(:disabled):active,
+    .slot-btn:active,
+    .cal-day.available:active {
+      transform: translateY(1px);
+    }
+
+    .btn:focus-visible,
+    .icon-btn:focus-visible,
+    .cal-day.available:focus-visible,
+    .slot-btn:focus-visible,
+    .link-btn:focus-visible,
+    .modality-opt:focus-within,
+    .lgpd-box:focus-within {
+      outline: 2px solid rgba(31, 111, 91, 0.35);
+      outline-offset: 2px;
+    }
+
+    .detail-label {
+      flex-shrink: 0;
+    }
+
+    .detail-value,
+    .summary-chip {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .review-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-muted);
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+
+    .review-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin: 0 0 8px;
+    }
+
+    .review-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      padding: 4px 0;
+      font-size: 0.88rem;
+    }
+
+    .review-row + .review-row {
+      border-top: 1px solid #e7eeea;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      .btn:not(:disabled):active,
+      .slot-btn:active,
+      .cal-day.available:active {
+        transform: none !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -508,8 +767,14 @@ export function renderPublicBookingPage(options: {
     <div class="card">
       <header class="header">
         <span class="badge">Agendamento Online</span>
-        <h1 id="prof-name">${safeName}</h1>
-        <p id="prof-meta" class="meta">Carregando disponibilidade...</p>
+        <div class="prof-row">
+          <img id="prof-avatar" class="prof-avatar hidden" alt="Foto do profissional" referrerpolicy="no-referrer" />
+          <div>
+            <h1 id="prof-name">${safeName}</h1>
+            <p id="prof-crp" class="prof-crp hidden"></p>
+            <p id="prof-meta" class="meta">Carregando disponibilidade...</p>
+          </div>
+        </div>
       </header>
 
       <nav class="steps" aria-label="Etapas do agendamento">
@@ -537,7 +802,7 @@ export function renderPublicBookingPage(options: {
             <button id="next-month" class="icon-btn" type="button" aria-label="Próximo mês">&rsaquo;</button>
           </div>
           <div class="weekdays">
-            <span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span>
+            <span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>
           </div>
           <div id="cal-grid" class="cal-grid"></div>
         </section>
@@ -548,7 +813,7 @@ export function renderPublicBookingPage(options: {
             <button id="back-to-date" class="link-btn" type="button">Alterar data</button>
           </div>
           <h2 class="section-title">Escolha um horário</h2>
-          <p class="section-sub">Horários no fuso de Brasília (America/Sao_Paulo).</p>
+          <p class="section-sub">Horários no fuso de Brasília.</p>
           <div id="slots-loading" class="loading hidden">Buscando horários livres...</div>
           <div id="slots-empty" class="section-sub hidden">Nenhum horário livre para esta data. Escolha outro dia.</div>
           <div id="slots-grid" class="slots-grid"></div>
@@ -567,12 +832,54 @@ export function renderPublicBookingPage(options: {
               <input id="patient-name" name="name" type="text" required minlength="2" maxlength="120" autocomplete="name" placeholder="Seu nome completo" />
             </div>
             <div class="field">
-              <label for="patient-phone">WhatsApp (com DDD) *</label>
-              <input id="patient-phone" name="phone" type="tel" required autocomplete="tel" placeholder="(11) 99999-8888" />
+              <label for="patient-phone">WhatsApp com DDD *</label>
+              <input id="patient-phone" name="phone" type="tel" required inputmode="numeric" autocomplete="tel" placeholder="(11) 99999-8888" />
             </div>
             <div class="field">
               <label for="patient-email">E-mail (opcional)</label>
               <input id="patient-email" name="email" type="email" autocomplete="email" placeholder="voce@exemplo.com" />
+              <p id="email-hint" class="hint-text hidden"></p>
+            </div>
+            <div id="modality-field" class="field">
+              <label>Modalidade do atendimento *</label>
+              <div class="modality-grid">
+                <label id="mod-online-label" class="modality-opt active">
+                  <input id="mod-online" type="radio" name="modality" value="ONLINE" checked />
+                  <span>Online</span>
+                </label>
+                <label id="mod-inperson-label" class="modality-opt">
+                  <input id="mod-inperson" type="radio" name="modality" value="IN_PERSON" />
+                  <span>Presencial</span>
+                </label>
+              </div>
+              <div id="clinic-address-preview" class="address-box hidden"></div>
+            </div>
+            <div id="booking-review-card" class="review-card">
+              <div class="review-title">Resumo antes de confirmar</div>
+              <div class="review-row">
+                <span class="detail-label">Profissional</span>
+                <span id="rev-prof" class="detail-value"></span>
+              </div>
+              <div class="review-row">
+                <span class="detail-label">Data</span>
+                <span id="rev-date" class="detail-value"></span>
+              </div>
+              <div class="review-row">
+                <span class="detail-label">Horário</span>
+                <span id="rev-time" class="detail-value"></span>
+              </div>
+              <div class="review-row">
+                <span class="detail-label">Modalidade</span>
+                <span id="rev-modality" class="detail-value"></span>
+              </div>
+              <div id="rev-address-row" class="review-row hidden">
+                <span class="detail-label">Endereço</span>
+                <span id="rev-address" class="detail-value"></span>
+              </div>
+              <div id="rev-approval-row" class="review-row">
+                <span class="detail-label">Confirmação</span>
+                <span id="rev-approval" class="detail-value"></span>
+              </div>
             </div>
             <label class="lgpd-box">
               <input id="lgpd-consent" type="checkbox" required />
@@ -585,10 +892,14 @@ export function renderPublicBookingPage(options: {
         </section>
 
         <section id="step-success" class="hidden">
-          <div class="success-icon" aria-hidden="true">&#10003;</div>
-          <h2 class="success-title">Horário reservado!</h2>
-          <p class="success-sub">Clique abaixo para enviar sua confirmação pelo WhatsApp ou salvar na sua agenda.</p>
+          <div id="success-icon" class="success-icon" aria-hidden="true">&#10003;</div>
+          <h2 id="success-title" class="success-title">Horário reservado!</h2>
+          <p id="success-sub" class="success-sub">Clique abaixo para enviar sua confirmação pelo WhatsApp ou salvar na sua agenda.</p>
           <div class="details-list">
+            <div id="done-status-row" class="detail-row">
+              <span class="detail-label">Situação</span>
+              <span id="done-status" class="detail-value">Confirmada</span>
+            </div>
             <div class="detail-row">
               <span class="detail-label">Profissional</span>
               <span id="done-prof" class="detail-value"></span>
@@ -602,27 +913,36 @@ export function renderPublicBookingPage(options: {
               <span id="done-duration" class="detail-value"></span>
             </div>
             <div class="detail-row">
+              <span class="detail-label">Modalidade</span>
+              <span id="done-modality" class="detail-value"></span>
+            </div>
+            <div id="done-address-row" class="detail-row hidden">
+              <span class="detail-label">Endereço</span>
+              <span id="done-address" class="detail-value"></span>
+            </div>
+            <div class="detail-row">
               <span class="detail-label">Paciente</span>
               <span id="done-patient" class="detail-value"></span>
             </div>
           </div>
           <div class="actions">
             <a id="wa-cta" class="btn btn-whatsapp" href="#" target="_blank" rel="noopener noreferrer">Confirmar no WhatsApp</a>
+            <a id="meet-cta" class="btn btn-primary hidden" href="#" target="_blank" rel="noopener noreferrer">Entrar no Google Meet</a>
             <a id="gcal-cta" class="btn btn-secondary" href="#" target="_blank" rel="noopener noreferrer">Adicionar ao Google Calendar</a>
             <button id="new-booking-btn" class="link-btn" type="button" style="margin-top:6px;">Fazer novo agendamento</button>
           </div>
         </section>
       </div>
     </div>
-    <p class="footer-note">Privacidade protegida (LGPD) &bull; Horário local America/Sao_Paulo</p>
+    <p class="footer-note">Privacidade protegida conforme a LGPD &bull; Horário de Brasília</p>
   </main>
 
   <script>
     (function () {
       const SLUG = ${serializedSlug};
       const MONTH_NAMES = [
-        'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
-        'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'
+        'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+        'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
       ];
 
       const state = {
@@ -632,10 +952,16 @@ export function renderPublicBookingPage(options: {
         monthIndex: 0,
         selectedDate: null,
         selectedTime: null,
+        selectedModality: 'ONLINE',
+        hintTimer: null,
+        lastHintPhone: '',
+        isSubmitting: false,
       };
 
       const el = {
+        profAvatar: document.getElementById('prof-avatar'),
         profName: document.getElementById('prof-name'),
+        profCrp: document.getElementById('prof-crp'),
         profMeta: document.getElementById('prof-meta'),
         errorBox: document.getElementById('error-box'),
         loadingState: document.getElementById('loading-state'),
@@ -662,13 +988,38 @@ export function renderPublicBookingPage(options: {
         patientName: document.getElementById('patient-name'),
         patientPhone: document.getElementById('patient-phone'),
         patientEmail: document.getElementById('patient-email'),
+        emailHint: document.getElementById('email-hint'),
+        modalityField: document.getElementById('modality-field'),
+        modOnlineLabel: document.getElementById('mod-online-label'),
+        modInpersonLabel: document.getElementById('mod-inperson-label'),
+        modOnline: document.getElementById('mod-online'),
+        modInperson: document.getElementById('mod-inperson'),
+        clinicAddressPreview: document.getElementById('clinic-address-preview'),
+        bookingReviewCard: document.getElementById('booking-review-card'),
+        revProf: document.getElementById('rev-prof'),
+        revDate: document.getElementById('rev-date'),
+        revTime: document.getElementById('rev-time'),
+        revModality: document.getElementById('rev-modality'),
+        revAddressRow: document.getElementById('rev-address-row'),
+        revAddress: document.getElementById('rev-address'),
+        revApprovalRow: document.getElementById('rev-approval-row'),
+        revApproval: document.getElementById('rev-approval'),
         lgpdConsent: document.getElementById('lgpd-consent'),
         submitBtn: document.getElementById('submit-btn'),
+        successIcon: document.getElementById('success-icon'),
+        successTitle: document.getElementById('success-title'),
+        successSub: document.getElementById('success-sub'),
+        doneStatusRow: document.getElementById('done-status-row'),
+        doneStatus: document.getElementById('done-status'),
         doneProf: document.getElementById('done-prof'),
         doneDatetime: document.getElementById('done-datetime'),
         doneDuration: document.getElementById('done-duration'),
+        doneModality: document.getElementById('done-modality'),
+        doneAddressRow: document.getElementById('done-address-row'),
+        doneAddress: document.getElementById('done-address'),
         donePatient: document.getElementById('done-patient'),
         waCta: document.getElementById('wa-cta'),
+        meetCta: document.getElementById('meet-cta'),
         gcalCta: document.getElementById('gcal-cta'),
         newBookingBtn: document.getElementById('new-booking-btn'),
       };
@@ -734,8 +1085,7 @@ export function renderPublicBookingPage(options: {
         el.calGrid.textContent = '';
 
         const firstDay = new Date(Date.UTC(year, month - 1, 1));
-        const jsWeekday = firstDay.getUTCDay();
-        const leadingBlanks = jsWeekday === 0 ? 6 : jsWeekday - 1;
+        const leadingBlanks = firstDay.getUTCDay(); // 0=Dom .. 6=Sáb
         const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
 
         for (let i = 0; i < leadingBlanks; i += 1) {
@@ -789,18 +1139,19 @@ export function renderPublicBookingPage(options: {
           const res = await fetch(
             '/api/public/professionals/' + encodeURIComponent(SLUG) + '/slots?date=' + encodeURIComponent(dateIso)
           );
-          const data = await res.json();
+          const data = await res.json().catch(function () { return {}; });
           if (!res.ok) {
             throw new Error(data.error || 'Erro ao carregar horários.');
           }
 
           el.slotsLoading.classList.add('hidden');
-          if (!data.slots || data.slots.length === 0) {
+          const slots = data.slots || [];
+          if (slots.length === 0) {
             el.slotsEmpty.classList.remove('hidden');
-            return;
+            return 0;
           }
 
-          data.slots.forEach(function (slot) {
+          slots.forEach(function (slot) {
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'slot-btn';
@@ -808,15 +1159,23 @@ export function renderPublicBookingPage(options: {
             btn.addEventListener('click', function () {
               state.selectedTime = slot.time;
               el.summaryDateTime.textContent = (dayInfo ? dayInfo.label : dateIso) + ' às ' + slot.time;
+              updateBookingReview();
               showError('');
               showStep(3);
             });
             el.slotsGrid.appendChild(btn);
           });
+          return slots.length;
         } catch (err) {
           el.slotsLoading.classList.add('hidden');
           showError(err && err.message ? err.message : 'Não foi possível carregar os horários.');
+          return null;
         }
+      }
+
+      function formatTimezoneLabel(tz) {
+        if (!tz || tz === 'America/Sao_Paulo') return 'Horário de Brasília';
+        return tz;
       }
 
       async function loadProfessional() {
@@ -825,14 +1184,33 @@ export function renderPublicBookingPage(options: {
 
         try {
           const res = await fetch('/api/public/professionals/' + encodeURIComponent(SLUG));
-          const data = await res.json();
+          const data = await res.json().catch(function () { return {}; });
           if (!res.ok) {
             throw new Error(data.error || 'Não foi possível carregar a agenda.');
           }
 
           state.professional = data;
           el.profName.textContent = data.name;
-          el.profMeta.textContent = 'Sessão de ' + data.sessionDurationMinutes + ' min • ' + data.timezone;
+          if (data.avatarUrl) {
+            el.profAvatar.src = data.avatarUrl;
+            el.profAvatar.alt = data.name;
+            el.profAvatar.classList.remove('hidden');
+            el.profAvatar.onerror = function () {
+              el.profAvatar.classList.add('hidden');
+            };
+          } else {
+            el.profAvatar.classList.add('hidden');
+          }
+          if (data.crp) {
+            el.profCrp.textContent = 'CRP: ' + data.crp;
+            el.profCrp.classList.remove('hidden');
+          } else {
+            el.profCrp.classList.add('hidden');
+          }
+          el.profMeta.textContent = 'Sessão de ' + data.sessionDurationMinutes + ' min • ' + formatTimezoneLabel(data.timezone);
+
+          configureModalityOptions(data);
+          updateBookingReview();
 
           state.availableMap = new Map();
           const monthSet = new Set();
@@ -886,21 +1264,155 @@ export function renderPublicBookingPage(options: {
         }
       });
 
-      el.patientPhone.addEventListener('input', function () {
-        const digits = el.patientPhone.value.replace(/\D/g, '').slice(0, 11);
-        if (digits.length <= 2) {
-          el.patientPhone.value = digits;
-        } else if (digits.length <= 6) {
-          el.patientPhone.value = '(' + digits.slice(0, 2) + ') ' + digits.slice(2);
-        } else if (digits.length <= 10) {
-          el.patientPhone.value = '(' + digits.slice(0, 2) + ') ' + digits.slice(2, 6) + '-' + digits.slice(6);
+      function extractBrPhoneDigits(raw) {
+        var digits = String(raw || '').replace(/\\D/g, '');
+        if (digits.startsWith('55') && digits.length >= 12) {
+          digits = digits.slice(2);
+        }
+        return digits.slice(0, 11);
+      }
+
+      function formatBrPhone(digits) {
+        if (!digits) return '';
+        if (digits.length <= 2) return digits;
+        if (digits.length <= 6) return '(' + digits.slice(0, 2) + ') ' + digits.slice(2);
+        if (digits.length <= 10) return '(' + digits.slice(0, 2) + ') ' + digits.slice(2, 6) + '-' + digits.slice(6);
+        return '(' + digits.slice(0, 2) + ') ' + digits.slice(2, 7) + '-' + digits.slice(7);
+      }
+
+      function getSubmitDefaultLabel() {
+        return state.professional && state.professional.requireBookingApproval
+          ? 'Enviar pedido de agendamento'
+          : 'Confirmar agendamento';
+      }
+
+      function updateBookingReview() {
+        var prof = state.professional || {};
+        el.revProf.textContent = prof.name || el.profName.textContent || 'Profissional';
+        var dayInfo = state.selectedDate ? state.availableMap.get(state.selectedDate) : null;
+        el.revDate.textContent = dayInfo ? dayInfo.label : (state.selectedDate || '—');
+        var durSuffix = prof.sessionDurationMinutes ? ' (' + prof.sessionDurationMinutes + ' min)' : '';
+        el.revTime.textContent = state.selectedTime ? state.selectedTime + durSuffix : '—';
+        el.revModality.textContent = state.selectedModality === 'IN_PERSON' ? 'Presencial' : 'Online';
+        if (state.selectedModality === 'IN_PERSON' && prof.clinicAddress) {
+          el.revAddress.textContent = prof.clinicAddress;
+          el.revAddressRow.classList.remove('hidden');
         } else {
-          el.patientPhone.value = '(' + digits.slice(0, 2) + ') ' + digits.slice(2, 7) + '-' + digits.slice(7);
+          el.revAddressRow.classList.add('hidden');
+        }
+        el.revApproval.textContent = prof.requireBookingApproval
+          ? 'Sujeito à confirmação do profissional'
+          : 'Confirmação imediata';
+        if (!state.isSubmitting) {
+          el.submitBtn.textContent = getSubmitDefaultLabel();
+        }
+      }
+
+      function updateModalityUI() {
+        el.modOnlineLabel.classList.toggle('active', state.selectedModality === 'ONLINE');
+        el.modInpersonLabel.classList.toggle('active', state.selectedModality === 'IN_PERSON');
+        el.modOnline.checked = state.selectedModality === 'ONLINE';
+        el.modInperson.checked = state.selectedModality === 'IN_PERSON';
+
+        var addr = state.professional && state.professional.clinicAddress;
+        if (state.selectedModality === 'IN_PERSON' && addr) {
+          el.clinicAddressPreview.textContent = 'Endereço do consultório: ' + addr;
+          el.clinicAddressPreview.classList.remove('hidden');
+        } else {
+          el.clinicAddressPreview.classList.add('hidden');
+        }
+        updateBookingReview();
+      }
+
+      function configureModalityOptions(prof) {
+        var online = prof.offersOnline !== false;
+        var inPerson = prof.offersInPerson !== false;
+
+        el.modOnlineLabel.classList.toggle('hidden', !online);
+        el.modInpersonLabel.classList.toggle('hidden', !inPerson);
+
+        if (!online && !inPerson) {
+          el.modalityField.classList.add('hidden');
+          return;
+        }
+
+        el.modalityField.classList.remove('hidden');
+        if (online && !inPerson) {
+          state.selectedModality = 'ONLINE';
+        } else if (!online && inPerson) {
+          state.selectedModality = 'IN_PERSON';
+        } else if (state.selectedModality !== 'ONLINE' && state.selectedModality !== 'IN_PERSON') {
+          state.selectedModality = 'ONLINE';
+        }
+        updateModalityUI();
+      }
+
+      async function checkPatientHint(digits) {
+        if (digits.length !== 10 && digits.length !== 11) {
+          state.lastHintPhone = '';
+          el.emailHint.classList.add('hidden');
+          el.emailHint.textContent = '';
+          return;
+        }
+        if (state.lastHintPhone === digits) {
+          return;
+        }
+        state.lastHintPhone = digits;
+        try {
+          var res = await fetch(
+            '/api/public/professionals/' + encodeURIComponent(SLUG) + '/patient-hint?phone=' + encodeURIComponent(digits)
+          );
+          if (!res.ok) return;
+          var data = await res.json().catch(function () { return {}; });
+          if (data.exists && data.maskedEmail) {
+            el.emailHint.textContent = 'Cadastro encontrado. Se deixar o e-mail em branco, manteremos ' + data.maskedEmail + '.';
+            el.emailHint.classList.remove('hidden');
+          } else {
+            el.emailHint.classList.add('hidden');
+            el.emailHint.textContent = '';
+          }
+        } catch {
+          // Non-blocking hint
+        }
+      }
+
+      el.modOnline.addEventListener('change', function () {
+        if (el.modOnline.checked) {
+          state.selectedModality = 'ONLINE';
+          updateModalityUI();
+        }
+      });
+
+      el.modInperson.addEventListener('change', function () {
+        if (el.modInperson.checked) {
+          state.selectedModality = 'IN_PERSON';
+          updateModalityUI();
+        }
+      });
+
+      el.patientPhone.addEventListener('input', function () {
+        var digits = extractBrPhoneDigits(el.patientPhone.value);
+        el.patientPhone.value = formatBrPhone(digits);
+        if (state.hintTimer) clearTimeout(state.hintTimer);
+        if (digits.length === 10 || digits.length === 11) {
+          state.hintTimer = setTimeout(function () { checkPatientHint(digits); }, 250);
+        } else {
+          state.lastHintPhone = '';
+          el.emailHint.classList.add('hidden');
+          el.emailHint.textContent = '';
+        }
+      });
+
+      el.patientPhone.addEventListener('blur', function () {
+        var digits = extractBrPhoneDigits(el.patientPhone.value);
+        if (digits.length === 10 || digits.length === 11) {
+          checkPatientHint(digits);
         }
       });
 
       el.bookingForm.addEventListener('submit', async function (event) {
         event.preventDefault();
+        if (state.isSubmitting) return;
         showError('');
 
         if (!state.selectedDate || !state.selectedTime) {
@@ -909,16 +1421,48 @@ export function renderPublicBookingPage(options: {
           return;
         }
 
+        var trimmedName = el.patientName.value.trim();
+        if (trimmedName.length < 2) {
+          showError('Informe seu nome completo.');
+          el.patientName.focus();
+          return;
+        }
+
+        var phoneDigits = extractBrPhoneDigits(el.patientPhone.value);
+        if (phoneDigits.length !== 10 && phoneDigits.length !== 11) {
+          showError('Informe um número de WhatsApp válido com DDD e 10 ou 11 dígitos.');
+          el.patientPhone.focus();
+          return;
+        }
+
+        var emailVal = el.patientEmail.value.trim();
+        if (emailVal && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(emailVal)) {
+          showError('Informe um endereço de e-mail válido ou deixe o campo em branco.');
+          el.patientEmail.focus();
+          return;
+        }
+
+        if (!el.lgpdConsent.checked) {
+          showError('Aceite o aviso de privacidade para continuar.');
+          el.lgpdConsent.focus();
+          return;
+        }
+
+        state.isSubmitting = true;
         el.submitBtn.disabled = true;
-        el.submitBtn.textContent = 'Confirmando...';
+        el.submitBtn.setAttribute('aria-busy', 'true');
+        el.submitBtn.textContent = state.professional && state.professional.requireBookingApproval
+          ? 'Enviando pedido...'
+          : 'Confirmando agendamento...';
 
         try {
           const payload = {
             date: state.selectedDate,
             time: state.selectedTime,
-            name: el.patientName.value.trim(),
-            phone: el.patientPhone.value.trim(),
-            email: el.patientEmail.value.trim() || undefined,
+            name: trimmedName,
+            phone: phoneDigits,
+            email: emailVal || undefined,
+            modality: state.selectedModality,
             lgpdConsent: el.lgpdConsent.checked,
           };
 
@@ -931,41 +1475,92 @@ export function renderPublicBookingPage(options: {
             }
           );
 
-          const data = await res.json();
+          const data = await res.json().catch(function () { return {}; });
           if (!res.ok) {
             if (res.status === 409 && state.selectedDate) {
-              await selectDate(state.selectedDate);
+              var conflictMsg = data.error || 'O horário selecionado não está mais disponível.';
+              var remainingCount = await selectDate(state.selectedDate);
+              if (remainingCount === 0) {
+                state.availableMap.delete(state.selectedDate);
+                renderCalendar();
+              }
+              throw new Error(conflictMsg);
             }
-            throw new Error(data.error || 'Não foi possível confirmar o agendamento.');
+            throw new Error(data.error || 'Não foi possível concluir o agendamento. Tente novamente.');
           }
 
           const appt = data.appointment;
+          const requiresApproval = Boolean(data.requiresApproval);
+          if (requiresApproval) {
+            el.successIcon.textContent = '⏳';
+            el.successIcon.classList.add('pending');
+            el.successTitle.textContent = 'Pedido enviado — aguardando confirmação';
+            el.successSub.textContent = 'Seu horário foi pré-reservado. O profissional analisará seu pedido e confirmará o atendimento em breve.';
+            el.doneStatus.textContent = 'Aguardando aprovação';
+          } else {
+            el.successIcon.innerHTML = '&#10003;';
+            el.successIcon.classList.remove('pending');
+            el.successTitle.textContent = 'Horário reservado!';
+            el.successSub.textContent = 'Clique abaixo para enviar sua confirmação pelo WhatsApp ou salvar na sua agenda.';
+            el.doneStatus.textContent = 'Confirmada';
+          }
+
           el.doneProf.textContent = appt.professionalName;
           el.doneDatetime.textContent = appt.dateTimeLabel;
           el.doneDuration.textContent = appt.durationMinutes + ' minutos';
+          el.doneModality.textContent = appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online';
+          if (appt.modality === 'IN_PERSON' && appt.clinicAddress) {
+            el.doneAddress.textContent = appt.clinicAddress;
+            el.doneAddressRow.classList.remove('hidden');
+          } else {
+            el.doneAddressRow.classList.add('hidden');
+          }
           el.donePatient.textContent = appt.patientName;
 
           if (data.whatsappUrl) {
             el.waCta.href = data.whatsappUrl;
+            el.waCta.textContent = requiresApproval ? 'Enviar aviso no WhatsApp' : 'Confirmar no WhatsApp';
             el.waCta.classList.remove('hidden');
           } else {
             el.waCta.classList.add('hidden');
           }
 
-          el.gcalCta.href = data.googleCalendarUrl;
+          if (!requiresApproval && appt.modality === 'ONLINE' && appt.meetingUrl) {
+            el.meetCta.href = appt.meetingUrl;
+            el.meetCta.classList.remove('hidden');
+          } else {
+            el.meetCta.classList.add('hidden');
+          }
+
+          if (!requiresApproval && data.googleCalendarUrl) {
+            el.gcalCta.href = data.googleCalendarUrl;
+            el.gcalCta.classList.remove('hidden');
+          } else {
+            el.gcalCta.classList.add('hidden');
+          }
+
           showStep('success');
         } catch (err) {
-          showError(err && err.message ? err.message : 'Erro ao confirmar agendamento.');
+          var fallbackErr = err && err.name === 'TypeError'
+            ? 'Não foi possível conectar ao servidor. Verifique sua internet e tente novamente.'
+            : (err && err.message ? err.message : 'Não foi possível concluir o agendamento.');
+          showError(fallbackErr);
         } finally {
+          state.isSubmitting = false;
           el.submitBtn.disabled = false;
-          el.submitBtn.textContent = 'Confirmar agendamento';
+          el.submitBtn.removeAttribute('aria-busy');
+          el.submitBtn.textContent = getSubmitDefaultLabel();
         }
       });
 
       el.newBookingBtn.addEventListener('click', function () {
         el.bookingForm.reset();
+        el.emailHint.classList.add('hidden');
+        el.emailHint.textContent = '';
+        state.lastHintPhone = '';
         state.selectedDate = null;
         state.selectedTime = null;
+        state.selectedModality = 'ONLINE';
         loadProfessional();
       });
 

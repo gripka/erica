@@ -1,4 +1,57 @@
-import { Professional } from '@prisma/client';
+import { AppointmentModality, AppointmentStatus, Professional } from '@prisma/client';
+
+export type GoogleReminderMethod = 'popup' | 'email';
+
+export interface GoogleReminderOverride {
+  method: GoogleReminderMethod;
+  minutes: number;
+}
+
+export interface GoogleCalendarRemindersConfig {
+  useDefault: boolean;
+  overrides: GoogleReminderOverride[];
+}
+
+export interface GoogleCalendarListItem {
+  id: string;
+  summary: string;
+  primary: boolean;
+  backgroundColor: string | null;
+  accessRole: 'owner' | 'writer';
+}
+
+export function normalizeGoogleCalendarReminders(
+  raw: unknown,
+): GoogleCalendarRemindersConfig {
+  if (!raw || typeof raw !== 'object') {
+    return { useDefault: true, overrides: [] };
+  }
+  const obj = raw as { useDefault?: unknown; overrides?: unknown };
+  const useDefault = obj.useDefault !== false;
+  if (useDefault) {
+    return { useDefault: true, overrides: [] };
+  }
+
+  const rawOverrides = Array.isArray(obj.overrides) ? obj.overrides : [];
+  const overrides: GoogleReminderOverride[] = [];
+  for (const item of rawOverrides) {
+    if (overrides.length >= 5) break;
+    if (!item || typeof item !== 'object') continue;
+    const method = (item as { method?: unknown }).method;
+    const minutes = (item as { minutes?: unknown }).minutes;
+    if (
+      (method === 'popup' || method === 'email') &&
+      typeof minutes === 'number' &&
+      Number.isInteger(minutes) &&
+      minutes >= 0 &&
+      minutes <= 40320
+    ) {
+      overrides.push({ method, minutes });
+    }
+  }
+
+  return { useDefault: false, overrides };
+}
 
 export interface TimeSlot {
   startsAt: Date;
@@ -16,16 +69,35 @@ export interface CreateCalendarEventInput {
   professionalId: string;
   patientId: string;
   patientName: string;
+  patientEmail?: string | null;
   startsAt: Date;
   endsAt: Date;
+  modality?: AppointmentModality;
+  initialStatus?: AppointmentStatus;
+  notes?: string | null;
+  priceCents?: number | null;
+  bypassScheduleRules?: boolean;
   lgpdConsentAt?: Date;
 }
 
 export interface CreatedCalendarEvent {
   appointmentId: string;
   googleEventId: string | null;
+  meetingUrl?: string | null;
+  status?: AppointmentStatus;
   startsAt: Date;
   endsAt: Date;
+}
+
+export interface SyncApprovedEventInput {
+  professionalId: string;
+  appointmentId: string;
+  patientName: string;
+  patientEmail?: string | null;
+  startsAt: Date;
+  endsAt: Date;
+  modality?: AppointmentModality;
+  notes?: string | null;
 }
 
 export interface CancelCalendarEventInput {
@@ -47,6 +119,12 @@ export interface CalendarProvider {
   ): Promise<TimeSlot[]>;
 
   createEvent(input: CreateCalendarEventInput): Promise<CreatedCalendarEvent>;
+
+  syncApprovedEvent?(
+    input: SyncApprovedEventInput,
+  ): Promise<{ googleEventId: string | null; meetingUrl: string | null }>;
+
+  listCalendars?(professional: Professional): Promise<GoogleCalendarListItem[]>;
 
   cancelEvent(input: CancelCalendarEventInput): Promise<void>;
 }

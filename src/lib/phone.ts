@@ -41,3 +41,52 @@ export function maskPhone(phone: string): string {
   const suffix = digits.slice(-4);
   return `${prefix}***${suffix}`;
 }
+
+/**
+ * Validates and normalizes Brazilian phone numbers strictly requiring 10 or 11 local digits
+ * (with optional +55 / 55 country prefix). Returns null if invalid.
+ */
+export function parseValidBrazilianPhone(raw: string): string | null {
+  const withoutJid = raw.split('@')[0] ?? raw;
+  const withoutDevice = withoutJid.split(':')[0] ?? withoutJid;
+  const digits = withoutDevice.replace(/\D/g, '');
+  if (!digits) {
+    return null;
+  }
+
+  const localDigits =
+    digits.startsWith('55') && (digits.length === 12 || digits.length === 13)
+      ? digits.slice(2)
+      : digits;
+
+  if (localDigits.length !== 10 && localDigits.length !== 11) {
+    return null;
+  }
+
+  return normalizePhone(localDigits);
+}
+
+/**
+ * Masks an e-mail address for LGPD-safe hints (e.g. g***@gmail.com).
+ */
+export function maskEmail(email: string): string {
+  const trimmed = email.trim().toLowerCase();
+  const atIndex = trimmed.indexOf('@');
+  if (atIndex <= 0) {
+    return '***';
+  }
+  const local = trimmed.slice(0, atIndex);
+  const domain = trimmed.slice(atIndex + 1);
+  if (!domain) {
+    return '***';
+  }
+  return `${local[0] ?? '*'}***@${domain}`;
+}
+
+export function normalizeCpf(raw?: string | null): string | null {
+  if (!raw) {
+    return null;
+  }
+  const digits = raw.replace(/\D/g, '');
+  return digits.length > 0 ? digits : null;
+}

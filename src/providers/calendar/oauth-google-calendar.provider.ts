@@ -1,0 +1,811 @@
+import { AppointmentModality, AppointmentStatus, PrismaClient, Professional } from '@prisma/client';
+import { google } from 'googleapis';
+import { DateTime } from 'luxon';
+import { randomUUID } from 'node:crypto';
+import { MAX_OFFERED_DAYS } from '../../config/constants';
+import { decryptSecret, encryptSecret } from '../../lib/crypto';
+import { dateOnlyIsoToUtcDate } from '../../lib/date';
+import {
+  BusyAppointmentInput,
+  calculateAvailableDays,
+  calculateSlotsForDate,
+} from '../../modules/scheduling/slot-calculator';
+import { HolidaysService } from '../../services/holidays.service';
+import {
+  AvailableDay,
+  CalendarProvider,
+  CancelCalendarEventInput,
+  CreateCalendarEventInput,
+  CreatedCalendarEvent,
+  GoogleCalendarListItem,
+  GoogleReminderOverride,
+  normalizeGoogleCalendarReminders,
+  SyncApprovedEventInput,
+  TimeSlot,
+} from './calendar.provider';
+import { GoogleBusyInterval } from './google-calendar.client';
+import {
+  LocalCalendarProvider,
+  SlotUnavailableError,
+} from './local-calendar.provider';
+
+export interface OAuthGoogleCalendarApi {
+  queryFreeBusy(params: {
+    calendarId: string;
+    timeMin: Date;
+    timeMax: Date;
+    timeZone: string;
+  }): Promise<GoogleBusyInterval[]>;
+
+  insertEvent(params: {
+    calendarId: string;
+    summary: string;
+    description?: string;
+    location?: string;
+    startsAt: Date;
+    endsAt: Date;
+    timeZone: string;
+    createGoogleMeet?: boolean;
+    reminders?:
+      | { useDefault: true }
+      | { useDefault: false; overrides: GoogleReminderOverride[] };
+    attendees?: Array<{ email: string; displayName?: string }>;
+    sendUpdates?: 'all' | 'none';
+  }): Promise<{ eventId: string; meetingUrl: string | null }>;
+
+  deleteEvent(params: {
+    calendarId: string;
+    eventId: string;
+    sendUpdates?: 'all' | 'none';
+  }): Promise<void>;
+
+  listCalendars?(): Promise<GoogleCalendarListItem[]>;
+}
+
+export type OAuthCalendarApiFactory = (
+  professional: Professional,
+) => Promise<OAuthGoogleCalendarApi>;
+
+export interface CalendarLogger {
+  warn?(obj: Record<string, unknown>, msg: string): void;
+  error(obj: Record<string, unknown>, msg: string): void;
+}
+
+const defaultLogger: CalendarLogger = {
+  warn(obj, msg) {
+    console.warn(JSON.stringify({ level: 'warn', msg, ...obj }));
+  },
+  error(obj, msg) {
+    console.error(JSON.stringify({ level: 'error', msg, ...obj }));
+  },
+};
+
+function getHttpStatusCode(error: unknown): number | undefined {
+  if (!error || typeof error !== 'object') {
+    return undefined;
+  }
+  const err = error as {
+    code?: unknown;
+    status?: unknown;
+    response?: { status?: unknown };
+  };
+  if (typeof err.code === 'number') return err.code;
+  if (typeof err.status === 'number') return err.status;
+  if (typeof err.response?.status === 'number') return err.response.status;
+  return undefined;
+}
+
+export function createPrismaOAuthCalendarApiFactory(params: {
+  prisma: PrismaClient;
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+  encryptionKey: string;
+}): OAuthCalendarApiFactory {
+  return async (professional: Professional): Promise<OAuthGoogleCalendarApi> => {
+    const accessToken = professional.googleAccessTokenEnc
+      ? decryptSecret(professional.googleAccessTokenEnc, params.encryptionKey)
+      : undefined;
+    const refreshToken = professional.googleRefreshTokenEnc
+      ? decryptSecret(professional.googleRefreshTokenEnc, params.encryptionKey)
+      : undefined;
+
+    if (!accessToken && !refreshToken) {
+      throw new Error('Profissional sem tokens OAuth do Google salvos.');
+    }
+
+    const oauth2Client = new google.auth.OAuth2(
+      params.clientId,
+      params.clientSecret,
+      params.redirectUri,
+    );
+
+    oauth2Client.setCredentials({
+      access_token: accessToken,
+      refresh_token: refreshToken,
+      expiry_date: professional.googleTokenExpiresAt?.getTime(),
+    });
+
+    const persistTokens = async (tokens: {
+      access_token?: string | null;
+      refresh_token?: string | null;
+      expiry_date?: number | null;
+    }) => {
+      const updateData: {
+        googleAccessTokenEnc?: string;
+        googleRefreshTokenEnc?: string;
+        googleTokenExpiresAt?: Date | null;
+      } = {};
+
+      if (tokens.access_token) {
+        updateData.googleAccessTokenEnc = encryptSecret(
+          tokens.access_token,
+          params.encryptionKey,
+        );
+      }
+      if (tokens.refresh_token) {
+        updateData.googleRefreshTokenEnc = encryptSecret(
+          tokens.refresh_token,
+          params.encryptionKey,
+        );
+      }
+      if (typeof tokens.expiry_date === 'number') {
+        updateData.googleTokenExpiresAt = new Date(tokens.expiry_date);
+      }
+
+      if (Object.keys(updateData).length > 0) {
+        await params.prisma.professional.update({
+          where: { id: professional.id },
+          data: updateData,
+        });
+      }
+    };
+
+    const expiresAtMs = professional.googleTokenExpiresAt?.getTime() ?? 0;
+    const needsRefresh =
+      !accessToken || (expiresAtMs > 0 && Date.now() >= expiresAtMs - 60_000);
+
+    if (needsRefresh && refreshToken) {
+      const refreshed = await oauth2Client.refreshAccessToken();
+      oauth2Client.setCredentials(refreshed.credentials);
+      await persistTokens(refreshed.credentials);
+    }
+
+    oauth2Client.on('tokens', (tokens) => {
+      void persistTokens(tokens).catch(() => undefined);
+    });
+
+    const calendar = google.calendar({ version: 'v3', auth: oauth2Client });
+
+    return {
+      async queryFreeBusy(input) {
+        const response = await calendar.freebusy.query({
+          requestBody: {
+            timeMin: input.timeMin.toISOString(),
+            timeMax: input.timeMax.toISOString(),
+            timeZone: input.timeZone,
+            items: [{ id: input.calendarId }],
+          },
+        });
+
+        const calendarEntry = response.data.calendars?.[input.calendarId];
+        const busyList = calendarEntry?.busy ?? [];
+
+        return busyList
+          .filter((item): item is { start: string; end: string } =>
+            Boolean(item.start && item.end),
+          )
+          .map((item) => ({
+            start: new Date(item.start),
+            end: new Date(item.end),
+          }));
+      },
+
+      async insertEvent(input) {
+        const hasAttendees = Boolean(input.attendees && input.attendees.length > 0);
+        const sendUpdates: 'all' | 'none' =
+          input.sendUpdates === 'all' && hasAttendees ? 'all' : 'none';
+        const includeAttendees = sendUpdates === 'all' && hasAttendees;
+
+        const response = await calendar.events.insert({
+          calendarId: input.calendarId,
+          conferenceDataVersion: input.createGoogleMeet ? 1 : undefined,
+          sendUpdates,
+          requestBody: {
+            summary: input.summary,
+            description: input.description,
+            ...(input.location ? { location: input.location } : {}),
+            start: {
+              dateTime: input.startsAt.toISOString(),
+              timeZone: input.timeZone,
+            },
+            end: {
+              dateTime: input.endsAt.toISOString(),
+              timeZone: input.timeZone,
+            },
+            ...(input.reminders ? { reminders: input.reminders } : {}),
+            ...(includeAttendees
+              ? { attendees: input.attendees }
+              : {}),
+            ...(input.createGoogleMeet
+              ? {
+                  conferenceData: {
+                    createRequest: {
+                      requestId: randomUUID(),
+                      conferenceSolutionKey: { type: 'hangoutsMeet' },
+                    },
+                  },
+                }
+              : {}),
+          },
+        });
+
+        const eventId = response.data.id;
+        if (!eventId) {
+          throw new Error('Google Calendar não retornou o ID do evento criado.');
+        }
+
+        const videoEntryPoint = response.data.conferenceData?.entryPoints?.find(
+          (entry) => entry.entryPointType === 'video' && Boolean(entry.uri),
+        );
+        const meetingUrl =
+          response.data.hangoutLink ?? videoEntryPoint?.uri ?? null;
+
+        return { eventId, meetingUrl };
+      },
+
+      async deleteEvent(input) {
+        const sendUpdates = input.sendUpdates ?? 'none';
+        try {
+          await calendar.events.delete({
+            calendarId: input.calendarId,
+            eventId: input.eventId,
+            sendUpdates,
+          });
+        } catch (error) {
+          const status = getHttpStatusCode(error);
+          if (status === 404 || status === 410) {
+            if (input.calendarId !== 'primary') {
+              try {
+                await calendar.events.delete({
+                  calendarId: 'primary',
+                  eventId: input.eventId,
+                  sendUpdates,
+                });
+              } catch (fallbackError) {
+                const fallbackStatus = getHttpStatusCode(fallbackError);
+                if (fallbackStatus === 404 || fallbackStatus === 410) {
+                  return;
+                }
+                throw fallbackError;
+              }
+            }
+            return;
+          }
+          throw error;
+        }
+      },
+
+      async listCalendars() {
+        const response = await calendar.calendarList.list({
+          minAccessRole: 'writer',
+        });
+        const items = response.data.items ?? [];
+        return items
+          .filter(
+            (item): item is typeof item & { id: string; accessRole: 'owner' | 'writer' } =>
+              Boolean(item.id) &&
+              (item.accessRole === 'owner' || item.accessRole === 'writer') &&
+              !isGoogleFamilyCalendar(item.id ?? ''),
+          )
+          .map((item) => ({
+            id: item.id,
+            summary: item.summary || item.id,
+            primary: Boolean(item.primary),
+            backgroundColor: item.backgroundColor ?? null,
+            accessRole: item.accessRole,
+          }))
+          .sort((a, b) => {
+            if (a.primary !== b.primary) return a.primary ? -1 : 1;
+            return a.summary.localeCompare(b.summary, 'pt-BR');
+          });
+      },
+    };
+  };
+}
+
+export function isGoogleFamilyCalendar(id: string): boolean {
+  return /^family\d+@group\.calendar\.google\.com$/i.test(id.trim());
+}
+
+export class OAuthGoogleCalendarProvider implements CalendarProvider {
+  private readonly logger: CalendarLogger;
+
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly localProvider: LocalCalendarProvider,
+    private readonly apiFactory: OAuthCalendarApiFactory,
+    logger?: CalendarLogger,
+    private readonly holidaysService?: HolidaysService,
+  ) {
+    this.logger = logger ?? defaultLogger;
+  }
+
+  private getCalendarId(professional: Professional): string {
+    return professional.googleCalendarId?.trim() || 'primary';
+  }
+
+  private async resolvePatientEmail(
+    patientId: string,
+    providedEmail?: string | null,
+  ): Promise<string | null> {
+    if (providedEmail !== undefined) {
+      return providedEmail;
+    }
+    const patient = await this.prisma.patient
+      ?.findUnique?.({
+        where: { id: patientId },
+        select: { email: true },
+      })
+      .catch(() => null);
+    return patient?.email ?? null;
+  }
+
+  private buildEventInsertPayload(params: {
+    professional: Professional;
+    patientName: string;
+    patientEmail?: string | null;
+    startsAt: Date;
+    endsAt: Date;
+    modality?: AppointmentModality;
+    notes?: string | null;
+  }) {
+    const { professional } = params;
+    const modality = params.modality ?? AppointmentModality.ONLINE;
+    const createGoogleMeet =
+      modality === AppointmentModality.ONLINE && professional.autoCreateGoogleMeet;
+    const location =
+      modality === AppointmentModality.IN_PERSON && professional.clinicAddress
+        ? professional.clinicAddress
+        : undefined;
+    const modalityLabel =
+      modality === AppointmentModality.IN_PERSON ? 'Presencial' : 'Online';
+    const baseDescription = `Atendimento psicológico (${modalityLabel}) agendado com ${professional.name}.`;
+    const description =
+      params.notes && params.notes.trim().length > 0
+        ? `${baseDescription}\nObservações: ${params.notes.trim()}`
+        : baseDescription;
+
+    const rem = normalizeGoogleCalendarReminders(
+      professional.googleCalendarReminders,
+    );
+    const reminders = rem.useDefault
+      ? { useDefault: true as const }
+      : { useDefault: false as const, overrides: rem.overrides };
+
+    const trimmedEmail = params.patientEmail?.trim();
+    const isValidEmail = Boolean(
+      trimmedEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail),
+    );
+    const shouldInvite = Boolean(
+      professional.invitePatientToGoogleEvent && isValidEmail && trimmedEmail,
+    );
+
+    return {
+      calendarId: this.getCalendarId(professional),
+      summary: `Consulta (${modalityLabel}) - ${params.patientName}`,
+      description,
+      location,
+      startsAt: params.startsAt,
+      endsAt: params.endsAt,
+      timeZone: professional.timezone,
+      createGoogleMeet,
+      reminders,
+      ...(shouldInvite
+        ? {
+            attendees: [{ email: trimmedEmail!, displayName: params.patientName }],
+            sendUpdates: 'all' as const,
+          }
+        : {
+            sendUpdates: 'none' as const,
+          }),
+    };
+  }
+
+  async listCalendars(
+    professional: Professional,
+  ): Promise<GoogleCalendarListItem[]> {
+    if (!professional.googleCalendarConnected) {
+      return [];
+    }
+    const api = await this.apiFactory(professional);
+    if (!api.listCalendars) {
+      return [];
+    }
+    const selectedId = this.getCalendarId(professional);
+    const items = await api.listCalendars();
+    return items.filter(
+      (item) => item.id === selectedId || !isGoogleFamilyCalendar(item.id),
+    );
+  }
+
+  async getAvailableDays(
+    professional: Professional,
+    maxDays = MAX_OFFERED_DAYS,
+    now = new Date(),
+  ): Promise<AvailableDay[]> {
+    if (!professional.isBookingOpen) {
+      return [];
+    }
+
+    if (!professional.googleCalendarConnected) {
+      return this.localProvider.getAvailableDays(professional, maxDays, now);
+    }
+
+    const todayDt = DateTime.fromJSDate(now, { zone: professional.timezone }).startOf('day');
+    const windowEndDt = todayDt.plus({
+      days: Math.max(0, professional.bookingWindowDays) + 1,
+    });
+
+    const todayDateOnly = dateOnlyIsoToUtcDate(todayDt.toISODate()!);
+    const windowEndDateOnly = dateOnlyIsoToUtcDate(windowEndDt.toISODate()!);
+
+    const [rules, overrides, appointments, holidayDates] = await Promise.all([
+      this.prisma.availabilityRule.findMany({
+        where: { professionalId: professional.id, isActive: true },
+      }),
+      this.prisma.availabilityOverride.findMany({
+        where: {
+          professionalId: professional.id,
+          date: {
+            gte: todayDateOnly,
+            lte: windowEndDateOnly,
+          },
+        },
+      }),
+      this.prisma.appointment.findMany({
+        where: {
+          professionalId: professional.id,
+          status: { in: [AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED] },
+          endsAt: { gte: now },
+          startsAt: { lte: windowEndDt.toJSDate() },
+        },
+        select: { startsAt: true, endsAt: true },
+      }),
+      this.holidaysService
+        ? this.holidaysService.getHolidayDateSetForRange(
+            todayDt.toISODate()!,
+            windowEndDt.toISODate()!,
+          )
+        : Promise.resolve(undefined),
+    ]);
+
+    let externalBusyIntervals: BusyAppointmentInput[] = [];
+    try {
+      const api = await this.apiFactory(professional);
+      const busyPeriods = await api.queryFreeBusy({
+        calendarId: this.getCalendarId(professional),
+        timeMin: now,
+        timeMax: windowEndDt.toJSDate(),
+        timeZone: professional.timezone,
+      });
+      externalBusyIntervals = busyPeriods.map((b) => ({
+        startsAt: b.start,
+        endsAt: b.end,
+      }));
+    } catch (error) {
+      this.logger.error(
+        {
+          professionalSlug: professional.slug,
+          err: error instanceof Error ? error.message : String(error),
+        },
+        'Falha ao consultar FreeBusy OAuth do Google Calendar (usando disponibilidade local)',
+      );
+    }
+
+    return calculateAvailableDays({
+      professional,
+      rules,
+      overrides,
+      appointments,
+      externalBusyIntervals,
+      holidayDates,
+      maxDays,
+      now,
+    });
+  }
+
+  async getAvailableSlots(
+    professional: Professional,
+    dateIso: string,
+    now = new Date(),
+  ): Promise<TimeSlot[]> {
+    if (!professional.isBookingOpen) {
+      return [];
+    }
+
+    if (!professional.googleCalendarConnected) {
+      return this.localProvider.getAvailableSlots(professional, dateIso, now);
+    }
+
+    const dayStartDt = DateTime.fromISO(dateIso, { zone: professional.timezone }).startOf('day');
+    if (!dayStartDt.isValid) {
+      return [];
+    }
+    const dayEndDt = dayStartDt.plus({ days: 1 });
+    const targetDateOnly = dateOnlyIsoToUtcDate(dateIso);
+
+    const [rules, overrides, appointments, holidayDates] = await Promise.all([
+      this.prisma.availabilityRule.findMany({
+        where: {
+          professionalId: professional.id,
+          dayOfWeek: dayStartDt.weekday,
+          isActive: true,
+        },
+      }),
+      this.prisma.availabilityOverride.findMany({
+        where: {
+          professionalId: professional.id,
+          date: targetDateOnly,
+        },
+      }),
+      this.prisma.appointment.findMany({
+        where: {
+          professionalId: professional.id,
+          status: { in: [AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED] },
+          endsAt: { gt: dayStartDt.toJSDate() },
+          startsAt: { lt: dayEndDt.toJSDate() },
+        },
+        select: { startsAt: true, endsAt: true },
+      }),
+      this.holidaysService
+        ? this.holidaysService.getHolidayDateSetForRange(dateIso, dateIso)
+        : Promise.resolve(undefined),
+    ]);
+
+    let externalBusyIntervals: BusyAppointmentInput[] = [];
+    try {
+      const api = await this.apiFactory(professional);
+      const busyPeriods = await api.queryFreeBusy({
+        calendarId: this.getCalendarId(professional),
+        timeMin: dayStartDt.toJSDate(),
+        timeMax: dayEndDt.toJSDate(),
+        timeZone: professional.timezone,
+      });
+      externalBusyIntervals = busyPeriods.map((b) => ({
+        startsAt: b.start,
+        endsAt: b.end,
+      }));
+    } catch (error) {
+      this.logger.error(
+        {
+          professionalSlug: professional.slug,
+          dateIso,
+          err: error instanceof Error ? error.message : String(error),
+        },
+        'Falha ao consultar slots no Google Calendar OAuth (usando disponibilidade local)',
+      );
+    }
+
+    return calculateSlotsForDate({
+      professional,
+      rules,
+      overrides,
+      appointments,
+      externalBusyIntervals,
+      holidayDates,
+      dateIso,
+      now,
+    });
+  }
+
+  async createEvent(input: CreateCalendarEventInput): Promise<CreatedCalendarEvent> {
+    const professional = await this.prisma.professional.findUnique({
+      where: { id: input.professionalId },
+    });
+
+    if (!professional || !professional.isActive) {
+      throw new SlotUnavailableError('Profissional não encontrado ou inativo.');
+    }
+
+    if (!input.bypassScheduleRules && !professional.isBookingOpen) {
+      throw new SlotUnavailableError('A agenda está fechada no momento.');
+    }
+
+    if (!professional.googleCalendarConnected) {
+      return this.localProvider.createEvent(input);
+    }
+
+    let api: OAuthGoogleCalendarApi | null = null;
+    try {
+      api = await this.apiFactory(professional);
+      const busyPeriods = await api.queryFreeBusy({
+        calendarId: this.getCalendarId(professional),
+        timeMin: input.startsAt,
+        timeMax: input.endsAt,
+        timeZone: professional.timezone,
+      });
+
+      const hasExternalConflict = busyPeriods.some(
+        (b) =>
+          input.startsAt.getTime() < b.end.getTime() &&
+          input.endsAt.getTime() > b.start.getTime(),
+      );
+
+      if (hasExternalConflict) {
+        throw new SlotUnavailableError();
+      }
+    } catch (error) {
+      if (error instanceof SlotUnavailableError) {
+        throw error;
+      }
+      this.logger.error(
+        {
+          professionalSlug: professional.slug,
+          err: error instanceof Error ? error.message : String(error),
+        },
+        'Falha ao verificar FreeBusy no Google Calendar OAuth antes do agendamento (mantendo fluxo local)',
+      );
+    }
+
+    const localEvent = await this.localProvider.createEvent(input);
+    const initialStatus = input.initialStatus ?? AppointmentStatus.CONFIRMED;
+    if (initialStatus === AppointmentStatus.PENDING) {
+      // Hold slot locally while awaiting professional approval; sync to Google Calendar only upon approval
+      return localEvent;
+    }
+
+    const patientEmail = await this.resolvePatientEmail(
+      input.patientId,
+      input.patientEmail,
+    );
+    const insertPayload = this.buildEventInsertPayload({
+      professional,
+      patientName: input.patientName,
+      patientEmail,
+      startsAt: input.startsAt,
+      endsAt: input.endsAt,
+      modality: input.modality,
+      notes: input.notes,
+    });
+
+    try {
+      const calendarApi = api ?? (await this.apiFactory(professional));
+      const { eventId, meetingUrl } = await calendarApi.insertEvent(insertPayload);
+
+      await this.prisma.appointment.update({
+        where: { id: localEvent.appointmentId },
+        data: {
+          googleEventId: eventId,
+          meetingUrl,
+        },
+      });
+
+      return {
+        ...localEvent,
+        googleEventId: eventId,
+        meetingUrl,
+      };
+    } catch (error) {
+      // Do NOT roll back local PostgreSQL booking if Google Calendar fails temporarily
+      this.logger.error(
+        {
+          appointmentId: localEvent.appointmentId,
+          professionalSlug: professional.slug,
+          err: error instanceof Error ? error.message : String(error),
+        },
+        'Falha ao criar evento no Google Calendar OAuth (agendamento local preservado)',
+      );
+      return localEvent;
+    }
+  }
+
+  async syncApprovedEvent(
+    input: SyncApprovedEventInput,
+  ): Promise<{ googleEventId: string | null; meetingUrl: string | null }> {
+    const professional = await this.prisma.professional.findUnique({
+      where: { id: input.professionalId },
+    });
+
+    if (!professional || !professional.isActive || !professional.googleCalendarConnected) {
+      return { googleEventId: null, meetingUrl: null };
+    }
+
+    const insertPayload = this.buildEventInsertPayload({
+      professional,
+      patientName: input.patientName,
+      patientEmail: input.patientEmail,
+      startsAt: input.startsAt,
+      endsAt: input.endsAt,
+      modality: input.modality,
+      notes: input.notes,
+    });
+
+    try {
+      const api = await this.apiFactory(professional);
+      const { eventId, meetingUrl } = await api.insertEvent(insertPayload);
+
+      await this.prisma.appointment.update({
+        where: { id: input.appointmentId },
+        data: {
+          googleEventId: eventId,
+          meetingUrl,
+        },
+      });
+
+      return {
+        googleEventId: eventId,
+        meetingUrl,
+      };
+    } catch (error) {
+      this.logger.error(
+        {
+          appointmentId: input.appointmentId,
+          professionalSlug: professional.slug,
+          err: error instanceof Error ? error.message : String(error),
+        },
+        'Falha ao sincronizar evento aprovado no Google Calendar OAuth',
+      );
+      return { googleEventId: null, meetingUrl: null };
+    }
+  }
+
+  async cancelEvent(input: CancelCalendarEventInput): Promise<void> {
+    const appointment = await this.prisma.appointment.findFirst({
+      where: {
+        id: input.appointmentId,
+        professionalId: input.professionalId,
+        status: { in: [AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED] },
+      },
+      include: {
+        professional: true,
+      },
+    });
+
+    await this.localProvider.cancelEvent(input);
+
+    if (
+      appointment?.googleEventId &&
+      appointment.professional.googleCalendarConnected
+    ) {
+      const calendarId = this.getCalendarId(appointment.professional);
+      const sendUpdates = appointment.professional.invitePatientToGoogleEvent
+        ? ('all' as const)
+        : ('none' as const);
+      try {
+        const api = await this.apiFactory(appointment.professional);
+        try {
+          await api.deleteEvent({
+            calendarId,
+            eventId: appointment.googleEventId,
+            sendUpdates,
+          });
+        } catch (err) {
+          const status = getHttpStatusCode(err);
+          if (status === 404 || status === 410) {
+            if (calendarId !== 'primary') {
+              await api
+                .deleteEvent({
+                  calendarId: 'primary',
+                  eventId: appointment.googleEventId,
+                  sendUpdates,
+                })
+                .catch(() => undefined);
+            }
+            return;
+          }
+          throw err;
+        }
+      } catch (error) {
+        this.logger.error(
+          {
+            appointmentId: appointment.id,
+            professionalSlug: appointment.professional.slug,
+            err: error instanceof Error ? error.message : String(error),
+          },
+          'Falha ao remover evento no Google Calendar OAuth durante cancelamento',
+        );
+      }
+    }
+  }
+}

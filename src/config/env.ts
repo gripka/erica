@@ -47,12 +47,86 @@ const envSchema = z
       .string()
       .optional()
       .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+    APP_BASE_URL: z
+      .string()
+      .optional()
+      .transform((val) =>
+        val && val.trim().length > 0
+          ? val.trim().replace(/\/+$/, '')
+          : 'http://127.0.0.1:3010',
+      ),
+    GOOGLE_OAUTH_CLIENT_ID: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+    GOOGLE_OAUTH_CLIENT_SECRET: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+    SESSION_SECRET: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined))
+      .refine((val) => !val || val.length >= 16, {
+        message: 'SESSION_SECRET deve ter ao menos 16 caracteres',
+      }),
+    TOKEN_ENCRYPTION_KEY: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined))
+      .refine((val) => !val || /^[0-9a-fA-F]{64}$/.test(val), {
+        message: 'TOKEN_ENCRYPTION_KEY deve conter exatamente 64 caracteres hexadecimais (32 bytes)',
+      }),
+    CLINICAL_DATA_ENCRYPTION_KEY: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined))
+      .refine((val) => !val || /^[0-9a-fA-F]{64}$/.test(val), {
+        message:
+          'CLINICAL_DATA_ENCRYPTION_KEY deve conter exatamente 64 caracteres hexadecimais (32 bytes)',
+      }),
     REMINDER_ENABLED: booleanFromEnv.default(true),
     REMINDER_CRON_EXPRESSION: z
       .string()
       .optional()
       .transform((val) => (val && val.trim().length > 0 ? val.trim() : '*/15 * * * *')),
     REMINDER_HOURS_BEFORE: z.coerce.number().int().min(1).max(168).default(24),
+    EMAIL_PROVIDER: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim().toLowerCase() : 'disabled'))
+      .pipe(z.enum(['disabled', 'log', 'resend', 'smtp'])),
+    RESEND_API_KEY: z
+      .string()
+      .optional()
+      .transform((val) => {
+        const clean = val ? val.trim().replace(/^["']|["']$/g, '').trim() : '';
+        return clean.length > 0 ? clean : undefined;
+      }),
+    SMTP_HOST: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+    SMTP_PORT: z.preprocess(
+      (val) => (val === '' || val === undefined || val === null ? undefined : val),
+      z.coerce.number().int().min(1).max(65535).default(587),
+    ),
+    SMTP_SECURE: booleanFromEnv.default(false),
+    SMTP_USER: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+    SMTP_PASS: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.length > 0 ? val : undefined)),
+    EMAIL_FROM: z
+      .string()
+      .optional()
+      .transform((val) => {
+        const clean = val ? val.trim().replace(/^["']|["']$/g, '').trim() : '';
+        return clean.length > 0 ? clean : undefined;
+      }),
   })
   .superRefine((data, ctx) => {
     if (data.WHATSAPP_PROVIDER === 'evolution') {

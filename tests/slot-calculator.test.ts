@@ -149,6 +149,32 @@ describe('slot-calculator', () => {
     expect(days.map((d) => d.dateIso)).toEqual(['2026-12-14', '2026-12-15']);
   });
 
+  it('returns no slots in calculateSlotsForDate when dateIso exceeds bookingWindowDays', () => {
+    const now = DateTime.fromISO('2026-12-13T10:00:00', {
+      zone: 'America/Sao_Paulo',
+    }).toJSDate();
+
+    const withinWindow = calculateSlotsForDate({
+      professional: { ...baseProfessional, bookingWindowDays: 2 },
+      rules: mondayToFridayRules,
+      overrides: [],
+      appointments: [],
+      dateIso: '2026-12-15',
+      now,
+    });
+    expect(withinWindow.length).toBeGreaterThan(0);
+
+    const beyondWindow = calculateSlotsForDate({
+      professional: { ...baseProfessional, bookingWindowDays: 2 },
+      rules: mondayToFridayRules,
+      overrides: [],
+      appointments: [],
+      dateIso: '2026-12-16',
+      now,
+    });
+    expect(beyondWindow).toEqual([]);
+  });
+
   it('handles full-day BLOCK and partial-range BLOCK overrides', () => {
     const now = DateTime.fromISO('2026-12-13T10:00:00', {
       zone: 'America/Sao_Paulo',

@@ -1,4 +1,9 @@
-import { Prisma, PrismaClient, Professional } from '@prisma/client';
+import { AppointmentModality, AppointmentStatus, Prisma, PrismaClient, Professional } from '@prisma/client';
+
+const ACTIVE_SLOT_STATUSES: AppointmentStatus[] = [
+  AppointmentStatus.PENDING,
+  AppointmentStatus.CONFIRMED,
+];
 import { DateTime } from 'luxon';
 import { MAX_OFFERED_DAYS } from '../../config/constants';
 import { dateOnlyIsoToUtcDate, toDateOnlyIso } from '../../lib/date';
@@ -6,6 +11,7 @@ import {
   calculateAvailableDays,
   calculateSlotsForDate,
 } from '../../modules/scheduling/slot-calculator';
+import { HolidaysService } from '../../services/holidays.service';
 import {
   AvailableDay,
   CalendarProvider,
@@ -23,7 +29,10 @@ export class SlotUnavailableError extends Error {
 }
 
 export class LocalCalendarProvider implements CalendarProvider {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly holidaysService?: HolidaysService,
+  ) {}
 
   async getAvailableDays(
     professional: Professional,
@@ -40,7 +49,7 @@ export class LocalCalendarProvider implements CalendarProvider {
     const todayDateOnly = dateOnlyIsoToUtcDate(todayDt.toISODate()!);
     const windowEndDateOnly = dateOnlyIsoToUtcDate(windowEndDt.toISODate()!);
 
-    const [rules, overrides, appointments] = await Promise.all([
+    const [rules, overrides, appointments, holidayDates] = await Promise.all([
       this.prisma.availabilityRule.findMany({
         where: { professionalId: professional.id, isActive: true },
       }),
@@ -56,12 +65,18 @@ export class LocalCalendarProvider implements CalendarProvider {
       this.prisma.appointment.findMany({
         where: {
           professionalId: professional.id,
-          status: 'CONFIRMED',
+          status: { in: ACTIVE_SLOT_STATUSES },
           endsAt: { gte: now },
           startsAt: { lte: windowEndDt.toJSDate() },
         },
         select: { startsAt: true, endsAt: true },
       }),
+      this.holidaysService
+        ? this.holidaysService.getHolidayDateSetForRange(
+            todayDt.toISODate()!,
+            windowEndDt.toISODate()!,
+          )
+        : Promise.resolve(undefined),
     ]);
 
     return calculateAvailableDays({
@@ -69,6 +84,7 @@ export class LocalCalendarProvider implements CalendarProvider {
       rules,
       overrides,
       appointments,
+      holidayDates,
       maxDays,
       now,
     });
@@ -90,7 +106,7 @@ export class LocalCalendarProvider implements CalendarProvider {
     const dayEndDt = dayStartDt.plus({ days: 1 });
     const targetDateOnly = dateOnlyIsoToUtcDate(dateIso);
 
-    const [rules, overrides, appointments] = await Promise.all([
+    const [rules, overrides, appointments, holidayDates] = await Promise.all([
       this.prisma.availabilityRule.findMany({
         where: {
           professionalId: professional.id,
@@ -107,12 +123,15 @@ export class LocalCalendarProvider implements CalendarProvider {
       this.prisma.appointment.findMany({
         where: {
           professionalId: professional.id,
-          status: 'CONFIRMED',
+          status: { in: ACTIVE_SLOT_STATUSES },
           endsAt: { gt: dayStartDt.toJSDate() },
           startsAt: { lt: dayEndDt.toJSDate() },
         },
         select: { startsAt: true, endsAt: true },
       }),
+      this.holidaysService
+        ? this.holidaysService.getHolidayDateSetForRange(dateIso, dateIso)
+        : Promise.resolve(undefined),
     ]);
 
     return calculateSlotsForDate({
@@ -120,6 +139,7 @@ export class LocalCalendarProvider implements CalendarProvider {
       rules,
       overrides,
       appointments,
+      holidayDates,
       dateIso,
       now,
     });
@@ -132,65 +152,93 @@ export class LocalCalendarProvider implements CalendarProvider {
           where: { id: input.professionalId },
         });
 
-        if (!professional || !professional.isActive || !professional.isBookingOpen) {
-          throw new SlotUnavailableError('A agenda está fechada no momento.');
+        if (!professional || !professional.isActive) {
+          throw new SlotUnavailableError('Profissional não encontrado ou inativo.');
         }
 
-        const dateDt = DateTime.fromJSDate(input.startsAt, {
-          zone: professional.timezone,
-        });
-        const dateIso = dateDt.toISODate()!;
-        const dayStartDt = dateDt.startOf('day');
-        const dayEndDt = dayStartDt.plus({ days: 1 });
+        if (!input.bypassScheduleRules) {
+          if (!professional.isBookingOpen) {
+            throw new SlotUnavailableError('A agenda está fechada no momento.');
+          }
 
-        const [rules, overrides, appointments] = await Promise.all([
-          tx.availabilityRule.findMany({
+          const dateDt = DateTime.fromJSDate(input.startsAt, {
+            zone: professional.timezone,
+          });
+          const dateIso = dateDt.toISODate()!;
+          const dayStartDt = dateDt.startOf('day');
+          const dayEndDt = dayStartDt.plus({ days: 1 });
+
+          const [rules, overrides, appointments, holidayDates] = await Promise.all([
+            tx.availabilityRule.findMany({
+              where: {
+                professionalId: professional.id,
+                dayOfWeek: dayStartDt.weekday,
+                isActive: true,
+              },
+            }),
+            tx.availabilityOverride.findMany({
+              where: {
+                professionalId: professional.id,
+                date: dateOnlyIsoToUtcDate(dateIso),
+              },
+            }),
+            tx.appointment.findMany({
+              where: {
+                professionalId: professional.id,
+                status: { in: ACTIVE_SLOT_STATUSES },
+                endsAt: { gt: dayStartDt.toJSDate() },
+                startsAt: { lt: dayEndDt.toJSDate() },
+              },
+              select: { startsAt: true, endsAt: true },
+            }),
+            this.holidaysService
+              ? this.holidaysService.getHolidayDateSetForRange(dateIso, dateIso)
+              : Promise.resolve(undefined),
+          ]);
+
+          const availableSlots = calculateSlotsForDate({
+            professional,
+            rules,
+            overrides,
+            appointments,
+            holidayDates,
+            dateIso,
+            now: new Date(),
+          });
+
+          const matchingSlot = availableSlots.find(
+            (slot) =>
+              slot.startsAt.getTime() === input.startsAt.getTime() &&
+              slot.endsAt.getTime() === input.endsAt.getTime(),
+          );
+
+          if (!matchingSlot) {
+            throw new SlotUnavailableError();
+          }
+
+          if (professional.bookingOpenUntil) {
+            const openUntilIso = toDateOnlyIso(professional.bookingOpenUntil);
+            if (dateIso > openUntilIso) {
+              throw new SlotUnavailableError('A agenda não está aberta para esta data.');
+            }
+          }
+        } else {
+          if (input.endsAt.getTime() <= input.startsAt.getTime()) {
+            throw new SlotUnavailableError('Horário final deve ser maior que o inicial.');
+          }
+
+          const conflicting = await tx.appointment.findFirst({
             where: {
               professionalId: professional.id,
-              dayOfWeek: dayStartDt.weekday,
-              isActive: true,
+              status: { in: ACTIVE_SLOT_STATUSES },
+              endsAt: { gt: input.startsAt },
+              startsAt: { lt: input.endsAt },
             },
-          }),
-          tx.availabilityOverride.findMany({
-            where: {
-              professionalId: professional.id,
-              date: dateOnlyIsoToUtcDate(dateIso),
-            },
-          }),
-          tx.appointment.findMany({
-            where: {
-              professionalId: professional.id,
-              status: 'CONFIRMED',
-              endsAt: { gt: dayStartDt.toJSDate() },
-              startsAt: { lt: dayEndDt.toJSDate() },
-            },
-            select: { startsAt: true, endsAt: true },
-          }),
-        ]);
+            select: { id: true },
+          });
 
-        const availableSlots = calculateSlotsForDate({
-          professional,
-          rules,
-          overrides,
-          appointments,
-          dateIso,
-          now: new Date(),
-        });
-
-        const matchingSlot = availableSlots.find(
-          (slot) =>
-            slot.startsAt.getTime() === input.startsAt.getTime() &&
-            slot.endsAt.getTime() === input.endsAt.getTime(),
-        );
-
-        if (!matchingSlot) {
-          throw new SlotUnavailableError();
-        }
-
-        if (professional.bookingOpenUntil) {
-          const openUntilIso = toDateOnlyIso(professional.bookingOpenUntil);
-          if (dateIso > openUntilIso) {
-            throw new SlotUnavailableError('A agenda não está aberta para esta data.');
+          if (conflicting) {
+            throw new SlotUnavailableError('Já existe uma consulta confirmada neste horário.');
           }
         }
 
@@ -200,7 +248,12 @@ export class LocalCalendarProvider implements CalendarProvider {
             patientId: input.patientId,
             startsAt: input.startsAt,
             endsAt: input.endsAt,
-            status: 'CONFIRMED',
+            status: input.initialStatus ?? AppointmentStatus.CONFIRMED,
+            modality: input.modality ?? AppointmentModality.ONLINE,
+            ...(input.priceCents !== undefined ? { priceCents: input.priceCents } : {}),
+            ...(input.notes && input.notes.trim().length > 0
+              ? { notes: input.notes.trim() }
+              : {}),
             ...(input.lgpdConsentAt ? { lgpdConsentAt: input.lgpdConsentAt } : {}),
           },
         });
@@ -208,6 +261,7 @@ export class LocalCalendarProvider implements CalendarProvider {
         return {
           appointmentId: created.id,
           googleEventId: created.googleEventId,
+          status: created.status,
           startsAt: created.startsAt,
           endsAt: created.endsAt,
         };
@@ -228,7 +282,7 @@ export class LocalCalendarProvider implements CalendarProvider {
       where: {
         id: input.appointmentId,
         professionalId: input.professionalId,
-        status: 'CONFIRMED',
+        status: { in: ACTIVE_SLOT_STATUSES },
       },
       data: {
         status: 'CANCELLED',

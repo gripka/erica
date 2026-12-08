@@ -18,10 +18,16 @@ enum AvailabilityOverrideType {
 }
 
 enum AppointmentStatus {
+  PENDING
   CONFIRMED
   CANCELLED
   COMPLETED
   NO_SHOW
+}
+
+enum AppointmentModality {
+  ONLINE
+  IN_PERSON
 }
 
 enum ChatState {
@@ -36,29 +42,52 @@ enum ChatState {
 }
 
 model Professional {
-  id                     String               @id @default(uuid()) @db.Uuid
-  name                   String
-  slug                   String               @unique
-  whatsappInstance       String?              @unique @map("whatsapp_instance")
-  phone                  String?
-  timezone               String               @default("America/Sao_Paulo")
-  sessionDurationMinutes Int                  @default(50) @map("session_duration_minutes")
-  bufferMinutes          Int                  @default(10) @map("buffer_minutes")
-  minAdvanceHours        Int                  @default(2) @map("min_advance_hours")
-  isBookingOpen          Boolean              @default(true) @map("is_booking_open")
-  bookingOpenUntil       DateTime?            @map("booking_open_until") @db.Date
-  bookingWindowDays      Int                  @default(30) @map("booking_window_days")
-  calendarProvider       CalendarProviderType @default(LOCAL) @map("calendar_provider")
-  googleCalendarId       String?              @map("google_calendar_id")
-  isActive               Boolean              @default(true) @map("is_active")
-  createdAt              DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt              DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                      String               @id @default(uuid()) @db.Uuid
+  name                    String
+  slug                    String               @unique
+  email                   String?              @unique
+  googleSub               String?              @unique @map("google_sub")
+  avatarUrl               String?              @map("avatar_url")
+  crp                     String?
+  whatsappInstance        String?              @unique @map("whatsapp_instance")
+  phone                   String?
+  timezone                String               @default("America/Sao_Paulo")
+  sessionDurationMinutes  Int                  @default(50) @map("session_duration_minutes")
+  bufferMinutes           Int                  @default(10) @map("buffer_minutes")
+  minAdvanceHours         Int                  @default(2) @map("min_advance_hours")
+  isBookingOpen           Boolean              @default(true) @map("is_booking_open")
+  bookingOpenUntil        DateTime?            @map("booking_open_until") @db.Date
+  bookingWindowDays       Int                  @default(30) @map("booking_window_days")
+  calendarProvider        CalendarProviderType @default(LOCAL) @map("calendar_provider")
+  googleCalendarId        String?              @map("google_calendar_id")
+  googleAccessTokenEnc    String?              @map("google_access_token_enc")
+  googleRefreshTokenEnc   String?              @map("google_refresh_token_enc")
+  googleTokenExpiresAt    DateTime?            @map("google_token_expires_at") @db.Timestamptz(3)
+  googleCalendarConnected     Boolean              @default(false) @map("google_calendar_connected")
+  autoCreateGoogleMeet        Boolean              @default(false) @map("auto_create_google_meet")
+  googleCalendarReminders     Json?                @map("google_calendar_reminders")
+  invitePatientToGoogleEvent  Boolean              @default(false) @map("invite_patient_to_google_event")
+  requireBookingApproval      Boolean              @default(true) @map("require_booking_approval")
+  offersOnline            Boolean              @default(true) @map("offers_online")
+  offersInPerson          Boolean              @default(true) @map("offers_in_person")
+  clinicAddress           String?              @map("clinic_address")
+  defaultSessionPriceCents Int?                @map("default_session_price_cents")
+  pixKey                  String?              @map("pix_key")
+  pixKeyType              String?              @map("pix_key_type")
+  pixRecipientName        String?              @map("pix_recipient_name")
+  pixRecipientCity        String?              @map("pix_recipient_city")
+  isActive                Boolean              @default(true) @map("is_active")
+  createdAt               DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   availabilityRules     AvailabilityRule[]
   availabilityOverrides AvailabilityOverride[]
   patients              Patient[]
   appointments          Appointment[]
   chatSessions          ChatSession[]
+  clinicalEvolutions    ClinicalEvolution[]
+  documentTemplates     DocumentTemplate[]
+  issuedDocuments       IssuedDocument[]
 
   @@map("professionals")
 }
@@ -99,19 +128,49 @@ model AvailabilityOverride {
 }
 
 model Patient {
-  id             String   @id @default(uuid()) @db.Uuid
-  professionalId String   @map("professional_id") @db.Uuid
-  phone          String
-  name           String?
-  email          String?
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                   String               @id @default(uuid()) @db.Uuid
+  professionalId       String               @map("professional_id") @db.Uuid
+  phone                String
+  name                 String?
+  socialName           String?              @map("social_name")
+  status               String               @default("ACTIVE")
+  patientGroup         String               @default("ADULT") @map("patient_group")
+  secondaryPhone       String?              @map("secondary_phone")
+  email                String?
+  cpf                  String?
+  rg                   String?
+  gender               String?
+  birthDate            DateTime?            @map("birth_date") @db.Date
+  tags                 String[]             @default([])
+  billingPlan          String               @default("PER_SESSION") @map("billing_plan")
+  customSessionPriceCents Int?              @map("custom_session_price_cents")
+  sendReminders        Boolean              @default(true) @map("send_reminders")
+  notes                String?
+  preferredModality    AppointmentModality? @map("preferred_modality")
+  zipCode              String?              @map("zip_code")
+  street               String?
+  addressNumber        String?              @map("address_number")
+  addressComplement    String?              @map("address_complement")
+  neighborhood         String?
+  city                 String?
+  state                String?
+  guardianName         String?              @map("guardian_name")
+  guardianRelationship String?              @map("guardian_relationship")
+  guardianPhone        String?              @map("guardian_phone")
+  guardianCpf          String?              @map("guardian_cpf")
+  anamnesisNotes       String?              @map("anamnesis_notes")
+  clinicalHistory      String?              @map("clinical_history")
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  professional Professional  @relation(fields: [professionalId], references: [id], onDelete: Cascade)
-  appointments Appointment[]
+  professional       Professional        @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  appointments       Appointment[]
+  clinicalEvolutions ClinicalEvolution[]
+  issuedDocuments    IssuedDocument[]
 
   @@unique([professionalId, phone])
   @@index([professionalId])
+  @@index([professionalId, status])
   @@map("patients")
 }
 
@@ -121,8 +180,17 @@ model Appointment {
   patientId           String            @map("patient_id") @db.Uuid
   startsAt            DateTime          @map("starts_at") @db.Timestamptz(3)
   endsAt              DateTime          @map("ends_at") @db.Timestamptz(3)
-  status              AppointmentStatus @default(CONFIRMED)
-  googleEventId       String?           @map("google_event_id")
+  status              AppointmentStatus   @default(CONFIRMED)
+  modality            AppointmentModality @default(ONLINE)
+  googleEventId       String?             @map("google_event_id")
+  meetingUrl          String?           @map("meeting_url")
+  notes               String?
+  rejectionReason     String?           @map("rejection_reason")
+  priceCents          Int?              @map("price_cents")
+  paymentStatus       String            @default("PENDING") @map("payment_status")
+  paymentMethod       String?           @map("payment_method")
+  paidAt              DateTime?         @map("paid_at") @db.Timestamptz(3)
+  paymentNotes        String?           @map("payment_notes")
   reminderSentAt      DateTime?         @map("reminder_sent_at") @db.Timestamptz(3)
   presenceConfirmedAt DateTime?         @map("presence_confirmed_at") @db.Timestamptz(3)
   lgpdConsentAt       DateTime?         @map("lgpd_consent_at") @db.Timestamptz(3)
@@ -130,10 +198,12 @@ model Appointment {
   createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Restrict)
-  patient      Patient      @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  professional       Professional        @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  patient            Patient             @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  clinicalEvolutions ClinicalEvolution[]
 
   @@index([professionalId, startsAt, status])
+  @@index([professionalId, paymentStatus, startsAt])
   @@index([professionalId, patientId, status])
   @@index([status, reminderSentAt, startsAt])
   @@map("appointments")
@@ -154,4 +224,59 @@ model ChatSession {
   @@unique([professionalId, phone])
   @@index([expiresAt])
   @@map("chat_sessions")
+}
+
+model ClinicalEvolution {
+  id             String   @id @default(uuid()) @db.Uuid
+  professionalId String   @map("professional_id") @db.Uuid
+  patientId      String   @map("patient_id") @db.Uuid
+  appointmentId  String?  @map("appointment_id") @db.Uuid
+  sessionDate    DateTime @map("session_date") @db.Date
+  title          String?
+  content        String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  patient      Patient      @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  appointment  Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+
+  @@index([professionalId, patientId, sessionDate])
+  @@map("clinical_evolutions")
+}
+
+model DocumentTemplate {
+  id             String   @id @default(uuid()) @db.Uuid
+  professionalId String   @map("professional_id") @db.Uuid
+  title          String
+  category       String
+  isDefault      Boolean  @default(false) @map("is_default")
+  body           String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  professional    Professional     @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  issuedDocuments IssuedDocument[]
+
+  @@index([professionalId, category])
+  @@map("document_templates")
+}
+
+model IssuedDocument {
+  id             String   @id @default(uuid()) @db.Uuid
+  professionalId String   @map("professional_id") @db.Uuid
+  patientId      String   @map("patient_id") @db.Uuid
+  templateId     String?  @map("template_id") @db.Uuid
+  title          String
+  category       String
+  content        String
+  issuedAt       DateTime @default(now()) @map("issued_at") @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  professional Professional      @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  patient      Patient           @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  template     DocumentTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  @@index([professionalId, patientId, issuedAt])
+  @@map("issued_documents")
 }

@@ -1,5 +1,6 @@
-import { CalendarProviderType, PrismaClient } from '@prisma/client';
+import { CalendarProviderType, PrismaClient, Professional } from '@prisma/client';
 import { AppEnv } from '../../config/env';
+import { HolidaysService } from '../../services/holidays.service';
 import { CalendarProvider } from './calendar.provider';
 import {
   GoogleApisCalendarClient,
@@ -7,18 +8,33 @@ import {
 } from './google-calendar.client';
 import { GoogleCalendarProvider } from './google-calendar.provider';
 import { LocalCalendarProvider } from './local-calendar.provider';
+import {
+  CalendarLogger,
+  createPrismaOAuthCalendarApiFactory,
+  OAuthCalendarApiFactory,
+  OAuthGoogleCalendarProvider,
+} from './oauth-google-calendar.provider';
 
 export class CalendarProviderFactory {
   private readonly localProvider: LocalCalendarProvider;
   private readonly googleProvider: GoogleCalendarProvider | null;
+  private readonly oauthGoogleProvider: OAuthGoogleCalendarProvider | null;
   private readonly calendarMode: 'local' | 'google';
 
   constructor(
     prisma: PrismaClient,
     env: AppEnv,
     injectedGoogleClient?: GoogleCalendarClient,
+    options?: {
+      oauthCalendarApiFactory?: OAuthCalendarApiFactory;
+      logger?: CalendarLogger;
+      holidaysService?: HolidaysService;
+    },
   ) {
-    this.localProvider = new LocalCalendarProvider(prisma);
+    this.localProvider = new LocalCalendarProvider(
+      prisma,
+      options?.holidaysService,
+    );
     this.calendarMode = env.CALENDAR_PROVIDER;
 
     if (env.CALENDAR_PROVIDER === 'google') {
@@ -33,10 +49,55 @@ export class CalendarProviderFactory {
         prisma,
         this.localProvider,
         client,
+        options?.holidaysService,
       );
     } else {
       this.googleProvider = null;
     }
+
+    if (options?.oauthCalendarApiFactory) {
+      this.oauthGoogleProvider = new OAuthGoogleCalendarProvider(
+        prisma,
+        this.localProvider,
+        options.oauthCalendarApiFactory,
+        options.logger,
+        options?.holidaysService,
+      );
+    } else if (
+      env.GOOGLE_OAUTH_CLIENT_ID &&
+      env.GOOGLE_OAUTH_CLIENT_SECRET &&
+      env.TOKEN_ENCRYPTION_KEY
+    ) {
+      const apiFactory = createPrismaOAuthCalendarApiFactory({
+        prisma,
+        clientId: env.GOOGLE_OAUTH_CLIENT_ID,
+        clientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET,
+        redirectUri: `${env.APP_BASE_URL}/auth/google/callback`,
+        encryptionKey: env.TOKEN_ENCRYPTION_KEY,
+      });
+      this.oauthGoogleProvider = new OAuthGoogleCalendarProvider(
+        prisma,
+        this.localProvider,
+        apiFactory,
+        options?.logger,
+        options?.holidaysService,
+      );
+    } else {
+      this.oauthGoogleProvider = null;
+    }
+  }
+
+  getProviderForProfessional(professional: Professional): CalendarProvider {
+    if (professional.googleCalendarConnected && this.oauthGoogleProvider) {
+      return this.oauthGoogleProvider;
+    }
+
+    const requestedType =
+      professional.calendarProvider === CalendarProviderType.GOOGLE ||
+      Boolean(professional.googleCalendarId)
+        ? CalendarProviderType.GOOGLE
+        : CalendarProviderType.LOCAL;
+    return this.getProvider(requestedType);
   }
 
   getProvider(type: CalendarProviderType): CalendarProvider {

@@ -1,5 +1,7 @@
+import { AppointmentModality } from '@prisma/client';
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { MemoryRateLimiter } from '../../lib/rate-limit';
 import { SlotUnavailableError } from '../../providers/calendar/local-calendar.provider';
 import { renderPublicBookingPage } from './public-booking.page';
 import {
@@ -15,6 +17,10 @@ const slotsQuerySchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato esperado YYYY-MM-DD'),
 });
 
+const patientHintQuerySchema = z.object({
+  phone: z.string().trim().min(8).max(30),
+});
+
 const createPublicAppointmentSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato esperado YYYY-MM-DD'),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Formato esperado HH:mm'),
@@ -27,9 +33,10 @@ const createPublicAppointmentSchema = z.object({
     .max(160)
     .optional()
     .or(z.literal('')),
+  modality: z.nativeEnum(AppointmentModality).optional(),
   lgpdConsent: z.literal(true, {
     errorMap: () => ({
-      message: 'É necessário aceitar o aviso de privacidade (LGPD).',
+      message: 'É necessário aceitar o aviso de privacidade conforme a LGPD.',
     }),
   }),
 });
@@ -38,8 +45,12 @@ export async function registerPublicBookingRoutes(
   app: FastifyInstance,
   deps: {
     publicBookingService: PublicBookingService;
+    patientHintRateLimiter?: MemoryRateLimiter;
   },
 ): Promise<void> {
+  const hintLimiter =
+    deps.patientHintRateLimiter ??
+    new MemoryRateLimiter({ windowMs: 60_000, maxRequests: 20 });
   app.register(async (publicApp) => {
     publicApp.setErrorHandler((error, _request, reply) => {
       if (error instanceof PublicBookingError) {
@@ -54,7 +65,7 @@ export async function registerPublicBookingRoutes(
     publicApp.get('/api/public/professionals/:slug', async (request, reply) => {
       const params = slugParamsSchema.safeParse(request.params);
       if (!params.success) {
-        return reply.status(400).send({ error: 'Slug inválido' });
+        return reply.status(400).send({ error: 'Endereço da agenda inválido.' });
       }
 
       const data = await deps.publicBookingService.getPublicProfessional(
@@ -77,6 +88,36 @@ export async function registerPublicBookingRoutes(
         const data = await deps.publicBookingService.getPublicSlots(
           params.data.slug,
           query.data.date,
+        );
+        return reply.status(200).send(data);
+      },
+    );
+
+    publicApp.get(
+      '/api/public/professionals/:slug/patient-hint',
+      async (request, reply) => {
+        const params = slugParamsSchema.safeParse(request.params);
+        const query = patientHintQuerySchema.safeParse(request.query);
+        if (!params.success || !query.success) {
+          return reply.status(400).send({
+            error: 'Parâmetros inválidos. Informe ?phone=...',
+          });
+        }
+
+        const rateKey = `${request.ip}:${params.data.slug}`;
+        const rate = hintLimiter.consume(rateKey);
+        if (!rate.allowed) {
+          return reply
+            .header('retry-after', String(rate.retryAfterSeconds))
+            .status(429)
+            .send({
+              error: 'Muitas consultas em sequência. Aguarde alguns segundos.',
+            });
+        }
+
+        const data = await deps.publicBookingService.getPatientHint(
+          params.data.slug,
+          query.data.phone,
         );
         return reply.status(200).send(data);
       },
@@ -105,6 +146,7 @@ export async function registerPublicBookingRoutes(
             name: body.data.name,
             phone: body.data.phone,
             email: body.data.email || null,
+            modality: body.data.modality,
             lgpdConsent: body.data.lgpdConsent,
           },
         );
@@ -125,7 +167,7 @@ export async function registerPublicBookingRoutes(
 
       try {
         const professional =
-          await deps.publicBookingService.getPublicProfessional(
+          await deps.publicBookingService.getPublicProfessionalHeader(
             params.data.slug,
           );
         return reply
