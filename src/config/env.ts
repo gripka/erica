@@ -77,6 +77,14 @@ const envSchema = z
       .refine((val) => !val || /^[0-9a-fA-F]{64}$/.test(val), {
         message: 'TOKEN_ENCRYPTION_KEY deve conter exatamente 64 caracteres hexadecimais (32 bytes)',
       }),
+    CLINICAL_DATA_ENCRYPTION_KEY: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined))
+      .refine((val) => !val || /^[0-9a-fA-F]{64}$/.test(val), {
+        message:
+          'CLINICAL_DATA_ENCRYPTION_KEY deve conter exatamente 64 caracteres hexadecimais (32 bytes)',
+      }),
     REMINDER_ENABLED: booleanFromEnv.default(true),
     REMINDER_CRON_EXPRESSION: z
       .string()

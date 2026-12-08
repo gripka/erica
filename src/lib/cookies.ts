@@ -61,3 +61,29 @@ export function isSecureCookieEnv(
 ): boolean {
   return env.NODE_ENV === 'production' || env.APP_BASE_URL.startsWith('https://');
 }
+
+export function isSecureCookieRequest(
+  env: Pick<AppEnv, 'NODE_ENV' | 'APP_BASE_URL'>,
+  request?: {
+    protocol?: string;
+    headers?: Record<string, string | string[] | undefined>;
+  },
+): boolean {
+  if (isSecureCookieEnv(env)) {
+    return true;
+  }
+  if (!request) {
+    return false;
+  }
+  if (request.protocol === 'https') {
+    return true;
+  }
+  const forwardedProto = request.headers?.['x-forwarded-proto'];
+  if (typeof forwardedProto === 'string') {
+    return forwardedProto.split(',')[0]?.trim().toLowerCase() === 'https';
+  }
+  if (Array.isArray(forwardedProto)) {
+    return forwardedProto[0]?.trim().toLowerCase() === 'https';
+  }
+  return false;
+}

@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import Fastify, { FastifyInstance } from 'fastify';
 import { DEFAULT_TIMEZONE } from './config/constants';
 import { AppEnv } from './config/env';
+import { resolveClinicalEncryptionKeys } from './lib/crypto';
 import { registerAuthRoutes } from './modules/auth/auth.routes';
 import { AuthService } from './modules/auth/auth.service';
 import { GoogleOAuthClient } from './modules/auth/google-oauth.client';
@@ -37,12 +38,101 @@ export interface AppDependencies {
   oauthCalendarApiFactory?: OAuthCalendarApiFactory;
 }
 
+const LOG_REDACT_PATHS = [
+  'req.headers.authorization',
+  'req.headers.cookie',
+  'req.headers["x-api-key"]',
+  'req.headers["x-webhook-secret"]',
+  'res.headers["set-cookie"]',
+  '*.anamnesisNotes',
+  '*.clinicalHistory',
+  '*.content',
+  '*.body',
+  '*.googleAccessTokenEnc',
+  '*.googleRefreshTokenEnc',
+  '*.access_token',
+  '*.refresh_token',
+  '*.token',
+  '*.password',
+  '*.apiKey',
+  '*.RESEND_API_KEY',
+  '*.SESSION_SECRET',
+  '*.TOKEN_ENCRYPTION_KEY',
+  '*.CLINICAL_DATA_ENCRYPTION_KEY',
+];
+
+function isSensitiveNoStorePath(url: string): boolean {
+  const pathOnly = url.split('?')[0] ?? '';
+  return (
+    pathOnly === '/painel' ||
+    pathOnly.startsWith('/painel/') ||
+    pathOnly === '/api/panel' ||
+    pathOnly.startsWith('/api/panel/') ||
+    pathOnly === '/auth' ||
+    pathOnly.startsWith('/auth/') ||
+    pathOnly === '/api/admin' ||
+    pathOnly.startsWith('/api/admin/')
+  );
+}
+
 export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> {
   const app = Fastify({
     trustProxy: true,
     logger: {
       level: deps.env.NODE_ENV === 'test' ? 'silent' : 'info',
+      redact: {
+        paths: LOG_REDACT_PATHS,
+        censor: '[REDACTED]',
+      },
     },
+  });
+
+  app.addHook('onSend', async (request, reply, payload) => {
+    reply.header('x-content-type-options', 'nosniff');
+    reply.header('x-frame-options', 'DENY');
+    reply.header('referrer-policy', 'strict-origin-when-cross-origin');
+    reply.header('permissions-policy', 'camera=(), microphone=(), geolocation=()');
+
+    if (isSensitiveNoStorePath(request.url)) {
+      reply.header('cache-control', 'no-store');
+      reply.header('pragma', 'no-cache');
+      reply.header('vary', 'Cookie');
+    }
+
+    return payload;
+  });
+
+  app.setErrorHandler((error, request, reply) => {
+    const statusCode =
+      typeof (error as { statusCode?: unknown }).statusCode === 'number'
+        ? ((error as { statusCode: number }).statusCode)
+        : 500;
+    const safePath = (request.url.split('?')[0] ?? '/').slice(0, 120);
+    const errName = error instanceof Error ? error.name : 'UnknownError';
+    const errCode =
+      typeof (error as { code?: unknown }).code === 'string'
+        ? ((error as { code: string }).code)
+        : undefined;
+
+    if (statusCode >= 500) {
+      request.log.error(
+        {
+          method: request.method,
+          path: safePath,
+          statusCode: 500,
+          errName,
+          ...(errCode ? { errCode } : {}),
+        },
+        'Erro interno não tratado na requisição',
+      );
+      return reply.status(500).send({ error: 'Erro interno do servidor.' });
+    }
+
+    if (statusCode === 413) {
+      return reply.status(413).send({ error: 'Conteúdo enviado excede o limite permitido.' });
+    }
+
+    return reply.status(statusCode).send({ error: 'Requisição inválida.' });
   });
 
   const whatsappProvider =
@@ -74,10 +164,12 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     deps.env,
     deps.googleOAuthClient,
   );
+  const clinicalCrypto = resolveClinicalEncryptionKeys(deps.env);
   const panelService = new PanelService(
     deps.prisma,
     schedulingService,
     confirmationEmailService,
+    clinicalCrypto,
   );
   const reminderService = new ReminderService(deps.prisma, whatsappProvider, {
     hoursBefore: deps.env.REMINDER_HOURS_BEFORE,

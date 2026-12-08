@@ -8,6 +8,11 @@ import {
 } from '@prisma/client';
 import { DateTime } from 'luxon';
 import {
+  ClinicalEncryptionKeySet,
+  decryptClinicalText,
+  encryptClinicalText,
+} from '../../lib/crypto';
+import {
   dateOnlyIsoToUtcDate,
   formatDateTimePtBr,
   formatFullDatePtBr,
@@ -201,7 +206,53 @@ export class PanelService {
     private readonly prisma: PrismaClient,
     private readonly schedulingService: SchedulingService,
     private readonly confirmationEmailService?: AppointmentConfirmationEmailService,
+    private readonly clinicalCrypto?: ClinicalEncryptionKeySet,
   ) {}
+
+  private encryptClinicalNullable(
+    value: string | null | undefined,
+    professionalId: string,
+  ): string | null | undefined {
+    const normalized = this.trimOrNull(value);
+    if (normalized === undefined) return undefined;
+    if (normalized === null) return null;
+    if (!this.clinicalCrypto) return normalized;
+    return encryptClinicalText(
+      normalized,
+      this.clinicalCrypto.primaryKey,
+      professionalId,
+    );
+  }
+
+  private encryptClinicalRequired(value: string, professionalId: string): string {
+    const trimmed = value.trim();
+    if (!this.clinicalCrypto) return trimmed;
+    return encryptClinicalText(
+      trimmed,
+      this.clinicalCrypto.primaryKey,
+      professionalId,
+    );
+  }
+
+  private decryptClinicalNullable(
+    value: string | null | undefined,
+    professionalId: string,
+  ): string | null {
+    if (value === null || value === undefined) return null;
+    if (!this.clinicalCrypto) return value;
+    return decryptClinicalText(value, this.clinicalCrypto.primaryKey, {
+      aad: professionalId,
+      fallbackKeys: this.clinicalCrypto.fallbackKeys,
+    });
+  }
+
+  private decryptClinicalRequired(value: string, professionalId: string): string {
+    if (!this.clinicalCrypto) return value;
+    return decryptClinicalText(value, this.clinicalCrypto.primaryKey, {
+      aad: professionalId,
+      fallbackKeys: this.clinicalCrypto.fallbackKeys,
+    });
+  }
 
   private async findProfessionalOrThrow(
     professionalId: string,
@@ -1581,8 +1632,14 @@ export class PanelService {
         guardianRelationship: patient.guardianRelationship ?? null,
         guardianPhone: patient.guardianPhone ?? null,
         guardianCpf: patient.guardianCpf ?? null,
-        anamnesisNotes: patient.anamnesisNotes ?? null,
-        clinicalHistory: patient.clinicalHistory ?? null,
+        anamnesisNotes: this.decryptClinicalNullable(
+          patient.anamnesisNotes,
+          professionalId,
+        ),
+        clinicalHistory: this.decryptClinicalNullable(
+          patient.clinicalHistory,
+          professionalId,
+        ),
         whatsappUrl: buildDirectWhatsAppUrl(patient.phone),
         createdAt: patient.createdAt.toISOString(),
       },
@@ -1856,7 +1913,7 @@ export class PanelService {
 
     const extra = this.parseOptionalPatientFields(input);
     await this.prisma.patient.update({
-      where: { id: patientId },
+      where: { id: patientId, professionalId },
       data: {
         name: input.name !== undefined ? input.name.trim() : undefined,
         phone: nextPhone,
@@ -2119,11 +2176,9 @@ export class PanelService {
         amountCents: ctx.amountCents,
         brCode: ctx.brCode,
       });
-    } catch (error) {
+    } catch {
       throw new PanelError(
-        error instanceof Error
-          ? `Falha ao enviar e-mail da cobrança: ${error.message}`
-          : 'Falha temporária ao enviar e-mail da cobrança.',
+        'Falha temporária ao enviar e-mail da cobrança. Tente novamente em instantes.',
         502,
       );
     }
@@ -2187,7 +2242,7 @@ export class PanelService {
       null;
 
     const updated = await this.prisma.appointment.update({
-      where: { id: appointment.id },
+      where: { id: appointment.id, professionalId },
       data: {
         priceCents: effectivePrice,
         paymentStatus: 'PAID',
@@ -2229,7 +2284,7 @@ export class PanelService {
     }
 
     const updated = await this.prisma.appointment.update({
-      where: { id: appointment.id },
+      where: { id: appointment.id, professionalId },
       data: {
         paymentStatus: 'EXEMPT',
         paymentMethod: null,
@@ -2272,13 +2327,23 @@ export class PanelService {
     }
 
     const updated = await this.prisma.patient.update({
-      where: { id: existing.id },
+      where: { id: existing.id, professionalId },
       data: {
         ...(input.anamnesisNotes !== undefined
-          ? { anamnesisNotes: this.trimOrNull(input.anamnesisNotes) ?? null }
+          ? {
+              anamnesisNotes: this.encryptClinicalNullable(
+                input.anamnesisNotes,
+                professionalId,
+              ),
+            }
           : {}),
         ...(input.clinicalHistory !== undefined
-          ? { clinicalHistory: this.trimOrNull(input.clinicalHistory) ?? null }
+          ? {
+              clinicalHistory: this.encryptClinicalNullable(
+                input.clinicalHistory,
+                professionalId,
+              ),
+            }
           : {}),
       },
       select: {
@@ -2291,22 +2356,31 @@ export class PanelService {
 
     return {
       patientId: updated.id,
-      anamnesisNotes: updated.anamnesisNotes ?? null,
-      clinicalHistory: updated.clinicalHistory ?? null,
+      anamnesisNotes: this.decryptClinicalNullable(
+        updated.anamnesisNotes,
+        professionalId,
+      ),
+      clinicalHistory: this.decryptClinicalNullable(
+        updated.clinicalHistory,
+        professionalId,
+      ),
       updatedAt: updated.updatedAt.toISOString(),
     };
   }
 
-  private serializeEvolution(evo: {
-    id: string;
-    patientId: string;
-    appointmentId: string | null;
-    sessionDate: Date;
-    title: string | null;
-    content: string;
-    createdAt: Date;
-    updatedAt: Date;
-  }) {
+  private serializeEvolution(
+    evo: {
+      id: string;
+      patientId: string;
+      appointmentId: string | null;
+      sessionDate: Date;
+      title: string | null;
+      content: string;
+      createdAt: Date;
+      updatedAt: Date;
+    },
+    professionalId: string,
+  ) {
     const sessionDateIso = toDateOnlyIso(evo.sessionDate);
     return {
       id: evo.id,
@@ -2314,7 +2388,7 @@ export class PanelService {
       appointmentId: evo.appointmentId ?? null,
       sessionDate: sessionDateIso,
       title: evo.title ?? null,
-      content: evo.content,
+      content: this.decryptClinicalRequired(evo.content, professionalId),
       createdAt: evo.createdAt.toISOString(),
       updatedAt: evo.updatedAt.toISOString(),
     };
@@ -2338,7 +2412,9 @@ export class PanelService {
     });
 
     return {
-      evolutions: evolutions.map((e) => this.serializeEvolution(e)),
+      evolutions: evolutions.map((e) =>
+        this.serializeEvolution(e, professionalId),
+      ),
     };
   }
 
@@ -2388,12 +2464,12 @@ export class PanelService {
         appointmentId: linkedAppointmentId,
         sessionDate: dateOnlyIsoToUtcDate(input.sessionDate),
         title: this.trimOrNull(input.title) ?? null,
-        content,
+        content: this.encryptClinicalRequired(content, professionalId),
       },
     });
 
     return {
-      evolution: this.serializeEvolution(created),
+      evolution: this.serializeEvolution(created, professionalId),
     };
   }
 
@@ -2439,7 +2515,7 @@ export class PanelService {
     }
 
     const updated = await this.prisma.clinicalEvolution.update({
-      where: { id: existing.id },
+      where: { id: existing.id, professionalId },
       data: {
         ...(input.sessionDate !== undefined
           ? { sessionDate: dateOnlyIsoToUtcDate(input.sessionDate) }
@@ -2450,12 +2526,19 @@ export class PanelService {
         ...(input.title !== undefined
           ? { title: this.trimOrNull(input.title) ?? null }
           : {}),
-        ...(input.content !== undefined ? { content: input.content.trim() } : {}),
+        ...(input.content !== undefined
+          ? {
+              content: this.encryptClinicalRequired(
+                input.content,
+                professionalId,
+              ),
+            }
+          : {}),
       },
     });
 
     return {
-      evolution: this.serializeEvolution(updated),
+      evolution: this.serializeEvolution(updated, professionalId),
     };
   }
 
@@ -2469,7 +2552,7 @@ export class PanelService {
     }
 
     await this.prisma.clinicalEvolution.delete({
-      where: { id: existing.id },
+      where: { id: existing.id, professionalId },
     });
 
     return { deleted: true, id: existing.id };
@@ -2580,7 +2663,7 @@ export class PanelService {
     }
 
     const updated = await this.prisma.documentTemplate.update({
-      where: { id: existing.id },
+      where: { id: existing.id, professionalId },
       data: {
         ...(input.title !== undefined ? { title: input.title.trim() } : {}),
         ...(input.category !== undefined
@@ -2605,7 +2688,7 @@ export class PanelService {
     }
 
     await this.prisma.documentTemplate.delete({
-      where: { id: existing.id },
+      where: { id: existing.id, professionalId },
     });
 
     return { deleted: true, id: existing.id };
@@ -2623,6 +2706,7 @@ export class PanelService {
       createdAt: Date;
     },
     timezone: string,
+    professionalId: string,
   ) {
     return {
       id: doc.id,
@@ -2630,7 +2714,7 @@ export class PanelService {
       templateId: doc.templateId ?? null,
       title: doc.title,
       category: this.normalizeDocumentCategory(doc.category),
-      content: doc.content,
+      content: this.decryptClinicalRequired(doc.content, professionalId),
       issuedAt: doc.issuedAt.toISOString(),
       issuedDateBr: DateTime.fromJSDate(doc.issuedAt, { zone: timezone }).toFormat(
         'dd/MM/yyyy',
@@ -2659,7 +2743,7 @@ export class PanelService {
 
     return {
       documents: documents.map((doc) =>
-        this.serializeIssuedDocument(doc, professional.timezone),
+        this.serializeIssuedDocument(doc, professional.timezone, professionalId),
       ),
     };
   }
@@ -2730,12 +2814,16 @@ export class PanelService {
         templateId: templateRecord?.id ?? null,
         title: resolvedTitle,
         category: resolvedCategory,
-        content: renderedContent,
+        content: this.encryptClinicalRequired(renderedContent, professionalId),
       },
     });
 
     return {
-      document: this.serializeIssuedDocument(created, professional.timezone),
+      document: this.serializeIssuedDocument(
+        created,
+        professional.timezone,
+        professionalId,
+      ),
     };
   }
 
@@ -2749,7 +2837,7 @@ export class PanelService {
     }
 
     await this.prisma.issuedDocument.delete({
-      where: { id: existing.id },
+      where: { id: existing.id, professionalId },
     });
 
     return { deleted: true, id: existing.id };

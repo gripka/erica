@@ -2,7 +2,7 @@ import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AppEnv } from '../../config/env';
 import {
-  isSecureCookieEnv,
+  isSecureCookieRequest,
   parseCookies,
   serializeCookie,
 } from '../../lib/cookies';
@@ -28,9 +28,8 @@ export async function registerAuthRoutes(
     authService: AuthService;
   },
 ): Promise<void> {
-  const secure = isSecureCookieEnv(deps.env);
-
-  app.get('/auth/google', async (_request, reply) => {
+  app.get('/auth/google', async (request, reply) => {
+    const secure = isSecureCookieRequest(deps.env, request);
     if (!deps.authService.isOAuthConfigured()) {
       return reply.redirect('/painel?error=oauth_not_configured');
     }
@@ -52,6 +51,7 @@ export async function registerAuthRoutes(
   });
 
   app.get('/auth/google/callback', async (request, reply) => {
+    const secure = isSecureCookieRequest(deps.env, request);
     const query = callbackQuerySchema.safeParse(request.query);
     const clearStateCookie = serializeCookie(OAUTH_STATE_COOKIE_NAME, '', {
       httpOnly: true,
@@ -102,9 +102,12 @@ export async function registerAuthRoutes(
         .redirect('/painel');
     } catch (error) {
       if (error instanceof AuthError) {
-        request.log.warn({ err: error.message }, 'Falha na autenticação Google OAuth');
+        request.log.warn({ statusCode: error.statusCode }, 'Falha na autenticação Google OAuth');
       } else {
-        request.log.error({ err: error }, 'Erro inesperado no callback Google OAuth');
+        request.log.error(
+          { errName: error instanceof Error ? error.name : 'UnknownError' },
+          'Erro inesperado no callback Google OAuth',
+        );
       }
       return reply
         .header('set-cookie', clearStateCookie)
@@ -112,7 +115,8 @@ export async function registerAuthRoutes(
     }
   });
 
-  app.post('/auth/logout', async (_request, reply) => {
+  app.post('/auth/logout', async (request, reply) => {
+    const secure = isSecureCookieRequest(deps.env, request);
     const clearSessionCookie = serializeCookie(SESSION_COOKIE_NAME, '', {
       httpOnly: true,
       secure,

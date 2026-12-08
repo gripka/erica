@@ -117,3 +117,133 @@ export function verifySignedToken<T extends Record<string, unknown>>(
 export function generateRandomState(): string {
   return randomBytes(24).toString('base64url');
 }
+
+export const CLINICAL_CIPHER_PREFIX = 'enc:v1:';
+
+export class ClinicalCryptoError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ClinicalCryptoError';
+  }
+}
+
+export function isEncryptedClinicalText(value: string): boolean {
+  return value.startsWith(CLINICAL_CIPHER_PREFIX);
+}
+
+export function deriveClinicalKeyFromSecret(secret: string): string {
+  return createHmac('sha256', secret)
+    .update('agenda-psicologia:clinical-data:v1')
+    .digest('hex');
+}
+
+export interface ClinicalEncryptionKeySet {
+  primaryKey: string;
+  fallbackKeys: string[];
+}
+
+export function resolveClinicalEncryptionKeys(env: {
+  CLINICAL_DATA_ENCRYPTION_KEY?: string;
+  TOKEN_ENCRYPTION_KEY?: string;
+  SESSION_SECRET?: string;
+  ADMIN_API_KEY: string;
+}): ClinicalEncryptionKeySet {
+  const candidates = [
+    env.CLINICAL_DATA_ENCRYPTION_KEY,
+    env.TOKEN_ENCRYPTION_KEY
+      ? deriveClinicalKeyFromSecret(env.TOKEN_ENCRYPTION_KEY)
+      : undefined,
+    env.SESSION_SECRET
+      ? deriveClinicalKeyFromSecret(env.SESSION_SECRET)
+      : undefined,
+    deriveClinicalKeyFromSecret(env.ADMIN_API_KEY),
+  ].filter((value): value is string => Boolean(value));
+
+  const deduplicated: string[] = [];
+  for (const key of candidates) {
+    if (!deduplicated.includes(key)) {
+      deduplicated.push(key);
+    }
+  }
+
+  return {
+    primaryKey: deduplicated[0]!,
+    fallbackKeys: deduplicated.slice(1),
+  };
+}
+
+export function encryptClinicalText(
+  plaintext: string,
+  hexKey: string,
+  aad?: string,
+): string {
+  const key = parseAesKey(hexKey);
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  if (aad) {
+    cipher.setAAD(Buffer.from(aad, 'utf8'));
+  }
+  const encrypted = Buffer.concat([
+    cipher.update(plaintext, 'utf8'),
+    cipher.final(),
+  ]);
+  const tag = cipher.getAuthTag();
+  return `${CLINICAL_CIPHER_PREFIX}${iv.toString('base64url')}.${tag.toString('base64url')}.${encrypted.toString('base64url')}`;
+}
+
+export function decryptClinicalText(
+  stored: string,
+  primaryHexKey: string,
+  options: { aad?: string; fallbackKeys?: string[] } = {},
+): string {
+  if (!isEncryptedClinicalText(stored)) {
+    return stored;
+  }
+
+  const rawPayload = stored.slice(CLINICAL_CIPHER_PREFIX.length);
+  const parts = rawPayload.split('.');
+  if (parts.length !== 3) {
+    throw new ClinicalCryptoError('Falha ao descriptografar dado clínico.');
+  }
+
+  const [ivB64, tagB64, cipherB64] = parts;
+  if (!ivB64 || !tagB64 || cipherB64 === undefined) {
+    throw new ClinicalCryptoError('Falha ao descriptografar dado clínico.');
+  }
+
+  const iv = Buffer.from(ivB64, 'base64url');
+  const tag = Buffer.from(tagB64, 'base64url');
+  const ciphertext = Buffer.from(cipherB64, 'base64url');
+
+  if (iv.length !== 12 || tag.length !== 16) {
+    throw new ClinicalCryptoError('Falha ao descriptografar dado clínico.');
+  }
+
+  const keysToTry = [primaryHexKey, ...(options.fallbackKeys ?? [])];
+  const seenKeys = new Set<string>();
+
+  for (const candidateKey of keysToTry) {
+    if (!candidateKey || seenKeys.has(candidateKey)) {
+      continue;
+    }
+    seenKeys.add(candidateKey);
+
+    try {
+      const key = parseAesKey(candidateKey);
+      const decipher = createDecipheriv('aes-256-gcm', key, iv);
+      if (options.aad) {
+        decipher.setAAD(Buffer.from(options.aad, 'utf8'));
+      }
+      decipher.setAuthTag(tag);
+      const decrypted = Buffer.concat([
+        decipher.update(ciphertext),
+        decipher.final(),
+      ]);
+      return decrypted.toString('utf8');
+    } catch {
+      // Try next key in rotation chain
+    }
+  }
+
+  throw new ClinicalCryptoError('Falha ao descriptografar dado clínico.');
+}

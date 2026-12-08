@@ -296,11 +296,27 @@ export async function registerPanelRoutes(
     const requireAuth = createRequireProfessionalAuth(deps.authService);
     panelApp.addHook('preHandler', requireAuth);
 
-    panelApp.setErrorHandler((error, _request, reply) => {
+    panelApp.setErrorHandler((error, request, reply) => {
       if (error instanceof PanelError) {
         return reply.status(error.statusCode).send({ error: error.message });
       }
-      throw error;
+      const safePath = (request.url.split('?')[0] ?? '/api/panel').slice(0, 120);
+      const errName = error instanceof Error ? error.name : 'UnknownError';
+      const errCode =
+        typeof (error as { code?: unknown }).code === 'string'
+          ? (error as { code: string }).code
+          : undefined;
+
+      request.log.error(
+        {
+          method: request.method,
+          path: safePath,
+          errName,
+          ...(errCode ? { errCode } : {}),
+        },
+        'Erro interno no painel profissional',
+      );
+      return reply.status(500).send({ error: 'Erro interno do servidor.' });
     });
 
     panelApp.get('/api/panel/summary', async (request, reply) => {
