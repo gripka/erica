@@ -1,0 +1,96 @@
+import { z } from 'zod';
+
+const booleanFromEnv = z
+  .union([z.boolean(), z.string()])
+  .transform((value) => {
+    if (typeof value === 'boolean') return value;
+    const normalized = value.trim().toLowerCase();
+    return normalized === 'true' || normalized === '1' || normalized === 'yes';
+  });
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    TZ: z.string().default('America/Sao_Paulo'),
+    HOST: z.string().default('0.0.0.0'),
+    APP_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    DATABASE_URL: z.string().min(1, 'DATABASE_URL é obrigatório'),
+    ADMIN_API_KEY: z.string().min(8, 'ADMIN_API_KEY deve ter ao menos 8 caracteres'),
+    WEBHOOK_SECRET: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+    WHATSAPP_PROVIDER: z.enum(['disabled', 'mock', 'evolution']).default('mock'),
+    ENABLE_DEV_ROUTES: booleanFromEnv.default(false),
+    EVOLUTION_API_URL: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim().replace(/\/+$/, '') : undefined)),
+    EVOLUTION_API_KEY: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+    EVOLUTION_DEFAULT_INSTANCE: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : 'psicologo-principal')),
+    CALENDAR_PROVIDER: z.enum(['local', 'google']).default('local'),
+    GOOGLE_SERVICE_ACCOUNT_KEY_FILE: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+    GOOGLE_SERVICE_ACCOUNT_EMAIL: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+    GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
+    REMINDER_ENABLED: booleanFromEnv.default(true),
+    REMINDER_CRON_EXPRESSION: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : '*/15 * * * *')),
+    REMINDER_HOURS_BEFORE: z.coerce.number().int().min(1).max(168).default(24),
+  })
+  .superRefine((data, ctx) => {
+    if (data.WHATSAPP_PROVIDER === 'evolution') {
+      if (!data.EVOLUTION_API_URL) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['EVOLUTION_API_URL'],
+          message: 'EVOLUTION_API_URL é obrigatório quando WHATSAPP_PROVIDER=evolution',
+        });
+      }
+      if (!data.EVOLUTION_API_KEY) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['EVOLUTION_API_KEY'],
+          message: 'EVOLUTION_API_KEY é obrigatório quando WHATSAPP_PROVIDER=evolution',
+        });
+      }
+    }
+
+    if (data.CALENDAR_PROVIDER === 'google') {
+      const hasKeyFile = Boolean(data.GOOGLE_SERVICE_ACCOUNT_KEY_FILE);
+      const hasInlineCreds =
+        Boolean(data.GOOGLE_SERVICE_ACCOUNT_EMAIL) &&
+        Boolean(data.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY);
+
+      if (!hasKeyFile && !hasInlineCreds) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['CALENDAR_PROVIDER'],
+          message:
+            'Configure GOOGLE_SERVICE_ACCOUNT_KEY_FILE ou GOOGLE_SERVICE_ACCOUNT_EMAIL + GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY quando CALENDAR_PROVIDER=google',
+        });
+      }
+    }
+  });
+
+export type AppEnv = z.infer<typeof envSchema>;
+
+export function loadEnv(source: Record<string, string | undefined> = process.env): AppEnv {
+  return envSchema.parse(source);
+}
