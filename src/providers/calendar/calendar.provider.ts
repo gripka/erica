@@ -18,6 +18,7 @@ export interface CreateCalendarEventInput {
   patientName: string;
   startsAt: Date;
   endsAt: Date;
+  lgpdConsentAt?: Date;
 }
 
 export interface CreatedCalendarEvent {

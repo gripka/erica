@@ -37,6 +37,7 @@ function createFakePatient(overrides: Partial<Patient> = {}): Patient {
     professionalId: 'prof-1',
     phone: '5511999998888',
     name: null,
+    email: null,
     createdAt: new Date(),
     updatedAt: new Date(),
     ...overrides,

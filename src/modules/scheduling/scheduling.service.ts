@@ -81,6 +81,45 @@ export class SchedulingService {
     });
   }
 
+  async upsertPatientContact(
+    professionalId: string,
+    params: {
+      phone: string;
+      name: string;
+      email?: string | null;
+    },
+  ): Promise<Patient> {
+    const phone = normalizePhone(params.phone);
+    if (!phone) {
+      throw new Error('Telefone do paciente inválido.');
+    }
+
+    const trimmedName = params.name.trim();
+    const trimmedEmail =
+      params.email && params.email.trim().length > 0
+        ? params.email.trim().toLowerCase()
+        : undefined;
+
+    return this.prisma.patient.upsert({
+      where: {
+        professionalId_phone: {
+          professionalId,
+          phone,
+        },
+      },
+      update: {
+        name: trimmedName,
+        ...(trimmedEmail !== undefined ? { email: trimmedEmail } : {}),
+      },
+      create: {
+        professionalId,
+        phone,
+        name: trimmedName,
+        email: trimmedEmail ?? null,
+      },
+    });
+  }
+
   async listUpcomingPatientAppointments(
     professionalId: string,
     patientId: string,
@@ -135,6 +174,7 @@ export class SchedulingService {
     patientName: string;
     startsAt: Date;
     endsAt: Date;
+    lgpdConsentAt?: Date;
   }): Promise<CreatedCalendarEvent> {
     const provider = this.getCalendarProvider(params.professional);
     return provider.createEvent({
@@ -143,6 +183,7 @@ export class SchedulingService {
       patientName: params.patientName,
       startsAt: params.startsAt,
       endsAt: params.endsAt,
+      lgpdConsentAt: params.lgpdConsentAt,
     });
   }
 

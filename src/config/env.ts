@@ -20,7 +20,7 @@ const envSchema = z
       .string()
       .optional()
       .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
-    WHATSAPP_PROVIDER: z.enum(['mock', 'evolution']).default('mock'),
+    WHATSAPP_PROVIDER: z.enum(['disabled', 'mock', 'evolution']).default('mock'),
     ENABLE_DEV_ROUTES: booleanFromEnv.default(false),
     EVOLUTION_API_URL: z
       .string()

@@ -1,0 +1,2 @@
+ALTER TABLE "patients" ADD COLUMN IF NOT EXISTS "email" TEXT;
+ALTER TABLE "appointments" ADD COLUMN IF NOT EXISTS "lgpd_consent_at" TIMESTAMPTZ(3);

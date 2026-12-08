@@ -1,9 +1,14 @@
 import { AppEnv } from '../../config/env';
+import { DisabledWhatsAppProvider } from './disabled-whatsapp.provider';
 import { EvolutionApiProvider } from './evolution-api.provider';
 import { MockWhatsAppProvider } from './mock-whatsapp.provider';
 import { WhatsAppProvider } from './whatsapp.provider';
 
 export function createWhatsAppProvider(env: AppEnv): WhatsAppProvider {
+  if (env.WHATSAPP_PROVIDER === 'disabled') {
+    return new DisabledWhatsAppProvider();
+  }
+
   if (env.WHATSAPP_PROVIDER === 'evolution') {
     if (!env.EVOLUTION_API_URL || !env.EVOLUTION_API_KEY) {
       throw new Error(

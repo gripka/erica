@@ -5,6 +5,8 @@ import { AppEnv } from './config/env';
 import { BotService } from './modules/bot/bot.service';
 import { registerDevRoutes } from './modules/dev/dev.routes';
 import { registerHealthRoutes } from './modules/health/health.routes';
+import { registerPublicBookingRoutes } from './modules/public-booking/public-booking.routes';
+import { PublicBookingService } from './modules/public-booking/public-booking.service';
 import { ReminderScheduler } from './modules/reminders/reminder.scheduler';
 import { ReminderService } from './modules/reminders/reminder.service';
 import { registerScheduleAdminRoutes } from './modules/schedule-admin/schedule-admin.routes';
@@ -50,7 +52,9 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   });
 
   const reminderScheduler =
-    deps.env.REMINDER_ENABLED && deps.env.NODE_ENV !== 'test'
+    deps.env.REMINDER_ENABLED &&
+    deps.env.NODE_ENV !== 'test' &&
+    deps.env.WHATSAPP_PROVIDER !== 'disabled'
       ? new ReminderScheduler(reminderService, {
           cronExpression: deps.env.REMINDER_CRON_EXPRESSION,
           timezone: deps.env.TZ || DEFAULT_TIMEZONE,
@@ -58,7 +62,13 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
         })
       : null;
 
+  const publicBookingService = new PublicBookingService(
+    deps.prisma,
+    schedulingService,
+  );
+
   await registerHealthRoutes(app, deps.prisma);
+  await registerPublicBookingRoutes(app, { publicBookingService });
   await registerWebhookRoutes(app, {
     env: deps.env,
     whatsappProvider,

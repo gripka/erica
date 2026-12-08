@@ -103,6 +103,7 @@ model Patient {
   professionalId String   @map("professional_id") @db.Uuid
   phone          String
   name           String?
+  email          String?
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -124,6 +125,7 @@ model Appointment {
   googleEventId       String?           @map("google_event_id")
   reminderSentAt      DateTime?         @map("reminder_sent_at") @db.Timestamptz(3)
   presenceConfirmedAt DateTime?         @map("presence_confirmed_at") @db.Timestamptz(3)
+  lgpdConsentAt       DateTime?         @map("lgpd_consent_at") @db.Timestamptz(3)
   cancelledAt         DateTime?         @map("cancelled_at") @db.Timestamptz(3)
   createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)

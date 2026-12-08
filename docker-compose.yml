@@ -33,7 +33,7 @@ services:
       APP_PORT: 3000
       DATABASE_URL: postgresql://${POSTGRES_USER:-psico_app}:${POSTGRES_PASSWORD:-troque-esta-senha-postgres}@postgres:5432/${POSTGRES_DB:-psico_scheduler}?schema=public
     ports:
-      - "127.0.0.1:${APP_PORT:-3000}:3000"
+      - "127.0.0.1:${APP_PORT:-3010}:3000"
     # Para usar arquivo JSON da Service Account do Google Calendar, descomente e crie ./secrets/google-sa.json:
     # volumes:
     #   - ./secrets/google-sa.json:/run/secrets/google-sa.json:ro
@@ -44,20 +44,34 @@ services:
       - internal
 
   evolution-api:
-    image: atendai/evolution-api:v2.2.3
+    image: evoapicloud/evolution-api:v2.3.8
     profiles: ["whatsapp"]
     restart: unless-stopped
     environment:
       TZ: America/Sao_Paulo
       SERVER_PORT: 8080
+      SERVER_URL: http://localhost:${EVOLUTION_PORT:-8088}
       AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:-troque-esta-chave-evolution}
-      WEBHOOK_GLOBAL_ENABLED: "true"
+      DATABASE_ENABLED: "true"
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://${POSTGRES_USER:-psico_app}:${POSTGRES_PASSWORD:-troque-esta-senha-postgres}@postgres:5432/evolution?schema=public
+      DATABASE_SAVE_DATA_INSTANCE: "true"
+      DATABASE_SAVE_DATA_NEW_MESSAGE: "false"
+      DATABASE_SAVE_MESSAGE_UPDATE: "false"
+      DATABASE_SAVE_DATA_CONTACTS: "false"
+      DATABASE_SAVE_DATA_CHATS: "false"
+      CACHE_REDIS_ENABLED: "false"
+      CACHE_LOCAL_ENABLED: "true"
+      WEBHOOK_GLOBAL_ENABLED: "false"
       WEBHOOK_GLOBAL_URL: http://app:3000/webhooks/whatsapp
       WEBHOOK_GLOBAL_WEBHOOK_BY_EVENTS: "false"
     ports:
-      - "127.0.0.1:${EVOLUTION_PORT:-8080}:8080"
+      - "127.0.0.1:${EVOLUTION_PORT:-8088}:8080"
     volumes:
       - evolution_instances:/evolution/instances
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks:
       - internal
 

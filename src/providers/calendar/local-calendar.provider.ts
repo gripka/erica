@@ -201,6 +201,7 @@ export class LocalCalendarProvider implements CalendarProvider {
             startsAt: input.startsAt,
             endsAt: input.endsAt,
             status: 'CONFIRMED',
+            ...(input.lgpdConsentAt ? { lgpdConsentAt: input.lgpdConsentAt } : {}),
           },
         });
 
