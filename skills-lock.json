@@ -7,6 +7,13 @@
       "source": "anthropics/skills",
       "sourceType": "github"
     },
+    "multi-tenant-architecture": {
+      "commit": "5baae5b03687d64174fee6506d392726a5a6d8f4",
+      "computedHash": "3717b88d9e6c78f276f1ec2f1bb71196637717513b1cdb097d80442c53ff1ab9",
+      "skillPath": "skills/multi-tenant-architecture/SKILL.md",
+      "source": "mblode/agent-skills",
+      "sourceType": "github"
+    },
     "postgresql-best-practices": {
       "commit": "7682ca77710e0971eab4e0ae5dddfa281aea0ba5",
       "computedHash": "d0a6b67c67d1d4ce53fb99b862c6fb56927491af66496fde58579b61dc1cf60e",
