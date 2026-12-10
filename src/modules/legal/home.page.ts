@@ -245,34 +245,34 @@ export function renderHomePage(): string {
   ${renderClareaHeader('home')}
 
   <main class="main-content">
-    <section class="hero-band">
+  <section class="hero-band">
       <div class="wrap hero-grid hero-reveal">
         <div>
           <p class="hero-context">Clarea Psicologia — agenda.ngtserver.com.br</p>
-          <h1 class="hero-title">Clareza na rotina clínica, sigilo absoluto em cada atendimento.</h1>
-          <p class="hero-lead">Plataforma dedicada ao consultório de psicologia para organizar agendamentos online, sincronizar sessões com o Google Calendar e manter prontuários, evoluções e documentos sob criptografia e conformidade com a LGPD.</p>
+          <h1 class="hero-title">Agenda, prontuário e financeiro no ritmo do seu consultório.</h1>
+          <p class="hero-lead">Receba agendamentos online sem trocas intermináveis de mensagens, mantenha suas sessões sincronizadas com o Google Calendar e o Google Meet e registre prontuários, documentos CFP e pagamentos por Pix em um só lugar.</p>
           <div class="hero-actions">
             <a class="btn-panel" href="/painel">Acessar painel do profissional</a>
-            <a class="btn-outline" href="/privacidade">Ler Política de Privacidade</a>
+            <a class="btn-outline" href="/privacidade">Política de Privacidade</a>
           </div>
         </div>
 
         <aside class="hero-aside" aria-label="Compromissos da plataforma">
-          <h2 class="aside-heading">Arquitetura construída para o sigilo clínico</h2>
+          <h2 class="aside-heading">Feita para a prática clínica</h2>
 
           <div class="aside-item">
-            <h3 class="aside-item-title">Criptografia AES-256-GCM em repouso</h3>
-            <p class="aside-item-desc">Anamnese, histórico, evoluções clínicas, transcrições de sessão e credenciais OAuth são cifrados antes da gravação em banco.</p>
+            <h3 class="aside-item-title">Sua agenda sob seu controle</h3>
+            <p class="aside-item-desc">Defina horários, duração, intervalo entre sessões, atendimentos presenciais ou online e aprove ou recuse pedidos quando preferir.</p>
           </div>
 
           <div class="aside-item">
-            <h3 class="aside-item-title">Isolamento estrito por profissional</h3>
-            <p class="aside-item-desc">Cada consultório opera isolado por identificador próprio (professional_id), sem cruzamento de agendas ou pacientes.</p>
+            <h3 class="aside-item-title">Sigilo pensado para o dia a dia</h3>
+            <p class="aside-item-desc">Prontuários protegidos com criptografia, acesso exclusivo do profissional responsável e Modo Privacidade para ocultar nomes e valores na tela.</p>
           </div>
 
           <div class="aside-item">
-            <h3 class="aside-item-title">Conformidade LGPD e CFP 06/2019</h3>
-            <p class="aside-item-desc">Consentimento explícito no agendamento público, exportação estruturada de dados e modelos clínicos alinhados ao CFP.</p>
+            <h3 class="aside-item-title">Conformidade com LGPD e CFP 06/2019</h3>
+            <p class="aside-item-desc">Consentimento claro para o paciente ao agendar, exportação completa dos registros da ficha e documentos alinhados às resoluções do CFP.</p>
           </div>
         </aside>
       </div>
@@ -281,36 +281,36 @@ export function renderHomePage(): string {
     <section class="pillars-section" aria-labelledby="pillars-heading">
       <div class="wrap">
         <div class="section-intro">
-          <h2 id="pillars-heading" class="section-title">Estrutura pensada para o dia a dia do consultório</h2>
-          <p class="section-sub">Cada recurso resolve uma etapa concreta do atendimento psicológico, sem ruído visual nem exposição de dados sensíveis.</p>
+          <h2 id="pillars-heading" class="section-title">O essencial do consultório em ordem</h2>
+          <p class="section-sub">Menos retrabalho administrativo entre as sessões, com clareza para você e para quem agenda.</p>
         </div>
 
         <div class="pillars-grid">
           <article class="pillar-cell">
-            <h3 class="pillar-title">Agenda inteligente com Google Calendar e Meet</h3>
-            <p class="pillar-text">Link público próprio para o paciente escolher data, horário e modalidade. Bloqueio automático de feriados nacionais com abertura sob demanda, intervalo configurável entre sessões, opção de agenda dedicada no Google Calendar e geração automática de link do Google Meet.</p>
+            <h3 class="pillar-title">Agendamento online, Google Calendar e Meet</h3>
+            <p class="pillar-text">Compartilhe seu link próprio para o paciente escolher data, horário e modalidade com autonomia. Os compromissos sincronizam com sua agenda Google, com opção de criar um calendário exclusivo para atendimentos e gerar links do Google Meet automaticamente.</p>
           </article>
 
           <article class="pillar-cell">
-            <h3 class="pillar-title">Prontuário criptografado e documentos CFP 06/2019</h3>
-            <p class="pillar-text">Registro reservado de anamnese, histórico clínico, evoluções por sessão e transcrições anexadas por consulta protegidas com AES-256-GCM. Emissão rápida de declarações, atestados, relatórios e laudos com impressão limpa.</p>
+            <h3 class="pillar-title">Prontuário protegido e documentos CFP 06/2019</h3>
+            <p class="pillar-text">Registre anamnese, histórico clínico, evoluções por sessão e anotações ou transcrições de atendimento em área privativa. Emita declarações, atestados, relatórios e laudos seguindo a Resolução CFP 06/2019, prontos para impressão.</p>
           </article>
 
           <article class="pillar-cell">
-            <h3 class="pillar-title">Financeiro organizado com Pix e recibos</h3>
-            <p class="pillar-text">Acompanhamento mensal de sessões pagas, pendentes e em atraso, definição de valor padrão ou personalizado por paciente, geração de cobrança Pix com QR Code e emissão instantânea de recibo de atendimento.</p>
+            <h3 class="pillar-title">Financeiro simples com Pix e recibos</h3>
+            <p class="pillar-text">Acompanhe valores recebidos, pendentes e em atraso mês a mês, personalize o valor da sessão por paciente, gere cobranças Pix com QR Code e emita recibos prontos para enviar ou imprimir.</p>
           </article>
 
           <article class="pillar-cell">
-            <h3 class="pillar-title">Privacidade por padrão e transparência LGPD</h3>
-            <p class="pillar-text">Modo Privacidade para desfocar nomes, contatos e valores na tela durante o expediente. Uso estritamente limitado das APIs do Google conforme a Google API Services User Data Policy, sem venda ou publicidade.</p>
+            <h3 class="pillar-title">Privacidade de consultório e respeito aos dados</h3>
+            <p class="pillar-text">Ative o Modo Privacidade em um clique para desfocar nomes, telefones e valores quando estiver em atendimento ou com tela compartilhada. As permissões do Google são usadas apenas para gerenciar sua agenda, sem venda de dados ou publicidade.</p>
           </article>
         </div>
 
         <div class="closing-band">
           <div class="closing-copy">
-            <h2>Já atende pela Clarea?</h2>
-            <p>Entre com sua conta Google conectada para gerenciar sua agenda, pacientes e prontuários.</p>
+            <h2>Entre no seu painel</h2>
+            <p>Acesse com sua conta Google conectada para acompanhar seus horários, pacientes e prontuários.</p>
           </div>
           <a class="btn-panel" href="/painel">Acessar painel</a>
         </div>

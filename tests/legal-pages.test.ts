@@ -29,6 +29,7 @@ function makeProfessional(): Professional {
     whatsappInstance: null,
     phone: '5511999990000',
     timezone: 'America/Sao_Paulo',
+    timeFormat: '24h',
     sessionDurationMinutes: 50,
     bufferMinutes: 10,
     minAdvanceHours: 2,
@@ -116,10 +117,14 @@ describe('Public Brand Pages (/, /clarea.png, /privacidade, /termos) & Links', (
     expect(html).toContain('href="/privacidade"');
     expect(html).toContain('href="/termos"');
     expect(html).toContain('privacidade@ngtserver.com.br');
-    expect(html).toContain('AES-256-GCM');
+    expect(html).toContain('Modo Privacidade');
     expect(html).toContain('CFP 06/2019');
     expect(html).toContain('Pix');
     expect(html).toContain('Google Calendar');
+    expect(html).toContain('Google Meet');
+    expect(html).not.toContain('AES-256-GCM');
+    expect(html).not.toContain('professional_id');
+    expect(html).not.toContain('Bloqueio automático de feriados nacionais');
     expect(html).toContain('@media (max-width: 768px)');
     expect(html).toContain('@media (max-width: 480px)');
     expect(html).toContain('@media (prefers-reduced-motion: reduce)');
@@ -150,8 +155,9 @@ describe('Public Brand Pages (/, /clarea.png, /privacidade, /termos) & Links', (
     expect(html).toContain('agenda.ngtserver.com.br');
     expect(html).toContain('LGPD');
     expect(html).toContain('13.709/2018');
-    expect(html).toContain('AES-256-GCM');
-    expect(html).toContain('professional_id');
+    expect(html).toContain('Criptografia');
+    expect(html).not.toContain('AES-256-GCM');
+    expect(html).not.toContain('professional_id');
     expect(html).toContain('Google API Services User Data Policy');
     expect(html).toContain('Limited Use');
     expect(html).toContain('https://myaccount.google.com/permissions');
@@ -212,7 +218,13 @@ describe('Public Brand Pages (/, /clarea.png, /privacidade, /termos) & Links', (
     const panelRes = await app.inject({ method: 'GET', url: '/painel' });
     expect(panelRes.statusCode).toBe(200);
     expect(panelRes.body).toContain('<link rel="icon" type="image/png" href="/clarea.png" />');
+    expect(panelRes.body).toContain('class="brand-logo"');
     expect(panelRes.body).toContain('src="/clarea.png"');
+    expect(panelRes.body).toContain('Painel Clarea');
+    expect(panelRes.body).not.toContain('Agenda Psico');
+    expect(panelRes.body).toContain('#134a31');
+    expect(panelRes.body).toContain('#f8f7f3');
+    expect(panelRes.body).toContain('Plus Jakarta Sans');
     expect(panelRes.body).toContain('href="/"');
     expect(panelRes.body).toContain('href="/privacidade"');
     expect(panelRes.body).toContain('href="/termos"');
@@ -238,10 +250,25 @@ describe('Public Brand Pages (/, /clarea.png, /privacidade, /termos) & Links', (
     });
     expect(bookingRes.statusCode).toBe(200);
     expect(bookingRes.body).toContain('<link rel="icon" type="image/png" href="/clarea.png" />');
+    expect(bookingRes.body).toContain('class="footer-brand-logo"');
+    expect(bookingRes.body).toContain('src="/clarea.png"');
+    expect(bookingRes.body).toContain('Clarea');
+    expect(bookingRes.body).toContain('#134a31');
+    expect(bookingRes.body).toContain('#f8f7f3');
+    expect(bookingRes.body).toContain('Plus Jakarta Sans');
     expect(bookingRes.body).toContain('href="/privacidade"');
     expect(bookingRes.body).toContain('href="/termos"');
     expect(bookingRes.body).toContain('Política de Privacidade');
     expect(bookingRes.body).toContain('Termos de Serviço');
     expect(bookingRes.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+
+    const notFoundBookingRes = await app.inject({
+      method: 'GET',
+      url: '/agendar/inexistente-clarea-test',
+    });
+    expect(notFoundBookingRes.statusCode).toBe(404);
+    expect(notFoundBookingRes.body).toContain('Agenda não encontrada');
+    expect(notFoundBookingRes.body).toContain('/clarea.png');
+    expect(notFoundBookingRes.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
   });
 });

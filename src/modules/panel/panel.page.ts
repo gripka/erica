@@ -1,3 +1,5 @@
+import { CLAREA_APP_HEAD_ASSETS, CLAREA_APP_TOKENS } from '../legal/brand-theme';
+
 export function renderPanelPage(): string {
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -5,18 +7,10 @@ export function renderPanelPage(): string {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Clarea — Painel do Psicólogo</title>
-  <link rel="icon" type="image/png" href="/clarea.png" />
+  ${CLAREA_APP_HEAD_ASSETS}
   <style>
     :root {
-      --bg: #f6f8f7;
-      --surface: #ffffff;
-      --surface-muted: #f9fbfa;
-      --text: #16221e;
-      --muted: #566862;
-      --border: #e1e8e4;
-      --primary: #1f6f5b;
-      --primary-hover: #185948;
-      --primary-soft: #e6f3ef;
+${CLAREA_APP_TOKENS}
       --whatsapp: #15803d;
       --whatsapp-hover: #166534;
       --danger: #b91c1c;
@@ -36,11 +30,13 @@ export function renderPanelPage(): string {
       --holiday-accent: #6d28d9;
       --holiday-pill-bg: #ede9fe;
       --holiday-pill-text: #5b21b6;
-      --holiday-open-bg: #eef9f5;
-      --holiday-open-border: #8fd0bc;
-      --holiday-open-accent: #1f6f5b;
-      --holiday-open-pill-bg: #dff4ec;
-      --holiday-open-pill-text: #145a49;
+      --holiday-open-bg: #eef6f2;
+      --holiday-open-border: #9bc4b0;
+      --holiday-open-accent: var(--primary);
+      --holiday-open-pill-bg: var(--primary-soft);
+      --holiday-open-pill-text: var(--primary-hover);
+      --appt-grid-cols: 152px minmax(180px, 1fr) 92px 110px 94px 190px;
+      --appt-grid-cols-date: 162px minmax(180px, 1fr) 92px 110px 94px 190px;
     }
 
     * { box-sizing: border-box; }
@@ -49,7 +45,7 @@ export function renderPanelPage(): string {
       margin: 0;
       min-height: 100vh;
       overflow-x: clip;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-family: var(--font-sans);
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
@@ -77,10 +73,11 @@ export function renderPanelPage(): string {
 
     .login-logo {
       display: block;
-      height: 84px;
+      height: 118px;
       width: auto;
-      margin: 0 auto 14px;
+      margin: -6px auto 10px;
       object-fit: contain;
+      mix-blend-mode: multiply;
     }
 
     .login-card h1 { margin: 0 0 8px; font-size: 1.45rem; }
@@ -198,7 +195,8 @@ export function renderPanelPage(): string {
     }
 
     .brand {
-      padding: 4px 10px;
+      padding: 4px 10px 12px;
+      border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -206,10 +204,59 @@ export function renderPanelPage(): string {
     }
 
     .brand-title {
-      font-size: 1.05rem;
+      appearance: none;
+      background: transparent;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      position: relative;
+      width: 40px;
+      height: 38px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .brand-logo {
+      position: absolute;
+      width: 82px;
+      height: 82px;
+      top: -13px;
+      left: -21px;
+      max-width: none;
+      object-fit: contain;
+      mix-blend-mode: multiply;
+      pointer-events: none;
+    }
+
+    .brand-wordmark {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      line-height: 1.08;
+      min-width: 0;
+    }
+
+    .brand-wordmark-name {
+      font-size: 1.18rem;
       font-weight: 800;
       color: var(--primary);
-      letter-spacing: -0.01em;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-wordmark-sub {
+      font-size: 0.64rem;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
     }
 
     .nav-list {
@@ -243,7 +290,7 @@ export function renderPanelPage(): string {
     .nav-item.active {
       background: var(--primary-soft);
       color: var(--primary);
-      border-color: #cbe3db;
+      border-color: var(--primary-border);
     }
 
     .sidebar-footer {
@@ -581,6 +628,43 @@ export function renderPanelPage(): string {
       font-family: inherit;
     }
 
+    .time-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    input.time-input,
+    .time-control .time-input {
+      width: 78px;
+      min-width: 74px;
+      text-align: center;
+      padding: 8px 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .time-ampm-select {
+      width: 68px;
+      min-width: 66px;
+      padding: 8px 6px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .field-error {
+      color: var(--danger);
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-top: 4px;
+    }
+
+    input.is-invalid,
+    select.is-invalid {
+      border-color: var(--danger) !important;
+      background: var(--danger-bg);
+    }
+
     .date-field-wrap {
       position: relative;
       display: flex;
@@ -625,13 +709,30 @@ export function renderPanelPage(): string {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 6px;
       margin-bottom: 8px;
     }
 
-    .ptbr-cal-title {
-      font-size: 0.9rem;
+    .ptbr-cal-selects {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex: 1;
+      justify-content: center;
+      min-width: 0;
+    }
+
+    .ptbr-cal-select {
+      padding: 4px 6px;
+      font-size: 0.82rem;
       font-weight: 700;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
       color: var(--text);
+      width: auto;
+      min-width: 0;
+      cursor: pointer;
     }
 
     .ptbr-cal-weekdays,
@@ -788,16 +889,38 @@ export function renderPanelPage(): string {
     .item-card.clickable { cursor: pointer; }
     .item-card.clickable:hover { border-color: var(--primary); }
 
-    .appt-row {
-      display: flex;
+    .appt-grid-header {
+      display: grid;
+      grid-template-columns: var(--appt-grid-cols);
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 12px 14px;
+      column-gap: 12px;
+      padding: 4px 14px 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .appt-grid-header.has-date {
+      grid-template-columns: var(--appt-grid-cols-date);
+    }
+
+    .appt-row {
+      display: grid;
+      grid-template-columns: var(--appt-grid-cols);
+      align-items: center;
+      column-gap: 12px;
+      row-gap: 4px;
+      padding: 11px 14px;
       border: 1px solid var(--border);
       border-radius: 10px;
       background: var(--surface);
       transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .appt-row.has-date {
+      grid-template-columns: var(--appt-grid-cols-date);
     }
 
     .appt-row.clickable { cursor: pointer; }
@@ -806,21 +929,45 @@ export function renderPanelPage(): string {
       background: #fbfdfc;
     }
 
-    .appt-row-main {
+    .appt-col-time {
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 2px;
       min-width: 0;
-      flex: 1 1 220px;
+      overflow: hidden;
+    }
+
+    .appt-row-date {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .appt-col-patient {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
       overflow-wrap: anywhere;
     }
 
-    .appt-row-head {
+    .appt-col-badges {
+      display: contents;
+    }
+
+    .appt-col-mod,
+    .appt-col-status,
+    .appt-col-pay {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      gap: 6px 8px;
-      font-size: 0.92rem;
+      min-width: 0;
+    }
+
+    .appt-pay-empty {
+      font-size: 0.78rem;
+      color: var(--muted);
     }
 
     .appt-row-time {
@@ -828,30 +975,42 @@ export function renderPanelPage(): string {
       color: var(--primary);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
+      font-size: 0.88rem;
     }
 
     .appt-row-name {
       font-weight: 650;
       color: var(--text);
+      font-size: 0.92rem;
     }
 
     .appt-row-mod {
-      font-size: 0.76rem;
+      font-size: 0.78rem;
       font-weight: 600;
       color: var(--muted);
+      white-space: nowrap;
     }
 
     .appt-row-meta {
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       color: var(--muted);
     }
 
     .appt-row-actions {
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       align-items: center;
+      justify-content: flex-end;
       gap: 6px;
       flex-shrink: 0;
+      min-width: 0;
+    }
+
+    @media (max-width: 1140px) {
+      :root {
+        --appt-grid-cols: 138px minmax(140px, 1fr) 84px 102px 86px 178px;
+        --appt-grid-cols-date: 148px minmax(140px, 1fr) 84px 102px 86px 178px;
+      }
     }
 
     .ad-summary {
@@ -1157,24 +1316,24 @@ export function renderPanelPage(): string {
     }
 
     .month-cell:hover {
-      border-color: #9dc8ba;
+      border-color: #9bc4b0;
     }
 
     .month-cell.other-month {
-      background: #f6f8f7;
-      color: #96a49e;
+      background: var(--bg);
+      color: #8c9991;
       opacity: 0.72;
     }
 
     .month-cell.today {
       border-color: var(--primary);
-      background: #f2f9f6;
+      background: #f2f7f4;
     }
 
     .month-cell.selected {
       border-color: var(--primary);
-      background: #eaf6f1;
-      box-shadow: 0 0 0 2px rgba(31, 111, 91, 0.22);
+      background: var(--primary-soft);
+      box-shadow: 0 0 0 2px rgba(19, 74, 49, 0.22);
     }
 
     .month-cell.other-month.selected {
@@ -1199,9 +1358,9 @@ export function renderPanelPage(): string {
     }
 
     .month-cell.selected.holiday-open {
-      background: #eaf7f2;
+      background: var(--primary-soft);
       border-color: var(--holiday-open-accent);
-      box-shadow: 0 0 0 2px rgba(31, 111, 91, 0.2);
+      box-shadow: 0 0 0 2px rgba(19, 74, 49, 0.2);
     }
 
     .month-cell.other-month.holiday-blocked,
@@ -1338,7 +1497,7 @@ export function renderPanelPage(): string {
     .month-dot.status-NO_SHOW { background: #c2410c; }
     .month-dot.holiday-dot-blocked { background: #7c3aed; }
     .month-dot.holiday-dot-open {
-      background: #1f6f5b;
+      background: var(--primary);
       box-shadow: 0 0 0 1.5px #7c3aed;
     }
 
@@ -1472,15 +1631,15 @@ export function renderPanelPage(): string {
 
     .holiday-slim-bar {
       display: flex;
+      flex-wrap: nowrap;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
-      min-height: 28px;
-      max-height: 32px;
-      padding: 3px 8px;
+      gap: 8px;
+      min-height: 32px;
+      padding: 4px 10px;
       border-radius: 9px;
       margin-bottom: 10px;
-      font-size: 0.72rem;
+      font-size: 0.74rem;
       line-height: 1.2;
       border: 1px solid var(--holiday-border);
       background: #f5f3ff;
@@ -1507,15 +1666,21 @@ export function renderPanelPage(): string {
       border-right: none;
       border-top: none;
       margin: 0;
+      padding: 4px 8px;
     }
 
     .holiday-slim-info {
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
       min-width: 0;
       flex: 1;
       overflow: hidden;
+    }
+
+    .holiday-slim-info svg {
+      flex-shrink: 0;
+      display: block;
     }
 
     .holiday-slim-name {
@@ -1528,16 +1693,20 @@ export function renderPanelPage(): string {
 
     .holiday-slim-btn {
       appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       flex-shrink: 0;
       white-space: nowrap;
-      padding: 2px 7px;
+      padding: 4px 10px;
+      margin: 0;
       border-radius: 6px;
-      font-size: 0.68rem;
+      font-size: 0.72rem;
       font-weight: 700;
-      line-height: 1.2;
+      line-height: 1;
       cursor: pointer;
       border: 1px solid currentColor;
-      background: rgba(255, 255, 255, 0.72);
+      background: rgba(255, 255, 255, 0.78);
       color: inherit;
       font-family: inherit;
     }
@@ -1595,25 +1764,34 @@ export function renderPanelPage(): string {
       width: 100%;
       text-align: left;
       border: 1px solid var(--border);
-      border-left: 3px solid var(--primary);
       border-radius: 8px;
-      padding: 7px 8px;
+      padding: 8px 9px;
       background: var(--surface);
       cursor: pointer;
       display: flex;
       flex-direction: column;
       gap: 2px;
+      transition: background-color 150ms ease, border-color 150ms ease;
     }
 
-    .week-slot-card:hover { border-color: var(--primary); }
-    .week-slot-card.status-PENDING { border-left-color: var(--warn-solid); background: #fffdf5; }
-    .week-slot-card.status-CANCELLED { opacity: 0.58; border-left-color: var(--danger); }
-    .week-slot-card.status-COMPLETED { border-left-color: #1d4ed8; }
-    .week-slot-card.status-NO_SHOW { border-left-color: #c2410c; }
+    .week-slot-card:hover { border-color: var(--primary); background: #f9fbfa; }
+    .week-slot-card.status-PENDING { background: #fdfbf5; border-color: #e6dcc2; }
+    .week-slot-card.status-CANCELLED { opacity: 0.6; }
+    .week-slot-card.status-COMPLETED { background: #f8fafc; }
+    .week-slot-card.status-NO_SHOW { background: #fdf8f5; }
 
-    .week-slot-time { font-size: 0.78rem; font-weight: 800; color: var(--primary); }
+    .week-slot-time { font-size: 0.78rem; font-weight: 700; color: var(--primary); font-variant-numeric: tabular-nums; }
     .week-slot-name { font-size: 0.82rem; font-weight: 650; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .week-slot-mod { font-size: 0.72rem; color: var(--muted); }
+    .week-pay-inline {
+      margin-top: 3px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.71rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
 
     .new-appt-grid {
       display: grid;
@@ -1687,7 +1865,7 @@ export function renderPanelPage(): string {
 
     .free-chip {
       appearance: none;
-      border: 1px solid #cbe3db;
+      border: 1px solid var(--primary-border);
       background: var(--primary-soft);
       color: var(--primary);
       border-radius: 8px;
@@ -1740,21 +1918,36 @@ export function renderPanelPage(): string {
       min-width: 0;
     }
 
+    #weekly-editor {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 12px;
+      align-items: start;
+    }
+
+    @media (max-width: 1023px) {
+      #weekly-editor {
+        grid-template-columns: 1fr;
+      }
+    }
+
     .day-block {
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 12px 14px;
-      margin-bottom: 10px;
+      padding: 10px 12px;
+      margin-bottom: 0;
       background: var(--surface-muted);
     }
 
     .day-block.inactive { opacity: 0.78; }
-    .day-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+    .day-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
     .day-head-left { display: flex; align-items: center; gap: 10px; }
     .day-toggle { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 0.84rem; color: var(--muted); font-weight: 600; }
     .day-toggle input { width: 16px; height: 16px; accent-color: var(--primary); margin: 0; }
-    .shift-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
-    .shift-row input[type="time"] { width: 125px; }
+    .shift-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+    .shift-row input[type="time"],
+    .shift-row .time-input { width: 76px; min-width: 72px; padding: 7px 6px; font-size: 0.88rem; }
+    .shift-row .time-ampm-select { width: 64px; min-width: 62px; padding: 7px 4px; font-size: 0.84rem; }
 
     .check-row {
       display: flex;
@@ -2057,7 +2250,7 @@ export function renderPanelPage(): string {
     }
 
     .pf-nav-btn:hover { background: var(--surface); color: var(--text); }
-    .pf-nav-btn.active { background: var(--surface); color: var(--primary); border-color: #cbe3db; }
+    .pf-nav-btn.active { background: var(--surface); color: var(--primary); border-color: var(--primary-border); }
 
     .settings-grid {
       display: grid;
@@ -2113,7 +2306,7 @@ export function renderPanelPage(): string {
     }
 
     .settings-nav-btn:hover { background: var(--surface); border-color: var(--border); color: var(--primary); }
-    .settings-nav-btn.active { background: var(--primary-soft); color: var(--primary); border-color: #cbe3db; font-weight: 700; }
+    .settings-nav-btn.active { background: var(--primary-soft); color: var(--primary); border-color: var(--primary-border); font-weight: 700; }
 
     .settings-link-preview {
       margin-top: 12px;
@@ -2436,9 +2629,16 @@ export function renderPanelPage(): string {
         flex-direction: column;
         gap: 2px;
       }
-      .shift-row input[type="time"] {
-        width: 100%;
-        flex: 1 1 110px;
+      .shift-row input[type="time"],
+      .shift-row .time-input,
+      input.time-input,
+      .time-control .time-input {
+        width: 82px;
+        flex: 0 0 auto;
+        min-width: 76px;
+      }
+      .time-control {
+        flex-wrap: nowrap;
       }
       .agenda-header-controls {
         width: 100%;
@@ -2458,13 +2658,26 @@ export function renderPanelPage(): string {
       .item-card > .item-actions {
         width: 100%;
       }
-      .appt-row {
+      .appt-grid-header {
+        display: none;
+      }
+      .appt-row,
+      .appt-row.has-date {
+        display: flex;
         flex-direction: column;
         align-items: stretch;
-        gap: 10px;
+        gap: 8px;
+      }
+      .appt-col-badges {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 8px;
       }
       .appt-row-actions {
         width: 100%;
+        justify-content: flex-start;
+        flex-wrap: wrap;
       }
       .appt-row-actions .btn {
         flex: 1 1 auto;
@@ -2555,12 +2768,25 @@ export function renderPanelPage(): string {
     }
 
     @media (max-width: 640px) {
-      .appt-row {
+      .appt-grid-header {
+        display: none;
+      }
+      .appt-row,
+      .appt-row.has-date {
+        display: flex;
         flex-direction: column;
         align-items: stretch;
       }
+      .appt-col-badges {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 8px;
+      }
       .appt-row-actions {
         width: 100%;
+        justify-content: flex-start;
+        flex-wrap: wrap;
       }
       .holiday-day-banner:not(.holiday-slim-bar) {
         flex-direction: column;
@@ -2715,14 +2941,14 @@ export function renderPanelPage(): string {
     input:focus-visible,
     select:focus-visible,
     textarea:focus-visible {
-      outline: 2px solid rgba(31, 111, 91, 0.35);
+      outline: 2px solid rgba(19, 74, 49, 0.35);
       outline-offset: 2px;
     }
 
     .btn.is-copied {
       background: var(--primary-soft) !important;
       color: var(--primary) !important;
-      border-color: #9dd4c4 !important;
+      border-color: var(--primary-border) !important;
     }
 
     .table-scroll-wrap {
@@ -2795,7 +3021,7 @@ export function renderPanelPage(): string {
       flex-shrink: 0;
     }
 
-    .pay-dot-PAID { background: #1f6f5b; }
+    .pay-dot-PAID { background: var(--primary); }
     .pay-dot-PENDING { background: #d97706; }
     .pay-dot-EXEMPT { background: #94a3b8; }
 
@@ -2845,31 +3071,27 @@ export function renderPanelPage(): string {
       color: var(--primary);
     }
 
-    .holiday-day-banner {
+    .holiday-day-banner:not(.holiday-slim-bar) {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 12px 14px;
-      border-radius: 12px;
+      padding: 11px 14px;
+      border-radius: 10px;
       border: 1px solid var(--holiday-border);
-      border-left: 4px solid var(--holiday-accent);
       background: var(--holiday-bg);
       margin-bottom: 12px;
       width: 100%;
     }
 
-    .holiday-day-banner.is-open {
+    .holiday-day-banner:not(.holiday-slim-bar).is-open {
       border-color: var(--holiday-open-border);
-      border-left-color: var(--holiday-open-accent);
-      border-top: 2px solid var(--holiday-accent);
       background: var(--holiday-open-bg);
     }
 
-    .holiday-day-banner.is-past {
+    .holiday-day-banner:not(.holiday-slim-bar).is-past {
       border-color: var(--border);
-      border-left-color: #94a3b8;
       background: var(--surface-muted);
     }
 
@@ -2964,24 +3186,76 @@ export function renderPanelPage(): string {
       color: var(--muted);
     }
 
+    .holidays-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .holidays-grid .holiday-card {
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+    }
+
+    .holidays-grid .holiday-card .item-main {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .holidays-grid .holiday-card .item-title {
+      font-size: 0.87rem;
+      line-height: 1.3;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 8px;
+    }
+
+    .holidays-grid .holiday-card .item-meta {
+      font-size: 0.77rem;
+      margin-top: 2px;
+    }
+
+    .holidays-grid .holiday-card .item-actions {
+      justify-content: flex-end;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 960px) {
+      .holidays-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .holidays-grid .holiday-card {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .holidays-grid .holiday-card .item-actions {
+        justify-content: flex-start;
+      }
+    }
+
     .holiday-card {
-      border-left: 4px solid var(--holiday-accent);
-      background: var(--holiday-bg);
-      border-color: var(--holiday-border);
+      border: 1px solid var(--border);
+      background: var(--surface);
     }
 
     .holiday-card.is-open {
-      border-color: var(--holiday-open-border);
-      border-left-color: var(--holiday-open-accent);
-      border-top: 2px solid var(--holiday-accent);
-      background: var(--holiday-open-bg);
+      border-color: var(--primary-border);
+      background: #f4f9f6;
     }
 
     .holiday-card.is-past {
       border-color: var(--border);
-      border-left-color: #94a3b8;
       background: var(--surface-muted);
-      opacity: 0.85;
+      opacity: 0.74;
     }
 
     .holiday-day-banner,
@@ -3165,7 +3439,7 @@ export function renderPanelPage(): string {
     <main class="login-card">
       <img class="login-logo" src="/clarea.png" alt="Clarea Psicologia" />
       <span class="badge" style="margin-bottom:10px;">Área do Profissional</span>
-      <h1>Painel da Agenda</h1>
+      <h1>Painel Clarea</h1>
       <p>Entre com sua conta Google para gerenciar consultas, pacientes, horários e sincronizar automaticamente com o Google Calendar.</p>
       <div id="login-error" class="alert alert-error"></div>
       <a class="google-btn" href="/auth/google">
@@ -3191,7 +3465,13 @@ export function renderPanelPage(): string {
     <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
     <aside id="sidebar" class="sidebar">
       <div class="brand">
-        <span class="brand-title">Agenda Psico</span>
+        <button id="brand-home-btn" class="brand-title" type="button" aria-label="Ir para o Painel (Visão geral)">
+          <span class="brand-mark"><img class="brand-logo" src="/clarea.png" alt="Clarea" /></span>
+          <span class="brand-wordmark">
+            <span class="brand-wordmark-name">Clarea</span>
+            <span class="brand-wordmark-sub">Psicologia</span>
+          </span>
+        </button>
         <button id="sidebar-close-btn" class="sidebar-close" type="button" aria-label="Fechar menu">&times;</button>
       </div>
       <nav class="nav-list" aria-label="Menu principal">
@@ -3344,13 +3624,25 @@ export function renderPanelPage(): string {
                   </div>
                 </div>
                 <div class="grid-2" style="gap:8px;">
-                  <div class="field" style="min-width:90px;">
+                  <div class="field" style="min-width:140px;">
                     <label for="nc-start">Início *</label>
-                    <input id="nc-start" type="time" required />
+                    <div class="time-control">
+                      <input id="nc-start" type="text" class="time-input" inputmode="numeric" maxlength="5" placeholder="09:00" autocomplete="off" required />
+                      <select id="nc-start-ampm" class="time-ampm-select hidden" aria-label="Período do horário inicial">
+                        <option value="AM">AM</option>
+                        <option value="PM">PM</option>
+                      </select>
+                    </div>
                   </div>
-                  <div class="field" style="min-width:90px;">
+                  <div class="field" style="min-width:140px;">
                     <label for="nc-end">Término *</label>
-                    <input id="nc-end" type="time" required />
+                    <div class="time-control">
+                      <input id="nc-end" type="text" class="time-input" inputmode="numeric" maxlength="5" placeholder="09:50" autocomplete="off" required />
+                      <select id="nc-end-ampm" class="time-ampm-select hidden" aria-label="Período do horário final">
+                        <option value="AM">AM</option>
+                        <option value="PM">PM</option>
+                      </select>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -4070,23 +4362,27 @@ export function renderPanelPage(): string {
           </div>
           <div class="field">
             <label for="ov-start">Início</label>
-            <input id="ov-start" type="time" />
+            <div class="time-control">
+              <input id="ov-start" type="text" class="time-input" inputmode="numeric" maxlength="5" placeholder="08:00" autocomplete="off" />
+              <select id="ov-start-ampm" class="time-ampm-select hidden" aria-label="Período inicial AM ou PM">
+                <option value="AM">AM</option>
+                <option value="PM">PM</option>
+              </select>
+            </div>
           </div>
           <div class="field">
             <label for="ov-end">Fim</label>
-            <input id="ov-end" type="time" />
+            <div class="time-control">
+              <input id="ov-end" type="text" class="time-input" inputmode="numeric" maxlength="5" placeholder="12:00" autocomplete="off" />
+              <select id="ov-end-ampm" class="time-ampm-select hidden" aria-label="Período final AM ou PM">
+                <option value="AM">AM</option>
+                <option value="PM">PM</option>
+              </select>
+            </div>
           </div>
           <div class="field" style="flex:1;min-width:210px;">
             <label for="ov-reason">Motivo (opcional)</label>
-            <input id="ov-reason" type="text" list="ov-reason-options" maxlength="120" placeholder="Selecione ou digite o motivo..." autocomplete="off" />
-            <datalist id="ov-reason-options">
-              <option value="Feriado"></option>
-              <option value="Recesso"></option>
-              <option value="Congresso / Evento"></option>
-              <option value="Viagem"></option>
-              <option value="Compromisso pessoal"></option>
-              <option value="Abertura extra de horário"></option>
-            </datalist>
+            <input id="ov-reason" type="text" maxlength="120" placeholder="Digite o motivo ou escolha um atalho abaixo..." autocomplete="off" />
           </div>
           <button id="add-override-btn" class="btn btn-secondary" type="button">Adicionar</button>
         </div>
@@ -4115,7 +4411,7 @@ export function renderPanelPage(): string {
             </div>
           </div>
           <div id="holidays-summary" class="holidays-summary hidden"></div>
-          <div id="holidays-list" class="list" style="margin-top:12px;"></div>
+          <div id="holidays-list" class="holidays-grid" style="margin-top:12px;"></div>
         </div>
       </section>
 
@@ -4170,7 +4466,8 @@ export function renderPanelPage(): string {
               <p class="item-meta" style="margin:0 0 12px;">Compartilhe este endereço para que pacientes solicitem ou agendem horários diretamente pela internet.</p>
               <div class="field">
                 <label for="cfg-slug">Identificador do endereço público</label>
-                <input id="cfg-slug" type="text" required minlength="3" maxlength="60" placeholder="ex.: seu-nome" />
+                <input id="cfg-slug" type="text" required minlength="3" maxlength="60" placeholder="ex.: seu-nome" autocomplete="off" />
+                <div id="cfg-slug-error" class="field-error hidden" role="alert"></div>
               </div>
               <div class="settings-link-preview">
                 <span class="item-meta" style="font-size:0.8rem;">Endereço completo da sua página:</span>
@@ -4226,6 +4523,13 @@ export function renderPanelPage(): string {
                     <input id="cfg-until" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" />
                     <button class="date-cal-btn" type="button" data-date-btn="cfg-until" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
                   </div>
+                </div>
+                <div class="field">
+                  <label for="cfg-time-format">Formato de hora</label>
+                  <select id="cfg-time-format">
+                    <option value="24h">24 horas (ex.: 14:00) — Padrão Brasil</option>
+                    <option value="12h">12 horas AM/PM (ex.: 02:00 PM)</option>
+                  </select>
                 </div>
               </div>
             </div>
@@ -4586,9 +4890,12 @@ export function renderPanelPage(): string {
   <!-- CALENDÁRIO FLUTUANTE PT-BR REUTILIZÁVEL -->
   <div id="ptbr-cal-popover" class="ptbr-cal-popover hidden" role="dialog" aria-label="Calendário">
     <div class="ptbr-cal-head">
-      <button id="cal-pop-prev" class="btn btn-secondary btn-sm" type="button">&lsaquo;</button>
-      <span id="cal-pop-title" class="ptbr-cal-title"></span>
-      <button id="cal-pop-next" class="btn btn-secondary btn-sm" type="button">&rsaquo;</button>
+      <button id="cal-pop-prev" class="btn btn-secondary btn-sm" type="button" aria-label="Mês anterior">&lsaquo;</button>
+      <div class="ptbr-cal-selects">
+        <select id="cal-pop-month" class="ptbr-cal-select" aria-label="Mês"></select>
+        <select id="cal-pop-year" class="ptbr-cal-select" aria-label="Ano"></select>
+      </div>
+      <button id="cal-pop-next" class="btn btn-secondary btn-sm" type="button" aria-label="Próximo mês">&rsaquo;</button>
     </div>
     <div class="ptbr-cal-weekdays">
       <span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>
@@ -4876,9 +5183,203 @@ export function renderPanelPage(): string {
         }
       }
 
+      function getTimeFormat() {
+        return state.profile && state.profile.timeFormat === '12h' ? '12h' : '24h';
+      }
+
+      function normalizeSlugClient(raw) {
+        var s = String(raw || '').trim();
+        if (typeof s.normalize === 'function') {
+          s = s.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+        }
+        return s
+          .toLowerCase()
+          .replace(/[\\s_]+/g, '-')
+          .replace(/[^a-z0-9-]/g, '')
+          .replace(/-+/g, '-')
+          .replace(/^-|-$/g, '');
+      }
+
+      function formatTimeMaskDigits(raw) {
+        var digits = String(raw || '').replace(/\\D/g, '').slice(0, 4);
+        if (digits.length <= 2) return digits;
+        return digits.slice(0, 2) + ':' + digits.slice(2);
+      }
+
+      function parseStrictTimeInput(raw, format, meridiem) {
+        var cleaned = String(raw || '').trim();
+        if (!cleaned) return '';
+        if (/[a-zA-Z]/.test(cleaned)) return '';
+        if (!/^[0-9:]+$/.test(cleaned)) return '';
+
+        var h = -1;
+        var min = 0;
+        if (cleaned.includes(':')) {
+          var hm = cleaned.match(/^(\\d{1,2}):(\\d{1,2})$/);
+          if (!hm) return '';
+          h = Number(hm[1]);
+          min = Number(hm[2]);
+        } else if (cleaned.length === 3) {
+          h = Number(cleaned.slice(0, 1));
+          min = Number(cleaned.slice(1));
+        } else if (cleaned.length === 4) {
+          h = Number(cleaned.slice(0, 2));
+          min = Number(cleaned.slice(2));
+        } else {
+          return '';
+        }
+
+        if (Number.isNaN(h) || Number.isNaN(min) || min < 0 || min > 59) return '';
+
+        if (format === '12h') {
+          if (meridiem !== 'AM' && meridiem !== 'PM') return '';
+          if (h < 1 || h > 12) return '';
+          if (meridiem === 'AM') {
+            if (h === 12) h = 0;
+          } else if (h < 12) {
+            h += 12;
+          }
+        } else if (h < 0 || h > 23) {
+          return '';
+        }
+
+        return String(h).padStart(2, '0') + ':' + String(min).padStart(2, '0');
+      }
+
       function normalizeTime(val) {
         var s = String(val || '').trim();
-        return s ? s.slice(0, 5) : '';
+        if (!s) return '';
+        if (/^\\d{2}:\\d{2}:\\d{2}$/.test(s)) return s.slice(0, 5);
+        return parseStrictTimeInput(s, '24h');
+      }
+
+      function getTimeInput24h(inputEl) {
+        if (!inputEl) return '';
+        var ampm = inputEl._ampmEl ? inputEl._ampmEl.value : 'AM';
+        return parseStrictTimeInput(inputEl.value, getTimeFormat(), ampm);
+      }
+
+      function formatTimeDisplay(val, fmtOverride) {
+        var hhmm = normalizeTime(val);
+        if (!hhmm) return String(val || '').trim();
+        var fmt = fmtOverride || getTimeFormat();
+        if (fmt !== '12h') return hhmm;
+        var parts = hhmm.split(':');
+        var h = Number(parts[0]);
+        var m = parts[1];
+        var suffix = h >= 12 ? 'PM' : 'AM';
+        var h12 = h % 12;
+        if (h12 === 0) h12 = 12;
+        return String(h12).padStart(2, '0') + ':' + m + ' ' + suffix;
+      }
+
+      function formatTimeRangeDisplay(startVal, endVal, sep) {
+        var s = formatTimeDisplay(startVal);
+        if (!endVal) return s;
+        return s + (sep || ' – ') + formatTimeDisplay(endVal);
+      }
+
+      function setTimeInputValue(inputEl, hhmm) {
+        if (!inputEl) return;
+        var fmt = getTimeFormat();
+        var canonical = normalizeTime(hhmm);
+        inputEl.dataset.time24 = canonical;
+        inputEl.placeholder = fmt === '12h' ? 'hh:mm' : 'HH:MM';
+        inputEl.classList.remove('is-invalid');
+        if (inputEl._ampmEl) {
+          inputEl._ampmEl.classList.toggle('hidden', fmt !== '12h');
+        }
+        if (!canonical) {
+          inputEl.value = '';
+          if (inputEl._ampmEl) inputEl._ampmEl.value = 'AM';
+          return;
+        }
+        var parts = canonical.split(':');
+        var h = Number(parts[0]);
+        var m = parts[1];
+        var meridiem = h >= 12 ? 'PM' : 'AM';
+        if (inputEl._ampmEl) {
+          inputEl._ampmEl.value = meridiem;
+        }
+        if (fmt === '12h') {
+          var h12 = h % 12;
+          if (h12 === 0) h12 = 12;
+          inputEl.value = String(h12).padStart(2, '0') + ':' + m;
+        } else {
+          inputEl.value = canonical;
+        }
+      }
+
+      function attachNumericTimeKeyGuard(inputEl) {
+        inputEl.addEventListener('keydown', function (ev) {
+          if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+          var allowed = ['Backspace', 'Delete', 'Tab', 'Enter', 'Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+          if (allowed.indexOf(ev.key) !== -1) return;
+          if (/^[0-9:]$/.test(ev.key)) return;
+          ev.preventDefault();
+        });
+      }
+
+      function attachFlexibleTimeInput(inputEl, ampmEl, onCanonicalChange) {
+        if (!inputEl) return;
+        if (ampmEl) {
+          inputEl._ampmEl = ampmEl;
+          ampmEl.classList.toggle('hidden', getTimeFormat() !== '12h');
+        }
+        inputEl.placeholder = getTimeFormat() === '12h' ? 'hh:mm' : 'HH:MM';
+        attachNumericTimeKeyGuard(inputEl);
+
+        function syncParsed(shouldFormatDisplay) {
+          var fmt = getTimeFormat();
+          var raw = inputEl.value.trim();
+          var ampm = inputEl._ampmEl ? inputEl._ampmEl.value : 'AM';
+          if (!raw) {
+            inputEl.dataset.time24 = '';
+            inputEl.classList.remove('is-invalid');
+            if (typeof onCanonicalChange === 'function') onCanonicalChange('');
+            return;
+          }
+          var parsed = parseStrictTimeInput(raw, fmt, ampm);
+          if (parsed) {
+            inputEl.dataset.time24 = parsed;
+            inputEl.classList.remove('is-invalid');
+            if (shouldFormatDisplay) {
+              setTimeInputValue(inputEl, parsed);
+            }
+            if (typeof onCanonicalChange === 'function') onCanonicalChange(parsed);
+          } else {
+            if (shouldFormatDisplay) {
+              inputEl.classList.add('is-invalid');
+            }
+            if (typeof onCanonicalChange === 'function') onCanonicalChange('');
+          }
+        }
+
+        inputEl.addEventListener('input', function () {
+          var val = String(inputEl.value || '').replace(/[^0-9:]/g, '');
+          if (val.indexOf(':') === -1) {
+            val = formatTimeMaskDigits(val);
+          } else {
+            var parts = val.split(':');
+            val = parts[0].replace(/\\D/g, '').slice(0, 2) + ':' + parts.slice(1).join('').replace(/\\D/g, '').slice(0, 2);
+          }
+          if (inputEl.value !== val) {
+            inputEl.value = val;
+          }
+          syncParsed(false);
+        });
+
+        inputEl.addEventListener('blur', function () {
+          syncParsed(true);
+        });
+
+        if (inputEl._ampmEl) {
+          inputEl._ampmEl.addEventListener('change', function () {
+            if (inputEl.value.trim()) {
+              syncParsed(true);
+            }
+          });
+        }
       }
 
       function toMins(val) {
@@ -5033,6 +5534,7 @@ export function renderPanelPage(): string {
         appView: document.getElementById('app-view'),
         sidebar: document.getElementById('sidebar'),
         sidebarBackdrop: document.getElementById('sidebar-backdrop'),
+        brandHomeBtn: document.getElementById('brand-home-btn'),
         menuToggleBtn: document.getElementById('menu-toggle-btn'),
         sidebarCloseBtn: document.getElementById('sidebar-close-btn'),
         navRequestsBadge: document.getElementById('nav-requests-badge'),
@@ -5078,7 +5580,9 @@ export function renderPanelPage(): string {
         ncNewEmail: document.getElementById('nc-new-email'),
         ncDate: document.getElementById('nc-date'),
         ncStart: document.getElementById('nc-start'),
+        ncStartAmPm: document.getElementById('nc-start-ampm'),
         ncEnd: document.getElementById('nc-end'),
+        ncEndAmPm: document.getElementById('nc-end-ampm'),
         ncFreeSlots: document.getElementById('nc-free-slots'),
         ncModality: document.getElementById('nc-modality'),
         ncPrice: document.getElementById('nc-price'),
@@ -5144,7 +5648,9 @@ export function renderPanelPage(): string {
         ovDate: document.getElementById('ov-date'),
         ovType: document.getElementById('ov-type'),
         ovStart: document.getElementById('ov-start'),
+        ovStartAmPm: document.getElementById('ov-start-ampm'),
         ovEnd: document.getElementById('ov-end'),
+        ovEndAmPm: document.getElementById('ov-end-ampm'),
         ovReason: document.getElementById('ov-reason'),
         addOverrideBtn: document.getElementById('add-override-btn'),
         rulesDirtyBadge: document.getElementById('rules-dirty-badge'),
@@ -5285,11 +5791,13 @@ export function renderPanelPage(): string {
         cfgCrp: document.getElementById('cfg-crp'),
         cfgPhone: document.getElementById('cfg-phone'),
         cfgSlug: document.getElementById('cfg-slug'),
+        cfgSlugError: document.getElementById('cfg-slug-error'),
         cfgDuration: document.getElementById('cfg-duration'),
         cfgBuffer: document.getElementById('cfg-buffer'),
         cfgAdvance: document.getElementById('cfg-advance'),
         cfgWindow: document.getElementById('cfg-window'),
         cfgUntil: document.getElementById('cfg-until'),
+        cfgTimeFormat: document.getElementById('cfg-time-format'),
         cfgAddress: document.getElementById('cfg-address'),
         cfgRequireApproval: document.getElementById('cfg-require-approval'),
         cfgOpen: document.getElementById('cfg-open'),
@@ -5389,7 +5897,8 @@ export function renderPanelPage(): string {
         dvPrintBtn: document.getElementById('dv-print-btn'),
         ptbrCalPopover: document.getElementById('ptbr-cal-popover'),
         calPopPrev: document.getElementById('cal-pop-prev'),
-        calPopTitle: document.getElementById('cal-pop-title'),
+        calPopMonth: document.getElementById('cal-pop-month'),
+        calPopYear: document.getElementById('cal-pop-year'),
         calPopNext: document.getElementById('cal-pop-next'),
         calPopGrid: document.getElementById('cal-pop-grid'),
         calPopClear: document.getElementById('cal-pop-clear'),
@@ -5420,13 +5929,43 @@ export function renderPanelPage(): string {
       });
 
       /* ---------- Calendário Popover PT-BR ---------- */
+      function initPickerSelects() {
+        if (el.calPopMonth && el.calPopMonth.options.length === 0) {
+          MONTHS_PT.forEach(function (label, idx) {
+            var opt = document.createElement('option');
+            opt.value = String(idx + 1);
+            opt.textContent = label;
+            el.calPopMonth.appendChild(opt);
+          });
+        }
+        if (el.calPopYear && el.calPopYear.options.length === 0) {
+          var maxYear = new Date().getFullYear() + 10;
+          for (var y = maxYear; y >= 1900; y -= 1) {
+            var yOpt = document.createElement('option');
+            yOpt.value = String(y);
+            yOpt.textContent = String(y);
+            el.calPopYear.appendChild(yOpt);
+          }
+        }
+      }
+      initPickerSelects();
+
       function renderPickerPopover() {
         if (!state.pickerTarget) return;
         var monthIso = state.pickerMonthIso || getLocalTodayIso().slice(0, 7);
         var parts = monthIso.split('-');
         var year = Number(parts[0]);
         var month = Number(parts[1]);
-        el.calPopTitle.textContent = MONTHS_PT[month - 1] + ' de ' + year;
+        if (el.calPopMonth) el.calPopMonth.value = String(month);
+        if (el.calPopYear) {
+          if (!Array.from(el.calPopYear.options).some(function (o) { return Number(o.value) === year; })) {
+            var extraOpt = document.createElement('option');
+            extraOpt.value = String(year);
+            extraOpt.textContent = String(year);
+            el.calPopYear.appendChild(extraOpt);
+          }
+          el.calPopYear.value = String(year);
+        }
 
         var selectedIso = getDateIso(state.pickerTarget);
         var todayIso = getLocalTodayIso();
@@ -5498,6 +6037,7 @@ export function renderPanelPage(): string {
       }
 
       function attachPtBrDateInput(inputEl, minIso) {
+        if (!inputEl) return;
         if (minIso) inputEl.dataset.minIso = minIso;
         inputEl.addEventListener('input', function () {
           var d = String(inputEl.value || '').replace(/\\D/g, '').slice(0, 8);
@@ -5510,18 +6050,50 @@ export function renderPanelPage(): string {
           }
           var parsed = brToIso(inputEl.value);
           inputEl.dataset.iso = parsed;
+          if (parsed && !el.ptbrCalPopover.classList.contains('hidden') && state.pickerTarget === inputEl) {
+            state.pickerMonthIso = parsed.slice(0, 7);
+            renderPickerPopover();
+          }
           if (parsed || d.length === 0) {
             inputEl.dispatchEvent(new Event('change'));
           }
         });
-        inputEl.addEventListener('click', function () {
-          openPickerPopover(inputEl);
+        inputEl.addEventListener('keydown', function (ev) {
+          if (ev.altKey && ev.key === 'ArrowDown') {
+            ev.preventDefault();
+            openPickerPopover(inputEl);
+            return;
+          }
+          if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+          var allowed = ['Backspace', 'Delete', 'Tab', 'Enter', 'Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+          if (allowed.indexOf(ev.key) !== -1) return;
+          if (/^[0-9/]$/.test(ev.key)) return;
+          ev.preventDefault();
         });
       }
 
       [el.ncDate, el.ovDate, el.filterFrom, el.filterTo, el.cfgUntil, el.pfBirth, el.recEvoDate].forEach(function (inp) {
         attachPtBrDateInput(inp);
       });
+
+      if (el.calPopMonth) {
+        el.calPopMonth.addEventListener('change', function (ev) {
+          ev.stopPropagation();
+          var curParts = (state.pickerMonthIso || getLocalTodayIso().slice(0, 7)).split('-');
+          var yr = el.calPopYear ? el.calPopYear.value : curParts[0];
+          state.pickerMonthIso = yr + '-' + String(Number(el.calPopMonth.value)).padStart(2, '0');
+          renderPickerPopover();
+        });
+      }
+      if (el.calPopYear) {
+        el.calPopYear.addEventListener('change', function (ev) {
+          ev.stopPropagation();
+          var curParts = (state.pickerMonthIso || getLocalTodayIso().slice(0, 7)).split('-');
+          var mo = el.calPopMonth ? String(Number(el.calPopMonth.value)).padStart(2, '0') : curParts[1];
+          state.pickerMonthIso = el.calPopYear.value + '-' + mo;
+          renderPickerPopover();
+        });
+      }
 
       document.querySelectorAll('[data-date-btn]').forEach(function (btn) {
         btn.addEventListener('click', function (ev) {
@@ -5669,11 +6241,20 @@ export function renderPanelPage(): string {
         el.cfgCrp.value = p.crp || '';
         el.cfgPhone.value = formatBrPhone(extractBrPhoneDigits(p.phone || ''));
         el.cfgSlug.value = p.slug || '';
+        el.cfgSlug.classList.remove('is-invalid');
+        if (el.cfgSlugError) {
+          el.cfgSlugError.textContent = '';
+          el.cfgSlugError.classList.add('hidden');
+        }
         el.cfgDuration.value = String(p.sessionDurationMinutes);
         el.cfgBuffer.value = String(p.bufferMinutes !== null && p.bufferMinutes !== undefined ? p.bufferMinutes : 0);
         el.cfgAdvance.value = String(p.minAdvanceHours);
         el.cfgWindow.value = String(p.bookingWindowDays);
         setDateIso(el.cfgUntil, p.bookingOpenUntil || '', false);
+        if (el.cfgTimeFormat) {
+          el.cfgTimeFormat.value = p.timeFormat === '12h' ? '12h' : '24h';
+        }
+        updateTimeInputPlaceholders();
         el.cfgAddress.value = p.clinicAddress || '';
         el.cfgRequireApproval.checked = p.requireBookingApproval !== false;
         el.cfgOpen.checked = Boolean(p.isBookingOpen);
@@ -5718,8 +6299,45 @@ export function renderPanelPage(): string {
       }
 
       function getCurrentSettingsPublicUrl() {
-        var rawSlug = el.cfgSlug.value.trim().toLowerCase() || (state.profile && state.profile.slug) || '';
+        var rawSlug = normalizeSlugClient(el.cfgSlug.value) || (state.profile && state.profile.slug) || '';
         return window.location.origin + (rawSlug ? '/agendar/' + rawSlug : (state.profile ? state.profile.publicBookingPath : ''));
+      }
+
+      function updateTimeInputPlaceholders() {
+        var fmt = getTimeFormat();
+        var ph = fmt === '12h' ? 'hh:mm' : 'HH:MM';
+        [el.ncStart, el.ncEnd, el.ovStart, el.ovEnd].forEach(function (inp) {
+          if (!inp) return;
+          inp.placeholder = ph;
+          if (inp._ampmEl) {
+            inp._ampmEl.classList.toggle('hidden', fmt !== '12h');
+          }
+        });
+      }
+
+      function refreshTimeFormatDisplays() {
+        updateTimeInputPlaceholders();
+        [el.ncStart, el.ncEnd, el.ovStart, el.ovEnd].forEach(function (inp) {
+          if (!inp) return;
+          var stored = inp.dataset.time24 || '';
+          if (stored) {
+            setTimeInputValue(inp, stored);
+          } else {
+            inp.value = '';
+            inp.classList.remove('is-invalid');
+          }
+        });
+        renderAvailabilityEditor();
+        updateNewConsultationSummary();
+        if (state.activeTab === 'overview') {
+          loadOverview().catch(function () {});
+        } else if (state.activeTab === 'agenda') {
+          loadAgenda().catch(function () {});
+        } else if (state.activeTab === 'requests') {
+          loadBookingRequests().catch(function () {});
+        } else if (state.activeTab === 'finance') {
+          loadFinance().catch(function () {});
+        }
       }
 
       function updateSettingsLinkPreview() {
@@ -6077,6 +6695,27 @@ export function renderPanelPage(): string {
         });
       }
 
+      function createApptGridHeader(showDate) {
+        var head = document.createElement('div');
+        head.className = 'appt-grid-header' + (showDate ? ' has-date' : '');
+        head.setAttribute('aria-hidden', 'true');
+        var cols = [
+          showDate ? 'Data / Hora' : 'Horário',
+          'Paciente',
+          'Modalidade',
+          'Situação',
+          'Pagamento',
+          'Ações'
+        ];
+        cols.forEach(function (label, idx) {
+          var span = document.createElement('span');
+          span.textContent = label;
+          if (idx === cols.length - 1) span.style.textAlign = 'right';
+          head.appendChild(span);
+        });
+        return head;
+      }
+
       function buildAppointmentRow(appt, options) {
         var opts = options || {};
         var showDate = Boolean(opts.showDate);
@@ -6084,43 +6723,29 @@ export function renderPanelPage(): string {
         var onRefresh = opts.onRefresh;
 
         var row = document.createElement('div');
-        row.className = 'appt-row clickable';
+        row.className = 'appt-row clickable' + (showDate ? ' has-date' : '') + (mode === 'request' ? ' is-request' : '');
         row.setAttribute('role', 'button');
         row.setAttribute('tabindex', '0');
 
-        var main = document.createElement('div');
-        main.className = 'appt-row-main';
-
-        var head = document.createElement('div');
-        head.className = 'appt-row-head';
-
+        var timeCol = document.createElement('div');
+        timeCol.className = 'appt-col-time';
+        if (showDate) {
+          var dateSpan = document.createElement('span');
+          dateSpan.className = 'appt-row-date';
+          dateSpan.textContent = formatDateBr(appt.dateIso);
+          timeCol.appendChild(dateSpan);
+        }
         var timeSpan = document.createElement('span');
         timeSpan.className = 'appt-row-time';
-        var timeRange = appt.time + (appt.endTime ? ' – ' + appt.endTime : '');
-        timeSpan.textContent = showDate
-          ? formatDateBr(appt.dateIso) + ' • ' + timeRange
-          : timeRange;
-        head.appendChild(timeSpan);
+        timeSpan.textContent = formatTimeRangeDisplay(appt.time, appt.endTime, ' – ');
+        timeCol.appendChild(timeSpan);
 
+        var patientCol = document.createElement('div');
+        patientCol.className = 'appt-col-patient';
         var nameSpan = document.createElement('span');
         nameSpan.className = 'appt-row-name privacy-blur';
         nameSpan.textContent = appt.patient.name;
-        head.appendChild(nameSpan);
-
-        var modSpan = document.createElement('span');
-        modSpan.className = 'appt-row-mod';
-        modSpan.textContent = appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online';
-        head.appendChild(modSpan);
-
-        var pill = document.createElement('span');
-        pill.className = 'status-pill status-' + appt.status;
-        pill.textContent = STATUS_LABELS[appt.status] || appt.status;
-        head.appendChild(pill);
-
-        var payBadge = createPaymentBadge(appt);
-        if (payBadge) {
-          head.appendChild(payBadge);
-        }
+        patientCol.appendChild(nameSpan);
 
         var meta = document.createElement('div');
         meta.className = 'appt-row-meta';
@@ -6140,9 +6765,39 @@ export function renderPanelPage(): string {
         if (appt.notes) {
           meta.appendChild(document.createTextNode(' • Obs.: ' + appt.notes));
         }
+        patientCol.appendChild(meta);
 
-        main.appendChild(head);
-        main.appendChild(meta);
+        var badgesWrap = document.createElement('div');
+        badgesWrap.className = 'appt-col-badges';
+
+        var modCol = document.createElement('div');
+        modCol.className = 'appt-col-mod';
+        var modSpan = document.createElement('span');
+        modSpan.className = 'appt-row-mod';
+        modSpan.textContent = appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online';
+        modCol.appendChild(modSpan);
+        badgesWrap.appendChild(modCol);
+
+        var statusCol = document.createElement('div');
+        statusCol.className = 'appt-col-status';
+        var pill = document.createElement('span');
+        pill.className = 'status-pill status-' + appt.status;
+        pill.textContent = STATUS_LABELS[appt.status] || appt.status;
+        statusCol.appendChild(pill);
+        badgesWrap.appendChild(statusCol);
+
+        var payCol = document.createElement('div');
+        payCol.className = 'appt-col-pay';
+        var payBadge = createPaymentBadge(appt);
+        if (payBadge) {
+          payCol.appendChild(payBadge);
+        } else {
+          var noPay = document.createElement('span');
+          noPay.className = 'appt-pay-empty';
+          noPay.textContent = '—';
+          payCol.appendChild(noPay);
+        }
+        badgesWrap.appendChild(payCol);
 
         var actions = document.createElement('div');
         actions.className = 'appt-row-actions';
@@ -6192,7 +6847,9 @@ export function renderPanelPage(): string {
           actions.appendChild(detailBtn);
         }
 
-        row.appendChild(main);
+        row.appendChild(timeCol);
+        row.appendChild(patientCol);
+        row.appendChild(badgesWrap);
         row.appendChild(actions);
         row.addEventListener('click', function () {
           openApptDetailModal(appt, onRefresh);
@@ -6229,7 +6886,7 @@ export function renderPanelPage(): string {
         head.appendChild(modSpan);
         container.appendChild(head);
 
-        var timeRange = appt.time + (appt.endTime ? ' – ' + appt.endTime : '');
+        var timeRange = formatTimeRangeDisplay(appt.time, appt.endTime, ' – ');
         var metaDate = document.createElement('div');
         metaDate.className = 'ad-summary-meta';
         metaDate.textContent = formatFullDatePtFromIso(appt.dateIso) + ' • ' + timeRange;
@@ -6523,14 +7180,14 @@ export function renderPanelPage(): string {
       /* ---------- Tab: Nova Consulta (2 colunas) ---------- */
       function updateNewConsultationSummary() {
         var dateIso = getDateIso(el.ncDate);
-        var startVal = normalizeTime(el.ncStart.value);
-        var endVal = normalizeTime(el.ncEnd.value);
+        var startVal = getTimeInput24h(el.ncStart);
+        var endVal = getTimeInput24h(el.ncEnd);
         var sMins = toMins(startVal);
         var eMins = toMins(endVal);
         var dur = sMins !== null && eMins !== null && eMins > sMins ? eMins - sMins : state.ncDurationMinutes;
 
         el.ncSumDate.textContent = dateIso ? formatFullDatePtFromIso(dateIso) : '—';
-        el.ncSumTime.textContent = startVal && endVal ? startVal + ' – ' + endVal + ' (' + dur + ' min)' : '—';
+        el.ncSumTime.textContent = startVal && endVal ? formatTimeRangeDisplay(startVal, endVal, ' – ') + ' (' + dur + ' min)' : '—';
         el.ncSumModality.textContent = el.ncModality.value === 'IN_PERSON' ? 'Presencial' : 'Online';
         var priceCents = parseBrlInputToCents(el.ncPrice.value);
         el.ncSumPrice.textContent = priceCents !== null ? formatBrlFromCents(priceCents) : 'Não informado';
@@ -6584,10 +7241,10 @@ export function renderPanelPage(): string {
         });
 
         if (conflictItem) {
-          el.ncConflictBadge.textContent = 'Conflito de horário (' + conflictItem.startTime + '–' + conflictItem.endTime + ')';
+          el.ncConflictBadge.textContent = 'Conflito de horário (' + formatTimeRangeDisplay(conflictItem.startTime, conflictItem.endTime, '–') + ')';
           el.ncConflictBadge.className = 'badge badge-danger';
         } else if (bufferConflictItem) {
-          el.ncConflictBadge.textContent = 'Intervalo entre sessões (' + bufferConflictItem.endTime + '–' + bufferConflictItem.effectiveEndTime + ')';
+          el.ncConflictBadge.textContent = 'Intervalo entre sessões (' + formatTimeRangeDisplay(bufferConflictItem.endTime, bufferConflictItem.effectiveEndTime, '–') + ')';
           el.ncConflictBadge.className = 'badge badge-warn';
         } else {
           el.ncConflictBadge.textContent = 'Horário livre';
@@ -6630,20 +7287,21 @@ export function renderPanelPage(): string {
               : 'Sem horários livres na grade padrão. Você ainda pode agendar manualmente se não houver conflito.';
             el.ncFreeSlots.appendChild(none);
           } else {
-            var curStart = normalizeTime(el.ncStart.value);
+            var curStart = getTimeInput24h(el.ncStart);
             slots.forEach(function (s) {
               var chip = document.createElement('button');
               chip.type = 'button';
               chip.className = 'free-chip' + (s.time === curStart ? ' active' : '');
-              chip.textContent = s.time;
+              chip.dataset.time24 = s.time;
+              chip.textContent = formatTimeDisplay(s.time);
               chip.addEventListener('click', function () {
-                el.ncStart.value = s.time;
+                setTimeInputValue(el.ncStart, s.time);
                 var sm = toMins(s.time);
                 if (sm !== null) {
-                  el.ncEnd.value = minsToTime(sm + state.ncDurationMinutes);
+                  setTimeInputValue(el.ncEnd, minsToTime(sm + state.ncDurationMinutes));
                 }
                 el.ncFreeSlots.querySelectorAll('.free-chip').forEach(function (c) {
-                  c.classList.toggle('active', c.textContent === s.time);
+                  c.classList.toggle('active', c.dataset.time24 === s.time);
                 });
                 updateNewConsultationSummary();
               });
@@ -6773,9 +7431,9 @@ export function renderPanelPage(): string {
         var targetDate = (prefill && prefill.date) || getLocalTodayIso();
         setDateIso(el.ncDate, targetDate, false);
         var startTime = (prefill && prefill.time) || '09:00';
-        el.ncStart.value = startTime;
+        setTimeInputValue(el.ncStart, startTime);
         var sm = toMins(startTime);
-        el.ncEnd.value = sm !== null ? minsToTime(sm + defaultDur) : '09:50';
+        setTimeInputValue(el.ncEnd, sm !== null ? minsToTime(sm + defaultDur) : '09:50');
         el.ncModality.value =
           (prefill && prefill.modality) ||
           (prefill && prefill.patient && prefill.patient.preferredModality) ||
@@ -6869,17 +7527,15 @@ export function renderPanelPage(): string {
       function getHolidayScheduleDescription(holiday) {
         if (!holiday) return '';
         if (holiday.isPast) {
-          return holiday.isOpen
-            ? 'Este feriado esteve aberto para atendimento.'
-            : 'Este feriado permaneceu bloqueado para novos agendamentos.';
+          return holiday.isOpen ? 'Aberto neste dia' : 'Bloqueado';
         }
         if (holiday.isOpen) {
           if (holiday.customStartTime && holiday.customEndTime) {
-            return 'Pacientes podem agendar das ' + holiday.customStartTime + ' às ' + holiday.customEndTime + '.';
+            return 'Aberto das ' + formatTimeDisplay(holiday.customStartTime) + ' às ' + formatTimeDisplay(holiday.customEndTime);
           }
-          return 'Pacientes podem agendar seguindo sua grade semanal normal.';
+          return 'Aberto (grade normal)';
         }
-        return 'Bloqueado por padrão no agendamento público. Você pode liberar esta data quando quiser.';
+        return 'Bloqueado no link público';
       }
 
       async function toggleHolidayOpenState(holiday, shouldOpen, onAfterToggle) {
@@ -7136,7 +7792,7 @@ export function renderPanelPage(): string {
         title.textContent = 'Vaga liberada — sugestões da lista de espera';
         var sub = document.createElement('p');
         sub.className = 'waiting-list-banner-sub';
-        sub.textContent = 'Horário disponível em ' + formatDateBr(freedSlot.dateIso) + ' às ' + freedSlot.time + '. Deseja encaixar alguém da lista de espera?';
+        sub.textContent = 'Horário disponível em ' + formatDateBr(freedSlot.dateIso) + ' às ' + formatTimeDisplay(freedSlot.time) + '. Deseja encaixar alguém da lista de espera?';
         titleBox.appendChild(title);
         titleBox.appendChild(sub);
 
@@ -7550,12 +8206,13 @@ export function renderPanelPage(): string {
                   pDot.className = 'pay-dot pay-dot-' + paySt;
                   pDot.setAttribute('aria-hidden', 'true');
                   pill.appendChild(pDot);
-                  pill.title = appt.time + ' • ' + appt.patient.name + ' • Pagamento: ' + (PAYMENT_STATUS_LABELS[paySt] || 'Pendente');
+                  var pillTimeLabel = formatTimeDisplay(appt.time);
+                  pill.title = pillTimeLabel + ' • ' + appt.patient.name + ' • Pagamento: ' + (PAYMENT_STATUS_LABELS[paySt] || 'Pendente');
                 }
                 var pillTxt = document.createElement('span');
                 pillTxt.style.overflow = 'hidden';
                 pillTxt.style.textOverflow = 'ellipsis';
-                pillTxt.appendChild(document.createTextNode(appt.time + ' '));
+                pillTxt.appendChild(document.createTextNode(formatTimeDisplay(appt.time) + ' '));
                 var pillPat = document.createElement('span');
                 pillPat.className = 'privacy-blur';
                 pillPat.textContent = appt.patient.name;
@@ -7676,7 +8333,7 @@ export function renderPanelPage(): string {
                   item.className = 'week-slot-card status-' + appt.status;
                   var t = document.createElement('div');
                   t.className = 'week-slot-time';
-                  t.textContent = appt.time + (appt.endTime ? ' – ' + appt.endTime : '');
+                  t.textContent = formatTimeRangeDisplay(appt.time, appt.endTime, ' – ');
                   var n = document.createElement('div');
                   n.className = 'week-slot-name privacy-blur';
                   n.textContent = appt.patient.name;
@@ -7686,12 +8343,18 @@ export function renderPanelPage(): string {
                   item.appendChild(t);
                   item.appendChild(n);
                   item.appendChild(m);
-                  var weekPayBadge = createPaymentBadge(appt);
-                  if (weekPayBadge) {
-                    var payRow = document.createElement('div');
-                    payRow.className = 'week-slot-pay';
-                    payRow.appendChild(weekPayBadge);
-                    item.appendChild(payRow);
+                  if (appt.status !== 'CANCELLED') {
+                    var wPaySt = appt.paymentStatus || 'PENDING';
+                    var payInline = document.createElement('div');
+                    payInline.className = 'week-pay-inline';
+                    var wDot = document.createElement('span');
+                    wDot.className = 'pay-dot pay-dot-' + wPaySt;
+                    wDot.setAttribute('aria-hidden', 'true');
+                    var wLbl = document.createElement('span');
+                    wLbl.textContent = PAYMENT_STATUS_LABELS[wPaySt] || 'Pendente';
+                    payInline.appendChild(wDot);
+                    payInline.appendChild(wLbl);
+                    item.appendChild(payInline);
                   }
                   item.addEventListener('click', function () { openApptDetailModal(appt); });
                   body.appendChild(item);
@@ -7748,6 +8411,7 @@ export function renderPanelPage(): string {
             );
             return;
           }
+          el.dayApptsList.appendChild(createApptGridHeader(false));
           dData.appointments.forEach(function (appt) {
             el.dayApptsList.appendChild(buildAppointmentRow(appt, {
               showDate: false,
@@ -7775,6 +8439,7 @@ export function renderPanelPage(): string {
           return;
         }
 
+        el.apptsList.appendChild(createApptGridHeader(true));
         listData.appointments.forEach(function (appt) {
           el.apptsList.appendChild(buildAppointmentRow(appt, {
             showDate: true,
@@ -7907,30 +8572,63 @@ export function renderPanelPage(): string {
               var row = document.createElement('div');
               row.className = 'shift-row';
 
+              function createShiftAmPmSelect(ariaLabel) {
+                var sel = document.createElement('select');
+                sel.className = 'time-ampm-select' + (getTimeFormat() === '12h' ? '' : ' hidden');
+                sel.setAttribute('aria-label', ariaLabel);
+                var optAm = document.createElement('option');
+                optAm.value = 'AM';
+                optAm.textContent = 'AM';
+                var optPm = document.createElement('option');
+                optPm.value = 'PM';
+                optPm.textContent = 'PM';
+                sel.appendChild(optAm);
+                sel.appendChild(optPm);
+                return sel;
+              }
+
+              var startWrap = document.createElement('div');
+              startWrap.className = 'time-control';
               var startInput = document.createElement('input');
-              startInput.type = 'time';
-              startInput.value = normalizeTime(rule.startTime);
-              function onStartChange() {
-                rule.startTime = normalizeTime(startInput.value);
+              startInput.type = 'text';
+              startInput.className = 'time-input';
+              startInput.inputMode = 'numeric';
+              startInput.maxLength = 5;
+              startInput.autocomplete = 'off';
+              var startAmPm = createShiftAmPmSelect('Período inicial AM ou PM');
+              startWrap.appendChild(startInput);
+              startWrap.appendChild(startAmPm);
+              attachFlexibleTimeInput(startInput, startAmPm, function (parsedStart) {
+                if (parsedStart) {
+                  rule.startTime = parsedStart;
+                }
                 state.rulesDirty = true;
                 updateRulesDirtyBadge();
-              }
-              startInput.addEventListener('input', onStartChange);
-              startInput.addEventListener('change', onStartChange);
+              });
+              setTimeInputValue(startInput, rule.startTime);
 
               var sep = document.createElement('span');
               sep.textContent = 'até';
 
+              var endWrap = document.createElement('div');
+              endWrap.className = 'time-control';
               var endInput = document.createElement('input');
-              endInput.type = 'time';
-              endInput.value = normalizeTime(rule.endTime);
-              function onEndChange() {
-                rule.endTime = normalizeTime(endInput.value);
+              endInput.type = 'text';
+              endInput.className = 'time-input';
+              endInput.inputMode = 'numeric';
+              endInput.maxLength = 5;
+              endInput.autocomplete = 'off';
+              var endAmPm = createShiftAmPmSelect('Período final AM ou PM');
+              endWrap.appendChild(endInput);
+              endWrap.appendChild(endAmPm);
+              attachFlexibleTimeInput(endInput, endAmPm, function (parsedEnd) {
+                if (parsedEnd) {
+                  rule.endTime = parsedEnd;
+                }
                 state.rulesDirty = true;
                 updateRulesDirtyBadge();
-              }
-              endInput.addEventListener('input', onEndChange);
-              endInput.addEventListener('change', onEndChange);
+              });
+              setTimeInputValue(endInput, rule.endTime);
 
               var rmBtn = document.createElement('button');
               rmBtn.type = 'button';
@@ -7945,9 +8643,9 @@ export function renderPanelPage(): string {
                 }
               });
 
-              row.appendChild(startInput);
+              row.appendChild(startWrap);
               row.appendChild(sep);
-              row.appendChild(endInput);
+              row.appendChild(endWrap);
               row.appendChild(rmBtn);
               box.appendChild(row);
             });
@@ -7978,7 +8676,7 @@ export function renderPanelPage(): string {
           var meta = document.createElement('div');
           meta.className = 'item-meta';
           var rangeText = ov.startTime && ov.endTime
-            ? ov.startTime + ' - ' + ov.endTime
+            ? formatTimeRangeDisplay(ov.startTime, ov.endTime, ' – ')
             : (ov.type === 'OPEN' ? 'Abertura em feriado • grade normal' : 'Dia inteiro');
           meta.textContent = rangeText + (ov.reason ? ' • ' + ov.reason : '');
 
@@ -8145,33 +8843,37 @@ export function renderPanelPage(): string {
           var title = document.createElement('div');
           title.className = 'item-title';
 
-          var dateText = document.createElement('span');
+          var dateText = document.createElement('strong');
           dateText.textContent = formatDateBr(h.date) + ' — ' + h.name;
           title.appendChild(dateText);
 
-          var badge = document.createElement('span');
-          badge.className = 'holiday-status-pill ' + (h.isPast ? 'is-past' : (h.isOpen ? 'is-open' : 'is-blocked'));
-          badge.textContent = getHolidayStatusLabel(h);
-          title.appendChild(badge);
-
           var meta = document.createElement('div');
           meta.className = 'item-meta';
-          var metaParts = [];
-          if (h.weekday) metaParts.push(h.weekday);
-          metaParts.push(getHolidayScheduleDescription(h));
-          meta.textContent = metaParts.join(' • ');
+          var statusText = h.isPast
+            ? 'Passado'
+            : (h.isOpen
+              ? (h.customStartTime && h.customEndTime
+                ? 'Aberto (' + formatTimeDisplay(h.customStartTime) + '–' + formatTimeDisplay(h.customEndTime) + ')'
+                : 'Aberto para atendimento')
+              : 'Bloqueado');
+          meta.textContent = (h.weekday ? h.weekday + ' • ' : '') + statusText;
 
           main.appendChild(title);
           main.appendChild(meta);
           card.appendChild(main);
 
-          if (!h.isPast) {
-            var actions = document.createElement('div');
-            actions.className = 'item-actions';
+          var actions = document.createElement('div');
+          actions.className = 'item-actions';
 
+          if (h.isPast) {
+            var pastBadge = document.createElement('span');
+            pastBadge.className = 'holiday-status-pill is-past';
+            pastBadge.textContent = 'Passado';
+            actions.appendChild(pastBadge);
+          } else {
             var actionBtn = document.createElement('button');
             actionBtn.type = 'button';
-            actionBtn.className = 'btn btn-secondary btn-sm';
+            actionBtn.className = h.isOpen ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm';
             actionBtn.textContent = h.isOpen ? 'Voltar para bloqueado' : 'Abrir para atendimento';
             actionBtn.disabled = Boolean(state.holidayTogglePending[h.date]);
             actionBtn.addEventListener('click', async function () {
@@ -8179,8 +8881,8 @@ export function renderPanelPage(): string {
               await toggleHolidayOpenState(h, !h.isOpen);
             });
             actions.appendChild(actionBtn);
-            card.appendChild(actions);
           }
+          card.appendChild(actions);
 
           el.holidaysList.appendChild(card);
         });
@@ -8670,7 +9372,7 @@ export function renderPanelPage(): string {
         (state.currentPatientAppointments || []).forEach(function (appt) {
           var opt = document.createElement('option');
           opt.value = appt.id;
-          opt.textContent = formatDateBr(appt.dateIso) + ' às ' + appt.time + ' • ' + (STATUS_LABELS[appt.status] || appt.status);
+          opt.textContent = formatDateBr(appt.dateIso) + ' às ' + formatTimeDisplay(appt.time) + ' • ' + (STATUS_LABELS[appt.status] || appt.status);
           el.recEvoAppt.appendChild(opt);
         });
       }
@@ -9086,7 +9788,7 @@ export function renderPanelPage(): string {
           tr.appendChild(tdPat);
 
           var tdDate = document.createElement('td');
-          tdDate.textContent = formatDateBr(item.dateIso) + ' às ' + item.time;
+          tdDate.textContent = formatDateBr(item.dateIso) + ' às ' + formatTimeDisplay(item.time);
           tdDate.style.whiteSpace = 'nowrap';
           tr.appendChild(tdDate);
 
@@ -9176,7 +9878,7 @@ export function renderPanelPage(): string {
           method: 'POST'
         });
         state.pixCurrentApptId = item.id;
-        el.pxSummary.textContent = item.patient.name + ' • ' + formatDateBr(item.dateIso) + ' às ' + item.time + ' • ' + data.amountFormatted;
+        el.pxSummary.textContent = item.patient.name + ' • ' + formatDateBr(item.dateIso) + ' às ' + formatTimeDisplay(item.time) + ' • ' + data.amountFormatted;
         el.pxQrImg.src = data.qrCodeDataUrl;
         el.pxBrcode.value = data.brCode;
         el.pxCopyBtn.textContent = 'Copiar código Pix';
@@ -9200,7 +9902,7 @@ export function renderPanelPage(): string {
         showBoxError(el.payError, '');
         state.payCurrentApptId = item.id;
         var priceText = item.priceCents ? formatBrlFromCents(item.priceCents) : 'Sem valor definido';
-        el.paySummary.textContent = item.patient.name + ' • ' + formatDateBr(item.dateIso) + ' às ' + item.time + ' (' + priceText + ')';
+        el.paySummary.textContent = item.patient.name + ' • ' + formatDateBr(item.dateIso) + ' às ' + formatTimeDisplay(item.time) + ' (' + priceText + ')';
         el.payMethod.value = 'PIX';
         el.payNotes.value = '';
         el.payModal.classList.remove('hidden');
@@ -9220,7 +9922,7 @@ export function renderPanelPage(): string {
         openConfirmModal({
           title: 'Isentar sessão?',
           patientName: item.patient.name,
-          dateTimeLabel: formatDateBr(item.dateIso) + ' às ' + item.time,
+          dateTimeLabel: formatDateBr(item.dateIso) + ' às ' + formatTimeDisplay(item.time),
           modality: item.modality,
           description: 'Esta sessão passará para a situação Isenta e não entrará no saldo a receber.',
           confirmText: 'Confirmar isenção',
@@ -9244,7 +9946,7 @@ export function renderPanelPage(): string {
         el.rcProfCrp.textContent = prof.crp ? 'CRP: ' + prof.crp : '';
         el.rcPatientName.textContent = item.patient.name || 'Paciente';
         el.rcPatientCpf.textContent = item.patient.cpf ? formatCpf(item.patient.cpf) : 'Não informado';
-        el.rcSessionDate.textContent = formatDateBr(item.dateIso) + ' às ' + item.time;
+        el.rcSessionDate.textContent = formatDateBr(item.dateIso) + ' às ' + formatTimeDisplay(item.time);
         el.rcAmount.textContent = item.priceCents !== null && item.priceCents !== undefined ? formatBrlFromCents(item.priceCents) : 'R$ 0,00';
         el.rcMethod.textContent = item.paymentMethod ? (PAYMENT_METHOD_LABELS[item.paymentMethod] || item.paymentMethod) : 'Não informado';
         el.rcPaidAt.textContent = item.paidAt ? formatDateBr(item.paidAt.slice(0, 10)) : formatDateBr(getLocalTodayIso());
@@ -9288,6 +9990,16 @@ export function renderPanelPage(): string {
         });
       });
 
+      if (el.brandHomeBtn) {
+        el.brandHomeBtn.addEventListener('click', function () {
+          showAlert('');
+          switchTab('overview');
+          toggleMobileSidebar(false);
+          if (typeof window.scrollTo === 'function') {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        });
+      }
       el.menuToggleBtn.addEventListener('click', function () { toggleMobileSidebar(true); });
       el.sidebarCloseBtn.addEventListener('click', function () { toggleMobileSidebar(false); });
       el.sidebarBackdrop.addEventListener('click', function () { toggleMobileSidebar(false); });
@@ -9408,16 +10120,16 @@ export function renderPanelPage(): string {
       if (el.ncRecurrenceFreq) el.ncRecurrenceFreq.addEventListener('change', updateNewConsultationSummary);
       if (el.ncRecurrenceCount) el.ncRecurrenceCount.addEventListener('input', updateNewConsultationSummary);
       if (el.ncSkipBlockedHolidays) el.ncSkipBlockedHolidays.addEventListener('change', updateNewConsultationSummary);
-      el.ncStart.addEventListener('input', function () {
-        var sm = toMins(el.ncStart.value);
+      attachFlexibleTimeInput(el.ncStart, el.ncStartAmPm, function (smStr) {
+        var sm = toMins(smStr);
         if (sm !== null) {
-          el.ncEnd.value = minsToTime(sm + state.ncDurationMinutes);
+          setTimeInputValue(el.ncEnd, minsToTime(sm + state.ncDurationMinutes));
         }
         updateNewConsultationSummary();
       });
-      el.ncEnd.addEventListener('input', function () {
-        var sm = toMins(el.ncStart.value);
-        var em = toMins(el.ncEnd.value);
+      attachFlexibleTimeInput(el.ncEnd, el.ncEndAmPm, function (emStr) {
+        var sm = toMins(getTimeInput24h(el.ncStart));
+        var em = toMins(emStr);
         if (sm !== null && em !== null && em > sm) {
           state.ncDurationMinutes = em - sm;
           document.querySelectorAll('.dur-btn').forEach(function (b) {
@@ -9426,6 +10138,8 @@ export function renderPanelPage(): string {
         }
         updateNewConsultationSummary();
       });
+      attachFlexibleTimeInput(el.ovStart, el.ovStartAmPm);
+      attachFlexibleTimeInput(el.ovEnd, el.ovEndAmPm);
       document.querySelectorAll('.dur-btn').forEach(function (btn) {
         btn.addEventListener('click', function () {
           var dur = Number(btn.getAttribute('data-dur'));
@@ -9433,9 +10147,9 @@ export function renderPanelPage(): string {
           document.querySelectorAll('.dur-btn').forEach(function (b) {
             b.classList.toggle('active', b === btn);
           });
-          var sm = toMins(el.ncStart.value);
+          var sm = toMins(getTimeInput24h(el.ncStart));
           if (sm !== null) {
-            el.ncEnd.value = minsToTime(sm + dur);
+            setTimeInputValue(el.ncEnd, minsToTime(sm + dur));
           }
           updateNewConsultationSummary();
         });
@@ -9453,8 +10167,8 @@ export function renderPanelPage(): string {
           showBoxError(el.ncError, 'Informe uma data válida no formato dd/mm/aaaa.');
           return;
         }
-        var startVal = normalizeTime(el.ncStart.value);
-        var endVal = normalizeTime(el.ncEnd.value);
+        var startVal = getTimeInput24h(el.ncStart);
+        var endVal = getTimeInput24h(el.ncEnd);
         var sMins = toMins(startVal);
         var eMins = toMins(endVal);
         if (sMins === null || eMins === null || eMins <= sMins) {
@@ -9907,8 +10621,19 @@ export function renderPanelPage(): string {
           return;
         }
 
-        var startTime = normalizeTime(el.ovStart.value) || null;
-        var endTime = normalizeTime(el.ovEnd.value) || null;
+        var rawStart = el.ovStart.value.trim();
+        var rawEnd = el.ovEnd.value.trim();
+        var startTime = getTimeInput24h(el.ovStart) || null;
+        var endTime = getTimeInput24h(el.ovEnd) || null;
+        if ((rawStart && !startTime) || (rawEnd && !endTime)) {
+          showAlert(
+            getTimeFormat() === '12h'
+              ? 'Formato de horário inválido. Digite hh:mm (de 01:00 a 12:59) e selecione AM ou PM.'
+              : 'Formato de horário inválido. Digite HH:MM (de 00:00 a 23:59).',
+            'error'
+          );
+          return;
+        }
         if (el.ovType.value === 'OPEN' && (!startTime || !endTime)) {
           showAlert('Aberturas extras exigem horário inicial e final.', 'error');
           return;
@@ -9938,8 +10663,10 @@ export function renderPanelPage(): string {
           );
           if (ok) {
             setDateIso(el.ovDate, '', false);
-            el.ovStart.value = '';
-            el.ovEnd.value = '';
+            setTimeInputValue(el.ovStart, '');
+            setTimeInputValue(el.ovEnd, '');
+            el.ovStart.classList.remove('is-invalid');
+            el.ovEnd.classList.remove('is-invalid');
             el.ovReason.value = '';
           }
         } finally {
@@ -9949,6 +10676,10 @@ export function renderPanelPage(): string {
 
       async function saveWeeklyRules() {
         showAlert('');
+        if (el.weeklyEditor && el.weeklyEditor.querySelector('.time-input.is-invalid')) {
+          showAlert('Há um horário inválido na grade semanal. Use HH:MM (ex.: 14:00) ou hh:MM AM/PM.', 'error');
+          return;
+        }
         for (var i = 0; i < state.rules.length; i += 1) {
           var r = state.rules[i];
           var st = normalizeTime(r.startTime);
@@ -10228,7 +10959,14 @@ export function renderPanelPage(): string {
         window.print();
       });
 
-      el.cfgSlug.addEventListener('input', updateSettingsLinkPreview);
+      el.cfgSlug.addEventListener('input', function () {
+        el.cfgSlug.classList.remove('is-invalid');
+        if (el.cfgSlugError) {
+          el.cfgSlugError.textContent = '';
+          el.cfgSlugError.classList.add('hidden');
+        }
+        updateSettingsLinkPreview();
+      });
 
       el.cfgCopyLinkBtn.addEventListener('click', async function () {
         var url = getCurrentSettingsPublicUrl();
@@ -10436,6 +11174,13 @@ export function renderPanelPage(): string {
 
       function focusSettingsValidationError(pane, inputEl, message) {
         switchSettingsPane(pane);
+        if (inputEl === el.cfgSlug) {
+          el.cfgSlug.classList.add('is-invalid');
+          if (el.cfgSlugError) {
+            el.cfgSlugError.textContent = message;
+            el.cfgSlugError.classList.remove('hidden');
+          }
+        }
         if (inputEl && typeof inputEl.focus === 'function') {
           inputEl.focus();
         }
@@ -10449,6 +11194,8 @@ export function renderPanelPage(): string {
           phone: { pane: 'profile', inputEl: el.cfgPhone },
           clinicAddress: { pane: 'profile', inputEl: el.cfgAddress },
           slug: { pane: 'link', inputEl: el.cfgSlug },
+          publicSlug: { pane: 'link', inputEl: el.cfgSlug },
+          timeFormat: { pane: 'schedule', inputEl: el.cfgTimeFormat },
           sessionDurationMinutes: { pane: 'schedule', inputEl: el.cfgDuration },
           bufferMinutes: { pane: 'schedule', inputEl: el.cfgBuffer },
           minAdvanceHours: { pane: 'schedule', inputEl: el.cfgAdvance },
@@ -10513,7 +11260,9 @@ export function renderPanelPage(): string {
           focusSettingsValidationError('profile', el.cfgPhone, 'Telefone do consultório inválido. Informe DDD e número com 10 ou 11 dígitos.');
           return;
         }
-        var slugVal = el.cfgSlug.value.trim().toLowerCase();
+        var slugVal = normalizeSlugClient(el.cfgSlug.value);
+        el.cfgSlug.value = slugVal;
+        updateSettingsLinkPreview();
         if (slugVal.length < 3 || slugVal.length > 60 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slugVal)) {
           focusSettingsValidationError('link', el.cfgSlug, 'Endereço do link inválido. Use apenas letras minúsculas, números e hífen, com pelo menos 3 caracteres.');
           return;
@@ -10558,6 +11307,7 @@ export function renderPanelPage(): string {
               crp: el.cfgCrp.value.trim() || null,
               phone: phoneDigits || null,
               slug: slugVal,
+              timeFormat: el.cfgTimeFormat && el.cfgTimeFormat.value === '12h' ? '12h' : '24h',
               sessionDurationMinutes: durVal,
               bufferMinutes: bufVal,
               minAdvanceHours: advVal,
@@ -10592,6 +11342,7 @@ export function renderPanelPage(): string {
           });
           state.profile = updated;
           renderProfileHeader();
+          refreshTimeFormatDisplays();
           showAlert('Configurações atualizadas com sucesso.', 'ok');
         } catch (err) {
           var target = resolveServerSettingsErrorTarget(err);

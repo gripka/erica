@@ -4,6 +4,8 @@ import {
   Professional,
 } from '@prisma/client';
 import { randomBytes } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app';
 import { loadEnv } from '../src/config/env';
@@ -47,6 +49,7 @@ function makeProfessional(overrides: Partial<Professional> = {}): Professional {
     whatsappInstance: null,
     phone: '5511999990001',
     timezone: 'America/Sao_Paulo',
+    timeFormat: '24h',
     sessionDurationMinutes: 50,
     bufferMinutes: 10,
     minAdvanceHours: 0,
@@ -134,6 +137,7 @@ describe('Brazilian National Holidays Blocking, Cache & Per-Professional Release
   it('blocks national holidays by default in slot calculation unless the professional opens full-day or timed hours', () => {
     const config = {
       timezone: 'America/Sao_Paulo',
+      timeFormat: '24h',
       sessionDurationMinutes: 50,
       bufferMinutes: 10,
       minAdvanceHours: 0,
@@ -320,13 +324,20 @@ describe('Brazilian National Holidays Blocking, Cache & Per-Professional Release
           return { count: removed };
         }),
         create: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+          const startTime = (data.startTime as string | null) ?? null;
+          const endTime = (data.endTime as string | null) ?? null;
+          const validFullDay = startTime === null && endTime === null;
+          const validRange = startTime !== null && endTime !== null && endTime > startTime;
+          if (!validFullDay && !validRange) {
+            throw new Error('chk_availability_overrides_time_range violated');
+          }
           const created = {
             id: `ov-${ovSeq++}`,
             professionalId: String(data.professionalId),
             date: data.date as Date,
             type: data.type as AvailabilityOverrideType,
-            startTime: (data.startTime as string | null) ?? null,
-            endTime: (data.endTime as string | null) ?? null,
+            startTime,
+            endTime,
             reason: (data.reason as string | null) ?? null,
             createdAt: new Date(),
             updatedAt: new Date(),
@@ -602,6 +613,9 @@ describe('Brazilian National Holidays Blocking, Cache & Per-Professional Release
     expect(html).toContain('Voltar para bloqueado');
     expect(html).toContain('Abrir dia');
     expect(html).toContain('Bloquear dia');
+    expect(html).toContain('.holiday-day-banner:not(.holiday-slim-bar)');
+    expect(html).toContain('display: inline-flex;');
+    expect(html).toContain('line-height: 1;');
 
     // Privacy Mode (blur) button, localStorage persistence, and blur classes
     expect(html).toContain('id="privacy-toggle-btn"');
@@ -643,5 +657,18 @@ describe('Brazilian National Holidays Blocking, Cache & Per-Professional Release
     for (const id of referencedIds) {
       expect(idsInHtml.has(id)).toBe(true);
     }
+  });
+
+  it('includes migration fixing chk_availability_overrides_time_range for full-day OPEN holiday overrides', () => {
+    const migrationPath = resolve(
+      __dirname,
+      '../prisma/migrations/20261220000000_stage9_holiday_open_override_check/migration.sql',
+    );
+    expect(existsSync(migrationPath)).toBe(true);
+    const sql = readFileSync(migrationPath, 'utf8');
+    expect(sql).toContain('DROP CONSTRAINT IF EXISTS "chk_availability_overrides_time_range"');
+    expect(sql).toContain('ADD CONSTRAINT "chk_availability_overrides_time_range" CHECK');
+    expect(sql).toContain('"start_time" IS NULL AND "end_time" IS NULL');
+    expect(sql).not.toContain(`"type" = 'BLOCK'`);
   });
 });

@@ -56,6 +56,20 @@ import {
 import { SchedulingService } from '../scheduling/scheduling.service';
 import { normalizeBufferMinutes } from '../scheduling/slot-calculator';
 
+export type TimeFormatPreference = '24h' | '12h';
+
+function normalizePublicSlug(raw: string): string {
+  return raw
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[\s_]+/g, '-')
+    .replace(/[^a-z0-9-]/g, '')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
 export class PanelError extends Error {
   constructor(
     message: string,
@@ -71,6 +85,8 @@ export interface UpdatePanelProfileInput {
   crp?: string | null;
   phone?: string | null;
   slug?: string;
+  publicSlug?: string;
+  timeFormat?: TimeFormatPreference;
   sessionDurationMinutes?: number;
   bufferMinutes?: number;
   minAdvanceHours?: number;
@@ -338,7 +354,9 @@ export class PanelService {
       crp: professional.crp,
       phone: professional.phone,
       slug: professional.slug,
+      publicSlug: professional.slug,
       timezone: professional.timezone,
+      timeFormat: professional.timeFormat === '12h' ? '12h' : '24h',
       sessionDurationMinutes: professional.sessionDurationMinutes,
       bufferMinutes: professional.bufferMinutes,
       minAdvanceHours: professional.minAdvanceHours,
@@ -376,8 +394,9 @@ export class PanelService {
     const current = await this.findProfessionalOrThrow(professionalId);
 
     let normalizedSlug: string | undefined;
-    if (input.slug !== undefined) {
-      normalizedSlug = input.slug.trim().toLowerCase();
+    const rawSlugInput = input.slug !== undefined ? input.slug : input.publicSlug;
+    if (rawSlugInput !== undefined) {
+      normalizedSlug = normalizePublicSlug(rawSlugInput);
       if (
         normalizedSlug.length < 3 ||
         normalizedSlug.length > 60 ||
@@ -399,7 +418,7 @@ export class PanelService {
         });
         if (conflict) {
           throw new PanelError(
-            'Este link personalizado já está sendo usado por outro profissional.',
+            'Este link público já está em uso por outro profissional. Escolha outro endereço.',
             409,
           );
         }
@@ -451,66 +470,86 @@ export class PanelService {
       }
     }
 
-    const updated = await this.prisma.professional.update({
-      where: { id: professionalId },
-      data: {
-        name: input.name?.trim(),
-        crp:
-          input.crp !== undefined
-            ? input.crp && input.crp.trim().length > 0
-              ? input.crp.trim()
-              : null
-            : undefined,
-        phone: normalizedPhone,
-        slug: normalizedSlug,
-        sessionDurationMinutes: input.sessionDurationMinutes,
-        bufferMinutes: input.bufferMinutes,
-        minAdvanceHours: input.minAdvanceHours,
-        bookingWindowDays: input.bookingWindowDays,
-        bookingOpenUntil: bookingOpenUntilValue,
-        isBookingOpen: input.isBookingOpen,
-        autoCreateGoogleMeet: input.autoCreateGoogleMeet,
-        googleCalendarId:
-          input.googleCalendarId !== undefined
-            ? input.googleCalendarId && input.googleCalendarId.trim().length > 0
-              ? input.googleCalendarId.trim()
-              : null
-            : undefined,
-        ...(remindersData !== undefined
-          ? { googleCalendarReminders: remindersData }
-          : {}),
-        invitePatientToGoogleEvent: input.invitePatientToGoogleEvent,
-        requireBookingApproval: input.requireBookingApproval,
-        offersOnline: input.offersOnline,
-        offersInPerson: input.offersInPerson,
-        clinicAddress:
-          input.clinicAddress !== undefined
-            ? input.clinicAddress && input.clinicAddress.trim().length > 0
-              ? input.clinicAddress.trim()
-              : null
-            : undefined,
-        defaultSessionPriceCents: input.defaultSessionPriceCents,
-        pixKey:
-          input.pixKey !== undefined
-            ? input.pixKey && input.pixKey.trim().length > 0
-              ? input.pixKey.trim()
-              : null
-            : undefined,
-        pixKeyType: input.pixKeyType,
-        pixRecipientName:
-          input.pixRecipientName !== undefined
-            ? input.pixRecipientName && input.pixRecipientName.trim().length > 0
-              ? input.pixRecipientName.trim()
-              : null
-            : undefined,
-        pixRecipientCity:
-          input.pixRecipientCity !== undefined
-            ? input.pixRecipientCity && input.pixRecipientCity.trim().length > 0
-              ? input.pixRecipientCity.trim()
-              : null
-            : undefined,
-      },
-    });
+    let updated: Professional;
+    try {
+      updated = await this.prisma.professional.update({
+        where: { id: professionalId },
+        data: {
+          name: input.name?.trim(),
+          crp:
+            input.crp !== undefined
+              ? input.crp && input.crp.trim().length > 0
+                ? input.crp.trim()
+                : null
+              : undefined,
+          phone: normalizedPhone,
+          slug: normalizedSlug,
+          timeFormat: input.timeFormat,
+          sessionDurationMinutes: input.sessionDurationMinutes,
+          bufferMinutes: input.bufferMinutes,
+          minAdvanceHours: input.minAdvanceHours,
+          bookingWindowDays: input.bookingWindowDays,
+          bookingOpenUntil: bookingOpenUntilValue,
+          isBookingOpen: input.isBookingOpen,
+          autoCreateGoogleMeet: input.autoCreateGoogleMeet,
+          googleCalendarId:
+            input.googleCalendarId !== undefined
+              ? input.googleCalendarId && input.googleCalendarId.trim().length > 0
+                ? input.googleCalendarId.trim()
+                : null
+              : undefined,
+          ...(remindersData !== undefined
+            ? { googleCalendarReminders: remindersData }
+            : {}),
+          invitePatientToGoogleEvent: input.invitePatientToGoogleEvent,
+          requireBookingApproval: input.requireBookingApproval,
+          offersOnline: input.offersOnline,
+          offersInPerson: input.offersInPerson,
+          clinicAddress:
+            input.clinicAddress !== undefined
+              ? input.clinicAddress && input.clinicAddress.trim().length > 0
+                ? input.clinicAddress.trim()
+                : null
+              : undefined,
+          defaultSessionPriceCents: input.defaultSessionPriceCents,
+          pixKey:
+            input.pixKey !== undefined
+              ? input.pixKey && input.pixKey.trim().length > 0
+                ? input.pixKey.trim()
+                : null
+              : undefined,
+          pixKeyType: input.pixKeyType,
+          pixRecipientName:
+            input.pixRecipientName !== undefined
+              ? input.pixRecipientName && input.pixRecipientName.trim().length > 0
+                ? input.pixRecipientName.trim()
+                : null
+              : undefined,
+          pixRecipientCity:
+            input.pixRecipientCity !== undefined
+              ? input.pixRecipientCity && input.pixRecipientCity.trim().length > 0
+                ? input.pixRecipientCity.trim()
+                : null
+              : undefined,
+        },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const metaTarget = Array.isArray(error.meta?.target)
+          ? error.meta.target.join(',')
+          : String(error.meta?.target ?? '');
+        if (!metaTarget || metaTarget.includes('slug') || normalizedSlug !== undefined) {
+          throw new PanelError(
+            'Este link público já está em uso por outro profissional. Escolha outro endereço.',
+            409,
+          );
+        }
+      }
+      throw error;
+    }
 
     return this.toPublicProfile(updated);
   }

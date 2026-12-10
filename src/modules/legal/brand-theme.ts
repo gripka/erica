@@ -5,6 +5,27 @@ export const CLAREA_HEAD_ASSETS = `
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 `;
 
+export const CLAREA_APP_HEAD_ASSETS = `
+  <link rel="icon" type="image/png" href="/clarea.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+`;
+
+export const CLAREA_APP_TOKENS = `
+      --bg: #f8f7f3;
+      --surface: #ffffff;
+      --surface-muted: #f4f2ec;
+      --text: #12231b;
+      --muted: #485b51;
+      --border: #e2e4dc;
+      --primary: #134a31;
+      --primary-hover: #0c3321;
+      --primary-soft: #e7f1ec;
+      --primary-border: #c4dcd0;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+`;
+
 export const CLAREA_BASE_CSS = `
     :root {
       --paper: #f8f7f3;
@@ -74,7 +95,8 @@ export const CLAREA_BASE_CSS = `
 
     .brand-logo-img {
       display: block;
-      height: 52px;
+      height: 76px;
+      margin: -12px 0;
       width: auto;
       object-fit: contain;
       mix-blend-mode: multiply;

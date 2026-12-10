@@ -1,3 +1,5 @@
+import { CLAREA_APP_HEAD_ASSETS, CLAREA_APP_TOKENS } from '../legal/brand-theme';
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -14,10 +16,10 @@ export function renderPublicBookingPage(options: {
 }): string {
   const safeName = options.professionalName
     ? escapeHtml(options.professionalName)
-    : 'Agenda de Psicologia';
+    : 'Clarea Psicologia';
   const pageTitle = options.notFound
-    ? 'Agenda não encontrada'
-    : `Agendar consulta — ${safeName}`;
+    ? 'Agenda não encontrada — Clarea'
+    : `Agendar consulta — ${safeName} | Clarea`;
   const serializedSlug = JSON.stringify(options.slug).replace(/</g, '\\u003c');
 
   if (options.notFound) {
@@ -27,7 +29,7 @@ export function renderPublicBookingPage(options: {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${pageTitle}</title>
-  <link rel="icon" type="image/png" href="/clarea.png" />
+  ${CLAREA_APP_HEAD_ASSETS}
   <style>
     * { box-sizing: border-box; }
     body {
@@ -37,26 +39,35 @@ export function renderPublicBookingPage(options: {
       align-items: center;
       justify-content: center;
       padding: 20px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background: #f5f7f6;
-      color: #182420;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f8f7f3;
+      color: #12231b;
     }
     .card {
       width: 100%;
       max-width: 440px;
       background: #ffffff;
-      border: 1px solid #e1e8e4;
+      border: 1px solid #e2e4dc;
       border-radius: 14px;
       padding: 32px 24px;
       text-align: center;
       box-shadow: 0 1px 3px rgba(15, 35, 28, 0.05);
     }
+    .not-found-logo {
+      display: block;
+      height: 48px;
+      width: auto;
+      margin: 0 auto 14px;
+      object-fit: contain;
+      mix-blend-mode: multiply;
+    }
     h1 { margin: 0 0 10px; font-size: 1.35rem; }
-    p { margin: 0; color: #52635d; line-height: 1.5; }
+    p { margin: 0; color: #485b51; line-height: 1.5; }
   </style>
 </head>
 <body>
   <main class="card">
+    <img class="not-found-logo" src="/clarea.png" alt="Clarea" />
     <h1>Agenda não encontrada</h1>
     <p>O link informado não corresponde a um profissional ativo no momento. Verifique o endereço com o consultório.</p>
   </main>
@@ -70,18 +81,10 @@ export function renderPublicBookingPage(options: {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${pageTitle}</title>
-  <link rel="icon" type="image/png" href="/clarea.png" />
+  ${CLAREA_APP_HEAD_ASSETS}
   <style>
     :root {
-      --bg: #f6f8f7;
-      --surface: #ffffff;
-      --surface-muted: #f9fbfa;
-      --text: #16221e;
-      --muted: #566862;
-      --border: #e1e8e4;
-      --primary: #1f6f5b;
-      --primary-hover: #185948;
-      --primary-soft: #e6f3ef;
+${CLAREA_APP_TOKENS}
       --whatsapp: #15803d;
       --whatsapp-hover: #166534;
       --danger-bg: #fef2f2;
@@ -95,7 +98,7 @@ export function renderPublicBookingPage(options: {
       margin: 0;
       min-height: 100vh;
       overflow-x: clip;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-family: var(--font-sans);
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
@@ -405,7 +408,7 @@ export function renderPublicBookingPage(options: {
     }
 
     .field input:focus {
-      outline: 2px solid rgba(31, 111, 91, 0.25);
+      outline: 2px solid rgba(19, 74, 49, 0.25);
       border-color: var(--primary);
     }
 
@@ -575,7 +578,7 @@ export function renderPublicBookingPage(options: {
     }
 
     .detail-row + .detail-row {
-      border-top: 1px solid #e7eeea;
+      border-top: 1px solid var(--border);
     }
 
     .detail-label { color: var(--muted); }
@@ -586,13 +589,34 @@ export function renderPublicBookingPage(options: {
 
     .footer-note {
       text-align: center;
-      margin-top: 14px;
+      margin-top: 16px;
       color: var(--muted);
       font-size: 0.78rem;
       display: flex;
       flex-direction: column;
       gap: 6px;
       align-items: center;
+    }
+
+    .footer-brand {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 2px;
+      opacity: 0.9;
+      transition: opacity 150ms ease;
+    }
+
+    .footer-brand:hover {
+      opacity: 1;
+    }
+
+    .footer-brand-logo {
+      display: block;
+      height: 30px;
+      width: auto;
+      object-fit: contain;
+      mix-blend-mode: multiply;
     }
 
     .footer-links {
@@ -728,7 +752,7 @@ export function renderPublicBookingPage(options: {
     .link-btn:focus-visible,
     .modality-opt:focus-within,
     .lgpd-box:focus-within {
-      outline: 2px solid rgba(31, 111, 91, 0.35);
+      outline: 2px solid rgba(19, 74, 49, 0.35);
       outline-offset: 2px;
     }
 
@@ -767,7 +791,7 @@ export function renderPublicBookingPage(options: {
     }
 
     .review-row + .review-row {
-      border-top: 1px solid #e7eeea;
+      border-top: 1px solid var(--border);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -962,6 +986,9 @@ export function renderPublicBookingPage(options: {
       </div>
     </div>
     <footer class="footer-note">
+      <a class="footer-brand" href="/" aria-label="Clarea — Agendamento e gestão psicológica">
+        <img class="footer-brand-logo" src="/clarea.png" alt="Clarea" />
+      </a>
       <div>Privacidade protegida conforme a LGPD &bull; Horário de Brasília</div>
       <div class="footer-links" aria-label="Documentos legais">
         <a href="/privacidade">Política de Privacidade</a>

@@ -52,6 +52,7 @@ model Professional {
   whatsappInstance        String?              @unique @map("whatsapp_instance")
   phone                   String?
   timezone                String               @default("America/Sao_Paulo")
+  timeFormat              String               @default("24h") @map("time_format") @db.VarChar(8)
   sessionDurationMinutes  Int                  @default(50) @map("session_duration_minutes")
   bufferMinutes           Int                  @default(0) @map("buffer_minutes")
   minAdvanceHours         Int                  @default(2) @map("min_advance_hours")

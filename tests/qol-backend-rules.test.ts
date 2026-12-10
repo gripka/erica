@@ -49,6 +49,7 @@ function makeProfessional(overrides: Partial<Professional> = {}): Professional {
     whatsappInstance: null,
     phone: '5511999990001',
     timezone: 'America/Sao_Paulo',
+    timeFormat: '24h',
     sessionDurationMinutes: 50,
     bufferMinutes: 0,
     minAdvanceHours: 0,
