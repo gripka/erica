@@ -11,6 +11,11 @@ import {
   signToken,
   verifySignedToken,
 } from '../src/lib/crypto';
+import {
+  formatTimeForMode,
+  parseStrictTimeInput,
+  splitTimeForInput,
+} from '../src/lib/time-format';
 import { GoogleOAuthClient } from '../src/modules/auth/google-oauth.client';
 import { LocalCalendarProvider } from '../src/providers/calendar/local-calendar.provider';
 import {
@@ -34,6 +39,7 @@ function makeProfessional(overrides: Partial<Professional> = {}): Professional {
     whatsappInstance: null,
     phone: '5511988887777',
     timezone: 'America/Sao_Paulo',
+    timeFormat: '24h',
     sessionDurationMinutes: 50,
     bufferMinutes: 10,
     minAdvanceHours: 2,
@@ -810,9 +816,24 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(html).toContain('id="pf-tags-list"');
     expect(html).toContain('id="pf-sessions-list"');
     expect(html).toContain('id="ov-reason"');
-    expect(html).toContain('list="ov-reason-options"');
-    expect(html).toContain('id="ov-reason-options"');
-    expect(html).toContain('value="Feriado"');
+    expect(html).not.toContain('<datalist');
+    expect(html).not.toContain('id="ov-reason-options"');
+    expect(html).toContain('id="brand-home-btn"');
+    expect(html).toContain('class="brand-mark"');
+    expect(html).toContain('class="brand-wordmark"');
+    expect(html).toContain('id="nc-start-ampm"');
+    expect(html).toContain('id="ov-start-ampm"');
+    expect(html).toContain('id="cfg-slug-error"');
+    expect(html).toContain('id="cfg-time-format"');
+    expect(html).toContain('id="cal-pop-month"');
+    expect(html).toContain('id="cal-pop-year"');
+    expect(html).toContain('class="holidays-grid"');
+    expect(html).toContain('--appt-grid-cols-date');
+    expect(html).toContain('week-pay-inline');
+    expect(html).toContain('appt-col-status');
+    expect(html).toContain('parseStrictTimeInput');
+    expect(html).toContain('getTimeInput24h');
+    expect(html).toContain('formatTimeDisplay');
     expect(html).toContain('@media (prefers-reduced-motion: reduce)');
     expect(html).toContain('@keyframes panelFadeSlide');
     expect(html).toContain('@keyframes modalCardIn');
@@ -834,11 +855,11 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(html).toContain('id="holidays-list"');
     expect(html).toContain('Feriados nacionais');
     expect(html).toContain('loadHolidays');
-    expect(html).toContain('value="Recesso"');
-    expect(html).toContain('value="Congresso / Evento"');
-    expect(html).toContain('value="Viagem"');
-    expect(html).toContain('value="Compromisso pessoal"');
-    expect(html).toContain('value="Abertura extra de horário"');
+    expect(html).toContain('data-ov-reason="Recesso"');
+    expect(html).toContain('data-ov-reason="Congresso / Evento"');
+    expect(html).toContain('data-ov-reason="Viagem"');
+    expect(html).toContain('data-ov-reason="Compromisso pessoal"');
+    expect(html).toContain('data-ov-reason="Abertura extra de horário"');
     expect(html).toContain('data-ov-reason="Feriado"');
     expect(html).toContain('Situação');
     expect(html).toContain('Etiquetas');
@@ -2316,5 +2337,163 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     // Note: pendingApptA only enters monthSummary when startsAt is in current month
     expect(typeof body.monthSummary.pendingCents).toBe('number');
     expect(typeof body.monthSummary.overdueCents).toBe('number');
+  });
+
+  it('normalizes publicSlug, rejects duplicate slugs across professionals with 409, and isolates timeFormat by professional_id', async () => {
+    let profA = makeProfessional({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      slug: 'dra-alice',
+      timeFormat: '24h',
+    });
+    let profB = makeProfessional({
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      slug: 'dr-bruno',
+      email: 'bruno@exemplo.com',
+      googleSub: 'sub-bruno',
+      timeFormat: '24h',
+    });
+
+    const prisma = {
+      professional: {
+        findUnique: vi.fn().mockImplementation(async ({ where }: { where: { id?: string; slug?: string } }) => {
+          const all = [profA, profB];
+          if (where.id) return all.find((p) => p.id === where.id) ?? null;
+          if (where.slug) return all.find((p) => p.slug === where.slug) ?? null;
+          return null;
+        }),
+        findFirst: vi.fn().mockImplementation(
+          async ({
+            where,
+          }: {
+            where: { slug?: string; id?: string | { not?: string } };
+          }) => {
+            const all = [profA, profB];
+            return (
+              all.find((p) => {
+                if (where.slug && p.slug !== where.slug) return false;
+                if (typeof where.id === 'string' && p.id !== where.id) return false;
+                if (
+                  typeof where.id === 'object' &&
+                  where.id !== null &&
+                  where.id.not &&
+                  p.id === where.id.not
+                ) {
+                  return false;
+                }
+                return true;
+              }) ?? null
+            );
+          },
+        ),
+        update: vi.fn().mockImplementation(
+          async ({
+            where,
+            data,
+          }: {
+            where: { id: string };
+            data: Partial<Professional>;
+          }) => {
+            const cleaned: Record<string, unknown> = {};
+            for (const [k, v] of Object.entries(data)) {
+              if (v !== undefined) cleaned[k] = v;
+            }
+            if (where.id === profA.id) {
+              profA = { ...profA, ...(cleaned as Partial<Professional>) };
+              return profA;
+            }
+            if (where.id === profB.id) {
+              profB = { ...profB, ...(cleaned as Partial<Professional>) };
+              return profB;
+            }
+            throw new Error('Professional not found');
+          },
+        ),
+      },
+    } as unknown as PrismaClient;
+
+    const app = await buildApp({ env: makeEnv(), prisma });
+    const cookieA = `agenda_session=${signToken({ pid: profA.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+    const cookieB = `agenda_session=${signToken({ pid: profB.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+
+    // 1. Conflict when Prof A tries to take Prof B's slug (even with uppercase/spaces/accents)
+    const conflictRes = await app.inject({
+      method: 'PATCH',
+      url: '/api/panel/me',
+      headers: { cookie: cookieA },
+      payload: { publicSlug: '  Dr Bruno  ' },
+    });
+    expect(conflictRes.statusCode).toBe(409);
+    expect(conflictRes.json().error).toContain('já está em uso');
+    expect(profA.slug).toBe('dra-alice');
+
+    // 2. Normalization succeeds when slug is unique, and updates timeFormat strictly for Prof A
+    const updateARes = await app.inject({
+      method: 'PATCH',
+      url: '/api/panel/me',
+      headers: { cookie: cookieA },
+      payload: {
+        publicSlug: '  Dra. Alice Mendes  ',
+        timeFormat: '12h',
+      },
+    });
+    expect(updateARes.statusCode).toBe(200);
+    expect(updateARes.json().slug).toBe('dra-alice-mendes');
+    expect(updateARes.json().publicSlug).toBe('dra-alice-mendes');
+    expect(updateARes.json().publicBookingPath).toBe('/agendar/dra-alice-mendes');
+    expect(updateARes.json().timeFormat).toBe('12h');
+
+    // 3. Prof B remains untouched (multi-tenant isolation)
+    const meBRes = await app.inject({
+      method: 'GET',
+      url: '/api/panel/me',
+      headers: { cookie: cookieB },
+    });
+    expect(meBRes.statusCode).toBe(200);
+    expect(meBRes.json().slug).toBe('dr-bruno');
+    expect(meBRes.json().timeFormat).toBe('24h');
+
+    // 4. Prof A can update settings keeping their own slug without self-conflict, and switch back to 24h
+    const updateSelfRes = await app.inject({
+      method: 'PATCH',
+      url: '/api/panel/me',
+      headers: { cookie: cookieA },
+      payload: {
+        slug: 'dra-alice-mendes',
+        timeFormat: '24h',
+      },
+    });
+    expect(updateSelfRes.statusCode).toBe(200);
+    expect(updateSelfRes.json().timeFormat).toBe('24h');
+  });
+
+  it('validates and formats strict 24h and 12h AM/PM time inputs while rejecting letters', () => {
+    // 24h mode: accepts 00:00..23:59 and rejects letters, 24:00, or inline AM/PM text
+    expect(parseStrictTimeInput('00:00', '24h')).toBe('00:00');
+    expect(parseStrictTimeInput('9:30', '24h')).toBe('09:30');
+    expect(parseStrictTimeInput('1400', '24h')).toBe('14:00');
+    expect(parseStrictTimeInput('23:59', '24h')).toBe('23:59');
+    expect(parseStrictTimeInput('24:00', '24h')).toBe('');
+    expect(parseStrictTimeInput('14:60', '24h')).toBe('');
+    expect(parseStrictTimeInput('2:00 pm', '24h')).toBe('');
+    expect(parseStrictTimeInput('abc', '24h')).toBe('');
+
+    // 12h AM/PM mode: accepts 01:00..12:59 paired with explicit AM/PM select
+    expect(parseStrictTimeInput('12:00', '12h', 'AM')).toBe('00:00');
+    expect(parseStrictTimeInput('08:30', '12h', 'AM')).toBe('08:30');
+    expect(parseStrictTimeInput('12:15', '12h', 'PM')).toBe('12:15');
+    expect(parseStrictTimeInput('11:00', '12h', 'PM')).toBe('23:00');
+    expect(parseStrictTimeInput('1100', '12h', 'PM')).toBe('23:00');
+    expect(parseStrictTimeInput('13:00', '12h', 'PM')).toBe('');
+    expect(parseStrictTimeInput('00:30', '12h', 'AM')).toBe('');
+    expect(parseStrictTimeInput('11:00 AM', '12h', 'AM')).toBe('');
+    expect(parseStrictTimeInput('09:00', '12h', null)).toBe('');
+
+    // Formatting and input splitting
+    expect(formatTimeForMode('00:05', '12h')).toBe('12:05 AM');
+    expect(formatTimeForMode('14:30', '12h')).toBe('02:30 PM');
+    expect(formatTimeForMode('14:30', '24h')).toBe('14:30');
+    expect(splitTimeForInput('23:00', '12h')).toEqual({ value: '11:00', meridiem: 'PM' });
+    expect(splitTimeForInput('00:15', '12h')).toEqual({ value: '12:15', meridiem: 'AM' });
+    expect(splitTimeForInput('23:00', '24h')).toEqual({ value: '23:00', meridiem: 'PM' });
   });
 });

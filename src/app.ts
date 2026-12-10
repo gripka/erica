@@ -9,6 +9,7 @@ import { GoogleOAuthClient } from './modules/auth/google-oauth.client';
 import { BotService } from './modules/bot/bot.service';
 import { registerDevRoutes } from './modules/dev/dev.routes';
 import { registerHealthRoutes } from './modules/health/health.routes';
+import { registerLegalRoutes } from './modules/legal/legal.routes';
 import { registerPanelRoutes } from './modules/panel/panel.routes';
 import { PanelService } from './modules/panel/panel.service';
 import { registerPublicBookingRoutes } from './modules/public-booking/public-booking.routes';
@@ -48,6 +49,8 @@ const LOG_REDACT_PATHS = [
   'res.headers["set-cookie"]',
   '*.anamnesisNotes',
   '*.clinicalHistory',
+  '*.sessionTranscript',
+  '*.transcript',
   '*.content',
   '*.body',
   '*.googleAccessTokenEnc',
@@ -203,6 +206,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   );
 
   await registerHealthRoutes(app, deps.prisma);
+  await registerLegalRoutes(app);
   await registerAuthRoutes(app, {
     env: deps.env,
     authService,

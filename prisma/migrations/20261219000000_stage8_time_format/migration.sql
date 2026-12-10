@@ -1,0 +1,2 @@
+ALTER TABLE "professionals"
+ADD COLUMN IF NOT EXISTS "time_format" VARCHAR(8) NOT NULL DEFAULT '24h';

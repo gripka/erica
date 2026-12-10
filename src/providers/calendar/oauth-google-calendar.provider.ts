@@ -17,6 +17,7 @@ import {
   CancelCalendarEventInput,
   CreateCalendarEventInput,
   CreatedCalendarEvent,
+  CreateDedicatedGoogleCalendarInput,
   GoogleCalendarListItem,
   GoogleReminderOverride,
   normalizeGoogleCalendarReminders,
@@ -45,6 +46,7 @@ export interface OAuthGoogleCalendarApi {
     startsAt: Date;
     endsAt: Date;
     timeZone: string;
+    visibility?: 'private' | 'default' | 'public' | 'confidential';
     createGoogleMeet?: boolean;
     reminders?:
       | { useDefault: true }
@@ -60,6 +62,70 @@ export interface OAuthGoogleCalendarApi {
   }): Promise<void>;
 
   listCalendars?(): Promise<GoogleCalendarListItem[]>;
+
+  createDedicatedCalendar?(
+    params: CreateDedicatedGoogleCalendarInput,
+  ): Promise<GoogleCalendarListItem>;
+}
+
+export class GoogleCalendarScopeError extends Error {
+  constructor(
+    message = 'Sua conta Google conectada ainda não possui permissão para criar calendários. Reconecte sua conta para autorizar o acesso completo ao Google Calendar.',
+  ) {
+    super(message);
+    this.name = 'GoogleCalendarScopeError';
+  }
+}
+
+export function isGoogleInsufficientScopeError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
+  const status = getHttpStatusCode(error);
+  const parts: string[] = [];
+  const errObj = error as {
+    message?: unknown;
+    reason?: unknown;
+    errors?: Array<{ reason?: unknown; message?: unknown }>;
+    response?: {
+      data?: {
+        error?: {
+          message?: unknown;
+          status?: unknown;
+          errors?: Array<{ reason?: unknown; message?: unknown }>;
+        };
+      };
+    };
+  };
+  if (typeof errObj.message === 'string') parts.push(errObj.message);
+  if (typeof errObj.reason === 'string') parts.push(errObj.reason);
+  if (Array.isArray(errObj.errors)) {
+    for (const item of errObj.errors) {
+      if (typeof item?.reason === 'string') parts.push(item.reason);
+      if (typeof item?.message === 'string') parts.push(item.message);
+    }
+  }
+  const respErr = errObj.response?.data?.error;
+  if (respErr) {
+    if (typeof respErr.message === 'string') parts.push(respErr.message);
+    if (typeof respErr.status === 'string') parts.push(respErr.status);
+    if (Array.isArray(respErr.errors)) {
+      for (const item of respErr.errors) {
+        if (typeof item?.reason === 'string') parts.push(item.reason);
+        if (typeof item?.message === 'string') parts.push(item.message);
+      }
+    }
+  }
+  const combined = parts.join(' ').toLowerCase();
+  if (
+    combined.includes('insufficient') ||
+    combined.includes('access_token_scope_insufficient') ||
+    combined.includes('scope') ||
+    combined.includes('insufficientpermissions')
+  ) {
+    return true;
+  }
+  return status === 403;
 }
 
 export type OAuthCalendarApiFactory = (
@@ -214,6 +280,7 @@ export function createPrismaOAuthCalendarApiFactory(params: {
           requestBody: {
             summary: input.summary,
             description: input.description,
+            visibility: input.visibility ?? 'private',
             ...(input.location ? { location: input.location } : {}),
             start: {
               dateTime: input.startsAt.toISOString(),
@@ -310,6 +377,54 @@ export function createPrismaOAuthCalendarApiFactory(params: {
             return a.summary.localeCompare(b.summary, 'pt-BR');
           });
       },
+
+      async createDedicatedCalendar(input) {
+        try {
+          const created = await calendar.calendars.insert({
+            requestBody: {
+              summary: input.summary,
+              description: input.description,
+              timeZone: input.timeZone,
+            },
+          });
+
+          const createdId = created.data.id;
+          if (!createdId) {
+            throw new Error('Google Calendar não retornou o ID da agenda criada.');
+          }
+
+          const patched = await calendar.calendarList.patch({
+            calendarId: createdId,
+            colorRgbFormat: true,
+            requestBody: {
+              selected: true,
+              ...(input.backgroundColor
+                ? {
+                    backgroundColor: input.backgroundColor,
+                    foregroundColor: input.foregroundColor ?? '#ffffff',
+                  }
+                : {}),
+              ...(input.defaultReminders
+                ? { defaultReminders: input.defaultReminders }
+                : {}),
+            },
+          });
+
+          return {
+            id: createdId,
+            summary: created.data.summary || input.summary,
+            primary: false,
+            backgroundColor:
+              patched.data.backgroundColor ?? input.backgroundColor ?? null,
+            accessRole: 'owner',
+          };
+        } catch (error) {
+          if (isGoogleInsufficientScopeError(error)) {
+            throw new GoogleCalendarScopeError();
+          }
+          throw error;
+        }
+      },
     };
   };
 }
@@ -399,6 +514,7 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
       startsAt: params.startsAt,
       endsAt: params.endsAt,
       timeZone: professional.timezone,
+      visibility: 'private' as const,
       createGoogleMeet,
       reminders,
       ...(shouldInvite
@@ -427,6 +543,27 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
     return items.filter(
       (item) => item.id === selectedId || !isGoogleFamilyCalendar(item.id),
     );
+  }
+
+  async createDedicatedCalendar(
+    professional: Professional,
+    input: CreateDedicatedGoogleCalendarInput,
+  ): Promise<GoogleCalendarListItem> {
+    if (!professional.googleCalendarConnected) {
+      throw new Error('Conta Google não conectada.');
+    }
+    const api = await this.apiFactory(professional);
+    if (!api.createDedicatedCalendar) {
+      throw new Error('Criação de calendário dedicado indisponível neste provedor.');
+    }
+    try {
+      return await api.createDedicatedCalendar(input);
+    } catch (error) {
+      if (isGoogleInsufficientScopeError(error)) {
+        throw new GoogleCalendarScopeError();
+      }
+      throw error;
+    }
   }
 
   async getAvailableDays(

@@ -10,6 +10,7 @@ import {
 
 const baseProfessional: ScheduleProfessionalConfig = {
   timezone: 'America/Sao_Paulo',
+  timeFormat: '24h',
   sessionDurationMinutes: 50,
   bufferMinutes: 10,
   minAdvanceHours: 2,

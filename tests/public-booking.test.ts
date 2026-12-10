@@ -19,6 +19,7 @@ function makeProfessional(overrides: Partial<Professional> = {}): Professional {
     whatsappInstance: 'psicologo-principal',
     phone: '5511999990000',
     timezone: 'America/Sao_Paulo',
+    timeFormat: '24h',
     sessionDurationMinutes: 50,
     bufferMinutes: 10,
     minAdvanceHours: 2,
@@ -525,6 +526,13 @@ describe('Public booking API & web page', () => {
     );
     expect(html).toContain('const leadingBlanks = firstDay.getUTCDay();');
     expect(html).not.toContain('jsWeekday === 0 ? 6');
+
+    // Zero decorative emojis & minimalist inline SVG icons
+    expect(html).toContain('stroke-width="1.75"');
+    expect(html).not.toContain('⏳');
+    expect(html).not.toContain('&#10003;');
+    expect(html).not.toContain('&#128197;');
+    expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
   });
 
   it('creates PENDING booking without Meet and reserves slot when requireBookingApproval is true', async () => {

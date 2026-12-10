@@ -52,8 +52,9 @@ model Professional {
   whatsappInstance        String?              @unique @map("whatsapp_instance")
   phone                   String?
   timezone                String               @default("America/Sao_Paulo")
+  timeFormat              String               @default("24h") @map("time_format") @db.VarChar(8)
   sessionDurationMinutes  Int                  @default(50) @map("session_duration_minutes")
-  bufferMinutes           Int                  @default(10) @map("buffer_minutes")
+  bufferMinutes           Int                  @default(0) @map("buffer_minutes")
   minAdvanceHours         Int                  @default(2) @map("min_advance_hours")
   isBookingOpen           Boolean              @default(true) @map("is_booking_open")
   bookingOpenUntil        DateTime?            @map("booking_open_until") @db.Date
@@ -160,6 +161,8 @@ model Patient {
   guardianCpf          String?              @map("guardian_cpf")
   anamnesisNotes       String?              @map("anamnesis_notes")
   clinicalHistory      String?              @map("clinical_history")
+  waitingList          Boolean              @default(false) @map("waiting_list")
+  waitingListPreference String?             @map("waiting_list_preference")
   createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -171,6 +174,7 @@ model Patient {
   @@unique([professionalId, phone])
   @@index([professionalId])
   @@index([professionalId, status])
+  @@index([professionalId, waitingList])
   @@map("patients")
 }
 
@@ -185,6 +189,7 @@ model Appointment {
   googleEventId       String?             @map("google_event_id")
   meetingUrl          String?           @map("meeting_url")
   notes               String?
+  sessionTranscript   String?           @map("session_transcript")
   rejectionReason     String?           @map("rejection_reason")
   priceCents          Int?              @map("price_cents")
   paymentStatus       String            @default("PENDING") @map("payment_status")

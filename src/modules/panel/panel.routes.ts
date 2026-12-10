@@ -36,7 +36,9 @@ const updateProfileSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   crp: z.string().trim().max(40).nullable().optional(),
   phone: z.string().trim().max(25).nullable().optional(),
-  slug: z.string().trim().min(3).max(60).optional(),
+  slug: z.string().trim().min(1).max(80).optional(),
+  publicSlug: z.string().trim().min(1).max(80).optional(),
+  timeFormat: z.enum(['24h', '12h']).optional(),
   sessionDurationMinutes: z.number().int().min(15).max(180).optional(),
   bufferMinutes: z.number().int().min(0).max(120).optional(),
   minAdvanceHours: z.number().int().min(0).max(168).optional(),
@@ -98,12 +100,33 @@ const rejectAppointmentSchema = z.object({
   reason: z.string().trim().max(300).nullable().optional(),
 });
 
+const createDedicatedGoogleCalendarSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Informe um nome com pelo menos 2 caracteres.')
+    .max(100, 'Nome da agenda muito longo.')
+    .optional(),
+  backgroundColor: z
+    .string()
+    .trim()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'Selecione uma cor válida.')
+    .optional(),
+});
+
+const updateAppointmentTranscriptSchema = z.object({
+  sessionTranscript: z
+    .string()
+    .max(120_000, 'A transcrição excede o limite máximo de 120.000 caracteres.')
+    .nullable(),
+});
+
 const slotsPreviewQuerySchema = z.object({
   date: dateIsoSchema,
 });
 
 const holidaysQuerySchema = z.object({
-  year: z.coerce.number().int().min(2020).max(2100).optional(),
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
 });
 
 const holidayDateParamsSchema = z.object({
@@ -115,29 +138,52 @@ const openHolidayBodySchema = z.object({
   endTime: timeStringSchema.nullable().optional(),
 });
 
+const recurrenceSchema = z.object({
+  frequency: z.enum(['WEEKLY', 'BIWEEKLY']),
+  occurrences: z.number().int().min(1).max(52),
+  skip_blocked_holidays: z.boolean().optional(),
+  skipBlockedHolidays: z.boolean().optional(),
+});
+
+const manualAppointmentFieldsShape = {
+  patientId: z.string().uuid().optional(),
+  newPatient: z
+    .object({
+      name: z.string().trim().min(2, 'Informe o nome do paciente').max(120),
+      phone: z.string().trim().min(8, 'Informe o WhatsApp do paciente').max(25),
+      email: z
+        .string()
+        .trim()
+        .email('E-mail inválido')
+        .max(160)
+        .optional()
+        .or(z.literal('')),
+    })
+    .optional(),
+  date: dateIsoSchema,
+  time: timeStringSchema,
+  endTime: timeStringSchema.optional(),
+  modality: z.nativeEnum(AppointmentModality).default(AppointmentModality.ONLINE),
+  durationMinutes: z.number().int().min(15).max(240).optional(),
+  priceCents: z.number().int().min(0).max(10_000_000).nullable().optional(),
+  notes: z.string().trim().max(1000).nullable().optional(),
+  skip_blocked_holidays: z.boolean().optional(),
+  skipBlockedHolidays: z.boolean().optional(),
+};
+
 const createManualAppointmentSchema = z
   .object({
-    patientId: z.string().uuid().optional(),
-    newPatient: z
-      .object({
-        name: z.string().trim().min(2, 'Informe o nome do paciente').max(120),
-        phone: z.string().trim().min(8, 'Informe o WhatsApp do paciente').max(25),
-        email: z
-          .string()
-          .trim()
-          .email('E-mail inválido')
-          .max(160)
-          .optional()
-          .or(z.literal('')),
-      })
-      .optional(),
-    date: dateIsoSchema,
-    time: timeStringSchema,
-    endTime: timeStringSchema.optional(),
-    modality: z.nativeEnum(AppointmentModality).default(AppointmentModality.ONLINE),
-    durationMinutes: z.number().int().min(15).max(240).optional(),
-    priceCents: z.number().int().min(0).max(10_000_000).nullable().optional(),
-    notes: z.string().trim().max(1000).nullable().optional(),
+    ...manualAppointmentFieldsShape,
+    recurrence: recurrenceSchema.optional(),
+  })
+  .refine((data) => Boolean(data.patientId) !== Boolean(data.newPatient), {
+    message: 'Selecione um paciente cadastrado ou informe os dados do novo paciente.',
+  });
+
+const createRecurringAppointmentsSchema = z
+  .object({
+    ...manualAppointmentFieldsShape,
+    recurrence: recurrenceSchema,
   })
   .refine((data) => Boolean(data.patientId) !== Boolean(data.newPatient), {
     message: 'Selecione um paciente cadastrado ou informe os dados do novo paciente.',
@@ -181,6 +227,7 @@ const patientsQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
   status: patientStatusSchema.optional().or(z.literal('')),
   group: patientGroupSchema.optional().or(z.literal('')),
+  waitingList: z.enum(['true', 'false']).optional(),
 });
 
 const uuidIdParamsSchema = z.object({
@@ -218,6 +265,8 @@ const expandedPatientFieldsShape = {
   guardianRelationship: z.string().trim().max(60).nullable().optional(),
   guardianPhone: z.string().trim().max(25).nullable().optional(),
   guardianCpf: z.string().trim().max(20).nullable().optional(),
+  waitingList: z.boolean().optional(),
+  waitingListPreference: z.string().trim().max(200).nullable().optional(),
 };
 
 const createPatientSchema = z.object({
@@ -383,6 +432,26 @@ export async function registerPanelRoutes(
       return reply.status(200).send(result);
     });
 
+    panelApp.post(
+      '/api/panel/google-calendar/create-dedicated',
+      async (request, reply) => {
+        const body = createDedicatedGoogleCalendarSchema.safeParse(
+          request.body ?? {},
+        );
+        if (!body.success) {
+          const firstIssue = body.error.issues[0]?.message;
+          return reply.status(400).send({
+            error: firstIssue ?? 'Dados inválidos para criação da agenda.',
+          });
+        }
+        const result = await deps.panelService.createDedicatedGoogleCalendar(
+          request.professional!.id,
+          body.data,
+        );
+        return reply.status(201).send(result);
+      },
+    );
+
     panelApp.get('/api/panel/availability', async (request, reply) => {
       const availability = await deps.panelService.getAvailability(
         request.professional!.id,
@@ -487,6 +556,26 @@ export async function registerPanelRoutes(
       return reply.status(200).send(result);
     });
 
+    const mapAppointmentPayload = (
+      data: z.infer<typeof createManualAppointmentSchema>,
+    ) => ({
+      patientId: data.patientId,
+      newPatient: data.newPatient
+        ? {
+            name: data.newPatient.name,
+            phone: data.newPatient.phone,
+            email: data.newPatient.email || null,
+          }
+        : undefined,
+      date: data.date,
+      time: data.time,
+      endTime: data.endTime,
+      modality: data.modality,
+      durationMinutes: data.durationMinutes,
+      priceCents: data.priceCents,
+      notes: data.notes,
+    });
+
     panelApp.post('/api/panel/appointments', async (request, reply) => {
       const body = createManualAppointmentSchema.safeParse(request.body);
       if (!body.success) {
@@ -497,28 +586,107 @@ export async function registerPanelRoutes(
         });
       }
 
+      const basePayload = mapAppointmentPayload(body.data);
+      if (body.data.recurrence) {
+        const result = await deps.panelService.createRecurringAppointments(
+          request.professional!.id,
+          {
+            ...basePayload,
+            recurrence: {
+              frequency: body.data.recurrence.frequency,
+              occurrences: body.data.recurrence.occurrences,
+              skip_blocked_holidays:
+                body.data.recurrence.skip_blocked_holidays ??
+                body.data.skip_blocked_holidays,
+              skipBlockedHolidays:
+                body.data.recurrence.skipBlockedHolidays ??
+                body.data.skipBlockedHolidays,
+            },
+          },
+        );
+        return reply.status(201).send(result);
+      }
+
       const result = await deps.panelService.createManualAppointment(
         request.professional!.id,
+        basePayload,
+      );
+      return reply.status(201).send(result);
+    });
+
+    panelApp.post('/api/panel/appointments/recurring', async (request, reply) => {
+      const body = createRecurringAppointmentsSchema.safeParse(request.body);
+      if (!body.success) {
+        const firstIssue = body.error.issues[0]?.message;
+        return reply.status(400).send({
+          error: firstIssue ?? 'Dados inválidos para agendamento recorrente.',
+          details: body.error.flatten().fieldErrors,
+        });
+      }
+
+      const basePayload = mapAppointmentPayload(body.data);
+      const result = await deps.panelService.createRecurringAppointments(
+        request.professional!.id,
         {
-          patientId: body.data.patientId,
-          newPatient: body.data.newPatient
-            ? {
-                name: body.data.newPatient.name,
-                phone: body.data.newPatient.phone,
-                email: body.data.newPatient.email || null,
-              }
-            : undefined,
-          date: body.data.date,
-          time: body.data.time,
-          endTime: body.data.endTime,
-          modality: body.data.modality,
-          durationMinutes: body.data.durationMinutes,
-          priceCents: body.data.priceCents,
-          notes: body.data.notes,
+          ...basePayload,
+          recurrence: {
+            frequency: body.data.recurrence.frequency,
+            occurrences: body.data.recurrence.occurrences,
+            skip_blocked_holidays:
+              body.data.recurrence.skip_blocked_holidays ??
+              body.data.skip_blocked_holidays,
+            skipBlockedHolidays:
+              body.data.recurrence.skipBlockedHolidays ??
+              body.data.skipBlockedHolidays,
+          },
         },
       );
       return reply.status(201).send(result);
     });
+
+    panelApp.get('/api/panel/appointments/:id', async (request, reply) => {
+      const params = appointmentParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.status(400).send({ error: 'ID inválido.' });
+      }
+      const detail = await deps.panelService.getAppointmentDetail(
+        request.professional!.id,
+        params.data.id,
+      );
+      return reply
+        .status(200)
+        .header('cache-control', 'no-store')
+        .send(detail);
+    });
+
+    panelApp.patch(
+      '/api/panel/appointments/:id/transcript',
+      async (request, reply) => {
+        const params = appointmentParamsSchema.safeParse(request.params);
+        const body = updateAppointmentTranscriptSchema.safeParse(
+          request.body ?? {},
+        );
+        if (!params.success || !body.success) {
+          const firstIssue = body.success
+            ? undefined
+            : body.error.issues[0]?.message;
+          return reply.status(400).send({
+            error:
+              firstIssue ??
+              'Parâmetros ou conteúdo inválidos para salvar transcrição.',
+          });
+        }
+        const result = await deps.panelService.updateAppointmentTranscript(
+          request.professional!.id,
+          params.data.id,
+          body.data.sessionTranscript,
+        );
+        return reply
+          .status(200)
+          .header('cache-control', 'no-store')
+          .send(result);
+      },
+    );
 
     panelApp.post(
       '/api/panel/appointments/:id/approve',
@@ -572,6 +740,13 @@ export async function registerPanelRoutes(
       },
     );
 
+    panelApp.get('/api/panel/waiting-list', async (request, reply) => {
+      const patients = await deps.panelService.listWaitingListPatients(
+        request.professional!.id,
+      );
+      return reply.status(200).send({ patients });
+    });
+
     panelApp.get('/api/panel/patients', async (request, reply) => {
       const query = patientsQuerySchema.safeParse(request.query);
       if (!query.success) {
@@ -583,6 +758,12 @@ export async function registerPanelRoutes(
           q: query.data.q,
           status: query.data.status || undefined,
           group: query.data.group || undefined,
+          waitingList:
+            query.data.waitingList === 'true'
+              ? true
+              : query.data.waitingList === 'false'
+                ? false
+                : undefined,
         },
       );
       return reply.status(200).send(result);

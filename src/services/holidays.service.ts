@@ -9,6 +9,42 @@ export interface HolidaysYearResult {
   holidays: NationalHoliday[];
 }
 
+export interface RollingHolidayYears {
+  currentYear: number;
+  nextYear: number;
+  years: [number, number];
+}
+
+export interface HolidaysRollingResult extends RollingHolidayYears {
+  byYear: Record<number, HolidaysYearResult>;
+}
+
+export function getRollingHolidayYears(
+  now: Date = new Date(),
+  timezone = 'America/Sao_Paulo',
+): RollingHolidayYears {
+  let currentYear = now.getUTCFullYear();
+  try {
+    const formatted = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+    }).format(now);
+    const parsed = Number.parseInt(formatted.slice(0, 4), 10);
+    if (Number.isInteger(parsed) && parsed >= 2000 && parsed <= 2100) {
+      currentYear = parsed;
+    }
+  } catch {
+    // Fallback para UTC caso o fuso informado não seja suportado
+  }
+
+  const nextYear = currentYear + 1;
+  return {
+    currentYear,
+    nextYear,
+    years: [currentYear, nextYear],
+  };
+}
+
 export interface HolidaysServiceOptions {
   apiBaseUrl?: string;
   timeoutMs?: number;
@@ -154,6 +190,25 @@ export class HolidaysService {
     });
     this.inFlight.set(year, task);
     return task;
+  }
+
+  async getHolidaysForCurrentAndNextYear(
+    now: Date = new Date(),
+    timezone = 'America/Sao_Paulo',
+  ): Promise<HolidaysRollingResult> {
+    const rolling = getRollingHolidayYears(now, timezone);
+    const [resCurrent, resNext] = await Promise.all([
+      this.getHolidaysForYear(rolling.currentYear),
+      this.getHolidaysForYear(rolling.nextYear),
+    ]);
+
+    return {
+      ...rolling,
+      byYear: {
+        [rolling.currentYear]: resCurrent,
+        [rolling.nextYear]: resNext,
+      },
+    };
   }
 
   private async fetchAndCacheYear(year: number): Promise<HolidaysYearResult> {

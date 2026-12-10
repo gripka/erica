@@ -27,9 +27,14 @@ import {
   parseValidBrazilianPhone,
 } from '../../lib/phone';
 import {
+  DEFAULT_DEDICATED_CALENDAR_REMINDERS,
   GoogleCalendarRemindersConfig,
   normalizeGoogleCalendarReminders,
 } from '../../providers/calendar/calendar.provider';
+import {
+  GoogleCalendarScopeError,
+  isGoogleInsufficientScopeError,
+} from '../../providers/calendar/oauth-google-calendar.provider';
 import { SlotUnavailableError } from '../../providers/calendar/local-calendar.provider';
 import { AppointmentConfirmationEmailService } from '../../providers/email/appointment-confirmation-email';
 import {
@@ -44,8 +49,26 @@ import {
   generatePixQrCodeDataUrl,
   PixKeyType,
 } from '../finance/pix';
-import { HolidaysService } from '../../services/holidays.service';
+import {
+  getRollingHolidayYears,
+  HolidaysService,
+} from '../../services/holidays.service';
 import { SchedulingService } from '../scheduling/scheduling.service';
+import { normalizeBufferMinutes } from '../scheduling/slot-calculator';
+
+export type TimeFormatPreference = '24h' | '12h';
+
+function normalizePublicSlug(raw: string): string {
+  return raw
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[\s_]+/g, '-')
+    .replace(/[^a-z0-9-]/g, '')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+}
 
 export class PanelError extends Error {
   constructor(
@@ -62,6 +85,8 @@ export interface UpdatePanelProfileInput {
   crp?: string | null;
   phone?: string | null;
   slug?: string;
+  publicSlug?: string;
+  timeFormat?: TimeFormatPreference;
   sessionDurationMinutes?: number;
   bufferMinutes?: number;
   minAdvanceHours?: number;
@@ -105,6 +130,8 @@ export interface ExpandedPatientFieldsInput {
   guardianRelationship?: string | null;
   guardianPhone?: string | null;
   guardianCpf?: string | null;
+  waitingList?: boolean;
+  waitingListPreference?: string | null;
 }
 
 export interface CreatePanelPatientInput extends ExpandedPatientFieldsInput {
@@ -141,6 +168,30 @@ export interface CreateManualAppointmentInput {
   durationMinutes?: number;
   priceCents?: number | null;
   notes?: string | null;
+}
+
+export type RecurrenceFrequency = 'WEEKLY' | 'BIWEEKLY';
+
+export interface RecurrenceOptionsInput {
+  frequency: RecurrenceFrequency;
+  occurrences: number;
+  skip_blocked_holidays?: boolean;
+  skipBlockedHolidays?: boolean;
+}
+
+export interface CreateRecurringAppointmentsInput
+  extends CreateManualAppointmentInput {
+  recurrence: RecurrenceOptionsInput;
+}
+
+export interface WaitingListSuggestion {
+  id: string;
+  name: string;
+  socialName: string | null;
+  phone: string;
+  preferredModality: AppointmentModality | null;
+  waitingListPreference: string | null;
+  whatsappUrl: string | null;
 }
 
 export interface PanelWeeklyRuleInput {
@@ -200,6 +251,25 @@ function buildPatientWhatsAppUrl(
 ): string | null {
   const digits = normalizePhone(phone ?? '');
   return digits ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}` : null;
+}
+
+function extractLastLinesExcerpt(
+  text: string,
+  maxLines = 2,
+  maxChars = 240,
+): string {
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  if (lines.length === 0) {
+    return '';
+  }
+  const joined = lines.slice(-maxLines).join('\n');
+  if (joined.length <= maxChars) {
+    return joined;
+  }
+  return `…${joined.slice(-(maxChars - 1))}`;
 }
 
 export class PanelService {
@@ -284,7 +354,9 @@ export class PanelService {
       crp: professional.crp,
       phone: professional.phone,
       slug: professional.slug,
+      publicSlug: professional.slug,
       timezone: professional.timezone,
+      timeFormat: professional.timeFormat === '12h' ? '12h' : '24h',
       sessionDurationMinutes: professional.sessionDurationMinutes,
       bufferMinutes: professional.bufferMinutes,
       minAdvanceHours: professional.minAdvanceHours,
@@ -322,8 +394,9 @@ export class PanelService {
     const current = await this.findProfessionalOrThrow(professionalId);
 
     let normalizedSlug: string | undefined;
-    if (input.slug !== undefined) {
-      normalizedSlug = input.slug.trim().toLowerCase();
+    const rawSlugInput = input.slug !== undefined ? input.slug : input.publicSlug;
+    if (rawSlugInput !== undefined) {
+      normalizedSlug = normalizePublicSlug(rawSlugInput);
       if (
         normalizedSlug.length < 3 ||
         normalizedSlug.length > 60 ||
@@ -345,7 +418,7 @@ export class PanelService {
         });
         if (conflict) {
           throw new PanelError(
-            'Este link personalizado já está sendo usado por outro profissional.',
+            'Este link público já está em uso por outro profissional. Escolha outro endereço.',
             409,
           );
         }
@@ -397,66 +470,86 @@ export class PanelService {
       }
     }
 
-    const updated = await this.prisma.professional.update({
-      where: { id: professionalId },
-      data: {
-        name: input.name?.trim(),
-        crp:
-          input.crp !== undefined
-            ? input.crp && input.crp.trim().length > 0
-              ? input.crp.trim()
-              : null
-            : undefined,
-        phone: normalizedPhone,
-        slug: normalizedSlug,
-        sessionDurationMinutes: input.sessionDurationMinutes,
-        bufferMinutes: input.bufferMinutes,
-        minAdvanceHours: input.minAdvanceHours,
-        bookingWindowDays: input.bookingWindowDays,
-        bookingOpenUntil: bookingOpenUntilValue,
-        isBookingOpen: input.isBookingOpen,
-        autoCreateGoogleMeet: input.autoCreateGoogleMeet,
-        googleCalendarId:
-          input.googleCalendarId !== undefined
-            ? input.googleCalendarId && input.googleCalendarId.trim().length > 0
-              ? input.googleCalendarId.trim()
-              : null
-            : undefined,
-        ...(remindersData !== undefined
-          ? { googleCalendarReminders: remindersData }
-          : {}),
-        invitePatientToGoogleEvent: input.invitePatientToGoogleEvent,
-        requireBookingApproval: input.requireBookingApproval,
-        offersOnline: input.offersOnline,
-        offersInPerson: input.offersInPerson,
-        clinicAddress:
-          input.clinicAddress !== undefined
-            ? input.clinicAddress && input.clinicAddress.trim().length > 0
-              ? input.clinicAddress.trim()
-              : null
-            : undefined,
-        defaultSessionPriceCents: input.defaultSessionPriceCents,
-        pixKey:
-          input.pixKey !== undefined
-            ? input.pixKey && input.pixKey.trim().length > 0
-              ? input.pixKey.trim()
-              : null
-            : undefined,
-        pixKeyType: input.pixKeyType,
-        pixRecipientName:
-          input.pixRecipientName !== undefined
-            ? input.pixRecipientName && input.pixRecipientName.trim().length > 0
-              ? input.pixRecipientName.trim()
-              : null
-            : undefined,
-        pixRecipientCity:
-          input.pixRecipientCity !== undefined
-            ? input.pixRecipientCity && input.pixRecipientCity.trim().length > 0
-              ? input.pixRecipientCity.trim()
-              : null
-            : undefined,
-      },
-    });
+    let updated: Professional;
+    try {
+      updated = await this.prisma.professional.update({
+        where: { id: professionalId },
+        data: {
+          name: input.name?.trim(),
+          crp:
+            input.crp !== undefined
+              ? input.crp && input.crp.trim().length > 0
+                ? input.crp.trim()
+                : null
+              : undefined,
+          phone: normalizedPhone,
+          slug: normalizedSlug,
+          timeFormat: input.timeFormat,
+          sessionDurationMinutes: input.sessionDurationMinutes,
+          bufferMinutes: input.bufferMinutes,
+          minAdvanceHours: input.minAdvanceHours,
+          bookingWindowDays: input.bookingWindowDays,
+          bookingOpenUntil: bookingOpenUntilValue,
+          isBookingOpen: input.isBookingOpen,
+          autoCreateGoogleMeet: input.autoCreateGoogleMeet,
+          googleCalendarId:
+            input.googleCalendarId !== undefined
+              ? input.googleCalendarId && input.googleCalendarId.trim().length > 0
+                ? input.googleCalendarId.trim()
+                : null
+              : undefined,
+          ...(remindersData !== undefined
+            ? { googleCalendarReminders: remindersData }
+            : {}),
+          invitePatientToGoogleEvent: input.invitePatientToGoogleEvent,
+          requireBookingApproval: input.requireBookingApproval,
+          offersOnline: input.offersOnline,
+          offersInPerson: input.offersInPerson,
+          clinicAddress:
+            input.clinicAddress !== undefined
+              ? input.clinicAddress && input.clinicAddress.trim().length > 0
+                ? input.clinicAddress.trim()
+                : null
+              : undefined,
+          defaultSessionPriceCents: input.defaultSessionPriceCents,
+          pixKey:
+            input.pixKey !== undefined
+              ? input.pixKey && input.pixKey.trim().length > 0
+                ? input.pixKey.trim()
+                : null
+              : undefined,
+          pixKeyType: input.pixKeyType,
+          pixRecipientName:
+            input.pixRecipientName !== undefined
+              ? input.pixRecipientName && input.pixRecipientName.trim().length > 0
+                ? input.pixRecipientName.trim()
+                : null
+              : undefined,
+          pixRecipientCity:
+            input.pixRecipientCity !== undefined
+              ? input.pixRecipientCity && input.pixRecipientCity.trim().length > 0
+                ? input.pixRecipientCity.trim()
+                : null
+              : undefined,
+        },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const metaTarget = Array.isArray(error.meta?.target)
+          ? error.meta.target.join(',')
+          : String(error.meta?.target ?? '');
+        if (!metaTarget || metaTarget.includes('slug') || normalizedSlug !== undefined) {
+          throw new PanelError(
+            'Este link público já está em uso por outro profissional. Escolha outro endereço.',
+            409,
+          );
+        }
+      }
+      throw error;
+    }
 
     return this.toPublicProfile(updated);
   }
@@ -491,6 +584,83 @@ export class PanelService {
           'Não foi possível carregar os calendários do Google agora. A seleção salva foi mantida.',
       };
     }
+  }
+
+  async createDedicatedGoogleCalendar(
+    professionalId: string,
+    input: { name?: string; backgroundColor?: string },
+  ) {
+    const professional = await this.findProfessionalOrThrow(professionalId);
+    if (!professional.googleCalendarConnected) {
+      throw new PanelError(
+        'Conecte sua conta Google antes de criar uma agenda exclusiva.',
+        400,
+      );
+    }
+
+    const summary = input.name?.trim() || 'Atendimentos — Consultório';
+    const timeZone = professional.timezone || 'America/Sao_Paulo';
+    const backgroundColor = input.backgroundColor?.trim() || '#1f6f5b';
+    const defaultReminders = DEFAULT_DEDICATED_CALENDAR_REMINDERS;
+
+    let created;
+    try {
+      created = await this.schedulingService.createDedicatedGoogleCalendar(
+        professional,
+        {
+          summary,
+          description:
+            'Agenda exclusiva de atendimentos clínicos sincronizada com o painel.',
+          timeZone,
+          backgroundColor,
+          foregroundColor: '#ffffff',
+          defaultReminders,
+        },
+      );
+    } catch (error) {
+      if (
+        error instanceof GoogleCalendarScopeError ||
+        isGoogleInsufficientScopeError(error)
+      ) {
+        throw new PanelError(
+          'Sua conta Google conectada ainda não tem permissão para criar agendas. Clique em "Reconectar" para autorizar o acesso completo ao Google Calendar e tente novamente.',
+          403,
+        );
+      }
+      throw new PanelError(
+        'Não foi possível criar a agenda exclusiva no Google Calendar agora. Tente novamente em instantes.',
+        502,
+      );
+    }
+
+    const currentRem = normalizeGoogleCalendarReminders(
+      professional.googleCalendarReminders,
+    );
+    const shouldSetDefaultReminders =
+      !professional.googleCalendarReminders || currentRem.useDefault;
+    const nextReminders: GoogleCalendarRemindersConfig | undefined =
+      shouldSetDefaultReminders
+        ? { useDefault: false, overrides: defaultReminders }
+        : undefined;
+
+    const updated = await this.prisma.professional.update({
+      where: { id: professionalId },
+      data: {
+        googleCalendarId: created.id,
+        ...(nextReminders
+          ? {
+              googleCalendarReminders:
+                nextReminders as unknown as Prisma.InputJsonValue,
+            }
+          : {}),
+      },
+    });
+
+    return {
+      calendar: created,
+      selectedCalendarId: created.id,
+      profile: this.toPublicProfile(updated),
+    };
   }
 
   async getAvailability(professionalId: string) {
@@ -658,11 +828,19 @@ export class PanelService {
     const professional = await this.findProfessionalOrThrow(professionalId);
     const nowDt = DateTime.fromJSDate(now, { zone: professional.timezone });
     const todayIso = nowDt.toISODate()!;
-    const targetYear = year ?? nowDt.year;
+    const { currentYear, nextYear } = getRollingHolidayYears(
+      now,
+      professional.timezone,
+    );
+    const targetYear = year ?? currentYear;
 
-    if (!Number.isInteger(targetYear) || targetYear < 2020 || targetYear > 2100) {
+    if (!Number.isInteger(targetYear) || targetYear < 2000 || targetYear > 2100) {
       throw new PanelError('Ano inválido para consulta de feriados.', 400);
     }
+
+    const availableYears = Array.from(
+      new Set([currentYear, nextYear, targetYear]),
+    ).sort((a, b) => a - b);
 
     const yearStart = dateOnlyIsoToUtcDate(`${targetYear}-01-01`);
     const yearEnd = dateOnlyIsoToUtcDate(`${targetYear}-12-31`);
@@ -707,6 +885,9 @@ export class PanelService {
 
     return {
       year: targetYear,
+      currentYear,
+      nextYear,
+      availableYears,
       source: holidaysResult.source,
       holidays,
     };
@@ -797,16 +978,20 @@ export class PanelService {
     }
 
     const targetDateOnly = dateOnlyIsoToUtcDate(dateIso);
-    await this.prisma.availabilityOverride.deleteMany({
-      where: {
-        professionalId,
-        date: targetDateOnly,
-        type: AvailabilityOverrideType.OPEN,
-      },
-    });
+    const [holiday] = await Promise.all([
+      this.getHolidaysService().getHolidayByDate(dateIso),
+      this.prisma.availabilityOverride.deleteMany({
+        where: {
+          professionalId,
+          date: targetDateOnly,
+          type: AvailabilityOverrideType.OPEN,
+        },
+      }),
+    ]);
 
     return {
       date: dateIso,
+      name: holiday?.name ?? null,
       isOpen: false,
     };
   }
@@ -827,6 +1012,7 @@ export class PanelService {
       paymentMethod?: string | null;
       paidAt?: Date | null;
       paymentNotes?: string | null;
+      sessionTranscript?: string | null;
       lgpdConsentAt: Date | null;
       patient: {
         id: string;
@@ -863,6 +1049,7 @@ export class PanelService {
       externalEventId: appt.googleEventId,
       meetingUrl: appt.meetingUrl,
       notes: appt.notes ?? null,
+      hasTranscript: Boolean(appt.sessionTranscript),
       rejectionReason: appt.rejectionReason ?? null,
       priceCents: appt.priceCents ?? null,
       paymentStatus: appt.paymentStatus ?? 'PENDING',
@@ -1226,6 +1413,7 @@ export class PanelService {
     professionalId: string,
     appointmentId: string,
     reason?: string | null,
+    now = new Date(),
   ) {
     const appointment = await this.prisma.appointment.findFirst({
       where: {
@@ -1271,6 +1459,12 @@ export class PanelService {
       rejectionReason: trimmedReason,
     };
 
+    const isFutureSession = appointment.startsAt.getTime() > now.getTime();
+    const waitingListSuggestions =
+      isFutureSession && typeof this.prisma.patient?.findMany === 'function'
+        ? await this.listWaitingListPatients(professionalId)
+        : [];
+
     const patientName = mergedAppt.patient.name ?? 'Paciente';
     const dateLabel = formatFullDatePtBr(
       mergedAppt.startsAt,
@@ -1286,6 +1480,7 @@ export class PanelService {
     return {
       appointment: this.serializeAppointment(mergedAppt, appointment.professional),
       whatsappUrl: buildPatientWhatsAppUrl(mergedAppt.patient.phone, msg),
+      waitingListSuggestions,
     };
   }
 
@@ -1299,7 +1494,7 @@ export class PanelService {
     }
     const dayEndDt = dayStartDt.plus({ days: 1 });
 
-    const [freeSlots, dayAppointments] = await Promise.all([
+    const [freeSlots, dayAppointments, holidayInfo] = await Promise.all([
       this.schedulingService.getAvailableSlots(professional, dateIso),
       this.prisma.appointment.findMany({
         where: {
@@ -1313,27 +1508,58 @@ export class PanelService {
         },
         orderBy: { startsAt: 'asc' },
       }),
+      this.getHolidaysService().getHolidayByDate(dateIso),
     ]);
+
+    const holidayOverrides = holidayInfo
+      ? await this.prisma.availabilityOverride.findMany({
+          where: {
+            professionalId,
+            date: dateOnlyIsoToUtcDate(dateIso),
+          },
+        })
+      : [];
+    const openHolidayOverride = holidayOverrides.find(
+      (ov) => ov.type === AvailabilityOverrideType.OPEN,
+    );
+
+    const safeBufferMinutes = normalizeBufferMinutes(professional.bufferMinutes);
+    const bufferMs = safeBufferMinutes * 60_000;
 
     return {
       date: dateIso,
       timezone: professional.timezone,
       sessionDurationMinutes: professional.sessionDurationMinutes,
+      bufferMinutes: safeBufferMinutes,
+      holiday: holidayInfo
+        ? {
+            date: holidayInfo.date,
+            name: holidayInfo.name,
+            isOpen: Boolean(openHolidayOverride),
+            customStartTime: openHolidayOverride?.startTime ?? null,
+            customEndTime: openHolidayOverride?.endTime ?? null,
+          }
+        : null,
       freeSlots: freeSlots.map((slot) => ({
         time: slot.label,
         endTime: formatTimePtBr(slot.endsAt, professional.timezone),
         startsAt: slot.startsAt.toISOString(),
         endsAt: slot.endsAt.toISOString(),
       })),
-      busyIntervals: dayAppointments.map((appt) => ({
-        id: appt.id,
-        startTime: formatTimePtBr(appt.startsAt, professional.timezone),
-        endTime: formatTimePtBr(appt.endsAt, professional.timezone),
-        startsAt: appt.startsAt.toISOString(),
-        endsAt: appt.endsAt.toISOString(),
-        status: appt.status,
-        patientName: appt.patient.name ?? 'Paciente',
-      })),
+      busyIntervals: dayAppointments.map((appt) => {
+        const effectiveEnd = new Date(appt.endsAt.getTime() + bufferMs);
+        return {
+          id: appt.id,
+          startTime: formatTimePtBr(appt.startsAt, professional.timezone),
+          endTime: formatTimePtBr(appt.endsAt, professional.timezone),
+          effectiveEndTime: formatTimePtBr(effectiveEnd, professional.timezone),
+          startsAt: appt.startsAt.toISOString(),
+          endsAt: appt.endsAt.toISOString(),
+          effectiveEndsAt: effectiveEnd.toISOString(),
+          status: appt.status,
+          patientName: appt.patient.name ?? 'Paciente',
+        };
+      }),
     };
   }
 
@@ -1396,22 +1622,10 @@ export class PanelService {
     };
   }
 
-  async createManualAppointment(
-    professionalId: string,
-    input: CreateManualAppointmentInput,
-  ) {
-    const professional = await this.findProfessionalOrThrow(professionalId);
-
-    if (!DateTime.fromISO(input.date, { zone: professional.timezone }).isValid) {
-      throw new PanelError('Data inválida.', 400);
-    }
-
-    const startDt = parseLocalDateTime(
-      input.date,
-      input.time,
-      professional.timezone,
-    );
-
+  private resolveManualSessionDuration(
+    professional: Professional,
+    input: { time: string; endTime?: string; durationMinutes?: number },
+  ): number {
     let durationMinutes =
       input.durationMinutes ?? professional.sessionDurationMinutes;
     if (input.endTime) {
@@ -1431,15 +1645,18 @@ export class PanelService {
         );
       }
     }
+    return durationMinutes;
+  }
 
-    const startsAt = startDt.toJSDate();
-    const endsAt = startDt.plus({ minutes: durationMinutes }).toJSDate();
-
-    let patientId: string;
-    let patientName: string;
-    let patientEmail: string | null = null;
-    let patientCustomPriceCents: number | null = null;
-
+  private async resolvePatientForManualAppointment(
+    professionalId: string,
+    input: Pick<CreateManualAppointmentInput, 'patientId' | 'newPatient'>,
+  ): Promise<{
+    patientId: string;
+    patientName: string;
+    patientEmail: string | null;
+    patientCustomPriceCents: number | null;
+  }> {
     if (input.patientId) {
       const existingPatient = await this.prisma.patient.findFirst({
         where: {
@@ -1450,11 +1667,15 @@ export class PanelService {
       if (!existingPatient) {
         throw new PanelError('Paciente não encontrado.', 404);
       }
-      patientId = existingPatient.id;
-      patientName = existingPatient.name ?? 'Paciente';
-      patientEmail = existingPatient.email ?? null;
-      patientCustomPriceCents = existingPatient.customSessionPriceCents ?? null;
-    } else if (input.newPatient) {
+      return {
+        patientId: existingPatient.id,
+        patientName: existingPatient.name ?? 'Paciente',
+        patientEmail: existingPatient.email ?? null,
+        patientCustomPriceCents: existingPatient.customSessionPriceCents ?? null,
+      };
+    }
+
+    if (input.newPatient) {
       const validPhone = parseValidBrazilianPhone(input.newPatient.phone);
       if (!validPhone) {
         throw new PanelError(
@@ -1471,16 +1692,134 @@ export class PanelService {
           email: input.newPatient.email ?? null,
         },
       );
-      patientId = patient.id;
-      patientName = patient.name ?? trimmedName;
-      patientEmail = patient.email ?? null;
-      patientCustomPriceCents = patient.customSessionPriceCents ?? null;
-    } else {
-      throw new PanelError(
-        'Selecione um paciente ou informe os dados do novo paciente.',
-        400,
-      );
+      return {
+        patientId: patient.id,
+        patientName: patient.name ?? trimmedName,
+        patientEmail: patient.email ?? null,
+        patientCustomPriceCents: patient.customSessionPriceCents ?? null,
+      };
     }
+
+    throw new PanelError(
+      'Selecione um paciente ou informe os dados do novo paciente.',
+      400,
+    );
+  }
+
+  private serializeCreatedManualAppointment(params: {
+    professional: Professional;
+    created: {
+      appointmentId: string;
+      googleEventId: string | null;
+      startsAt: Date;
+      endsAt: Date;
+      meetingUrl?: string | null;
+    };
+    saved: {
+      id: string;
+      startsAt: Date;
+      endsAt: Date;
+      status: AppointmentStatus;
+      modality: AppointmentModality;
+      googleEventId: string | null;
+      meetingUrl: string | null;
+      notes: string | null;
+      rejectionReason: string | null;
+      priceCents: number | null;
+      paymentStatus: string;
+      paymentMethod: string | null;
+      paidAt: Date | null;
+      paymentNotes: string | null;
+      lgpdConsentAt: Date | null;
+      patient: {
+        id: string;
+        name: string | null;
+        phone: string;
+        email: string | null;
+        cpf?: string | null;
+      };
+    } | null;
+    fallback: {
+      dateIso: string;
+      time: string;
+      durationMinutes: number;
+      modality: AppointmentModality;
+      notes?: string | null;
+      priceCents: number | null;
+      patientId: string;
+      patientName: string;
+    };
+  }) {
+    const { professional, created, saved, fallback } = params;
+    if (saved) {
+      return this.serializeAppointment(saved, professional);
+    }
+
+    return {
+      id: created.appointmentId,
+      startsAt: created.startsAt.toISOString(),
+      endsAt: created.endsAt.toISOString(),
+      dateIso: fallback.dateIso,
+      date: formatFullDatePtBr(created.startsAt, professional.timezone),
+      time: fallback.time,
+      endTime: formatTimePtBr(created.endsAt, professional.timezone),
+      durationMinutes: fallback.durationMinutes,
+      dateTimeLabel: formatDateTimePtBr(created.startsAt, professional.timezone),
+      status: AppointmentStatus.CONFIRMED,
+      modality: fallback.modality,
+      clinicAddress:
+        fallback.modality === AppointmentModality.IN_PERSON
+          ? (professional.clinicAddress ?? null)
+          : null,
+      externalEventId: created.googleEventId,
+      meetingUrl: created.meetingUrl ?? null,
+      notes: fallback.notes?.trim() || null,
+      rejectionReason: null,
+      priceCents: fallback.priceCents,
+      paymentStatus: 'PENDING',
+      paymentMethod: null,
+      paidAt: null,
+      paymentNotes: null,
+      lgpdConsentAt: null,
+      patient: {
+        id: fallback.patientId,
+        name: fallback.patientName,
+        phone: '',
+        email: null,
+        whatsappUrl: null,
+      },
+    };
+  }
+
+  async createManualAppointment(
+    professionalId: string,
+    input: CreateManualAppointmentInput,
+  ) {
+    const professional = await this.findProfessionalOrThrow(professionalId);
+
+    if (!DateTime.fromISO(input.date, { zone: professional.timezone }).isValid) {
+      throw new PanelError('Data inválida.', 400);
+    }
+
+    const startDt = parseLocalDateTime(
+      input.date,
+      input.time,
+      professional.timezone,
+    );
+    const durationMinutes = this.resolveManualSessionDuration(
+      professional,
+      input,
+    );
+
+    const startsAt = startDt.toJSDate();
+    const endsAt = startDt.plus({ minutes: durationMinutes }).toJSDate();
+
+    const {
+      patientId,
+      patientName,
+      patientEmail,
+      patientCustomPriceCents,
+    } = await this.resolvePatientForManualAppointment(professionalId, input);
 
     const resolvedPriceCents =
       input.priceCents !== undefined
@@ -1535,52 +1874,369 @@ export class PanelService {
       meetingUrl: saved?.meetingUrl ?? created.meetingUrl ?? null,
     });
 
-    if (saved) {
-      return {
-        appointment: this.serializeAppointment(saved, professional),
-      };
+    return {
+      appointment: this.serializeCreatedManualAppointment({
+        professional,
+        created,
+        saved,
+        fallback: {
+          dateIso: input.date,
+          time: input.time,
+          durationMinutes,
+          modality: input.modality,
+          notes: input.notes,
+          priceCents: resolvedPriceCents,
+          patientId,
+          patientName,
+        },
+      }),
+    };
+  }
+
+  async createRecurringAppointments(
+    professionalId: string,
+    input: CreateRecurringAppointmentsInput,
+  ) {
+    const professional = await this.findProfessionalOrThrow(professionalId);
+    const baseDt = DateTime.fromISO(input.date, { zone: professional.timezone });
+    if (!baseDt.isValid) {
+      throw new PanelError('Data inválida.', 400);
+    }
+
+    const durationMinutes = this.resolveManualSessionDuration(
+      professional,
+      input,
+    );
+    const occurrences = input.recurrence.occurrences;
+    if (!Number.isInteger(occurrences) || occurrences < 1 || occurrences > 52) {
+      throw new PanelError(
+        'A quantidade de sessões recorrentes deve estar entre 1 e 52.',
+        400,
+      );
+    }
+
+    const skipBlockedHolidays =
+      input.recurrence.skip_blocked_holidays ??
+      input.recurrence.skipBlockedHolidays ??
+      true;
+    const stepDays = input.recurrence.frequency === 'BIWEEKLY' ? 14 : 7;
+
+    const candidateDates: string[] = [];
+    for (let i = 0; i < occurrences; i += 1) {
+      candidateDates.push(baseDt.plus({ days: i * stepDays }).toISODate()!);
+    }
+
+    const holidayByDate = new Map<string, string>();
+    const openOverrideDates = new Set<string>();
+
+    if (skipBlockedHolidays && candidateDates.length > 0) {
+      const years = Array.from(
+        new Set(candidateDates.map((d) => Number(d.slice(0, 4)))),
+      );
+      const firstDateUtc = dateOnlyIsoToUtcDate(candidateDates[0]!);
+      const lastDateUtc = dateOnlyIsoToUtcDate(
+        candidateDates[candidateDates.length - 1]!,
+      );
+
+      const [holidayResults, openOverrides] = await Promise.all([
+        Promise.all(
+          years.map((year) => this.getHolidaysService().getHolidaysForYear(year)),
+        ),
+        typeof this.prisma.availabilityOverride?.findMany === 'function'
+          ? this.prisma.availabilityOverride.findMany({
+              where: {
+                professionalId,
+                type: AvailabilityOverrideType.OPEN,
+                date: {
+                  gte: firstDateUtc,
+                  lte: lastDateUtc,
+                },
+              },
+              select: { date: true, type: true },
+            })
+          : Promise.resolve([]),
+      ]);
+
+      for (const res of holidayResults) {
+        for (const h of res.holidays) {
+          holidayByDate.set(h.date, h.name);
+        }
+      }
+      for (const ov of openOverrides) {
+        if (ov.type === AvailabilityOverrideType.OPEN) {
+          openOverrideDates.add(toDateOnlyIso(ov.date));
+        }
+      }
+    }
+
+    const {
+      patientId,
+      patientName,
+      patientEmail,
+      patientCustomPriceCents,
+    } = await this.resolvePatientForManualAppointment(professionalId, input);
+
+    const resolvedPriceCents =
+      input.priceCents !== undefined
+        ? input.priceCents
+        : (patientCustomPriceCents ?? professional.defaultSessionPriceCents ?? null);
+
+    const createdAppointments: Array<
+      ReturnType<PanelService['serializeCreatedManualAppointment']>
+    > = [];
+    const skippedHolidays: Array<{ date: string; name: string }> = [];
+    const skippedConflicts: Array<{ date: string; reason: string }> = [];
+
+    for (const dateIso of candidateDates) {
+      if (
+        skipBlockedHolidays &&
+        holidayByDate.has(dateIso) &&
+        !openOverrideDates.has(dateIso)
+      ) {
+        skippedHolidays.push({
+          date: dateIso,
+          name: holidayByDate.get(dateIso)!,
+        });
+        continue;
+      }
+
+      const occurrenceStartDt = parseLocalDateTime(
+        dateIso,
+        input.time,
+        professional.timezone,
+      );
+      const startsAt = occurrenceStartDt.toJSDate();
+      const endsAt = occurrenceStartDt
+        .plus({ minutes: durationMinutes })
+        .toJSDate();
+
+      let created;
+      try {
+        created = await this.schedulingService.bookAppointment({
+          professional,
+          patientId,
+          patientName,
+          patientEmail,
+          startsAt,
+          endsAt,
+          modality: input.modality,
+          initialStatus: AppointmentStatus.CONFIRMED,
+          priceCents: resolvedPriceCents,
+          notes: input.notes ?? null,
+          bypassScheduleRules: true,
+        });
+      } catch (error) {
+        if (error instanceof SlotUnavailableError) {
+          skippedConflicts.push({ date: dateIso, reason: error.message });
+          continue;
+        }
+        throw error;
+      }
+
+      const saved = await this.prisma.appointment.findFirst({
+        where: {
+          id: created.appointmentId,
+          professionalId,
+        },
+        include: {
+          patient: true,
+        },
+      });
+
+      await this.confirmationEmailService?.sendInitialConfirmation({
+        professionalId,
+        appointmentId: created.appointmentId,
+        professionalName: professional.name,
+        professionalCrp: professional.crp,
+        professionalEmail: professional.email,
+        clinicAddress: professional.clinicAddress,
+        patientName: saved?.patient.name ?? patientName,
+        patientEmail: saved?.patient.email ?? patientEmail,
+        startsAt: created.startsAt,
+        endsAt: created.endsAt,
+        timezone: professional.timezone,
+        modality: input.modality,
+        meetingUrl: saved?.meetingUrl ?? created.meetingUrl ?? null,
+      });
+
+      createdAppointments.push(
+        this.serializeCreatedManualAppointment({
+          professional,
+          created,
+          saved,
+          fallback: {
+            dateIso,
+            time: input.time,
+            durationMinutes,
+            modality: input.modality,
+            notes: input.notes,
+            priceCents: resolvedPriceCents,
+            patientId,
+            patientName,
+          },
+        }),
+      );
+    }
+
+    if (
+      createdAppointments.length === 0 &&
+      skippedConflicts.length > 0 &&
+      skippedHolidays.length === 0
+    ) {
+      throw new PanelError(skippedConflicts[0]!.reason, 409);
     }
 
     return {
-      appointment: {
-        id: created.appointmentId,
-        startsAt: created.startsAt.toISOString(),
-        endsAt: created.endsAt.toISOString(),
-        dateIso: input.date,
-        date: formatFullDatePtBr(created.startsAt, professional.timezone),
-        time: input.time,
-        endTime: formatTimePtBr(created.endsAt, professional.timezone),
-        durationMinutes,
-        dateTimeLabel: formatDateTimePtBr(
-          created.startsAt,
-          professional.timezone,
-        ),
-        status: AppointmentStatus.CONFIRMED,
-        modality: input.modality,
-        clinicAddress:
-          input.modality === AppointmentModality.IN_PERSON
-            ? (professional.clinicAddress ?? null)
-            : null,
-        externalEventId: created.googleEventId,
-        meetingUrl: created.meetingUrl ?? null,
-        notes: input.notes?.trim() || null,
-        rejectionReason: null,
-        lgpdConsentAt: null,
-        patient: {
-          id: patientId,
-          name: patientName,
-          phone: '',
-          email: null,
-          whatsappUrl: null,
-        },
+      appointment: createdAppointments[0] ?? null,
+      appointments: createdAppointments,
+      createdCount: createdAppointments.length,
+      skippedHolidays,
+      skippedConflicts,
+      recurrence: {
+        frequency: input.recurrence.frequency,
+        occurrences,
+        skip_blocked_holidays: skipBlockedHolidays,
       },
     };
+  }
+
+  async getAppointmentDetail(professionalId: string, appointmentId: string) {
+    const professional = await this.findProfessionalOrThrow(professionalId);
+    const appointment = await this.prisma.appointment.findFirst({
+      where: {
+        id: appointmentId,
+        professionalId,
+      },
+      include: {
+        patient: true,
+      },
+    });
+
+    if (!appointment) {
+      throw new PanelError('Consulta não encontrada.', 404);
+    }
+
+    const latestEvolution =
+      typeof this.prisma.clinicalEvolution?.findFirst === 'function'
+        ? await this.prisma.clinicalEvolution.findFirst({
+            where: {
+              professionalId,
+              patientId: appointment.patientId,
+            },
+            orderBy: [{ sessionDate: 'desc' }, { createdAt: 'desc' }],
+          })
+        : null;
+
+    const decryptedExcerpt = latestEvolution
+      ? extractLastLinesExcerpt(
+          this.decryptClinicalRequired(latestEvolution.content, professionalId),
+          2,
+          240,
+        )
+      : null;
+
+    const sessionTranscript = this.decryptClinicalNullable(
+      (appointment as { sessionTranscript?: string | null }).sessionTranscript,
+      professionalId,
+    );
+
+    return {
+      appointment: this.serializeAppointment(appointment, professional),
+      sessionTranscript,
+      preSessionSummary: {
+        financial: {
+          paymentStatus: appointment.paymentStatus ?? 'PENDING',
+          priceCents: appointment.priceCents ?? null,
+          paymentMethod: appointment.paymentMethod ?? null,
+          paidAt: appointment.paidAt ? appointment.paidAt.toISOString() : null,
+          paymentNotes: appointment.paymentNotes ?? null,
+        },
+        lastEvolution: latestEvolution
+          ? {
+              id: latestEvolution.id,
+              sessionDate: toDateOnlyIso(latestEvolution.sessionDate),
+              title: this.decryptClinicalNullable(
+                latestEvolution.title,
+                professionalId,
+              ),
+              excerpt: decryptedExcerpt,
+            }
+          : null,
+      },
+    };
+  }
+
+  async updateAppointmentTranscript(
+    professionalId: string,
+    appointmentId: string,
+    sessionTranscript: string | null,
+  ) {
+    await this.findProfessionalOrThrow(professionalId);
+    const appointment = await this.prisma.appointment.findFirst({
+      where: {
+        id: appointmentId,
+        professionalId,
+      },
+      select: { id: true },
+    });
+
+    if (!appointment) {
+      throw new PanelError('Consulta não encontrada.', 404);
+    }
+
+    const normalized = this.trimOrNull(sessionTranscript) ?? null;
+    const encrypted =
+      normalized !== null
+        ? (this.encryptClinicalNullable(normalized, professionalId) ?? null)
+        : null;
+
+    await this.prisma.appointment.updateMany({
+      where: {
+        id: appointment.id,
+        professionalId,
+      },
+      data: {
+        sessionTranscript: encrypted,
+      },
+    });
+
+    return {
+      id: appointment.id,
+      hasTranscript: Boolean(encrypted),
+      sessionTranscript: normalized,
+    };
+  }
+
+  async listWaitingListPatients(
+    professionalId: string,
+  ): Promise<WaitingListSuggestion[]> {
+    await this.findProfessionalOrThrow(professionalId);
+    const patients = await this.prisma.patient.findMany({
+      where: {
+        professionalId,
+        status: 'ACTIVE',
+        waitingList: true,
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: 50,
+    });
+
+    return patients.map((patient) => ({
+      id: patient.id,
+      name: patient.name ?? 'Sem nome',
+      socialName: patient.socialName ?? null,
+      phone: patient.phone,
+      preferredModality: patient.preferredModality ?? null,
+      waitingListPreference: patient.waitingListPreference ?? null,
+      whatsappUrl: buildDirectWhatsAppUrl(patient.phone),
+    }));
   }
 
   async updateAppointmentStatus(
     professionalId: string,
     appointmentId: string,
     nextStatus: AppointmentStatus,
+    now = new Date(),
   ) {
     const appointment = await this.prisma.appointment.findFirst({
       where: {
@@ -1601,6 +2257,7 @@ export class PanelService {
         return {
           id: appointment.id,
           status: appointment.status,
+          waitingListSuggestions: [] as WaitingListSuggestion[],
         };
       }
 
@@ -1622,9 +2279,16 @@ export class PanelService {
         });
       }
 
+      const isFutureSession = appointment.startsAt.getTime() > now.getTime();
+      const waitingListSuggestions =
+        isFutureSession && typeof this.prisma.patient?.findMany === 'function'
+          ? await this.listWaitingListPatients(professionalId)
+          : [];
+
       return {
         id: appointment.id,
         status: AppointmentStatus.CANCELLED,
+        waitingListSuggestions,
       };
     }
 
@@ -1673,7 +2337,9 @@ export class PanelService {
 
   async listPatients(
     professionalId: string,
-    filters?: string | { q?: string; status?: string; group?: string },
+    filters?:
+      | string
+      | { q?: string; status?: string; group?: string; waitingList?: boolean },
   ) {
     const professional = await this.findProfessionalOrThrow(professionalId);
     const normalizedFilters =
@@ -1685,6 +2351,9 @@ export class PanelService {
       professionalId,
       ...(normalizedFilters.status ? { status: normalizedFilters.status } : {}),
       ...(normalizedFilters.group ? { patientGroup: normalizedFilters.group } : {}),
+      ...(normalizedFilters.waitingList !== undefined
+        ? { waitingList: normalizedFilters.waitingList }
+        : {}),
     };
 
     if (trimmed) {
@@ -1742,6 +2411,8 @@ export class PanelService {
           sendReminders: patient.sendReminders ?? true,
           notes: patient.notes,
           preferredModality: patient.preferredModality,
+          waitingList: patient.waitingList ?? false,
+          waitingListPreference: patient.waitingListPreference ?? null,
           whatsappUrl: buildDirectWhatsAppUrl(patient.phone),
           sessionsCount,
           appointmentsCount: patient.appointments.length,
@@ -1813,6 +2484,8 @@ export class PanelService {
           patient.clinicalHistory,
           professionalId,
         ),
+        waitingList: patient.waitingList ?? false,
+        waitingListPreference: patient.waitingListPreference ?? null,
         whatsappUrl: buildDirectWhatsAppUrl(patient.phone),
         createdAt: patient.createdAt.toISOString(),
       },
@@ -1971,6 +2644,8 @@ export class PanelService {
       customSessionPriceCents: input.customSessionPriceCents,
       sendReminders: input.sendReminders,
       preferredModality: input.preferredModality,
+      waitingList: input.waitingList,
+      waitingListPreference: this.trimOrNull(input.waitingListPreference),
     };
   }
 
@@ -2034,6 +2709,8 @@ export class PanelService {
         guardianRelationship: extra.guardianRelationship ?? null,
         guardianPhone: extra.guardianPhone ?? null,
         guardianCpf: extra.guardianCpf ?? null,
+        waitingList: extra.waitingList ?? false,
+        waitingListPreference: extra.waitingListPreference ?? null,
       },
     });
 
@@ -2116,6 +2793,8 @@ export class PanelService {
         guardianRelationship: extra.guardianRelationship,
         guardianPhone: extra.guardianPhone,
         guardianCpf: extra.guardianCpf,
+        waitingList: extra.waitingList,
+        waitingListPreference: extra.waitingListPreference,
       },
     });
 
