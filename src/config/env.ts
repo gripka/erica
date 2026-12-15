@@ -55,6 +55,16 @@ const envSchema = z
           ? val.trim().replace(/\/+$/, '')
           : 'http://127.0.0.1:3010',
       ),
+    GOOGLE_REDIRECT_URI: z
+      .string()
+      .optional()
+      .transform((val) =>
+        val && val.trim().length > 0 ? val.trim().replace(/\/+$/, '') : undefined,
+      ),
+    PRIVACY_CONTACT_EMAIL: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
     GOOGLE_OAUTH_CLIENT_ID: z
       .string()
       .optional()

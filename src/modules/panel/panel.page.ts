@@ -1,16 +1,61 @@
-import { CLAREA_APP_HEAD_ASSETS, CLAREA_APP_TOKENS } from '../legal/brand-theme';
+import { VERNAPSI_APP_HEAD_ASSETS, VERNAPSI_APP_TOKENS } from '../legal/brand-theme';
 
-export function renderPanelPage(): string {
+export type PanelInitialTab =
+  | 'overview'
+  | 'new-appointment'
+  | 'agenda'
+  | 'requests'
+  | 'patients'
+  | 'finance'
+  | 'availability'
+  | 'settings';
+
+const PANEL_SSR_TITLES: Record<PanelInitialTab, string> = {
+  overview: 'Meu Dia · VernaPsi',
+  'new-appointment': 'Nova consulta · VernaPsi',
+  agenda: 'Agenda · VernaPsi',
+  requests: 'Pedidos · VernaPsi',
+  patients: 'Pacientes · VernaPsi',
+  finance: 'Financeiro · VernaPsi',
+  availability: 'Horários e Bloqueios · VernaPsi',
+  settings: 'Configurações · VernaPsi',
+};
+
+export function renderPanelPage(options?: {
+  initialTab?: PanelInitialTab;
+  initialView?: 'login' | 'app';
+}): string {
+  const activeTab: PanelInitialTab = options?.initialTab ?? 'overview';
+  const initialView = options?.initialView;
+  const initialTitle =
+    initialView === 'login' ? 'Entrar · VernaPsi' : PANEL_SSR_TITLES[activeTab];
+  const navCls = (tab: PanelInitialTab): string =>
+    activeTab === tab ? 'nav-item active' : 'nav-item';
+  const secCls = (tab: PanelInitialTab, base?: string): string => {
+    const cls = [base, activeTab === tab ? '' : 'hidden'].filter(Boolean).join(' ');
+    return cls ? ` class="${cls}"` : '';
+  };
+
   return `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Clarea — Painel do Psicólogo</title>
-  ${CLAREA_APP_HEAD_ASSETS}
+  <title>${initialTitle}</title>
+  ${VERNAPSI_APP_HEAD_ASSETS}
   <style>
+    @view-transition {
+      navigation: auto;
+    }
+
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation-duration: 200ms;
+      animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
     :root {
-${CLAREA_APP_TOKENS}
+${VERNAPSI_APP_TOKENS}
       --whatsapp: #15803d;
       --whatsapp-hover: #166534;
       --danger: #b91c1c;
@@ -41,6 +86,15 @@ ${CLAREA_APP_TOKENS}
 
     * { box-sizing: border-box; }
 
+    html {
+      scrollbar-gutter: stable;
+    }
+
+    ::selection {
+      background: #dcebe3;
+      color: var(--primary-hover);
+    }
+
     body {
       margin: 0;
       min-height: 100vh;
@@ -68,16 +122,31 @@ ${CLAREA_APP_TOKENS}
       border-radius: 16px;
       padding: 32px 26px;
       text-align: center;
-      box-shadow: 0 1px 3px rgba(17, 36, 29, 0.05);
+      box-shadow: var(--shadow-md);
     }
+
+    #login-view:not(.hidden) .login-card {
+      animation: panelFadeSlide 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    #login-view:not(.hidden) .login-card > * {
+      animation: panelFadeSlide 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    #login-view:not(.hidden) .login-card > *:nth-child(2) { animation-delay: 40ms; }
+    #login-view:not(.hidden) .login-card > *:nth-child(3) { animation-delay: 80ms; }
+    #login-view:not(.hidden) .login-card > *:nth-child(4) { animation-delay: 120ms; }
+    #login-view:not(.hidden) .login-card > *:nth-child(5) { animation-delay: 160ms; }
+    #login-view:not(.hidden) .login-card > *:nth-child(6) { animation-delay: 200ms; }
+    #login-view:not(.hidden) .login-card > *:nth-child(7) { animation-delay: 240ms; }
 
     .login-logo {
       display: block;
-      height: 118px;
-      width: auto;
-      margin: -6px auto 10px;
+      height: 76px;
+      width: 76px;
+      aspect-ratio: 1 / 1;
+      margin: 0 auto 14px;
       object-fit: contain;
-      mix-blend-mode: multiply;
     }
 
     .login-card h1 { margin: 0 0 8px; font-size: 1.45rem; }
@@ -192,71 +261,45 @@ ${CLAREA_APP_TOKENS}
       top: 0;
       height: 100vh;
       overflow-y: auto;
+      scrollbar-gutter: stable;
     }
 
     .brand {
-      padding: 4px 10px 12px;
+      position: relative;
+      height: 96px;
+      padding: 0;
       border-bottom: 1px solid var(--border);
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .brand-title {
-      appearance: none;
-      background: transparent;
-      border: none;
-      padding: 0;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      text-decoration: none;
-      min-width: 0;
-    }
-
-    .brand-mark {
-      position: relative;
-      width: 40px;
-      height: 38px;
-      overflow: hidden;
+      align-items: stretch;
+      justify-content: center;
       flex-shrink: 0;
     }
 
-    .brand-logo {
-      position: absolute;
-      width: 82px;
-      height: 82px;
-      top: -13px;
-      left: -21px;
-      max-width: none;
-      object-fit: contain;
-      mix-blend-mode: multiply;
-      pointer-events: none;
-    }
-
-    .brand-wordmark {
+    .brand-home-btn {
+      appearance: none;
+      background: transparent;
+      border: none;
       display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      line-height: 1.08;
+      width: 100%;
+      height: 100%;
+      padding: 0;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      text-decoration: none;
       min-width: 0;
+      box-sizing: border-box;
     }
 
-    .brand-wordmark-name {
-      font-size: 1.18rem;
-      font-weight: 800;
-      color: var(--primary);
-      letter-spacing: -0.02em;
-    }
-
-    .brand-wordmark-sub {
-      font-size: 0.64rem;
-      font-weight: 600;
-      color: var(--muted);
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
+    .brand-logo {
+      display: block;
+      width: 100%;
+      height: 100%;
+      max-width: 222px;
+      max-height: 92px;
+      aspect-ratio: 16 / 9;
+      object-fit: contain;
+      pointer-events: none;
     }
 
     .nav-list {
@@ -280,10 +323,12 @@ ${CLAREA_APP_TOKENS}
       display: flex;
       align-items: center;
       gap: 8px;
+      text-decoration: none;
+      box-sizing: border-box;
     }
 
     .nav-item:hover {
-      background: var(--surface-muted);
+      background: var(--surface-hover);
       color: var(--text);
     }
 
@@ -291,6 +336,7 @@ ${CLAREA_APP_TOKENS}
       background: var(--primary-soft);
       color: var(--primary);
       border-color: var(--primary-border);
+      box-shadow: inset 3px 0 0 var(--primary);
     }
 
     .sidebar-footer {
@@ -322,7 +368,7 @@ ${CLAREA_APP_TOKENS}
       border-radius: 14px;
       padding: 14px 18px;
       margin-bottom: 18px;
-      box-shadow: 0 1px 2px rgba(17, 36, 29, 0.04);
+      box-shadow: var(--shadow-sm);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -360,10 +406,26 @@ ${CLAREA_APP_TOKENS}
     .avatar {
       width: 44px;
       height: 44px;
+      aspect-ratio: 1 / 1;
       border-radius: 999px;
       object-fit: cover;
       border: 2px solid var(--primary-soft);
       background: var(--primary-soft);
+      flex-shrink: 0;
+    }
+
+    .avatar.avatar-brand-icon {
+      object-fit: contain;
+      padding: 4px;
+      background: var(--surface-muted);
+    }
+
+    .topbar-mobile-icon {
+      display: none;
+      width: 28px;
+      height: 28px;
+      aspect-ratio: 1 / 1;
+      object-fit: contain;
       flex-shrink: 0;
     }
 
@@ -372,12 +434,14 @@ ${CLAREA_APP_TOKENS}
       font-size: 1.06rem;
       font-weight: 700;
       line-height: 1.25;
+      min-height: 1.25em;
     }
 
     .prof-sub {
       margin: 2px 0 0;
       font-size: 0.82rem;
       color: var(--muted);
+      min-height: 1.4em;
       overflow-wrap: anywhere;
     }
 
@@ -386,6 +450,11 @@ ${CLAREA_APP_TOKENS}
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
+    }
+
+    #gcal-badge {
+      min-width: 196px;
+      justify-content: center;
     }
 
     .sidebar-backdrop {
@@ -398,6 +467,10 @@ ${CLAREA_APP_TOKENS}
 
     .sidebar-close {
       display: none;
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      z-index: 2;
       appearance: none;
       border: 1px solid var(--border);
       background: var(--surface);
@@ -407,8 +480,19 @@ ${CLAREA_APP_TOKENS}
       font-weight: 700;
     }
 
+    .sidebar-mobile-controls {
+      display: none;
+    }
+
+    .sidebar-mobile-controls-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
     @media (max-width: 860px) {
       .menu-toggle { display: inline-flex; }
+      .topbar-mobile-icon { display: block; }
       .sidebar-close { display: inline-block; }
       .sidebar {
         position: fixed;
@@ -417,11 +501,55 @@ ${CLAREA_APP_TOKENS}
         bottom: 0;
         z-index: 50;
         transform: translateX(-100%);
-        transition: transform 0.2s ease;
+        transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       .sidebar.open { transform: translateX(0); }
       .sidebar-backdrop.open { display: block; }
-      .main-area { padding: 14px 12px 40px; }
+      .sidebar-mobile-controls {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding-top: 10px;
+        border-top: 1px solid var(--border);
+      }
+      .topbar {
+        flex-wrap: nowrap;
+        padding: 8px 12px;
+        min-height: 56px;
+        margin-bottom: 12px;
+        gap: 8px;
+      }
+      .topbar-left {
+        flex: 1 1 auto;
+        min-width: 0;
+        gap: 8px;
+      }
+      .topbar-left > div {
+        min-width: 0;
+        flex: 1 1 auto;
+      }
+      .prof-name {
+        font-size: 0.96rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .topbar-secondary,
+      #top-avatar,
+      #top-sub {
+        display: none !important;
+      }
+      .topbar-actions {
+        width: auto !important;
+        flex-shrink: 0;
+        gap: 6px;
+      }
+      .topbar-actions .btn {
+        min-height: 36px;
+        padding: 7px 11px;
+        font-size: 0.82rem;
+      }
+      .main-area { padding: calc(18px + env(safe-area-inset-top, 0px)) 14px 40px; }
     }
 
     .summary-hero {
@@ -456,10 +584,17 @@ ${CLAREA_APP_TOKENS}
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 16px;
+      padding: 16px 18px;
       min-width: 0;
       max-width: 100%;
-      box-shadow: 0 1px 2px rgba(17, 36, 29, 0.03);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .metric-card:hover {
+      border-color: var(--border-strong);
+      box-shadow: 0 4px 12px rgba(18, 35, 27, 0.06);
     }
 
     .metric-card.metric-card-alert {
@@ -472,7 +607,9 @@ ${CLAREA_APP_TOKENS}
     }
 
     .metric-card-action {
-      margin-top: 8px;
+      margin-top: auto;
+      padding-top: 8px;
+      min-height: 38px;
     }
 
     .ovw-hero-actions {
@@ -491,8 +628,25 @@ ${CLAREA_APP_TOKENS}
       margin-top: 4px;
       font-size: 1.65rem;
       font-weight: 800;
+      font-variant-numeric: tabular-nums;
       color: var(--primary);
       line-height: 1.2;
+      min-height: 1.2em;
+    }
+
+    .metric-value.is-metric-loading {
+      position: relative;
+      display: inline-block;
+      width: 96px;
+      height: 1.2em;
+      min-height: 1.2em;
+      border-radius: 7px;
+      vertical-align: middle;
+      color: transparent !important;
+      user-select: none;
+      background: linear-gradient(90deg, var(--skeleton-base) 25%, var(--skeleton-highlight) 50%, var(--skeleton-base) 75%);
+      background-size: 220% 100%;
+      animation: skeletonShimmer 1.5s ease-in-out infinite;
     }
 
     .metric-sub {
@@ -519,7 +673,7 @@ ${CLAREA_APP_TOKENS}
       padding: 20px;
       min-width: 0;
       max-width: 100%;
-      box-shadow: 0 1px 2px rgba(17, 36, 29, 0.04);
+      box-shadow: var(--shadow-sm);
     }
 
     .section-header {
@@ -543,10 +697,32 @@ ${CLAREA_APP_TOKENS}
 
     .alert.visible { display: block; }
     #global-alert.visible {
-      position: sticky;
-      top: 10px;
-      z-index: 35;
-      box-shadow: 0 6px 18px rgba(17, 36, 29, 0.12);
+      position: fixed;
+      top: 14px;
+      right: 20px;
+      left: auto;
+      max-width: min(460px, calc(100vw - 24px));
+      z-index: 95;
+      margin: 0;
+      box-shadow: var(--shadow-md);
+    }
+
+    @media (max-width: 640px) {
+      #global-alert.visible {
+        left: 12px;
+        right: 12px;
+        top: 10px;
+        max-width: none;
+      }
+      .login-wrap {
+        padding: 16px;
+      }
+      .login-card {
+        padding: 26px 20px;
+      }
+      .google-btn {
+        min-height: 48px;
+      }
     }
     .alert-error { background: var(--danger-bg); border: 1px solid var(--danger-border); color: var(--danger); }
     .alert-ok { background: var(--primary-soft); border: 1px solid #bde0d5; color: var(--primary); }
@@ -569,12 +745,19 @@ ${CLAREA_APP_TOKENS}
       white-space: nowrap;
     }
 
-    .btn-primary { background: var(--primary); color: #ffffff; }
-    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+      box-shadow: 0 1px 2px rgba(12, 51, 33, 0.18);
+    }
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      box-shadow: 0 2px 6px rgba(12, 51, 33, 0.22);
+    }
     .btn-whatsapp { background: var(--surface); border-color: #b9dfd4; color: var(--primary); }
     .btn-whatsapp:hover { background: var(--primary-soft); }
     .btn-secondary { background: var(--surface); border-color: var(--border); color: var(--text); }
-    .btn-secondary:hover { background: var(--surface-muted); }
+    .btn-secondary:hover { background: var(--surface-hover); border-color: var(--border-strong); }
     .btn-danger { background: transparent; border-color: var(--danger-border); color: var(--danger); }
     .btn-danger:hover { background: var(--danger-bg); }
     .btn-danger-solid { background: var(--danger-solid); border-color: var(--danger-solid); color: #ffffff; }
@@ -626,6 +809,15 @@ ${CLAREA_APP_TOKENS}
       color: var(--text);
       background: var(--surface);
       font-family: inherit;
+      caret-color: var(--primary);
+      transition: border-color 160ms var(--ease-ui), box-shadow 160ms var(--ease-ui), background-color 160ms var(--ease-ui);
+    }
+
+    select.is-select-loading {
+      color: var(--muted);
+      background: linear-gradient(90deg, var(--surface) 25%, var(--skeleton-highlight) 50%, var(--surface) 75%);
+      background-size: 220% 100%;
+      animation: skeletonShimmer 1.5s ease-in-out infinite;
     }
 
     .time-control {
@@ -925,8 +1117,9 @@ ${CLAREA_APP_TOKENS}
 
     .appt-row.clickable { cursor: pointer; }
     .appt-row.clickable:hover {
-      border-color: #b7d6cb;
-      background: #fbfdfc;
+      border-color: var(--primary-border);
+      background: #f9fbfa;
+      box-shadow: var(--shadow-xs);
     }
 
     .appt-col-time {
@@ -1011,6 +1204,58 @@ ${CLAREA_APP_TOKENS}
         --appt-grid-cols: 138px minmax(140px, 1fr) 84px 102px 86px 178px;
         --appt-grid-cols-date: 148px minmax(140px, 1fr) 84px 102px 86px 178px;
       }
+      .appt-row {
+        min-width: 0;
+      }
+      .appt-row-actions {
+        flex-wrap: wrap;
+      }
+    }
+
+    #pf-sessions-list {
+      min-width: 0;
+    }
+
+    #pf-sessions-list .appt-row,
+    #pf-sessions-list .appt-row.has-date {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 14px;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    #pf-sessions-list .appt-col-time {
+      flex: 0 0 auto;
+      min-width: 132px;
+    }
+
+    #pf-sessions-list .appt-col-patient {
+      flex: 1 1 170px;
+      min-width: 0;
+    }
+
+    #pf-sessions-list .appt-col-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+      flex: 0 1 auto;
+      min-width: 0;
+    }
+
+    #pf-sessions-list .appt-row-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      flex: 0 1 auto;
+      margin-left: auto;
+      max-width: 100%;
+      min-width: 0;
     }
 
     .ad-summary {
@@ -1319,6 +1564,10 @@ ${CLAREA_APP_TOKENS}
       border-color: #9bc4b0;
     }
 
+    .month-cell.is-off-day {
+      background: #f4f5f4;
+    }
+
     .month-cell.other-month {
       background: var(--bg);
       color: #8c9991;
@@ -1342,8 +1591,27 @@ ${CLAREA_APP_TOKENS}
     }
 
     .month-cell.holiday-blocked {
-      background: #fdfcff;
-      border-color: var(--holiday-border);
+      background-color: #fffbf2;
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(217, 119, 6, 0.08) 0px,
+        rgba(217, 119, 6, 0.08) 5px,
+        rgba(255, 251, 242, 0.55) 5px,
+        rgba(255, 251, 242, 0.55) 10px
+      );
+      border-color: #f3d08a;
+    }
+
+    .month-cell.is-day-blocked {
+      background-color: #f8fafc;
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(100, 116, 139, 0.11) 0px,
+        rgba(100, 116, 139, 0.11) 5px,
+        rgba(248, 250, 252, 0.6) 5px,
+        rgba(248, 250, 252, 0.6) 10px
+      );
+      border-color: #cbd5e1;
     }
 
     .month-cell.holiday-open {
@@ -1352,9 +1620,15 @@ ${CLAREA_APP_TOKENS}
     }
 
     .month-cell.selected.holiday-blocked {
-      background: #f4efff;
-      border-color: var(--holiday-accent);
-      box-shadow: 0 0 0 2px rgba(109, 40, 217, 0.2);
+      background-color: #fef3c7;
+      border-color: #d97706;
+      box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.2);
+    }
+
+    .month-cell.selected.is-day-blocked {
+      background-color: #e2e8f0;
+      border-color: #475569;
+      box-shadow: 0 0 0 2px rgba(71, 85, 105, 0.2);
     }
 
     .month-cell.selected.holiday-open {
@@ -1364,6 +1638,7 @@ ${CLAREA_APP_TOKENS}
     }
 
     .month-cell.other-month.holiday-blocked,
+    .month-cell.other-month.is-day-blocked,
     .month-cell.other-month.holiday-open {
       opacity: 0.86;
     }
@@ -1383,9 +1658,51 @@ ${CLAREA_APP_TOKENS}
     }
 
     .month-holiday-tag.is-blocked {
-      background: #f3f0ff;
-      color: var(--holiday-pill-text);
-      border: 1px solid #e2dafc;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #f3d08a;
+    }
+
+    .month-block-chip {
+      appearance: none;
+      width: 100%;
+      text-align: left;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 0.69rem;
+      font-weight: 700;
+      color: #334155;
+      background-color: #f1f5f9;
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(100, 116, 139, 0.12) 0px,
+        rgba(100, 116, 139, 0.12) 4px,
+        rgba(241, 245, 249, 0.7) 4px,
+        rgba(241, 245, 249, 0.7) 8px
+      );
+      border: 1px solid #cbd5e1;
+      border-left: 3px solid #475569;
+      cursor: pointer;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .month-block-chip:hover {
+      border-color: #64748b;
+      background-color: #e2e8f0;
+    }
+
+    .month-dot.block-dot {
+      background: #475569;
+    }
+
+    .legend-swatch.is-day-blocked {
+      background: repeating-linear-gradient(-45deg, #cbd5e1 0px, #cbd5e1 3px, #f8fafc 3px, #f8fafc 6px);
+      border: 1px solid #64748b;
     }
 
     .month-holiday-tag.is-open {
@@ -1526,7 +1843,25 @@ ${CLAREA_APP_TOKENS}
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 16px;
-      background: var(--surface-muted);
+      background: var(--surface);
+    }
+
+    .month-day-empty {
+      padding: 10px 2px 4px;
+      color: var(--muted);
+    }
+
+    .month-day-empty-title {
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+
+    .month-day-empty-sub {
+      font-size: 0.83rem;
+      color: var(--muted);
+      margin: 0;
     }
 
     .month-day-panel-head {
@@ -1576,8 +1911,12 @@ ${CLAREA_APP_TOKENS}
     .month-pill {
       appearance: none;
       width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 4px;
       text-align: left;
       border: 1px solid transparent;
+      border-left: 3px solid var(--primary);
       border-radius: 6px;
       padding: 3px 6px;
       font-size: 0.74rem;
@@ -1590,19 +1929,55 @@ ${CLAREA_APP_TOKENS}
       color: var(--primary);
     }
 
-    .month-pill.status-PENDING { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
-    .month-pill.status-COMPLETED { background: #dbeafe; color: #1d4ed8; }
-    .month-pill.status-CANCELLED { background: var(--danger-bg); color: var(--danger); opacity: 0.7; }
-    .month-pill.status-NO_SHOW { background: #ffedd5; color: #9a3412; }
+    .month-pill.status-PENDING { background: var(--warn-bg); border-color: var(--warn-border); border-left-color: #b45309; color: var(--warn-text); }
+    .month-pill.status-COMPLETED { background: #eff6ff; border-color: #bfdbfe; border-left-color: #1d4ed8; color: #1d4ed8; }
+    .month-pill.status-CANCELLED { background: var(--danger-bg); border-color: #fecaca; border-left-color: var(--danger); color: var(--danger); opacity: 0.7; }
+    .month-pill.status-NO_SHOW { background: #fff7ed; border-color: #fed7aa; border-left-color: #c2410c; color: #9a3412; }
+
+    .month-pill.is-task {
+      border: 1px solid #cbd5e1;
+      border-left: 3px dashed #475569;
+      background: #f8fafc;
+      color: #334155;
+    }
+
+    .month-pill.is-task.cat-PERSONAL { background: #eef2ff; border-color: #c7d2fe; border-left-color: #4f46e5; color: #3730a3; }
+    .month-pill.is-task.cat-ADMIN { background: #f0fdfa; border-color: #99f6e4; border-left-color: #0f766e; color: #115e59; }
+    .month-pill.is-task.cat-REMINDER { background: #fffbeb; border-color: #fde68a; border-left-color: #b45309; color: #92400e; }
+
+    .month-pill.is-completed .pill-title,
+    .task-title.is-completed {
+      text-decoration: line-through;
+      opacity: 0.62;
+    }
+
+    .task-quick-check {
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1.5px solid currentColor;
+      background: #ffffff;
+      color: inherit;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .task-quick-check.is-checked {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
 
     .week-grid {
-      display: grid;
-      grid-template-columns: repeat(7, minmax(125px, 1fr));
-      gap: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
       max-width: 100%;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      padding-bottom: 4px;
     }
 
     .week-col {
@@ -1800,6 +2175,28 @@ ${CLAREA_APP_TOKENS}
       align-items: start;
     }
 
+    .nc-time-pair {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .nc-time-pair .field {
+      min-width: 0;
+    }
+
+    .nc-time-pair .time-control {
+      display: flex;
+      width: 100%;
+      gap: 6px;
+    }
+
+    .nc-time-pair .time-input {
+      flex: 1 1 auto;
+      width: 100%;
+      min-width: 0;
+    }
+
     @media (max-width: 920px) {
       .new-appt-grid { grid-template-columns: 1fr; }
       .summary-sticky-card { position: static; }
@@ -1982,15 +2379,37 @@ ${CLAREA_APP_TOKENS}
       max-height: 90vh;
       max-height: 90dvh;
       overflow-y: auto;
+      scrollbar-gutter: stable;
       -webkit-overflow-scrolling: touch;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 22px;
-      box-shadow: 0 12px 32px rgba(15, 25, 21, 0.14);
+      box-shadow: var(--shadow-md);
     }
 
     .modal-card.compact { max-width: 460px; }
+    .modal-card.modal-card-closing { max-width: 560px; }
+
+    .mc-form-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .mc-period-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(110px, 1fr);
+      gap: 10px;
+    }
+
+    .fin-fiscal-note {
+      margin: -4px 0 14px;
+      font-size: 0.76rem;
+      line-height: 1.45;
+      color: var(--muted);
+    }
 
     .modal-actions {
       display: flex;
@@ -2050,9 +2469,31 @@ ${CLAREA_APP_TOKENS}
       margin-bottom: 14px;
     }
 
+    .patients-search-wrap {
+      flex: 1 1 240px;
+      min-width: 220px;
+    }
+
+    #patient-filter-status {
+      flex: 0 1 auto;
+      width: auto;
+      min-width: 204px;
+    }
+
+    #patient-filter-group {
+      flex: 0 1 auto;
+      width: auto;
+      min-width: 192px;
+    }
+
     .cols-wrap {
       position: relative;
       margin-left: auto;
+    }
+
+    #patient-cols-btn {
+      white-space: nowrap;
+      min-width: 108px;
     }
 
     .cols-popover {
@@ -2086,6 +2527,7 @@ ${CLAREA_APP_TOKENS}
       width: 100%;
       max-width: 100%;
       overflow-x: auto;
+      scrollbar-gutter: stable;
       -webkit-overflow-scrolling: touch;
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -2121,6 +2563,7 @@ ${CLAREA_APP_TOKENS}
       border-bottom: 1px solid #eef2f0;
       vertical-align: middle;
       white-space: nowrap;
+      font-variant-numeric: tabular-nums;
     }
 
     .patients-table td .patient-cell,
@@ -2134,11 +2577,11 @@ ${CLAREA_APP_TOKENS}
 
     .patients-table tbody tr {
       cursor: pointer;
-      transition: background 0.12s ease;
+      transition: background-color 160ms var(--ease-ui);
     }
 
     .patients-table tbody tr:hover {
-      background: #f3faf7;
+      background: #f3f8f5;
     }
 
     .patients-table tbody tr:last-child td {
@@ -2400,6 +2843,24 @@ ${CLAREA_APP_TOKENS}
       margin-bottom: 14px;
     }
 
+    .receipt-brand-logo {
+      display: block;
+      height: 52px;
+      width: auto;
+      aspect-ratio: 16 / 9;
+      object-fit: contain;
+      margin: 0 0 6px;
+    }
+
+    .receipt-footer-brand {
+      margin-top: 12px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-align: right;
+    }
+
     .receipt-row {
       display: flex;
       justify-content: space-between;
@@ -2409,13 +2870,34 @@ ${CLAREA_APP_TOKENS}
       font-size: 0.92rem;
     }
 
+    .agenda-mobile-more-btn {
+      display: none;
+    }
+
     @media (max-width: 768px) {
+      .panel-card {
+        padding: 16px;
+      }
       .metrics-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 10px;
       }
-      .metrics-grid-3,
-      .metrics-grid.metrics-grid-3,
+      #tab-finance .metrics-grid-3 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      #tab-finance .metrics-grid-3 > .metric-card:last-child {
+        grid-column: 1 / -1;
+      }
+      #tab-finance .metrics-grid-3 .metric-card {
+        min-height: 78px;
+        padding: 12px 14px;
+      }
+      #tab-finance .metrics-grid-3 .metric-value {
+        font-size: 1.28rem;
+      }
+      .metrics-grid-3:not(#tab-finance .metrics-grid-3),
+      .metrics-grid.metrics-grid-3:not(#tab-finance .metrics-grid-3),
       .grid-2,
       .dashboard-grid,
       .new-appt-grid,
@@ -2438,6 +2920,15 @@ ${CLAREA_APP_TOKENS}
       .patients-toolbar {
         flex-direction: column;
         align-items: stretch;
+        gap: 10px;
+      }
+      .patients-search-wrap,
+      #patient-filter-status,
+      #patient-filter-group,
+      .cols-wrap {
+        flex: 0 0 auto;
+        min-height: 0;
+        height: auto;
       }
       .patients-toolbar > *,
       .patients-toolbar select,
@@ -2458,9 +2949,210 @@ ${CLAREA_APP_TOKENS}
         width: 100%;
         max-width: 260px;
       }
-      .patients-table th,
-      .patients-table td {
-        padding: 10px;
+      #tab-patients .table-scroll-wrap,
+      #tab-finance .table-scroll-wrap {
+        border: none;
+        border-radius: 0;
+        background: transparent;
+        overflow: visible;
+      }
+      #tab-patients .patients-table,
+      #tab-finance .finance-table {
+        min-width: 0;
+        width: 100%;
+        display: block;
+      }
+      #tab-patients .patients-table thead,
+      #tab-finance .finance-table thead {
+        display: none;
+      }
+      #tab-patients .patients-table tbody,
+      #tab-finance .finance-table tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      #tab-patients .patients-table tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 6px 10px;
+        padding: 13px 14px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--surface);
+        box-shadow: var(--shadow-xs);
+      }
+      #tab-patients .patients-table td {
+        padding: 0;
+        border-bottom: none;
+        white-space: normal;
+      }
+      #tab-patients .patients-table td.pt-cell-main {
+        grid-column: 1;
+        min-width: 0;
+      }
+      #tab-patients .patients-table .patient-cell {
+        min-width: 0;
+      }
+      #tab-patients .patients-table td.pt-cell-status {
+        grid-column: 2;
+        justify-self: end;
+      }
+      #tab-patients .patients-table td.pt-cell-field {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding-top: 6px;
+        border-top: 1px solid #eef2f0;
+        font-size: 0.84rem;
+        text-align: right;
+        overflow-wrap: anywhere;
+      }
+      #tab-patients .patients-table td.pt-cell-field::before {
+        content: attr(data-col-label);
+        color: var(--muted);
+        font-size: 0.78rem;
+        font-weight: 600;
+        text-align: left;
+        flex-shrink: 0;
+      }
+      #tab-finance .finance-table tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: start;
+        gap: 8px 10px;
+        padding: 13px 14px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--surface);
+        box-shadow: var(--shadow-xs);
+      }
+      #tab-finance .finance-table td {
+        padding: 0;
+        border-bottom: none;
+        white-space: normal;
+      }
+      #tab-finance .finance-table td.fin-cell-patient {
+        grid-column: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      #tab-finance .finance-table td.fin-cell-status {
+        grid-column: 2;
+        justify-self: end;
+      }
+      #tab-finance .finance-table td.fin-cell-date {
+        grid-column: 1;
+        font-size: 0.82rem;
+        color: var(--muted);
+      }
+      #tab-finance .finance-table td.fin-cell-value {
+        grid-column: 2;
+        justify-self: end;
+        white-space: nowrap;
+        font-size: 0.94rem;
+      }
+      #tab-finance .finance-table td.fin-cell-actions {
+        grid-column: 1 / -1;
+        border-top: 1px solid #eef2f0;
+        padding-top: 9px;
+      }
+      #tab-finance .finance-table td.fin-cell-actions .item-actions {
+        flex-wrap: wrap;
+        width: 100%;
+      }
+      #tab-finance .finance-table td.fin-cell-actions .btn {
+        flex: 1 1 auto;
+      }
+      #tab-patients .patients-table tr.skeleton-table-row,
+      #tab-finance .finance-table tr.skeleton-table-row {
+        min-height: 86px;
+      }
+      #tab-patients .patients-table tr.skeleton-table-row td,
+      #tab-finance .finance-table tr.skeleton-table-row td {
+        height: auto;
+      }
+      #tab-agenda > .section-header {
+        margin-bottom: 6px;
+      }
+      #tab-agenda .agenda-top-bar {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: center;
+        gap: 8px;
+      }
+      #tab-agenda #agenda-cal-nav {
+        grid-column: 1 / -1;
+        width: 100%;
+        min-width: 0;
+        justify-content: space-between;
+        gap: 6px 8px;
+      }
+      #tab-agenda .agenda-header-controls {
+        display: contents;
+      }
+      #tab-agenda .view-toggle {
+        grid-column: 1 / -1;
+        width: 100%;
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 2px;
+      }
+      #tab-agenda .view-toggle button {
+        flex: 1 1 0;
+        min-width: 0;
+        white-space: nowrap;
+        text-align: center;
+        padding: 8px 4px;
+        font-size: 0.78rem;
+      }
+      .agenda-mobile-more-btn {
+        display: inline-flex;
+        grid-column: 1;
+        width: 100%;
+        justify-content: center;
+        white-space: nowrap;
+      }
+      #tab-agenda .new-menu-wrap {
+        grid-column: 2;
+        width: 100%;
+        justify-self: stretch;
+      }
+      #tab-agenda #agenda-new-btn {
+        width: 100%;
+        justify-content: center;
+      }
+      #tab-agenda:not(.is-mobile-expanded) .type-filter-toggle,
+      #tab-agenda:not(.is-mobile-expanded) .agenda-filters-wrap,
+      #tab-agenda:not(.is-mobile-expanded) .agenda-subbar {
+        display: none;
+      }
+      #tab-agenda.is-mobile-expanded .type-filter-toggle {
+        grid-column: 1 / -1;
+        width: 100%;
+        justify-content: space-between;
+      }
+      #tab-agenda.is-mobile-expanded .type-filter-toggle button {
+        flex: 1 1 0;
+      }
+      #tab-agenda.is-mobile-expanded .agenda-filters-wrap {
+        grid-column: 1 / -1;
+        width: 100%;
+      }
+      #tab-agenda.is-mobile-expanded #agenda-filters-btn {
+        width: 100%;
+        justify-content: center;
+      }
+      #tab-agenda.is-mobile-expanded .agenda-subbar {
+        padding: 8px 0 10px;
+        margin-bottom: 10px;
+      }
+      .agenda-holiday-legend {
+        font-size: 0.74rem;
+        margin-bottom: 8px;
       }
       .month-weekdays,
       .month-grid {
@@ -2559,17 +3251,11 @@ ${CLAREA_APP_TOKENS}
 
     @media (max-width: 480px) {
       .main-area {
-        padding: 10px 10px 36px;
+        padding: calc(16px + env(safe-area-inset-top, 0px)) 12px 36px;
       }
-      .topbar {
-        padding: 12px;
-        gap: 10px;
-      }
-      .topbar-actions {
-        width: 100%;
-      }
-      .topbar-actions .btn {
-        flex: 1 1 auto;
+      #tab-agenda .view-toggle button {
+        padding: 8px 2px;
+        font-size: 0.74rem;
       }
       .panel-card {
         padding: 14px;
@@ -2579,16 +3265,24 @@ ${CLAREA_APP_TOKENS}
         padding: 12px;
       }
       .metrics-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      #tab-overview .metric-card {
+        min-height: 84px;
+        padding: 12px;
+      }
+      #tab-overview .metric-value {
+        font-size: 1.32rem;
       }
       .view-toggle {
         width: 100%;
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(5, minmax(0, 1fr));
       }
       .view-toggle button {
         padding: 8px 4px;
-        font-size: 0.8rem;
+        font-size: 0.78rem;
       }
       .month-weekdays,
       .month-grid {
@@ -2631,17 +3325,13 @@ ${CLAREA_APP_TOKENS}
       }
       .shift-row input[type="time"],
       .shift-row .time-input,
-      input.time-input,
-      .time-control .time-input {
+      .time-control:not(.nc-time-pair .time-control) .time-input {
         width: 82px;
         flex: 0 0 auto;
         min-width: 76px;
       }
       .time-control {
         flex-wrap: nowrap;
-      }
-      .agenda-header-controls {
-        width: 100%;
       }
       .fin-month-controls {
         width: 100%;
@@ -2662,7 +3352,9 @@ ${CLAREA_APP_TOKENS}
         display: none;
       }
       .appt-row,
-      .appt-row.has-date {
+      .appt-row.has-date,
+      #pf-sessions-list .appt-row,
+      #pf-sessions-list .appt-row.has-date {
         display: flex;
         flex-direction: column;
         align-items: stretch;
@@ -2674,10 +3366,12 @@ ${CLAREA_APP_TOKENS}
         align-items: center;
         gap: 6px 8px;
       }
-      .appt-row-actions {
+      .appt-row-actions,
+      #pf-sessions-list .appt-row-actions {
         width: 100%;
         justify-content: flex-start;
         flex-wrap: wrap;
+        margin-left: 0;
       }
       .appt-row-actions .btn {
         flex: 1 1 auto;
@@ -2772,7 +3466,9 @@ ${CLAREA_APP_TOKENS}
         display: none;
       }
       .appt-row,
-      .appt-row.has-date {
+      .appt-row.has-date,
+      #pf-sessions-list .appt-row,
+      #pf-sessions-list .appt-row.has-date {
         display: flex;
         flex-direction: column;
         align-items: stretch;
@@ -2783,10 +3479,15 @@ ${CLAREA_APP_TOKENS}
         align-items: center;
         gap: 6px 8px;
       }
-      .appt-row-actions {
+      .appt-row-actions,
+      #pf-sessions-list .appt-row-actions {
         width: 100%;
         justify-content: flex-start;
         flex-wrap: wrap;
+        margin-left: 0;
+      }
+      .mc-period-grid {
+        grid-template-columns: 1fr;
       }
       .holiday-day-banner:not(.holiday-slim-bar) {
         flex-direction: column;
@@ -2875,6 +3576,39 @@ ${CLAREA_APP_TOKENS}
       }
     }
 
+    @keyframes contentRevealIn {
+      0% {
+        opacity: 0;
+        transform: translateY(5px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .content-reveal {
+      animation: contentRevealIn 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes skeletonPulse {
+      0%, 100% {
+        opacity: 0.6;
+      }
+      50% {
+        opacity: 0.95;
+      }
+    }
+
+    @keyframes skeletonShimmer {
+      0% {
+        background-position: 100% 0;
+      }
+      100% {
+        background-position: -100% 0;
+      }
+    }
+
     @keyframes modalBackdropIn {
       0% {
         opacity: 0;
@@ -2887,29 +3621,267 @@ ${CLAREA_APP_TOKENS}
     @keyframes modalCardIn {
       0% {
         opacity: 0;
-        transform: translateY(6px) scale(0.99);
+        transform: translateY(6px);
       }
       100% {
         opacity: 1;
-        transform: translateY(0) scale(1);
+        transform: translateY(0);
       }
     }
 
     section[id^="tab-"]:not(.hidden),
+    #agenda-year-pane:not(.hidden),
+    #agenda-month-pane:not(.hidden),
+    #agenda-week-pane:not(.hidden),
+    #agenda-day-pane:not(.hidden),
+    #agenda-list-pane:not(.hidden),
     .settings-pane:not(.hidden),
     .pf-pane:not(.hidden),
     .month-day-panel:not(.hidden),
     .alert.visible {
-      animation: panelFadeSlide 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      animation: panelFadeSlide 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .metric-card {
+      min-height: 108px;
+    }
+
+    #ovw-pending-list {
+      min-height: 120px;
+    }
+
+    #agenda-year-pane {
+      min-height: 520px;
+    }
+
+    #agenda-month-pane {
+      min-height: 480px;
+    }
+
+    #agenda-week-pane {
+      min-height: 620px;
+    }
+
+    #agenda-day-pane {
+      min-height: 560px;
+    }
+
+    #agenda-list-pane {
+      min-height: 260px;
+    }
+
+    .table-scroll-wrap.is-loading {
+      min-height: 260px;
+    }
+
+    #requests-list {
+      min-height: 160px;
+    }
+
+    .skeleton-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 4px 0;
+    }
+
+    .skeleton-shimmer,
+    .skeleton-line {
+      background: linear-gradient(90deg, var(--skeleton-base) 25%, var(--skeleton-highlight) 50%, var(--skeleton-base) 75%);
+      background-size: 220% 100%;
+      animation: skeletonShimmer 1.5s ease-in-out infinite;
+    }
+
+    .skeleton-line {
+      height: 42px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .skeleton-line.is-tall {
+      height: 88px;
+    }
+
+    .skeleton-line.is-short {
+      height: 16px;
+      width: 65%;
+      border: none;
+    }
+
+    .skeleton-table-row td {
+      padding: 12px;
+      height: 60px;
+    }
+
+    .skeleton-cell-bar {
+      height: 13px;
+      border-radius: 6px;
+      width: 96px;
+    }
+
+    .skeleton-cell-bar.w-xs { width: 42px; }
+    .skeleton-cell-bar.w-sm { width: 76px; }
+    .skeleton-cell-bar.w-md { width: 118px; }
+    .skeleton-cell-bar.w-lg { width: 158px; }
+
+    .skeleton-pill {
+      display: inline-block;
+      height: 22px;
+      width: 72px;
+      border-radius: 999px;
+    }
+
+    .skeleton-pill.is-wide {
+      width: 98px;
+    }
+
+    .skeleton-patient-cell {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 200px;
+    }
+
+    .skeleton-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .skeleton-lines-col {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .skeleton-card-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 13px 14px;
+      min-height: 62px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .skeleton-list-row {
+      display: grid;
+      grid-template-columns: var(--appt-grid-cols-date);
+      align-items: center;
+      column-gap: 12px;
+      row-gap: 8px;
+      padding: 13px 14px;
+      min-height: 56px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+    }
+
+    @media (max-width: 768px) {
+      .skeleton-list-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .skeleton-year-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      padding: 10px;
+      min-height: 204px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .skeleton-month-cell {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      min-height: 102px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    @media (max-width: 768px) {
+      .skeleton-month-cell {
+        min-height: 74px;
+        padding: 4px;
+        border-radius: 8px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .skeleton-month-cell {
+        min-height: 54px;
+        padding: 5px 2px;
+        align-items: center;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .skeleton-month-cell {
+        min-height: 50px;
+        padding: 4px 2px;
+      }
+    }
+
+    .skeleton-week-mobile {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    @media (max-width: 768px) {
+      .skeleton-week-mobile {
+        display: flex;
+      }
+    }
+
+    .skeleton-timeline {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    .skeleton-timeline-head {
+      display: grid;
+      grid-template-columns: 56px repeat(7, minmax(0, 1fr));
+      gap: 8px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-muted);
+    }
+
+    .skeleton-timeline.is-day .skeleton-timeline-head {
+      grid-template-columns: 60px minmax(0, 1fr);
+    }
+
+    .skeleton-timeline-row {
+      display: grid;
+      grid-template-columns: 56px minmax(0, 1fr);
+      gap: 12px;
+      align-items: center;
+      height: 60px;
+      padding: 0 12px;
+      border-top: 1px solid #eef2f0;
     }
 
     .modal-backdrop:not(.hidden) {
-      animation: modalBackdropIn 150ms ease-out;
+      animation: modalBackdropIn 200ms ease-out;
       backdrop-filter: blur(2px);
     }
 
     .modal-backdrop:not(.hidden) .modal-card {
-      animation: modalCardIn 170ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      animation: modalCardIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
     .btn,
@@ -2921,8 +3893,10 @@ ${CLAREA_APP_TOKENS}
     .google-btn,
     .month-cell,
     .metric-card,
-    .item-card {
-      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+    .item-card,
+    .timeline-event,
+    .appt-row {
+      transition: background-color 160ms var(--ease-ui), border-color 160ms var(--ease-ui), color 160ms var(--ease-ui), box-shadow 160ms var(--ease-ui), transform 160ms var(--ease-ui);
     }
 
     .btn:not(:disabled):active,
@@ -2937,12 +3911,17 @@ ${CLAREA_APP_TOKENS}
     .view-toggle button:focus-visible,
     .month-day-btn:focus-visible,
     .doc-var-btn:focus-visible,
-    .google-btn:focus-visible,
+    .google-btn:focus-visible {
+      outline: 2px solid rgba(19, 74, 49, 0.42);
+      outline-offset: 2px;
+    }
+
     input:focus-visible,
     select:focus-visible,
     textarea:focus-visible {
-      outline: 2px solid rgba(19, 74, 49, 0.35);
-      outline-offset: 2px;
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: var(--ring-focus);
     }
 
     .btn.is-copied {
@@ -3044,12 +4023,24 @@ ${CLAREA_APP_TOKENS}
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      padding: 24px 16px;
+      gap: 8px;
+      padding: 28px 20px;
       text-align: center;
-      border: 1px dashed var(--border);
+      border: 1px dashed var(--border-strong);
       border-radius: 12px;
-      background: var(--surface-muted);
+      background: #fcfcf9;
+    }
+
+    .empty-state-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 2px;
     }
 
     .empty-state-title {
@@ -3062,7 +4053,7 @@ ${CLAREA_APP_TOKENS}
       font-size: 0.84rem;
       color: var(--muted);
       max-width: 420px;
-      line-height: 1.45;
+      line-height: 1.5;
     }
 
     .price-hint {
@@ -3392,13 +4383,1304 @@ ${CLAREA_APP_TOKENS}
       .table-scroll-wrap {
         border-radius: 10px;
       }
+      .year-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .agenda-filters-popover {
+        left: 0;
+        right: auto;
+        width: min(320px, calc(100vw - 32px));
+      }
+    }
+
+    /* ---------- Agenda Robusta Stage 2 Styles ---------- */
+    .agenda-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 12px;
+      margin-bottom: 10px;
+    }
+
+    .agenda-top-bar .week-nav {
+      margin: 0;
+      gap: 8px;
+    }
+
+    .agenda-header-controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    @media (max-width: 768px) {
+      .agenda-header-controls {
+        margin-left: 0;
+      }
+    }
+
+    .type-filter-toggle {
+      display: inline-flex;
+      padding: 3px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      gap: 2px;
+    }
+
+    .type-filter-toggle button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .type-filter-toggle button.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(17, 36, 29, 0.08);
+    }
+
+    .agenda-filters-wrap,
+    .new-menu-wrap {
+      position: relative;
+      display: inline-flex;
+    }
+
+    .agenda-filters-popover {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      width: 290px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 10px 24px rgba(17, 36, 29, 0.12);
+      z-index: 45;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .agenda-new-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      min-width: 215px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 6px;
+      box-shadow: 0 10px 24px rgba(17, 36, 29, 0.12);
+      z-index: 46;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .agenda-new-menu button {
+      appearance: none;
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .agenda-new-menu button:hover {
+      background: var(--surface-muted);
+      color: var(--primary);
+    }
+
+    .agenda-subbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 0 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .agenda-subbar-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .subbar-chip {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 36px;
+      box-sizing: border-box;
+      line-height: 1;
+      white-space: nowrap;
+      gap: 6px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .subbar-chip:hover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .subbar-chip.btn-warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    .agenda-conflicts-banner {
+      border: 1px solid var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 0.83rem;
+    }
+
+    .conflicts-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .conflicts-list {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 0.8rem;
+    }
+
+    /* Annual View (4x4 desktop, 2x mobile, 1x small) */
+    .year-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .year-month-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: opacity 0.16s ease, border-color 0.16s ease;
+    }
+
+    .year-month-card.is-adjacent-year {
+      opacity: 0.68;
+      background: var(--surface-muted);
+    }
+
+    .year-month-card.is-adjacent-year:hover {
+      opacity: 0.96;
+    }
+
+    .year-month-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .year-month-title-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 0.86rem;
+      font-weight: 700;
+      padding: 2px 4px;
+      border-radius: 6px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .year-month-title-btn:hover {
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .year-mini-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      text-align: center;
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .year-mini-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 2px;
+    }
+
+    .year-mini-day {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: 6px;
+      padding: 3px 1px 2px;
+      min-height: 28px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 2px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .year-mini-day:hover {
+      background: var(--primary-soft);
+      border-color: #c3e6da;
+    }
+
+    .year-mini-day.is-empty {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .year-mini-day.is-today {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .year-mini-day.is-day-blocked {
+      background: repeating-linear-gradient(
+        -45deg,
+        rgba(100, 116, 139, 0.16) 0px,
+        rgba(100, 116, 139, 0.16) 4px,
+        #f1f5f9 4px,
+        #f1f5f9 8px
+      );
+      border-color: #cbd5e1;
+      color: #334155;
+    }
+
+    .year-mini-day.is-holiday-blocked {
+      background: repeating-linear-gradient(
+        -45deg,
+        rgba(217, 119, 6, 0.14) 0px,
+        rgba(217, 119, 6, 0.14) 4px,
+        #fef3c7 4px,
+        #fef3c7 8px
+      );
+      border-color: #f3d08a;
+      color: #92400e;
+    }
+
+    .year-mini-day.is-today.is-day-blocked,
+    .year-mini-day.is-today.is-holiday-blocked {
+      box-shadow: inset 0 0 0 2px var(--primary);
+    }
+
+    .year-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 18px;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .year-mini-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      min-height: 4px;
+    }
+
+    .year-mini-dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+    }
+
+    .year-mini-dot.dot-appt { background: var(--primary); }
+    .year-mini-day.is-today .year-mini-dot.dot-appt { background: #ffffff; }
+    .year-mini-dot.dot-task { background: #4f46e5; }
+    .year-mini-dot.dot-holiday-blocked { background: #d97706; }
+    .year-mini-dot.dot-holiday-open { background: #0d9488; }
+    .year-mini-dot.dot-block { background: #475569; }
+
+    .year-month-footer {
+      border-top: 1px solid var(--border);
+      padding-top: 6px;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    /* Timeline (Week & Day) */
+    .timeline-wrap {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      overflow: auto;
+      max-height: min(72vh, 760px);
+      scrollbar-gutter: stable;
+      -webkit-overflow-scrolling: touch;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .week-timeline-desktop {
+      width: 100%;
+    }
+
+    .week-timeline-head {
+      display: grid;
+      grid-template-columns: 56px repeat(7, minmax(0, 1fr));
+      min-width: 760px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-muted);
+      position: sticky;
+      top: 0;
+      z-index: 6;
+    }
+
+    .week-head-cell {
+      padding: 8px 6px;
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .week-head-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .week-head-cell.today .week-head-top {
+      color: var(--primary);
+    }
+
+    .week-allday-row {
+      display: grid;
+      grid-template-columns: 56px repeat(7, minmax(0, 1fr));
+      min-width: 760px;
+      border-bottom: 1px solid var(--border);
+      background: #fbfdfc;
+    }
+
+    .week-allday-label {
+      padding: 6px 4px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    .week-allday-cell {
+      border-left: 1px solid var(--border);
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .week-timeline-body {
+      display: grid;
+      grid-template-columns: 56px repeat(7, minmax(0, 1fr));
+      min-width: 760px;
+      position: relative;
+    }
+
+    .day-timeline-body {
+      display: grid;
+      grid-template-columns: 60px minmax(0, 1fr);
+      position: relative;
+    }
+
+    .timeline-gutter {
+      background: var(--surface-muted);
+    }
+
+    .timeline-hour-label {
+      height: 60px;
+      padding: 2px 6px 0 0;
+      text-align: right;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--muted);
+      border-top: 1px solid #eef2f0;
+      box-sizing: border-box;
+      white-space: nowrap;
+    }
+
+    .timeline-col {
+      position: relative;
+      border-left: 1px solid var(--border);
+      height: 1440px;
+      min-width: 0;
+    }
+
+    .timeline-offhours-band {
+      position: absolute;
+      left: 0;
+      right: 0;
+      background: rgba(15, 23, 42, 0.045);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .timeline-col.today {
+      background: #f9fcfa;
+    }
+
+    .timeline-col.is-holiday-blocked {
+      background-color: #fffcf5;
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(217, 119, 6, 0.06) 0px,
+        rgba(217, 119, 6, 0.06) 6px,
+        transparent 6px,
+        transparent 12px
+      );
+    }
+
+    .timeline-col.is-day-blocked {
+      background-color: #f8fafc;
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(100, 116, 139, 0.09) 0px,
+        rgba(100, 116, 139, 0.09) 6px,
+        transparent 6px,
+        transparent 12px
+      );
+    }
+
+    .timeline-block-event {
+      position: absolute;
+      left: 3px;
+      right: 3px;
+      z-index: 2;
+      appearance: none;
+      text-align: left;
+      border: 1px solid #cbd5e1;
+      border-left: 3px solid #475569;
+      border-radius: 7px;
+      padding: 4px 7px;
+      background-color: #f1f5f9;
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(100, 116, 139, 0.13) 0px,
+        rgba(100, 116, 139, 0.13) 5px,
+        rgba(248, 250, 252, 0.72) 5px,
+        rgba(248, 250, 252, 0.72) 10px
+      );
+      color: #334155;
+      font-size: 0.72rem;
+      line-height: 1.2;
+      overflow: hidden;
+      cursor: pointer;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      opacity: 0.94;
+      transition: border-color 140ms ease, opacity 140ms ease;
+    }
+
+    .timeline-block-event:hover {
+      border-color: #64748b;
+      opacity: 1;
+      z-index: 2;
+    }
+
+    .agenda-block-allday-chip {
+      appearance: none;
+      width: 100%;
+      text-align: left;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: #334155;
+      background-color: #f1f5f9;
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(100, 116, 139, 0.14) 0px,
+        rgba(100, 116, 139, 0.14) 5px,
+        rgba(248, 250, 252, 0.78) 5px,
+        rgba(248, 250, 252, 0.78) 10px
+      );
+      border: 1px solid #cbd5e1;
+      border-left: 3px solid #475569;
+      cursor: pointer;
+    }
+
+    .agenda-block-allday-chip:hover {
+      border-color: #475569;
+      background-color: #e2e8f0;
+    }
+
+    .list-block-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      border-left: 3px solid #475569;
+      background-color: #f8fafc;
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(100, 116, 139, 0.08) 0px,
+        rgba(100, 116, 139, 0.08) 6px,
+        rgba(255, 255, 255, 0.7) 6px,
+        rgba(255, 255, 255, 0.7) 12px
+      );
+    }
+
+    .list-block-row.is-holiday {
+      border-color: #f3d08a;
+      border-left-color: #d97706;
+      background-color: #fffcf5;
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(217, 119, 6, 0.08) 0px,
+        rgba(217, 119, 6, 0.08) 6px,
+        rgba(255, 251, 242, 0.75) 6px,
+        rgba(255, 251, 242, 0.75) 12px
+      );
+    }
+
+    .timeline-hour-slot {
+      position: relative;
+      height: 60px;
+      border-top: 1px solid #eef2f0;
+      box-sizing: border-box;
+      cursor: pointer;
+    }
+
+    .timeline-hour-slot::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      border-top: 1px dashed rgba(15, 36, 28, 0.08);
+      pointer-events: none;
+    }
+
+    .timeline-hour-slot:hover {
+      background: rgba(31, 111, 91, 0.05);
+    }
+
+    .timeline-event {
+      position: absolute;
+      appearance: none;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--primary);
+      border-radius: 7px;
+      padding: 4px 7px 7px;
+      background: #f2f9f6;
+      color: var(--text);
+      text-align: left;
+      font-size: 0.74rem;
+      line-height: 1.22;
+      overflow: hidden;
+      cursor: pointer;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      box-sizing: border-box;
+    }
+
+    .timeline-event.timeline-event-short {
+      padding: 2px 6px 4px;
+      gap: 0;
+      justify-content: center;
+      line-height: 1.15;
+    }
+
+    .timeline-event.timeline-event-medium {
+      padding: 3px 7px 6px;
+      gap: 2px;
+      line-height: 1.2;
+    }
+
+    .timeline-event.timeline-event-long {
+      padding: 4px 7px 7px;
+      gap: 2px;
+      line-height: 1.22;
+    }
+
+    .timeline-event:hover {
+      border-color: var(--primary-border);
+      box-shadow: var(--shadow-xs);
+      z-index: 3;
+    }
+
+    .timeline-event.status-PENDING { background: var(--warn-bg); border-color: var(--warn-border); border-left-color: #b45309; }
+    .timeline-event.status-COMPLETED { background: #eff6ff; border-color: #bfdbfe; border-left-color: #1d4ed8; }
+    .timeline-event.status-CANCELLED { background: var(--danger-bg); border-color: #fecaca; border-left-color: var(--danger); opacity: 0.72; }
+    .timeline-event.status-NO_SHOW { background: #fff7ed; border-color: #fed7aa; border-left-color: #c2410c; }
+
+    .timeline-event.is-task {
+      border-left-style: dashed;
+      background: #f8fafc;
+      border-color: #cbd5e1;
+      border-left-color: #475569;
+    }
+
+    .timeline-event.is-task.cat-PERSONAL { background: #eef2ff; border-color: #c7d2fe; border-left-color: #4f46e5; }
+    .timeline-event.is-task.cat-ADMIN { background: #f0fdfa; border-color: #99f6e4; border-left-color: #0f766e; }
+    .timeline-event.is-task.cat-REMINDER { background: #fffbeb; border-color: #fde68a; border-left-color: #b45309; }
+
+    .timeline-event.is-draggable {
+      cursor: grab;
+      user-select: none;
+    }
+
+    .timeline-event.is-dragging-source {
+      opacity: 0.35;
+      pointer-events: none;
+    }
+
+    .timeline-event.is-resizing {
+      z-index: 6;
+      box-shadow: 0 4px 12px rgba(17, 36, 29, 0.14);
+      user-select: none;
+    }
+
+    .timeline-resize-handle {
+      position: absolute;
+      left: 4px;
+      right: 4px;
+      bottom: 0;
+      height: 6px;
+      cursor: ns-resize;
+      border-radius: 0 0 6px 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .timeline-event.timeline-event-short .timeline-resize-handle {
+      height: 4px;
+    }
+
+    .timeline-resize-handle::after {
+      content: '';
+      width: 22px;
+      height: 2px;
+      border-radius: 2px;
+      background: currentColor;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+
+    .timeline-event:hover .timeline-resize-handle::after,
+    .timeline-event.is-resizing .timeline-resize-handle::after {
+      opacity: 0.5;
+    }
+
+    .timeline-drag-ghost {
+      position: absolute;
+      left: 2px;
+      right: 2px;
+      border-radius: 7px;
+      padding: 4px 6px;
+      border: 1.5px dashed var(--primary);
+      background: rgba(31, 111, 91, 0.14);
+      color: var(--text);
+      font-size: 0.74rem;
+      font-weight: 700;
+      pointer-events: none;
+      z-index: 8;
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+
+    .timeline-create-preview {
+      position: absolute;
+      left: 2px;
+      right: 2px;
+      border-radius: 7px;
+      padding: 4px 6px;
+      border: 1.5px solid var(--primary);
+      background: rgba(31, 111, 91, 0.16);
+      color: var(--primary);
+      font-size: 0.74rem;
+      font-weight: 700;
+      pointer-events: none;
+      z-index: 7;
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+
+    .timeline-resize-badge {
+      position: absolute;
+      right: 4px;
+      bottom: 8px;
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 0.66rem;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+
+    .timeline-col.is-drop-target {
+      background: rgba(31, 111, 91, 0.05);
+    }
+
+    .timeline-ev-short-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      min-width: 0;
+      width: 100%;
+      line-height: 1.15;
+    }
+
+    .timeline-ev-inline {
+      flex: 1 1 auto;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 0.7rem;
+      line-height: 1.15;
+    }
+
+    .timeline-ev-inline-time {
+      font-weight: 700;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+
+    .timeline-ev-primary-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+      min-width: 0;
+      width: 100%;
+      line-height: 1.2;
+      flex-shrink: 0;
+    }
+
+    .timeline-ev-primary-row .timeline-ev-title {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .timeline-ev-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-weight: 700;
+      font-size: 0.69rem;
+      line-height: 1.2;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .timeline-ev-title {
+      font-size: 0.74rem;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex-shrink: 0;
+    }
+
+    .timeline-ev-meta {
+      font-size: 0.68rem;
+      line-height: 1.2;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .now-time-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 1.5px;
+      background: #dc2626;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .now-time-dot {
+      position: absolute;
+      left: -4px;
+      top: -3.25px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #dc2626;
+    }
+
+    .now-time-tag {
+      position: absolute;
+      right: 4px;
+      top: -15px;
+      font-size: 0.64rem;
+      font-weight: 700;
+      color: #dc2626;
+      background: rgba(255, 255, 255, 0.92);
+      padding: 0 4px;
+      border-radius: 4px;
+    }
+
+    .week-mobile-list {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .week-mobile-day {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .week-mobile-day.today {
+      border-color: var(--primary);
+      background: #f9fcfa;
+    }
+
+    @media (max-width: 768px) {
+      .week-timeline-desktop {
+        display: none;
+      }
+      .week-mobile-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        width: 100%;
+      }
+    }
+
+    .day-allday-section {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-muted);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .agenda-task-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      border-left: 3px dashed #475569;
+      background: var(--surface);
+    }
+
+    .agenda-task-row.cat-PERSONAL { border-left-color: #4f46e5; }
+    .agenda-task-row.cat-ADMIN { border-left-color: #0f766e; }
+    .agenda-task-row.cat-REMINDER { border-left-color: #b45309; }
+
+    .evo-pending-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.7rem;
+      font-weight: 650;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fde68a;
+      white-space: nowrap;
+    }
+
+    .slot-quick-menu {
+      position: fixed;
+      z-index: 80;
+      min-width: 210px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 8px;
+      box-shadow: 0 12px 26px rgba(17, 36, 29, 0.16);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slot-quick-menu-title {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--muted);
+      padding: 2px 6px 4px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 2px;
+    }
+
+    .slot-quick-menu button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+      font-size: 0.83rem;
+      font-weight: 600;
+      padding: 7px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .slot-quick-menu button:hover {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .slot-quick-menu .sq-cancel-btn {
+      color: var(--muted);
+      font-weight: 600;
+      border-top: 1px solid var(--border);
+      border-radius: 0 0 7px 7px;
+      margin-top: 2px;
+      padding-top: 8px;
+    }
+
+    .slot-quick-menu .sq-cancel-btn:hover {
+      background: var(--surface-muted);
+      color: var(--text);
+    }
+
+    .scope-radio-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-muted);
+    }
+
+    .impact-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 190px;
+      overflow-y: auto;
+      margin-top: 8px;
+    }
+
+    .impact-item {
+      padding: 7px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--warn-border);
+      background: #ffffff;
+      font-size: 0.8rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    @media (max-width: 480px) {
+      .year-grid {
+        grid-template-columns: 1fr;
+      }
+      .agenda-header-controls {
+        gap: 6px;
+      }
+    }
+
+    /* ---------- Painel Unificado (Visão Geral + Foco Clínico), Aniversariantes e Pacotes ---------- */
+    .metrics-grid-compact {
+      margin-bottom: 16px;
+    }
+
+    .metrics-grid-compact .metric-card {
+      padding: 13px 15px;
+      min-height: 92px;
+    }
+
+    .metrics-grid-compact .metric-value {
+      font-size: 1.42rem;
+    }
+
+    .metrics-grid-compact .metric-card-action {
+      min-height: 30px;
+      padding-top: 6px;
+    }
+
+    .ovw-unified-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(290px, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .ovw-col-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .ovw-focus-eyebrow {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+
+    #ovw-focus-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #ovw-focus-toggle-btn.is-active {
+      background: var(--primary-soft);
+      border-color: var(--primary-border);
+      color: var(--primary);
+    }
+
+    #tab-overview.is-focus-mode #ovw-kpi-strip,
+    #tab-overview.is-focus-mode #ovw-secondary-col {
+      display: none;
+    }
+
+    #tab-overview.is-focus-mode .ovw-unified-grid {
+      grid-template-columns: minmax(0, 1fr);
+      max-width: 880px;
+    }
+
+    .myday-focus-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: var(--shadow-xs);
+      min-height: 280px;
+    }
+
+    .myday-queue-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 8px;
+      padding-bottom: 16px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    @media (max-width: 960px) {
+      .ovw-unified-grid {
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+      .myday-focus-card {
+        padding: 15px;
+        min-height: 0;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .myday-queue-strip {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .myday-focus-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .myday-last-evo {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+
+    .myday-last-evo-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .myday-last-evo-body {
+      font-size: 0.86rem;
+      color: var(--text);
+      white-space: pre-wrap;
+      line-height: 1.45;
+    }
+
+    .myday-queue-item {
+      width: 100%;
+      text-align: left;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      font: inherit;
+      transition: border-color 150ms var(--ease-ui), background 150ms var(--ease-ui);
+    }
+
+    .myday-queue-item:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .myday-queue-item.is-selected {
+      background: var(--primary-soft);
+      border-color: var(--primary-border);
+    }
+
+    .birthday-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+    }
+
+    .pkg-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+    }
+
+    .pkg-progress {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid var(--primary-border);
+    }
+
+    @media (max-width: 900px) {
+      .myday-grid {
+        grid-template-columns: 1fr;
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {
+      @view-transition {
+        navigation: none;
+      }
+      ::view-transition-old(root),
+      ::view-transition-new(root) {
+        animation: none !important;
+      }
       *,
       *::before,
       *::after {
         animation-duration: 0.01ms !important;
+        animation-delay: 0ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
@@ -3407,11 +5689,20 @@ ${CLAREA_APP_TOKENS}
       .doc-var-btn:active {
         transform: none !important;
       }
+      .skeleton-line,
+      .skeleton-shimmer,
+      .metric-value.is-metric-loading,
+      select.is-select-loading {
+        animation: none !important;
+        background: var(--skeleton-base) !important;
+      }
     }
 
     @media print {
       body { background: #ffffff; }
       #login-view, #app-view, #appt-detail-modal, #confirm-action-modal, #pix-charge-modal, #pay-modal, #doc-template-modal, #ptbr-cal-popover,
+      #agenda-item-modal, #reschedule-modal, #block-range-modal, #block-edit-modal, #waitlist-modal, #slot-quick-menu,
+      #intake-link-modal, #evo-tpl-modal, #monthly-closing-modal,
       #receipt-modal.hidden, #doc-view-modal.hidden {
         display: none !important;
       }
@@ -3435,14 +5726,14 @@ ${CLAREA_APP_TOKENS}
   </style>
 </head>
 <body>
-  <section id="login-view" class="login-wrap hidden">
+  <section id="login-view" class="login-wrap${initialView === 'login' ? '' : ' hidden'}">
     <main class="login-card">
-      <img class="login-logo" src="/clarea.png" alt="Clarea Psicologia" />
+      <img class="login-logo" src="/vernapsiicon.png?v=2" width="76" height="76" decoding="async" alt="VernaPsi" />
       <span class="badge" style="margin-bottom:10px;">Área do Profissional</span>
-      <h1>Painel Clarea</h1>
+      <h1>Painel VernaPsi</h1>
       <p>Entre com sua conta Google para gerenciar consultas, pacientes, horários e sincronizar automaticamente com o Google Calendar.</p>
       <div id="login-error" class="alert alert-error"></div>
-      <a class="google-btn" href="/auth/google">
+      <a id="google-login-btn" class="google-btn" href="/auth/google">
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
           <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
@@ -3461,32 +5752,36 @@ ${CLAREA_APP_TOKENS}
     </main>
   </section>
 
-  <div id="app-view" class="shell hidden">
+  <div id="app-view" class="shell${initialView === 'app' ? '' : ' hidden'}">
     <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
     <aside id="sidebar" class="sidebar">
       <div class="brand">
-        <button id="brand-home-btn" class="brand-title" type="button" aria-label="Ir para o Painel (Visão geral)">
-          <span class="brand-mark"><img class="brand-logo" src="/clarea.png" alt="Clarea" /></span>
-          <span class="brand-wordmark">
-            <span class="brand-wordmark-name">Clarea</span>
-            <span class="brand-wordmark-sub">Psicologia</span>
-          </span>
-        </button>
+        <a id="brand-home-btn" class="brand-home-btn brand-title" href="/painel" aria-label="VernaPsi — Ir para Meu Dia">
+          <img class="brand-logo" src="/vernapsilogo2.png?v=2" width="222" height="92" decoding="async" alt="VernaPsi" />
+        </a>
         <button id="sidebar-close-btn" class="sidebar-close" type="button" aria-label="Fechar menu">&times;</button>
       </div>
       <nav class="nav-list" aria-label="Menu principal">
-        <button class="nav-item active" data-tab="overview" type="button">Painel</button>
-        <button class="nav-item" data-tab="new-appointment" type="button">Nova consulta</button>
-        <button class="nav-item" data-tab="agenda" type="button">Agenda</button>
-        <button class="nav-item" data-tab="requests" type="button">
+        <a class="${navCls('overview')}" data-tab="overview" href="/painel">Meu Dia</a>
+        <a class="${navCls('new-appointment')}" data-tab="new-appointment" href="/painel/nova-consulta">Nova consulta</a>
+        <a class="${navCls('agenda')}" data-tab="agenda" href="/painel/agenda">Agenda</a>
+        <a class="${navCls('requests')}" data-tab="requests" href="/painel/pedidos">
           <span>Pedidos de agendamento</span>
           <span id="nav-requests-badge" class="nav-badge hidden">0</span>
-        </button>
-        <button class="nav-item" data-tab="patients" type="button">Pacientes</button>
-        <button class="nav-item" data-tab="finance" type="button">Financeiro</button>
-        <button class="nav-item" data-tab="availability" type="button">Horários e Bloqueios</button>
-        <button class="nav-item" data-tab="settings" type="button">Configurações</button>
+        </a>
+        <a class="${navCls('patients')}" data-tab="patients" href="/painel/pacientes">Pacientes</a>
+        <a class="${navCls('finance')}" data-tab="finance" href="/painel/financeiro">Financeiro</a>
+        <a class="${navCls('availability')}" data-tab="availability" href="/painel/horarios">Horários e Bloqueios</a>
+        <a class="${navCls('settings')}" data-tab="settings" href="/painel/configuracoes">Configurações</a>
       </nav>
+      <div class="sidebar-mobile-controls">
+        <span id="mobile-gcal-badge" class="badge">Google Calendar</span>
+        <div class="sidebar-mobile-controls-actions">
+          <button id="mobile-privacy-toggle-btn" class="btn btn-secondary btn-sm" type="button">Privacidade</button>
+          <a class="btn btn-secondary btn-sm" href="/auth/google">Reconectar</a>
+        </div>
+        <button id="mobile-logout-btn" class="btn btn-secondary btn-sm" style="width:100%;" type="button">Sair</button>
+      </div>
       <div class="sidebar-footer">
         <strong>Link público do paciente</strong>
         <a id="public-link" href="#" target="_blank" rel="noopener noreferrer"></a>
@@ -3500,43 +5795,51 @@ ${CLAREA_APP_TOKENS}
           <button id="menu-toggle-btn" class="menu-toggle" type="button" aria-label="Abrir menu">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
           </button>
-          <img id="top-avatar" class="avatar hidden" alt="Foto do profissional" referrerpolicy="no-referrer" />
+          <img class="topbar-mobile-icon" src="/vernapsiicon.png?v=2" width="28" height="28" decoding="async" alt="VernaPsi" />
+          <img id="top-avatar" src="/vernapsiicon.png?v=2" class="avatar avatar-brand-icon" width="44" height="44" decoding="async" alt="Foto do profissional" referrerpolicy="no-referrer" />
           <div>
-            <h1 id="top-name" class="prof-name">Painel</h1>
+            <h1 id="top-name" class="prof-name">Meu Dia</h1>
             <p id="top-sub" class="prof-sub"></p>
           </div>
         </div>
         <div class="topbar-actions">
-          <button id="privacy-toggle-btn" class="btn btn-secondary btn-sm privacy-toggle-btn" type="button" aria-pressed="false" aria-label="Ativar modo privacidade" title="Modo privacidade">
+          <button id="privacy-toggle-btn" class="btn btn-secondary btn-sm privacy-toggle-btn topbar-secondary" type="button" aria-pressed="false" aria-label="Ativar modo privacidade" title="Modo privacidade">
             <svg id="privacy-icon-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
             <svg id="privacy-icon-closed" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
             <span id="privacy-toggle-label">Privacidade</span>
           </button>
-          <span id="gcal-badge" class="badge">Google Calendar</span>
-          <a class="btn btn-secondary btn-sm" href="/auth/google">Reconectar</a>
+          <span id="gcal-badge" class="badge topbar-secondary">Google Calendar</span>
+          <a class="btn btn-secondary btn-sm topbar-secondary" href="/auth/google">Reconectar</a>
           <button id="new-appt-open-btn" class="btn btn-primary btn-sm" type="button">+ Nova consulta</button>
-          <button id="logout-btn" class="btn btn-secondary btn-sm" type="button">Sair</button>
+          <button id="logout-btn" class="btn btn-secondary btn-sm topbar-secondary" type="button">Sair</button>
         </div>
       </header>
 
       <div id="global-alert" class="alert"></div>
       <div id="waiting-list-banner" class="waiting-list-banner hidden" role="region" aria-label="Sugestões da lista de espera"></div>
 
-      <!-- TAB: PAINEL (VISÃO GERAL) -->
-      <section id="tab-overview">
+      <!-- TAB: PAINEL UNIFICADO (VISÃO GERAL + FOCO CLÍNICO) -->
+      <section id="tab-overview"${secCls('overview')}>
         <div class="summary-hero">
           <div>
-            <h2 id="ovw-greeting">Olá!</h2>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <h2 id="ovw-greeting">Olá!</h2>
+              <span id="myday-pending-evo-badge" class="badge badge-warn hidden">0 evoluções pendentes</span>
+            </div>
             <p id="ovw-date-label">Carregando data...</p>
           </div>
           <div class="ovw-hero-actions">
+            <button id="ovw-focus-toggle-btn" class="btn btn-secondary btn-sm" type="button" aria-pressed="false">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+              <span>Modo Foco</span>
+            </button>
             <button id="ovw-refresh-btn" class="btn btn-secondary btn-sm" type="button">Atualizar</button>
             <button id="ovw-copy-link-btn" class="btn btn-secondary btn-sm" type="button">Copiar link público</button>
             <button id="ovw-new-appt-btn" class="btn btn-primary btn-sm" type="button">+ Nova consulta</button>
           </div>
         </div>
 
-        <div class="metrics-grid">
+        <div id="ovw-kpi-strip" class="metrics-grid metrics-grid-compact">
           <div class="metric-card">
             <div class="metric-label">Sessões hoje</div>
             <div id="ovw-today-count" class="metric-value">0</div>
@@ -3562,26 +5865,119 @@ ${CLAREA_APP_TOKENS}
           </div>
         </div>
 
-        <div class="dashboard-grid">
-          <div class="panel-card">
-            <div class="section-header">
-              <h2 class="section-title">Agenda de hoje</h2>
+        <div class="ovw-unified-grid">
+          <div id="ovw-primary-col" class="ovw-col-stack">
+            <div id="ovw-day-card" class="myday-focus-card">
+              <div class="section-header" style="margin-bottom:14px;">
+                <h2 class="section-title">Fila do dia</h2>
+                <span id="ovw-queue-count" class="badge">0 atendimentos</span>
+              </div>
+
+              <div id="myday-focus-skeleton" class="hidden" aria-busy="true" aria-label="Carregando fila e sessão em foco">
+                <div class="skeleton-cell-bar skeleton-shimmer w-sm" style="margin-bottom:8px;"></div>
+                <div class="skeleton-cell-bar skeleton-shimmer w-lg" style="height:20px;margin-bottom:8px;"></div>
+                <div class="skeleton-cell-bar skeleton-shimmer w-md" style="margin-bottom:18px;"></div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+                  <div class="skeleton-pill is-wide skeleton-shimmer" style="height:34px;"></div>
+                  <div class="skeleton-pill skeleton-shimmer" style="height:34px;"></div>
+                  <div class="skeleton-pill is-wide skeleton-shimmer" style="height:34px;"></div>
+                </div>
+                <div class="skeleton-line is-tall" style="height:178px;"></div>
+              </div>
+
+              <div id="myday-focus-empty" class="empty-state hidden" style="padding:28px 14px;">
+                <div class="empty-state-title">Nenhum atendimento programado para hoje</div>
+                <div class="empty-state-sub">Quando houver sessões confirmadas hoje, a fila do dia e o foco clínico aparecerão aqui.</div>
+                <button id="ovw-focus-empty-new-btn" class="btn btn-primary btn-sm" type="button" style="margin-top:12px;">+ Nova consulta</button>
+              </div>
+
+              <div id="myday-active-wrap" class="hidden">
+                <div id="myday-queue-list" class="myday-queue-strip"></div>
+
+                <div id="myday-focus-body">
+                  <div class="myday-focus-head">
+                    <div>
+                      <div id="ovw-focus-eyebrow" class="ovw-focus-eyebrow">Sessão em foco</div>
+                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <h3 id="myday-patient-name" class="section-title privacy-blur" style="margin:0;">Paciente</h3>
+                        <span id="myday-pkg-badge" class="pkg-progress hidden"></span>
+                      </div>
+                      <div id="myday-session-meta" class="item-meta" style="margin-top:4px;"></div>
+                    </div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                      <span id="myday-status-pill" class="status-pill">Confirmada</span>
+                      <span id="myday-fin-status" class="badge">Pendente</span>
+                    </div>
+                  </div>
+
+                  <div class="ad-actions-row" style="margin-bottom:14px;">
+                    <a id="myday-meet-btn" class="btn btn-primary btn-sm hidden" href="#" target="_blank" rel="noopener noreferrer">Abrir Google Meet</a>
+                    <a id="myday-wa-btn" class="btn btn-secondary btn-sm hidden" href="#" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                    <button id="myday-done-btn" class="btn btn-secondary btn-sm" type="button">Marcar realizada</button>
+                    <button id="myday-noshow-btn" class="btn btn-secondary btn-sm" type="button">Registrar falta</button>
+                    <button id="myday-open-record-btn" class="btn btn-secondary btn-sm" type="button">Abrir prontuário</button>
+                  </div>
+
+                  <div id="myday-last-evo-box" class="myday-last-evo hidden">
+                    <div id="myday-last-evo-title" class="myday-last-evo-title">Resumo da última evolução</div>
+                    <div id="myday-last-evo-body" class="myday-last-evo-body privacy-blur"></div>
+                  </div>
+
+                  <div class="form-block" style="margin-bottom:0;padding:14px;">
+                    <div class="section-header" style="margin-bottom:10px;">
+                      <h4 style="margin:0;font-size:0.92rem;color:var(--primary);">Anotação rápida pós-sessão</h4>
+                      <select id="myday-evo-template" style="width:auto;min-width:190px;max-width:100%;font-size:0.84rem;" aria-label="Aplicar modelo de evolução">
+                        <option value="">Aplicar modelo...</option>
+                      </select>
+                    </div>
+                    <div id="myday-evo-msg" class="alert"></div>
+                    <div class="field" style="margin-bottom:8px;">
+                      <label for="myday-evo-title">Tema ou título (opcional)</label>
+                      <input id="myday-evo-title" type="text" maxlength="160" placeholder="Ex.: Sessão de acompanhamento" />
+                    </div>
+                    <div class="field" style="margin-bottom:10px;">
+                      <label for="myday-evo-content">Registro da sessão *</label>
+                      <textarea id="myday-evo-content" class="privacy-blur" rows="5" maxlength="10000" placeholder="Anote os pontos principais da sessão..."></textarea>
+                    </div>
+                    <div style="display:flex;justify-content:flex-end;">
+                      <button id="myday-evo-save-btn" class="btn btn-primary btn-sm" type="button">Salvar evolução</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div id="myday-tasks-wrap" class="hidden" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+                <div class="item-meta" style="font-weight:700;margin-bottom:8px;">Tarefas de hoje</div>
+                <div id="myday-tasks-list" class="list"></div>
+              </div>
             </div>
-            <div id="ovw-today-list" class="list"></div>
           </div>
 
-          <div class="panel-card">
-            <div class="section-header">
-              <h2 class="section-title">Aguardando aprovação</h2>
-              <button id="ovw-see-all-requests-btn" class="btn btn-secondary btn-sm" type="button">Ver todos</button>
+          <div id="ovw-secondary-col" class="ovw-col-stack">
+            <div class="panel-card">
+              <div class="section-header">
+                <h2 class="section-title">Aguardando aprovação</h2>
+                <button id="ovw-see-all-requests-btn" class="btn btn-secondary btn-sm" type="button">Ver todos</button>
+              </div>
+              <div id="ovw-pending-list" class="list"></div>
             </div>
-            <div id="ovw-pending-list" class="list"></div>
+
+            <div id="ovw-birthdays-card" class="panel-card">
+              <div class="section-header" style="margin-bottom:10px;">
+                <div>
+                  <h2 class="section-title">Aniversariantes do mês</h2>
+                  <p class="item-meta" style="margin:2px 0 0;">Pacientes ativos com aniversário neste mês</p>
+                </div>
+                <span id="ovw-birthdays-badge" class="badge hidden">0</span>
+              </div>
+              <div id="ovw-birthdays-list" class="list"></div>
+            </div>
           </div>
         </div>
       </section>
 
       <!-- TAB: NOVA CONSULTA (TELA DEDICADA) -->
-      <section id="tab-new-appointment" class="hidden">
+      <section id="tab-new-appointment"${secCls('new-appointment')}>
         <div class="new-appt-grid">
           <form id="nc-form">
             <div class="form-block">
@@ -3623,8 +6019,8 @@ ${CLAREA_APP_TOKENS}
                     <button class="date-cal-btn" type="button" data-date-btn="nc-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
                   </div>
                 </div>
-                <div class="grid-2" style="gap:8px;">
-                  <div class="field" style="min-width:140px;">
+                <div class="nc-time-pair">
+                  <div class="field">
                     <label for="nc-start">Início *</label>
                     <div class="time-control">
                       <input id="nc-start" type="text" class="time-input" inputmode="numeric" maxlength="5" placeholder="09:00" autocomplete="off" required />
@@ -3634,7 +6030,7 @@ ${CLAREA_APP_TOKENS}
                       </select>
                     </div>
                   </div>
-                  <div class="field" style="min-width:140px;">
+                  <div class="field">
                     <label for="nc-end">Término *</label>
                     <div class="time-control">
                       <input id="nc-end" type="text" class="time-input" inputmode="numeric" maxlength="5" placeholder="09:50" autocomplete="off" required />
@@ -3725,37 +6121,130 @@ ${CLAREA_APP_TOKENS}
       </section>
 
       <!-- TAB: AGENDA -->
-      <section id="tab-agenda" class="panel-card hidden">
-        <div class="section-header">
+      <section id="tab-agenda"${secCls('agenda', 'panel-card')}>
+        <div class="section-header" style="margin-bottom:8px;">
           <h2 class="section-title">Agenda</h2>
-          <div class="agenda-header-controls" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <div class="view-toggle">
+        </div>
+
+        <div class="agenda-top-bar">
+          <div id="agenda-cal-nav" class="week-nav">
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button id="cal-today-btn" class="btn btn-secondary btn-sm" type="button">Hoje</button>
+              <button id="cal-prev-btn" class="btn btn-secondary btn-sm" type="button" aria-label="Período anterior">&lsaquo;</button>
+              <button id="cal-next-btn" class="btn btn-secondary btn-sm" type="button" aria-label="Próximo período">&rsaquo;</button>
+            </div>
+            <strong id="cal-range-label" style="font-size:0.96rem;"></strong>
+          </div>
+
+          <div class="agenda-header-controls">
+            <div class="type-filter-toggle" role="group" aria-label="Filtro por tipo">
+              <button id="agenda-type-all" class="active" type="button">Todos</button>
+              <button id="agenda-type-sessions" type="button">Sessões</button>
+              <button id="agenda-type-tasks" type="button">Tarefas</button>
+            </div>
+
+            <div class="view-toggle" role="group" aria-label="Visão da agenda">
+              <button id="view-year-btn" type="button">Ano</button>
               <button id="view-month-btn" class="active" type="button">Mês</button>
               <button id="view-week-btn" type="button">Semana</button>
               <button id="view-day-btn" type="button">Dia</button>
               <button id="view-list-btn" type="button">Lista</button>
             </div>
-            <button id="agenda-requests-btn" class="btn btn-warn btn-sm" type="button">
+
+            <button id="agenda-mobile-more-btn" class="btn btn-secondary btn-sm agenda-mobile-more-btn" type="button" aria-expanded="false">
+              <span>Ações</span>
+              <span id="agenda-mobile-more-badge" class="badge hidden">0</span>
+            </button>
+
+            <div class="agenda-filters-wrap">
+              <button id="agenda-filters-btn" class="btn btn-secondary btn-sm" type="button" aria-expanded="false" aria-controls="agenda-filters-popover">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                <span>Filtros</span>
+                <span id="agenda-filters-badge" class="badge hidden">0</span>
+              </button>
+              <div id="agenda-filters-popover" class="agenda-filters-popover hidden" role="dialog" aria-label="Filtros da agenda">
+                <div class="field">
+                  <label for="af-patient">Paciente</label>
+                  <select id="af-patient" class="privacy-blur">
+                    <option value="">Todos os pacientes</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="af-modality">Modalidade</label>
+                  <select id="af-modality">
+                    <option value="">Todas</option>
+                    <option value="ONLINE">Online</option>
+                    <option value="IN_PERSON">Presencial</option>
+                  </select>
+                </div>
+                <label class="check-row">
+                  <input id="af-pay-pending" type="checkbox" />
+                  <span>Pagamento pendente</span>
+                </label>
+                <label class="check-row">
+                  <input id="af-no-evolution" type="checkbox" />
+                  <span>Sem evolução registrada</span>
+                </label>
+                <div style="display:flex;gap:8px;justify-content:flex-end;">
+                  <button id="af-clear-btn" class="btn btn-secondary btn-sm" type="button">Limpar</button>
+                  <button id="af-apply-btn" class="btn btn-primary btn-sm" type="button">Aplicar</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="new-menu-wrap">
+              <button id="agenda-new-btn" class="btn btn-primary btn-sm" type="button" aria-expanded="false" aria-controls="agenda-new-menu">
+                <span>+ Novo</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div id="agenda-new-menu" class="agenda-new-menu hidden" role="menu">
+                <button id="agenda-new-session-btn" type="button" role="menuitem">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                  <span>Nova Sessão</span>
+                </button>
+                <button id="agenda-new-task-btn" type="button" role="menuitem">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                  <span>Nova Tarefa / Compromisso</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="agenda-subbar">
+          <div class="agenda-subbar-group">
+            <button id="agenda-requests-btn" class="subbar-chip btn-warn" type="button">
               <span>Pedidos de agendamento</span>
               <span id="agenda-requests-badge" class="badge badge-danger hidden">0</span>
             </button>
+            <button id="agenda-waitlist-btn" class="subbar-chip" type="button">
+              <span>Lista de espera</span>
+              <span id="agenda-waitlist-badge" class="badge">0</span>
+            </button>
+          </div>
+          <div class="agenda-subbar-group">
+            <button id="agenda-block-range-btn" class="btn btn-secondary btn-sm" type="button">Bloquear período</button>
             <button id="refresh-appts-btn" class="btn btn-secondary btn-sm" type="button">Atualizar</button>
           </div>
         </div>
 
-        <div id="agenda-cal-nav" class="week-nav">
-          <div style="display:flex;gap:6px;align-items:center;">
-            <button id="cal-today-btn" class="btn btn-secondary btn-sm" type="button">Hoje</button>
-            <button id="cal-prev-btn" class="btn btn-secondary btn-sm" type="button">&lsaquo;</button>
-            <button id="cal-next-btn" class="btn btn-secondary btn-sm" type="button">&rsaquo;</button>
+        <div id="agenda-conflicts-banner" class="agenda-conflicts-banner hidden" role="status"></div>
+
+        <div id="agenda-year-pane" class="hidden">
+          <div class="year-legend" aria-label="Legenda da visão anual">
+            <span class="legend-item"><span class="year-mini-dot dot-appt" style="width:7px;height:7px;" aria-hidden="true"></span><span>Sessões</span></span>
+            <span class="legend-item"><span class="year-mini-dot dot-task" style="width:7px;height:7px;" aria-hidden="true"></span><span>Tarefas</span></span>
+            <span class="legend-item"><span class="legend-swatch is-day-blocked" aria-hidden="true"></span><span>Dia/horário bloqueado</span></span>
+            <span class="legend-item"><span class="legend-swatch is-blocked" aria-hidden="true"></span><span>Feriado</span></span>
           </div>
-          <strong id="cal-range-label" style="font-size:0.96rem;"></strong>
+          <div id="year-grid" class="year-grid"></div>
         </div>
 
         <div id="agenda-month-pane">
-          <div class="agenda-holiday-legend" aria-label="Legenda de feriados">
+          <div class="agenda-holiday-legend" aria-label="Legenda de feriados e bloqueios">
             <span class="legend-item"><span class="legend-swatch is-blocked" aria-hidden="true"></span><span>Feriado bloqueado</span></span>
             <span class="legend-item"><span class="legend-swatch is-open" aria-hidden="true"></span><span>Feriado aberto para atendimento</span></span>
+            <span class="legend-item"><span class="legend-swatch is-day-blocked" aria-hidden="true"></span><span>Horário ou dia bloqueado</span></span>
           </div>
           <div class="month-weekdays">
             <span><span class="wd-full">Dom</span><span class="wd-compact" aria-hidden="true">D</span></span>
@@ -3774,7 +6263,8 @@ ${CLAREA_APP_TOKENS}
                 <p id="month-selected-day-sub" class="item-meta" style="margin:2px 0 0;"></p>
               </div>
               <div class="month-day-panel-actions">
-                <button id="month-selected-new-btn" class="btn btn-primary btn-sm" type="button">+ Nova consulta</button>
+                <button id="month-selected-new-btn" class="btn btn-secondary btn-sm" type="button">+ Nova consulta</button>
+                <button id="month-selected-new-task-btn" class="btn btn-secondary btn-sm" type="button">+ Nova tarefa</button>
                 <button id="month-selected-open-day-btn" class="btn btn-secondary btn-sm" type="button">Ver visão Dia</button>
               </div>
             </div>
@@ -3824,7 +6314,7 @@ ${CLAREA_APP_TOKENS}
       </section>
 
       <!-- TAB: PEDIDOS DE AGENDAMENTO -->
-      <section id="tab-requests" class="panel-card hidden">
+      <section id="tab-requests"${secCls('requests', 'panel-card')}>
         <div class="section-header">
           <div>
             <h2 class="section-title">Pedidos de agendamento</h2>
@@ -3842,7 +6332,7 @@ ${CLAREA_APP_TOKENS}
       </section>
 
       <!-- TAB: PACIENTES (LISTA DETALHADA) -->
-      <section id="tab-patients" class="panel-card hidden">
+      <section id="tab-patients"${secCls('patients', 'panel-card')}>
         <div class="section-header">
           <div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -3855,15 +6345,15 @@ ${CLAREA_APP_TOKENS}
         </div>
 
         <div class="patients-toolbar">
-          <div style="flex:1;min-width:220px;">
+          <div class="patients-search-wrap">
             <input id="patient-search" type="text" placeholder="Buscar por nome, e-mail, telefone ou CPF..." />
           </div>
-          <select id="patient-filter-status" style="width:160px;">
+          <select id="patient-filter-status">
             <option value="">Todas as situações</option>
             <option value="ACTIVE">Ativos</option>
             <option value="INACTIVE">Inativos</option>
           </select>
-          <select id="patient-filter-group" style="width:170px;">
+          <select id="patient-filter-group">
             <option value="">Todos os grupos</option>
             <option value="ADULT">Adulto</option>
             <option value="ADOLESCENT">Adolescente</option>
@@ -3886,17 +6376,23 @@ ${CLAREA_APP_TOKENS}
           </div>
         </div>
 
-        <div class="table-scroll-wrap">
+        <div id="patients-scroll-wrap" class="table-scroll-wrap">
           <table class="patients-table">
             <thead id="patients-thead"></thead>
             <tbody id="patients-tbody"></tbody>
           </table>
         </div>
-        <div id="patients-empty" class="empty hidden">Nenhum paciente encontrado.</div>
+        <div id="patients-empty" class="empty-state hidden">
+          <span class="empty-state-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </span>
+          <div class="empty-state-title">Nenhum paciente encontrado.</div>
+          <div class="empty-state-sub">Ajuste os filtros de busca ou cadastre um novo paciente para iniciar o acompanhamento.</div>
+        </div>
       </section>
 
       <!-- TAB: FINANCEIRO -->
-      <section id="tab-finance" class="panel-card hidden">
+      <section id="tab-finance"${secCls('finance', 'panel-card')}>
         <div class="section-header">
           <div>
             <h2 class="section-title">Financeiro</h2>
@@ -3906,9 +6402,13 @@ ${CLAREA_APP_TOKENS}
             <button id="fin-prev-month" class="btn btn-secondary btn-sm" type="button" aria-label="Mês anterior">&lsaquo;</button>
             <strong id="fin-month-label" style="min-width:140px;text-align:center;font-size:0.94rem;"></strong>
             <button id="fin-next-month" class="btn btn-secondary btn-sm" type="button" aria-label="Próximo mês">&rsaquo;</button>
+            <button id="fin-closing-btn" class="btn btn-primary btn-sm" type="button">Fechamento mensal</button>
+            <button id="fin-receita-csv-btn" class="btn btn-secondary btn-sm" type="button">Receita Saúde CSV</button>
+            <button id="fin-receita-pdf-btn" class="btn btn-secondary btn-sm" type="button">Receita Saúde PDF</button>
             <button id="refresh-finance-btn" class="btn btn-secondary btn-sm" type="button">Atualizar</button>
           </div>
         </div>
+        <p class="fin-fiscal-note">Relatório auxiliar para conferência e lançamento. Não substitui a emissão oficial do recibo no aplicativo Receita Saúde ou Carnê-Leão Web (e-CAC).</p>
 
         <div class="metrics-grid metrics-grid-3">
           <div class="metric-card">
@@ -3940,7 +6440,7 @@ ${CLAREA_APP_TOKENS}
           </div>
         </div>
 
-        <div class="table-scroll-wrap">
+        <div id="fin-scroll-wrap" class="table-scroll-wrap">
           <table class="patients-table finance-table">
             <thead>
               <tr>
@@ -3954,7 +6454,13 @@ ${CLAREA_APP_TOKENS}
             <tbody id="fin-tbody"></tbody>
           </table>
         </div>
-        <div id="fin-empty" class="empty hidden">Nenhuma cobrança encontrada neste mês para o filtro selecionado.</div>
+        <div id="fin-empty" class="empty-state hidden">
+          <span class="empty-state-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+          </span>
+          <div class="empty-state-title">Nenhuma cobrança encontrada neste mês para o filtro selecionado.</div>
+          <div class="empty-state-sub">Altere o filtro acima ou navegue para outro mês para consultar registros anteriores.</div>
+        </div>
       </section>
 
       <!-- TAB: FICHA DO PACIENTE (CRIAR / EDITAR EM 2 COLUNAS) -->
@@ -3967,6 +6473,7 @@ ${CLAREA_APP_TOKENS}
           </div>
           <div class="pf-header-actions">
             <button id="pf-header-new-appt-btn" class="btn btn-primary btn-sm hidden" type="button">+ Nova consulta</button>
+            <button id="pf-intake-link-btn" class="btn btn-secondary btn-sm hidden" type="button">Link de anamnese</button>
             <button id="pf-export-btn" class="btn btn-secondary btn-sm hidden" type="button">Exportar dados</button>
             <button id="pf-save-top-btn" class="btn btn-primary btn-sm" type="submit" form="pf-form">Salvar alterações</button>
           </div>
@@ -4132,8 +6639,12 @@ ${CLAREA_APP_TOKENS}
                     <input id="pf-guardian-phone" type="tel" inputmode="numeric" placeholder="(11) 99999-8888" />
                   </div>
                   <div class="field">
-                    <label for="pf-guardian-cpf">CPF</label>
+                    <label for="pf-guardian-cpf">CPF do responsável / emergência</label>
                     <input id="pf-guardian-cpf" type="text" inputmode="numeric" placeholder="000.000.000-00" />
+                  </div>
+                  <div class="field" style="grid-column:1 / -1;">
+                    <label for="pf-fin-resp-cpf">CPF do responsável financeiro — Receita Saúde / Carnê-Leão (opcional)</label>
+                    <input id="pf-fin-resp-cpf" type="text" inputmode="numeric" placeholder="000.000.000-00 (preencher apenas se o pagador for diferente do paciente)" />
                   </div>
                 </div>
               </div>
@@ -4199,6 +6710,41 @@ ${CLAREA_APP_TOKENS}
             </form>
 
             <div id="pf-pane-sessions" class="form-block hidden" style="margin-bottom:0;">
+              <div id="pf-packages-box" style="padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--border);">
+                <div class="section-header" style="margin-bottom:10px;">
+                  <div>
+                    <h3 class="form-block-title" style="margin:0;">Pacotes de sessões</h3>
+                    <p class="item-meta" style="margin:2px 0 0;">Controle créditos de sessões pagos antecipadamente e fechamento mensal.</p>
+                  </div>
+                  <button id="pf-closing-btn" class="btn btn-secondary btn-sm" type="button">Fechamento mensal (Pix)</button>
+                </div>
+                <div id="pf-pkg-error" class="alert alert-error"></div>
+                <div id="pf-pkg-list" class="list" style="margin-bottom:12px;"></div>
+                <div id="pf-pkg-form" style="padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-muted);">
+                  <div class="grid-3" style="margin-bottom:10px;">
+                    <div class="field">
+                      <label for="pf-pkg-name">Nome do pacote</label>
+                      <input id="pf-pkg-name" type="text" maxlength="120" placeholder="Ex.: Pacote 4 sessões" />
+                    </div>
+                    <div class="field">
+                      <label for="pf-pkg-sessions">Qtd. de sessões</label>
+                      <input id="pf-pkg-sessions" type="number" min="1" max="200" value="4" />
+                    </div>
+                    <div class="field">
+                      <label for="pf-pkg-price">Valor total (R$)</label>
+                      <input id="pf-pkg-price" type="text" inputmode="numeric" placeholder="Ex.: 600,00" />
+                    </div>
+                  </div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                    <label class="check-row" style="margin:0;">
+                      <input id="pf-pkg-paid" type="checkbox" />
+                      <span>Marcar pacote como já pago</span>
+                    </label>
+                    <button id="pf-pkg-add-btn" class="btn btn-primary btn-sm" type="button">+ Adicionar pacote</button>
+                  </div>
+                </div>
+              </div>
+
               <div class="section-header">
                 <h3 class="form-block-title" style="margin:0;">Histórico de sessões</h3>
                 <button id="pf-new-appt-btn" class="btn btn-primary btn-sm" type="button">+ Agendar consulta</button>
@@ -4256,6 +6802,12 @@ ${CLAREA_APP_TOKENS}
                   <div class="field" style="margin-bottom:10px;">
                     <label for="rec-evo-title">Título ou tema (opcional)</label>
                     <input id="rec-evo-title" type="text" maxlength="160" placeholder="Ex.: Sessão 4 — manejo de ansiedade" />
+                  </div>
+                  <div class="field" style="margin-bottom:10px;">
+                    <label for="rec-evo-template">Aplicar modelo</label>
+                    <select id="rec-evo-template">
+                      <option value="">Selecionar modelo (Livre, SOAP, TCC)...</option>
+                    </select>
                   </div>
                   <div class="field" style="margin-bottom:12px;">
                     <label for="rec-evo-content">Registro da evolução *</label>
@@ -4326,7 +6878,7 @@ ${CLAREA_APP_TOKENS}
       </section>
 
       <!-- TAB: HORÁRIOS -->
-      <section id="tab-availability" class="panel-card hidden">
+      <section id="tab-availability"${secCls('availability', 'panel-card')}>
         <div class="section-header">
           <h2 class="section-title">Grade semanal de atendimento</h2>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -4416,7 +6968,7 @@ ${CLAREA_APP_TOKENS}
       </section>
 
       <!-- TAB: CONFIGURAÇÕES -->
-      <section id="tab-settings" class="panel-card hidden">
+      <section id="tab-settings"${secCls('settings', 'panel-card')}>
         <div class="section-header" style="margin-bottom:16px;">
           <div>
             <h2 class="section-title">Configurações</h2>
@@ -4434,7 +6986,8 @@ ${CLAREA_APP_TOKENS}
             <button id="cfg-nav-gcal" class="settings-nav-btn" data-cfg-pane="gcal" type="button">Google Calendar</button>
             <div class="settings-nav-group">Financeiro</div>
             <button id="cfg-nav-finance" class="settings-nav-btn" data-cfg-pane="finance" type="button">Valores e Pix</button>
-            <div class="settings-nav-group">Documentos</div>
+            <div class="settings-nav-group">Prontuário e documentos</div>
+            <button id="cfg-nav-evo-templates" class="settings-nav-btn" data-cfg-pane="evo-templates" type="button">Modelos de evolução</button>
             <button id="cfg-nav-documents" class="settings-nav-btn" data-cfg-pane="documents" type="button">Modelos de documento</button>
           </aside>
 
@@ -4658,6 +7211,26 @@ ${CLAREA_APP_TOKENS}
                   <input id="cfg-pix-city" type="text" maxlength="40" placeholder="Ex.: Sao Paulo" />
                 </div>
               </div>
+              <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+                <label class="check-row">
+                  <input id="cfg-charge-no-show" type="checkbox" />
+                  <div>
+                    <div>Cobrar faltas (Não compareceu) por padrão</div>
+                    <div class="item-meta" style="font-weight:400;font-size:0.8rem;">Quando desmarcado, sessões marcadas como falta são isentas automaticamente no financeiro.</div>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <div id="cfg-pane-evo-templates" class="form-block hidden" style="margin-bottom:0;">
+              <div class="section-header" style="margin-bottom:12px;">
+                <div>
+                  <h3 class="form-block-title" style="margin:0;">Modelos de evolução clínica</h3>
+                  <p class="item-meta" style="margin:2px 0 0;">Estruturas prontas (Livre, SOAP, TCC) e modelos próprios para agilizar o registro das sessões.</p>
+                </div>
+                <button id="evo-tpl-new-btn" class="btn btn-primary btn-sm" type="button">+ Novo modelo</button>
+              </div>
+              <div id="evo-tpl-list" class="list"></div>
             </div>
 
             <div id="cfg-pane-documents" class="form-block hidden" style="margin-bottom:0;">
@@ -4748,7 +7321,7 @@ ${CLAREA_APP_TOKENS}
       <div id="px-success" class="alert alert-ok"></div>
       <div id="px-summary" class="confirm-summary-box"></div>
       <div class="pix-qr-box">
-        <img id="px-qr-img" class="pix-qr-img" alt="QR Code Pix" />
+        <img id="px-qr-img" class="pix-qr-img" width="220" height="220" decoding="async" alt="QR Code Pix" />
         <label for="px-brcode" style="font-size:0.82rem;font-weight:700;color:var(--muted);align-self:flex-start;">Código Pix Copia e Cola</label>
         <textarea id="px-brcode" class="pix-code-box" rows="3" readonly></textarea>
       </div>
@@ -4798,6 +7371,7 @@ ${CLAREA_APP_TOKENS}
       </div>
       <div id="receipt-printable" class="receipt-sheet">
         <div class="receipt-header">
+          <img class="receipt-brand-logo" src="/vernapsilogo2.png?v=2" width="92" height="52" decoding="async" alt="VernaPsi" />
           <h3 style="margin:0 0 4px;color:var(--primary);font-size:1.15rem;">Recibo de Sessão de Psicologia</h3>
           <div id="rc-prof-name" style="font-weight:700;"></div>
           <div id="rc-prof-crp" class="item-meta"></div>
@@ -4808,6 +7382,7 @@ ${CLAREA_APP_TOKENS}
         <div class="receipt-row"><span>Valor pago</span><strong id="rc-amount" style="color:var(--primary);"></strong></div>
         <div class="receipt-row"><span>Forma de pagamento</span><strong id="rc-method"></strong></div>
         <div class="receipt-row" style="border-bottom:none;"><span>Data do pagamento</span><strong id="rc-paid-at"></strong></div>
+        <div class="receipt-footer-brand">Emitido via VernaPsi</div>
       </div>
       <div class="no-print modal-actions" style="margin-top:14px;">
         <button id="rc-print-btn" class="btn btn-primary" type="button">Imprimir / Salvar PDF</button>
@@ -4887,6 +7462,394 @@ ${CLAREA_APP_TOKENS}
     </div>
   </div>
 
+  <!-- MODAL: LINK DE PRÉ-CADASTRO / ANAMNESE -->
+  <div id="intake-link-modal" class="modal-backdrop hidden">
+    <div class="modal-card compact">
+      <div class="section-header" style="margin-bottom:10px;">
+        <h2 class="section-title">Link de pré-cadastro e anamnese</h2>
+        <button id="il-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
+      </div>
+      <div id="il-error" class="alert alert-error"></div>
+      <p class="item-meta" style="margin:0 0 12px;">Envie este link único ao paciente para preenchimento seguro de CPF, endereço, contato de emergência e anamnese inicial. <span id="il-expires">Expira em 7 dias.</span></p>
+      <div class="field" style="margin-bottom:12px;">
+        <label for="il-url">Link exclusivo</label>
+        <input id="il-url" type="text" readonly />
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button id="il-copy-btn" class="btn btn-primary" type="button">Copiar link</button>
+        <a id="il-wa-btn" class="btn btn-secondary" href="#" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: FECHAMENTO MENSAL AGRUPADO (PIX) -->
+  <div id="monthly-closing-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-card-closing">
+      <div class="section-header" style="margin-bottom:10px;">
+        <h2 class="section-title">Fechamento mensal (Pix)</h2>
+        <button id="mc-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
+      </div>
+      <div id="mc-error" class="alert alert-error"></div>
+      <div id="mc-success" class="alert alert-ok"></div>
+      <div class="mc-form-stack">
+        <div class="field">
+          <label for="mc-patient">Paciente *</label>
+          <select id="mc-patient">
+            <option value="">Selecione...</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="mc-month-select">Competência *</label>
+          <div class="mc-period-grid">
+            <select id="mc-month-select" aria-label="Mês de competência">
+              <option value="01">Janeiro</option>
+              <option value="02">Fevereiro</option>
+              <option value="03">Março</option>
+              <option value="04">Abril</option>
+              <option value="05">Maio</option>
+              <option value="06">Junho</option>
+              <option value="07">Julho</option>
+              <option value="08">Agosto</option>
+              <option value="09">Setembro</option>
+              <option value="10">Outubro</option>
+              <option value="11">Novembro</option>
+              <option value="12">Dezembro</option>
+            </select>
+            <select id="mc-year-select" aria-label="Ano de competência"></select>
+          </div>
+        </div>
+      </div>
+      <label class="check-row" style="margin-bottom:12px;">
+        <input id="mc-include-noshow" type="checkbox" />
+        <span>Incluir faltas pendentes no fechamento</span>
+      </label>
+      <button id="mc-generate-btn" class="btn btn-primary" style="width:100%;margin-bottom:12px;" type="button">Gerar cobrança consolidada</button>
+
+      <div id="mc-result" class="hidden" style="border-top:1px solid var(--border);padding-top:12px;">
+        <div id="mc-summary" class="confirm-summary-box"></div>
+        <div class="pix-qr-box">
+          <img id="mc-qr-img" class="pix-qr-img" width="200" height="200" decoding="async" alt="QR Code Pix Consolidado" />
+          <label for="mc-brcode" style="font-size:0.82rem;font-weight:700;color:var(--muted);align-self:flex-start;">Pix Copia e Cola</label>
+          <textarea id="mc-brcode" class="pix-code-box" rows="3" readonly></textarea>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button id="mc-copy-btn" class="btn btn-secondary" type="button">Copiar código Pix</button>
+          <a id="mc-wa-btn" class="btn btn-secondary" href="#" target="_blank" rel="noopener noreferrer">Enviar resumo no WhatsApp</a>
+          <button id="mc-pay-all-btn" class="btn btn-primary" type="button">Dar baixa em todas como pagas</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDITOR DE MODELO DE EVOLUÇÃO -->
+  <div id="evo-tpl-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="section-header" style="margin-bottom:10px;">
+        <h2 id="etpl-modal-title" class="section-title">Novo modelo de evolução</h2>
+        <button id="etpl-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
+      </div>
+      <div id="etpl-error" class="alert alert-error"></div>
+      <div class="grid-2" style="margin-bottom:12px;">
+        <div class="field">
+          <label for="etpl-title">Título do modelo *</label>
+          <input id="etpl-title" type="text" maxlength="140" placeholder="Ex.: SOAP adaptado" />
+        </div>
+        <div class="field">
+          <label for="etpl-category">Categoria</label>
+          <select id="etpl-category">
+            <option value="LIVRE">Livre</option>
+            <option value="SOAP">SOAP</option>
+            <option value="TCC">TCC</option>
+            <option value="CUSTOM">Personalizado</option>
+          </select>
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:12px;">
+        <label for="etpl-body">Estrutura do modelo *</label>
+        <textarea id="etpl-body" rows="8" maxlength="15000" placeholder="Escreva os tópicos que deseja reutilizar nas evoluções..."></textarea>
+      </div>
+      <div class="modal-actions">
+        <button id="etpl-cancel-btn" class="btn btn-secondary" type="button">Cancelar</button>
+        <button id="etpl-save-btn" class="btn btn-primary" type="button">Salvar modelo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CRIAR / EDITAR TAREFA OU COMPROMISSO -->
+  <div id="agenda-item-modal" class="modal-backdrop hidden">
+    <div class="modal-card compact">
+      <div class="section-header" style="margin-bottom:10px;">
+        <h2 id="ai-modal-title" class="section-title">Nova tarefa ou compromisso</h2>
+        <button id="ai-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
+      </div>
+      <div id="ai-error" class="alert alert-error"></div>
+      <form id="ai-form" class="list">
+        <div class="field">
+          <label for="ai-title">Título *</label>
+          <input id="ai-title" type="text" required maxlength="160" placeholder="Ex.: Supervisão clínica, Almoço, Emitir notas" />
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="ai-category">Categoria</label>
+            <select id="ai-category">
+              <option value="PERSONAL">Pessoal</option>
+              <option value="ADMIN">Administrativo</option>
+              <option value="REMINDER">Lembrete</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ai-date">Data *</label>
+            <div class="date-field-wrap">
+              <input id="ai-date" type="text" inputmode="numeric" maxlength="10" required placeholder="dd/mm/aaaa" autocomplete="off" />
+              <button class="date-cal-btn" type="button" data-date-btn="ai-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <label class="check-row">
+          <input id="ai-all-day" type="checkbox" />
+          <span>Compromisso de dia inteiro</span>
+        </label>
+        <div id="ai-times-row" class="grid-2">
+          <div class="field">
+            <label for="ai-start">Início *</label>
+            <div class="time-control">
+              <input id="ai-start" class="time-input" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM" autocomplete="off" />
+              <select id="ai-start-ampm" class="ampm-select hidden" aria-label="Período início">
+                <option value="AM">AM</option>
+                <option value="PM">PM</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="ai-end">Término *</label>
+            <div class="time-control">
+              <input id="ai-end" class="time-input" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM" autocomplete="off" />
+              <select id="ai-end-ampm" class="ampm-select hidden" aria-label="Período término">
+                <option value="AM">AM</option>
+                <option value="PM">PM</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <label class="check-row">
+          <input id="ai-blocks-availability" type="checkbox" />
+          <div>
+            <div>Bloquear horários para pacientes</div>
+            <div class="item-meta" style="font-weight:400;font-size:0.78rem;">Impede agendamentos online ou recorrentes neste intervalo.</div>
+          </div>
+        </label>
+        <div class="field">
+          <label for="ai-patient">Vincular a paciente (opcional)</label>
+          <select id="ai-patient" class="privacy-blur">
+            <option value="">Nenhum paciente vinculado</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="ai-notes">Anotações (criptografadas)</label>
+          <textarea id="ai-notes" class="privacy-blur" rows="3" maxlength="10000" placeholder="Notas pessoais ou lembretes deste compromisso..."></textarea>
+        </div>
+        <div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:6px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button id="ai-toggle-complete-btn" class="btn btn-secondary btn-sm hidden" type="button">Concluir</button>
+            <button id="ai-delete-btn" class="btn btn-danger btn-sm hidden" type="button">Excluir</button>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button id="ai-cancel-btn" class="btn btn-secondary" type="button">Cancelar</button>
+            <button id="ai-save-btn" class="btn btn-primary" type="submit">Salvar</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: REAGENDAR CONSULTA -->
+  <div id="reschedule-modal" class="modal-backdrop hidden">
+    <div class="modal-card compact">
+      <div class="section-header" style="margin-bottom:10px;">
+        <h2 class="section-title">Reagendar consulta</h2>
+        <button id="rs-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
+      </div>
+      <div id="rs-error" class="alert alert-error"></div>
+      <div id="rs-summary" class="confirm-summary-box"></div>
+      <form id="rs-form" class="list">
+        <div class="field">
+          <label for="rs-date">Nova data *</label>
+          <div class="date-field-wrap">
+            <input id="rs-date" type="text" inputmode="numeric" maxlength="10" required placeholder="dd/mm/aaaa" autocomplete="off" />
+            <button class="date-cal-btn" type="button" data-date-btn="rs-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="rs-start">Novo início *</label>
+            <div class="time-control">
+              <input id="rs-start" class="time-input" type="text" inputmode="numeric" maxlength="5" required placeholder="HH:MM" autocomplete="off" />
+              <select id="rs-start-ampm" class="ampm-select hidden" aria-label="Período início">
+                <option value="AM">AM</option>
+                <option value="PM">PM</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="rs-end">Novo término *</label>
+            <div class="time-control">
+              <input id="rs-end" class="time-input" type="text" inputmode="numeric" maxlength="5" required placeholder="HH:MM" autocomplete="off" />
+              <select id="rs-end-ampm" class="ampm-select hidden" aria-label="Período término">
+                <option value="AM">AM</option>
+                <option value="PM">PM</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div id="rs-scope-wrap" class="scope-radio-group hidden">
+          <span style="font-size:0.8rem;font-weight:700;color:var(--muted);">Aplicar alteração na série recorrente:</span>
+          <label class="day-toggle">
+            <input id="rs-scope-single" type="radio" name="rs-scope" value="SINGLE" checked />
+            <span>Só esta sessão</span>
+          </label>
+          <label class="day-toggle">
+            <input id="rs-scope-future" type="radio" name="rs-scope" value="FUTURE" />
+            <span>Esta e as próximas</span>
+          </label>
+        </div>
+        <div class="modal-actions" style="margin-top:8px;">
+          <button id="rs-cancel-btn" class="btn btn-secondary" type="button">Cancelar</button>
+          <button id="rs-save-btn" class="btn btn-primary" type="submit">Confirmar reagendamento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: BLOQUEAR PERÍODO (FÉRIAS / RECESSO) -->
+  <div id="block-range-modal" class="modal-backdrop hidden">
+    <div class="modal-card compact">
+      <div class="section-header" style="margin-bottom:10px;">
+        <h2 class="section-title">Bloquear período</h2>
+        <button id="br-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
+      </div>
+      <div id="br-error" class="alert alert-error"></div>
+      <p class="item-meta" style="margin:0 0 10px;">Feche vários dias seguidos para férias, recesso ou congresso no agendamento online.</p>
+      <form id="br-form" class="list">
+        <div class="grid-2">
+          <div class="field">
+            <label for="br-start-date">Data inicial *</label>
+            <div class="date-field-wrap">
+              <input id="br-start-date" type="text" inputmode="numeric" maxlength="10" required placeholder="dd/mm/aaaa" autocomplete="off" />
+              <button class="date-cal-btn" type="button" data-date-btn="br-start-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="br-end-date">Data final *</label>
+            <div class="date-field-wrap">
+              <input id="br-end-date" type="text" inputmode="numeric" maxlength="10" required placeholder="dd/mm/aaaa" autocomplete="off" />
+              <button class="date-cal-btn" type="button" data-date-btn="br-end-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label for="br-reason">Motivo (opcional)</label>
+          <input id="br-reason" type="text" maxlength="120" placeholder="Ex.: Férias, Recesso, Congresso" />
+          <div class="doc-var-chips" style="margin-top:6px;">
+            <button class="doc-var-btn" type="button" data-br-reason="Férias">Férias</button>
+            <button class="doc-var-btn" type="button" data-br-reason="Recesso">Recesso</button>
+            <button class="doc-var-btn" type="button" data-br-reason="Congresso">Congresso</button>
+          </div>
+        </div>
+        <div id="br-impact-box" class="confirm-summary-box hidden" style="background:var(--warn-bg);border-color:var(--warn-border);color:var(--warn-text);">
+          <div style="font-weight:700;">Existem consultas agendadas neste período:</div>
+          <div class="item-meta" style="margin-top:2px;color:var(--warn-text);">As consultas abaixo serão mantidas, mas novas reservas ficarão bloqueadas. Confirma o bloqueio mesmo assim?</div>
+          <div id="br-impact-list" class="impact-list"></div>
+        </div>
+        <div class="modal-actions" style="margin-top:8px;">
+          <button id="br-cancel-btn" class="btn btn-secondary" type="button">Cancelar</button>
+          <button id="br-submit-btn" class="btn btn-primary" type="submit">Bloquear período</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EDITAR / REMOVER BLOQUEIO DA AGENDA -->
+  <div id="block-edit-modal" class="modal-backdrop hidden">
+    <div class="modal-card compact">
+      <div class="section-header" style="margin-bottom:10px;">
+        <h2 id="be-modal-title" class="section-title">Bloqueio de agenda</h2>
+        <button id="be-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
+      </div>
+      <div id="be-error" class="alert alert-error"></div>
+      <p class="item-meta" style="margin:0 0 10px;">Impede novos pedidos no agendamento público, mas permite encaixe manual por você.</p>
+      <form id="be-form" class="list">
+        <div class="field">
+          <label for="be-date">Data *</label>
+          <div class="date-field-wrap">
+            <input id="be-date" type="text" inputmode="numeric" maxlength="10" required placeholder="dd/mm/aaaa" autocomplete="off" />
+            <button class="date-cal-btn" type="button" data-date-btn="be-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
+          </div>
+        </div>
+        <label class="check-row">
+          <input id="be-all-day" type="checkbox" />
+          <span>Dia inteiro bloqueado</span>
+        </label>
+        <div id="be-time-row" class="grid-2">
+          <div class="field">
+            <label for="be-start">Início *</label>
+            <div class="time-control">
+              <input id="be-start" class="time-input" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM" autocomplete="off" />
+              <select id="be-start-ampm" class="ampm-select hidden" aria-label="Período início">
+                <option value="AM">AM</option>
+                <option value="PM">PM</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="be-end">Término *</label>
+            <div class="time-control">
+              <input id="be-end" class="time-input" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM" autocomplete="off" />
+              <select id="be-end-ampm" class="ampm-select hidden" aria-label="Período término">
+                <option value="AM">AM</option>
+                <option value="PM">PM</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label for="be-reason">Motivo (opcional)</label>
+          <input id="be-reason" type="text" maxlength="120" placeholder="Ex.: Almoço, Supervisão, Reunião" />
+        </div>
+        <div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:6px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button id="be-fit-btn" class="btn btn-secondary btn-sm" type="button">Encaixar consulta aqui</button>
+            <button id="be-delete-btn" class="btn btn-danger btn-sm" type="button">Remover bloqueio</button>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button id="be-cancel-btn" class="btn btn-secondary" type="button">Cancelar</button>
+            <button id="be-save-btn" class="btn btn-primary" type="submit">Salvar alterações</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: LISTA DE ESPERA -->
+  <div id="waitlist-modal" class="modal-backdrop hidden">
+    <div class="modal-card compact">
+      <div class="section-header" style="margin-bottom:10px;">
+        <h2 class="section-title">Lista de espera</h2>
+        <button id="wl-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
+      </div>
+      <p class="item-meta" style="margin:0 0 10px;">Pacientes ativos disponíveis para encaixe quando surgir vaga.</p>
+      <div id="wl-body" class="list"></div>
+    </div>
+  </div>
+
+  <!-- MENU FLUTUANTE AO CLICAR OU ARRASTAR NA GRADE -->
+  <div id="slot-quick-menu" class="slot-quick-menu hidden" role="menu">
+    <div id="sq-label" class="slot-quick-menu-title"></div>
+    <button id="sq-session-btn" type="button" role="menuitem">Nova consulta</button>
+    <button id="sq-task-btn" type="button" role="menuitem">Nova tarefa</button>
+    <button id="sq-block-btn" type="button" role="menuitem">Bloquear período</button>
+    <button id="sq-cancel-btn" class="sq-cancel-btn" type="button" role="menuitem">Cancelar</button>
+  </div>
+
   <!-- CALENDÁRIO FLUTUANTE PT-BR REUTILIZÁVEL -->
   <div id="ptbr-cal-popover" class="ptbr-cal-popover hidden" role="dialog" aria-label="Calendário">
     <div class="ptbr-cal-head">
@@ -4926,6 +7889,7 @@ ${CLAREA_APP_TOKENS}
         { day: 6, label: 'Sábado' },
         { day: 7, label: 'Domingo' }
       ];
+      var WEEKDAYS_SHORT_SUN = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
       var WEEKDAYS_SHORT_MON = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
       var WEEKDAYS_FULL_SUN = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
 
@@ -5059,11 +8023,28 @@ ${CLAREA_APP_TOKENS}
         agendaCursorIso: '',
         monthSelectedDateIso: '',
         monthByDate: {},
+        monthTasksByDate: {},
         weekStartIso: '',
+        agendaTypeFilter: 'all',
+        agendaFilters: { patientId: '', modality: '', pendingPayment: false, missingEvolution: false },
+        agendaItems: [],
+        agendaBlockOverrides: [],
+        agendaAvailabilityRules: [],
+        activeDragSelectionEl: null,
+        lastTimelineAutoScrollKey: '',
+        editingBlockOverride: null,
+        editingAgendaItemId: null,
+        rescheduleAppt: null,
+        rescheduleOnRefresh: null,
+        blockRangePendingConfirm: false,
+        slotQuickTarget: null,
+        nowLineTimer: null,
+        lastAgendaConflicts: [],
         ncNewPatientMode: false,
         ncSelectedPatient: null,
         ncDurationMinutes: 50,
         ncBusyIntervals: [],
+        ncBlockOverrides: [],
         currentPatientId: null,
         patientTimer: null,
         confirmHandler: null,
@@ -5088,7 +8069,22 @@ ${CLAREA_APP_TOKENS}
         currentPatientAppointments: [],
         patientEvolutions: [],
         editingEvolutionId: null,
-        patientDocuments: []
+        patientDocuments: [],
+        myDayData: null,
+        myDaySelectedApptId: null,
+        focusMode: false,
+        evolutionTemplates: [],
+        evolutionTemplatesLoaded: false,
+        editingEvoTemplateId: null,
+        currentPatientPackages: [],
+        closingAppointmentIds: [],
+        suppressNextTimelineClickUntil: 0,
+        overviewLoadSeq: 0,
+        agendaLoadSeq: 0,
+        patientsLoadSeq: 0,
+        financeLoadSeq: 0,
+        requestsLoadSeq: 0,
+        availabilityLoadSeq: 0
       };
 
       function getLocalTodayIso() {
@@ -5113,6 +8109,13 @@ ${CLAREA_APP_TOKENS}
         var parts = monthIso.split('-');
         var d = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1 + delta, 1));
         return d.toISOString().slice(0, 7);
+      }
+
+      function getSundayIsoFromIso(iso) {
+        var parts = iso.split('-');
+        var d = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])));
+        d.setUTCDate(d.getUTCDate() - d.getUTCDay());
+        return d.toISOString().slice(0, 10);
       }
 
       function getMondayIsoFromIso(iso) {
@@ -5184,7 +8187,7 @@ ${CLAREA_APP_TOKENS}
       }
 
       function getTimeFormat() {
-        return state.profile && state.profile.timeFormat === '12h' ? '12h' : '24h';
+        return '24h';
       }
 
       function normalizeSlugClient(raw) {
@@ -5259,18 +8262,27 @@ ${CLAREA_APP_TOKENS}
         return parseStrictTimeInput(inputEl.value, getTimeFormat(), ampm);
       }
 
-      function formatTimeDisplay(val, fmtOverride) {
+      function formatTimeDisplay(val) {
         var hhmm = normalizeTime(val);
         if (!hhmm) return String(val || '').trim();
-        var fmt = fmtOverride || getTimeFormat();
-        if (fmt !== '12h') return hhmm;
         var parts = hhmm.split(':');
         var h = Number(parts[0]);
-        var m = parts[1];
-        var suffix = h >= 12 ? 'PM' : 'AM';
-        var h12 = h % 12;
-        if (h12 === 0) h12 = 12;
-        return String(h12).padStart(2, '0') + ':' + m + ' ' + suffix;
+        var m = Number(parts[1]);
+        try {
+          var formatted = new Intl.DateTimeFormat('pt-BR', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+            hourCycle: 'h23',
+            timeZone: 'UTC'
+          }).format(new Date(Date.UTC(2026, 0, 1, h, m)));
+          if (formatted.indexOf('24:') === 0) {
+            return '00:' + formatted.slice(3);
+          }
+          return formatted;
+        } catch {
+          return hhmm;
+        }
       }
 
       function formatTimeRangeDisplay(startVal, endVal, sep) {
@@ -5531,6 +8543,7 @@ ${CLAREA_APP_TOKENS}
       var el = {
         loginView: document.getElementById('login-view'),
         loginError: document.getElementById('login-error'),
+        googleLoginBtn: document.getElementById('google-login-btn'),
         appView: document.getElementById('app-view'),
         sidebar: document.getElementById('sidebar'),
         sidebarBackdrop: document.getElementById('sidebar-backdrop'),
@@ -5548,12 +8561,20 @@ ${CLAREA_APP_TOKENS}
         privacyIconClosed: document.getElementById('privacy-icon-closed'),
         privacyToggleLabel: document.getElementById('privacy-toggle-label'),
         gcalBadge: document.getElementById('gcal-badge'),
+        mobileGcalBadge: document.getElementById('mobile-gcal-badge'),
+        mobilePrivacyToggleBtn: document.getElementById('mobile-privacy-toggle-btn'),
+        mobileLogoutBtn: document.getElementById('mobile-logout-btn'),
         publicLink: document.getElementById('public-link'),
         copyLinkBtn: document.getElementById('copy-link-btn'),
         logoutBtn: document.getElementById('logout-btn'),
         newApptOpenBtn: document.getElementById('new-appt-open-btn'),
+        tabAgenda: document.getElementById('tab-agenda'),
+        agendaMobileMoreBtn: document.getElementById('agenda-mobile-more-btn'),
+        agendaMobileMoreBadge: document.getElementById('agenda-mobile-more-badge'),
         ovwGreeting: document.getElementById('ovw-greeting'),
         ovwDateLabel: document.getElementById('ovw-date-label'),
+        tabOverview: document.getElementById('tab-overview'),
+        ovwFocusToggleBtn: document.getElementById('ovw-focus-toggle-btn'),
         ovwRefreshBtn: document.getElementById('ovw-refresh-btn'),
         ovwCopyLinkBtn: document.getElementById('ovw-copy-link-btn'),
         ovwNewApptBtn: document.getElementById('ovw-new-appt-btn'),
@@ -5565,9 +8586,40 @@ ${CLAREA_APP_TOKENS}
         ovwMonthReceived: document.getElementById('ovw-month-received'),
         ovwMonthPending: document.getElementById('ovw-month-pending'),
         ovwMonthOverdue: document.getElementById('ovw-month-overdue'),
-        ovwTodayList: document.getElementById('ovw-today-list'),
         ovwSeeAllRequestsBtn: document.getElementById('ovw-see-all-requests-btn'),
         ovwPendingList: document.getElementById('ovw-pending-list'),
+        ovwBirthdaysBadge: document.getElementById('ovw-birthdays-badge'),
+        ovwBirthdaysList: document.getElementById('ovw-birthdays-list'),
+        mydayPendingEvoBadge: document.getElementById('myday-pending-evo-badge'),
+        ovwDayCard: document.getElementById('ovw-day-card'),
+        mydayFocusSkeleton: document.getElementById('myday-focus-skeleton'),
+        mydayFocusEmpty: document.getElementById('myday-focus-empty'),
+        ovwFocusEmptyNewBtn: document.getElementById('ovw-focus-empty-new-btn'),
+        mydayActiveWrap: document.getElementById('myday-active-wrap'),
+        mydayFocusBody: document.getElementById('myday-focus-body'),
+        ovwFocusEyebrow: document.getElementById('ovw-focus-eyebrow'),
+        mydayPatientName: document.getElementById('myday-patient-name'),
+        mydayPkgBadge: document.getElementById('myday-pkg-badge'),
+        mydaySessionMeta: document.getElementById('myday-session-meta'),
+        mydayStatusPill: document.getElementById('myday-status-pill'),
+        mydayFinStatus: document.getElementById('myday-fin-status'),
+        mydayMeetBtn: document.getElementById('myday-meet-btn'),
+        mydayWaBtn: document.getElementById('myday-wa-btn'),
+        mydayDoneBtn: document.getElementById('myday-done-btn'),
+        mydayNoshowBtn: document.getElementById('myday-noshow-btn'),
+        mydayOpenRecordBtn: document.getElementById('myday-open-record-btn'),
+        mydayLastEvoBox: document.getElementById('myday-last-evo-box'),
+        mydayLastEvoTitle: document.getElementById('myday-last-evo-title'),
+        mydayLastEvoBody: document.getElementById('myday-last-evo-body'),
+        mydayEvoTemplate: document.getElementById('myday-evo-template'),
+        mydayEvoMsg: document.getElementById('myday-evo-msg'),
+        mydayEvoTitle: document.getElementById('myday-evo-title'),
+        mydayEvoContent: document.getElementById('myday-evo-content'),
+        mydayEvoSaveBtn: document.getElementById('myday-evo-save-btn'),
+        ovwQueueCount: document.getElementById('ovw-queue-count'),
+        mydayQueueList: document.getElementById('myday-queue-list'),
+        mydayTasksWrap: document.getElementById('myday-tasks-wrap'),
+        mydayTasksList: document.getElementById('myday-tasks-list'),
         ncForm: document.getElementById('nc-form'),
         ncToggleNewPatient: document.getElementById('nc-toggle-new-patient'),
         ncExistingBox: document.getElementById('nc-existing-box'),
@@ -5604,17 +8656,40 @@ ${CLAREA_APP_TOKENS}
         ncError: document.getElementById('nc-error'),
         ncSubmitBtn: document.getElementById('nc-submit-btn'),
         ncCancelBtn: document.getElementById('nc-cancel-btn'),
+        viewYearBtn: document.getElementById('view-year-btn'),
         viewMonthBtn: document.getElementById('view-month-btn'),
         viewWeekBtn: document.getElementById('view-week-btn'),
         viewDayBtn: document.getElementById('view-day-btn'),
         viewListBtn: document.getElementById('view-list-btn'),
+        agendaTypeAll: document.getElementById('agenda-type-all'),
+        agendaTypeSessions: document.getElementById('agenda-type-sessions'),
+        agendaTypeTasks: document.getElementById('agenda-type-tasks'),
+        agendaFiltersBtn: document.getElementById('agenda-filters-btn'),
+        agendaFiltersBadge: document.getElementById('agenda-filters-badge'),
+        agendaFiltersPopover: document.getElementById('agenda-filters-popover'),
+        afPatient: document.getElementById('af-patient'),
+        afModality: document.getElementById('af-modality'),
+        afPayPending: document.getElementById('af-pay-pending'),
+        afNoEvolution: document.getElementById('af-no-evolution'),
+        afClearBtn: document.getElementById('af-clear-btn'),
+        afApplyBtn: document.getElementById('af-apply-btn'),
+        agendaNewBtn: document.getElementById('agenda-new-btn'),
+        agendaNewMenu: document.getElementById('agenda-new-menu'),
+        agendaNewSessionBtn: document.getElementById('agenda-new-session-btn'),
+        agendaNewTaskBtn: document.getElementById('agenda-new-task-btn'),
         agendaRequestsBtn: document.getElementById('agenda-requests-btn'),
         agendaRequestsBadge: document.getElementById('agenda-requests-badge'),
+        agendaWaitlistBtn: document.getElementById('agenda-waitlist-btn'),
+        agendaWaitlistBadge: document.getElementById('agenda-waitlist-badge'),
+        agendaBlockRangeBtn: document.getElementById('agenda-block-range-btn'),
+        agendaConflictsBanner: document.getElementById('agenda-conflicts-banner'),
         agendaCalNav: document.getElementById('agenda-cal-nav'),
         calTodayBtn: document.getElementById('cal-today-btn'),
         calPrevBtn: document.getElementById('cal-prev-btn'),
         calNextBtn: document.getElementById('cal-next-btn'),
         calRangeLabel: document.getElementById('cal-range-label'),
+        agendaYearPane: document.getElementById('agenda-year-pane'),
+        yearGrid: document.getElementById('year-grid'),
         agendaMonthPane: document.getElementById('agenda-month-pane'),
         monthGrid: document.getElementById('month-grid'),
         monthSelectedDayPanel: document.getElementById('month-selected-day-panel'),
@@ -5623,6 +8698,7 @@ ${CLAREA_APP_TOKENS}
         monthSelectedDayHoliday: document.getElementById('month-selected-day-holiday'),
         monthSelectedDayList: document.getElementById('month-selected-day-list'),
         monthSelectedNewBtn: document.getElementById('month-selected-new-btn'),
+        monthSelectedNewTaskBtn: document.getElementById('month-selected-new-task-btn'),
         monthSelectedOpenDayBtn: document.getElementById('month-selected-open-day-btn'),
         agendaWeekPane: document.getElementById('agenda-week-pane'),
         weekGrid: document.getElementById('week-grid'),
@@ -5663,6 +8739,7 @@ ${CLAREA_APP_TOKENS}
         patientColsPopover: document.getElementById('patient-cols-popover'),
         patientsTotalBadge: document.getElementById('patients-total-badge'),
         patientsThead: document.getElementById('patients-thead'),
+        patientsScrollWrap: document.getElementById('patients-scroll-wrap'),
         patientsTbody: document.getElementById('patients-tbody'),
         patientsEmpty: document.getElementById('patients-empty'),
         newPatientOpenBtn: document.getElementById('new-patient-open-btn'),
@@ -5670,6 +8747,7 @@ ${CLAREA_APP_TOKENS}
         pfTitle: document.getElementById('pf-title'),
         pfStatusBadge: document.getElementById('pf-status-badge'),
         pfHeaderNewApptBtn: document.getElementById('pf-header-new-appt-btn'),
+        pfIntakeLinkBtn: document.getElementById('pf-intake-link-btn'),
         pfExportBtn: document.getElementById('pf-export-btn'),
         pfSaveTopBtn: document.getElementById('pf-save-top-btn'),
         pfError: document.getElementById('pf-error'),
@@ -5699,6 +8777,7 @@ ${CLAREA_APP_TOKENS}
         recEvoDate: document.getElementById('rec-evo-date'),
         recEvoAppt: document.getElementById('rec-evo-appt'),
         recEvoTitle: document.getElementById('rec-evo-title'),
+        recEvoTemplate: document.getElementById('rec-evo-template'),
         recEvoContent: document.getElementById('rec-evo-content'),
         recEvoCancelBtn: document.getElementById('rec-evo-cancel-btn'),
         recEvoSaveBtn: document.getElementById('rec-evo-save-btn'),
@@ -5740,6 +8819,15 @@ ${CLAREA_APP_TOKENS}
         pfGuardianRel: document.getElementById('pf-guardian-rel'),
         pfGuardianPhone: document.getElementById('pf-guardian-phone'),
         pfGuardianCpf: document.getElementById('pf-guardian-cpf'),
+        pfFinRespCpf: document.getElementById('pf-fin-resp-cpf'),
+        pfClosingBtn: document.getElementById('pf-closing-btn'),
+        pfPkgError: document.getElementById('pf-pkg-error'),
+        pfPkgList: document.getElementById('pf-pkg-list'),
+        pfPkgName: document.getElementById('pf-pkg-name'),
+        pfPkgSessions: document.getElementById('pf-pkg-sessions'),
+        pfPkgPrice: document.getElementById('pf-pkg-price'),
+        pfPkgPaid: document.getElementById('pf-pkg-paid'),
+        pfPkgAddBtn: document.getElementById('pf-pkg-add-btn'),
         pfMod: document.getElementById('pf-mod'),
         pfPlan: document.getElementById('pf-plan'),
         pfCustomPrice: document.getElementById('pf-custom-price'),
@@ -5756,11 +8844,15 @@ ${CLAREA_APP_TOKENS}
         finPrevMonth: document.getElementById('fin-prev-month'),
         finMonthLabel: document.getElementById('fin-month-label'),
         finNextMonth: document.getElementById('fin-next-month'),
+        finClosingBtn: document.getElementById('fin-closing-btn'),
+        finReceitaCsvBtn: document.getElementById('fin-receita-csv-btn'),
+        finReceitaPdfBtn: document.getElementById('fin-receita-pdf-btn'),
         refreshFinanceBtn: document.getElementById('refresh-finance-btn'),
         finReceived: document.getElementById('fin-received'),
         finPending: document.getElementById('fin-pending'),
         finOverdue: document.getElementById('fin-overdue'),
         finFilterStatus: document.getElementById('fin-filter-status'),
+        finScrollWrap: document.getElementById('fin-scroll-wrap'),
         finTbody: document.getElementById('fin-tbody'),
         finEmpty: document.getElementById('fin-empty'),
         settingsForm: document.getElementById('settings-form'),
@@ -5769,14 +8861,18 @@ ${CLAREA_APP_TOKENS}
         cfgNavSchedule: document.getElementById('cfg-nav-schedule'),
         cfgNavGcal: document.getElementById('cfg-nav-gcal'),
         cfgNavFinance: document.getElementById('cfg-nav-finance'),
+        cfgNavEvoTemplates: document.getElementById('cfg-nav-evo-templates'),
         cfgNavDocuments: document.getElementById('cfg-nav-documents'),
         cfgPaneProfile: document.getElementById('cfg-pane-profile'),
         cfgPaneLink: document.getElementById('cfg-pane-link'),
         cfgPaneSchedule: document.getElementById('cfg-pane-schedule'),
         cfgPaneGcal: document.getElementById('cfg-pane-gcal'),
         cfgPaneFinance: document.getElementById('cfg-pane-finance'),
+        cfgPaneEvoTemplates: document.getElementById('cfg-pane-evo-templates'),
         cfgPaneDocuments: document.getElementById('cfg-pane-documents'),
         settingsFooter: document.getElementById('settings-footer'),
+        evoTplNewBtn: document.getElementById('evo-tpl-new-btn'),
+        evoTplList: document.getElementById('evo-tpl-list'),
         docTplNewBtn: document.getElementById('doc-tpl-new-btn'),
         docTplList: document.getElementById('doc-tpl-list'),
         cfgDefaultPrice: document.getElementById('cfg-default-price'),
@@ -5784,6 +8880,7 @@ ${CLAREA_APP_TOKENS}
         cfgPixKey: document.getElementById('cfg-pix-key'),
         cfgPixName: document.getElementById('cfg-pix-name'),
         cfgPixCity: document.getElementById('cfg-pix-city'),
+        cfgChargeNoShow: document.getElementById('cfg-charge-no-show'),
         cfgPublicUrlPreview: document.getElementById('cfg-public-url-preview'),
         cfgCopyLinkBtn: document.getElementById('cfg-copy-link-btn'),
         cfgOpenLinkBtn: document.getElementById('cfg-open-link-btn'),
@@ -5836,6 +8933,79 @@ ${CLAREA_APP_TOKENS}
         adTranscriptMsg: document.getElementById('ad-transcript-msg'),
         adTranscriptSaveBtn: document.getElementById('ad-transcript-save-btn'),
         adTranscriptToEvoBtn: document.getElementById('ad-transcript-to-evo-btn'),
+        agendaItemModal: document.getElementById('agenda-item-modal'),
+        aiModalTitle: document.getElementById('ai-modal-title'),
+        aiClose: document.getElementById('ai-close'),
+        aiError: document.getElementById('ai-error'),
+        aiForm: document.getElementById('ai-form'),
+        aiTitle: document.getElementById('ai-title'),
+        aiCategory: document.getElementById('ai-category'),
+        aiDate: document.getElementById('ai-date'),
+        aiAllDay: document.getElementById('ai-all-day'),
+        aiTimesRow: document.getElementById('ai-times-row'),
+        aiStart: document.getElementById('ai-start'),
+        aiStartAmPm: document.getElementById('ai-start-ampm'),
+        aiEnd: document.getElementById('ai-end'),
+        aiEndAmPm: document.getElementById('ai-end-ampm'),
+        aiBlocksAvailability: document.getElementById('ai-blocks-availability'),
+        aiPatient: document.getElementById('ai-patient'),
+        aiNotes: document.getElementById('ai-notes'),
+        aiToggleCompleteBtn: document.getElementById('ai-toggle-complete-btn'),
+        aiDeleteBtn: document.getElementById('ai-delete-btn'),
+        aiCancelBtn: document.getElementById('ai-cancel-btn'),
+        aiSaveBtn: document.getElementById('ai-save-btn'),
+        rescheduleModal: document.getElementById('reschedule-modal'),
+        rsClose: document.getElementById('rs-close'),
+        rsError: document.getElementById('rs-error'),
+        rsSummary: document.getElementById('rs-summary'),
+        rsForm: document.getElementById('rs-form'),
+        rsDate: document.getElementById('rs-date'),
+        rsStart: document.getElementById('rs-start'),
+        rsStartAmPm: document.getElementById('rs-start-ampm'),
+        rsEnd: document.getElementById('rs-end'),
+        rsEndAmPm: document.getElementById('rs-end-ampm'),
+        rsScopeWrap: document.getElementById('rs-scope-wrap'),
+        rsScopeSingle: document.getElementById('rs-scope-single'),
+        rsScopeFuture: document.getElementById('rs-scope-future'),
+        rsCancelBtn: document.getElementById('rs-cancel-btn'),
+        rsSaveBtn: document.getElementById('rs-save-btn'),
+        blockRangeModal: document.getElementById('block-range-modal'),
+        brClose: document.getElementById('br-close'),
+        brError: document.getElementById('br-error'),
+        brForm: document.getElementById('br-form'),
+        brStartDate: document.getElementById('br-start-date'),
+        brEndDate: document.getElementById('br-end-date'),
+        brReason: document.getElementById('br-reason'),
+        brImpactBox: document.getElementById('br-impact-box'),
+        brImpactList: document.getElementById('br-impact-list'),
+        brCancelBtn: document.getElementById('br-cancel-btn'),
+        brSubmitBtn: document.getElementById('br-submit-btn'),
+        blockEditModal: document.getElementById('block-edit-modal'),
+        beModalTitle: document.getElementById('be-modal-title'),
+        beClose: document.getElementById('be-close'),
+        beError: document.getElementById('be-error'),
+        beForm: document.getElementById('be-form'),
+        beDate: document.getElementById('be-date'),
+        beAllDay: document.getElementById('be-all-day'),
+        beTimeRow: document.getElementById('be-time-row'),
+        beStart: document.getElementById('be-start'),
+        beStartAmPm: document.getElementById('be-start-ampm'),
+        beEnd: document.getElementById('be-end'),
+        beEndAmPm: document.getElementById('be-end-ampm'),
+        beReason: document.getElementById('be-reason'),
+        beFitBtn: document.getElementById('be-fit-btn'),
+        beDeleteBtn: document.getElementById('be-delete-btn'),
+        beCancelBtn: document.getElementById('be-cancel-btn'),
+        beSaveBtn: document.getElementById('be-save-btn'),
+        waitlistModal: document.getElementById('waitlist-modal'),
+        wlClose: document.getElementById('wl-close'),
+        wlBody: document.getElementById('wl-body'),
+        slotQuickMenu: document.getElementById('slot-quick-menu'),
+        sqLabel: document.getElementById('sq-label'),
+        sqSessionBtn: document.getElementById('sq-session-btn'),
+        sqTaskBtn: document.getElementById('sq-task-btn'),
+        sqBlockBtn: document.getElementById('sq-block-btn'),
+        sqCancelBtn: document.getElementById('sq-cancel-btn'),
         confirmActionModal: document.getElementById('confirm-action-modal'),
         cmTitle: document.getElementById('cm-title'),
         cmClose: document.getElementById('cm-close'),
@@ -5902,7 +9072,39 @@ ${CLAREA_APP_TOKENS}
         calPopNext: document.getElementById('cal-pop-next'),
         calPopGrid: document.getElementById('cal-pop-grid'),
         calPopClear: document.getElementById('cal-pop-clear'),
-        calPopToday: document.getElementById('cal-pop-today')
+        calPopToday: document.getElementById('cal-pop-today'),
+        intakeLinkModal: document.getElementById('intake-link-modal'),
+        ilClose: document.getElementById('il-close'),
+        ilError: document.getElementById('il-error'),
+        ilExpires: document.getElementById('il-expires'),
+        ilUrl: document.getElementById('il-url'),
+        ilCopyBtn: document.getElementById('il-copy-btn'),
+        ilWaBtn: document.getElementById('il-wa-btn'),
+        monthlyClosingModal: document.getElementById('monthly-closing-modal'),
+        mcClose: document.getElementById('mc-close'),
+        mcError: document.getElementById('mc-error'),
+        mcSuccess: document.getElementById('mc-success'),
+        mcPatient: document.getElementById('mc-patient'),
+        mcMonthSelect: document.getElementById('mc-month-select'),
+        mcYearSelect: document.getElementById('mc-year-select'),
+        mcIncludeNoshow: document.getElementById('mc-include-noshow'),
+        mcGenerateBtn: document.getElementById('mc-generate-btn'),
+        mcResult: document.getElementById('mc-result'),
+        mcSummary: document.getElementById('mc-summary'),
+        mcQrImg: document.getElementById('mc-qr-img'),
+        mcBrcode: document.getElementById('mc-brcode'),
+        mcCopyBtn: document.getElementById('mc-copy-btn'),
+        mcWaBtn: document.getElementById('mc-wa-btn'),
+        mcPayAllBtn: document.getElementById('mc-pay-all-btn'),
+        evoTplModal: document.getElementById('evo-tpl-modal'),
+        etplClose: document.getElementById('etpl-close'),
+        etplModalTitle: document.getElementById('etpl-modal-title'),
+        etplError: document.getElementById('etpl-error'),
+        etplTitle: document.getElementById('etpl-title'),
+        etplCategory: document.getElementById('etpl-category'),
+        etplBody: document.getElementById('etpl-body'),
+        etplCancelBtn: document.getElementById('etpl-cancel-btn'),
+        etplSaveBtn: document.getElementById('etpl-save-btn')
       };
 
       function formatCep(raw) {
@@ -5918,9 +9120,11 @@ ${CLAREA_APP_TOKENS}
       bindPhoneMask(el.pfGuardianPhone);
       bindCpfMask(el.pfCpf);
       bindCpfMask(el.pfGuardianCpf);
+      bindCpfMask(el.pfFinRespCpf);
       bindCurrencyMask(el.cfgDefaultPrice);
       bindCurrencyMask(el.pfCustomPrice);
       bindCurrencyMask(el.ncPrice);
+      bindCurrencyMask(el.pfPkgPrice);
       el.pfZip.addEventListener('input', function () {
         el.pfZip.value = formatCep(el.pfZip.value);
         if (el.pfZip.value.replace(/\\D/g, '').length === 8) {
@@ -6072,7 +9276,7 @@ ${CLAREA_APP_TOKENS}
         });
       }
 
-      [el.ncDate, el.ovDate, el.filterFrom, el.filterTo, el.cfgUntil, el.pfBirth, el.recEvoDate].forEach(function (inp) {
+      [el.ncDate, el.ovDate, el.filterFrom, el.filterTo, el.cfgUntil, el.pfBirth, el.recEvoDate, el.aiDate, el.rsDate, el.brStartDate, el.brEndDate, el.beDate].forEach(function (inp) {
         attachPtBrDateInput(inp);
       });
 
@@ -6148,7 +9352,8 @@ ${CLAREA_APP_TOKENS}
           return;
         }
         el.globalAlert.textContent = msg;
-        el.globalAlert.className = 'alert visible ' + (kind === 'ok' ? 'alert-ok' : 'alert-error');
+        var cls = kind === 'ok' ? 'alert-ok' : (kind === 'warn' ? 'alert-warn' : 'alert-error');
+        el.globalAlert.className = 'alert visible ' + cls;
       }
 
       function showBoxError(box, msg) {
@@ -6161,10 +9366,444 @@ ${CLAREA_APP_TOKENS}
         box.classList.add('visible');
       }
 
+      var PANEL_CACHE_TTL_MS = 45000;
+      var PANEL_CACHE_MAX_ENTRIES = 80;
+      var SKELETON_DELAY_MS = 140;
+      var SKELETON_MIN_SHOW_MS = 220;
+      var panelMemoryCache = new Map();
+      var panelInFlightGet = new Map();
+
+      function triggerContentReveal(targetEl) {
+        if (!targetEl || !targetEl.classList) return;
+        targetEl.classList.remove('content-reveal');
+        void targetEl.offsetWidth;
+        targetEl.classList.add('content-reveal');
+        if (targetEl._revealTimer) clearTimeout(targetEl._revealTimer);
+        targetEl._revealTimer = setTimeout(function () {
+          targetEl.classList.remove('content-reveal');
+          targetEl._revealTimer = null;
+        }, 300);
+      }
+
+      function stableJsonFingerprint(value) {
+        var raw = JSON.stringify(value) || '';
+        var h = 2166136261;
+        for (var i = 0; i < raw.length; i += 1) {
+          h ^= raw.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return raw.length + ':' + (h >>> 0).toString(36);
+      }
+
+      function clearPanelMemoryCache(prefix) {
+        if (!prefix) {
+          panelMemoryCache.clear();
+          panelInFlightGet.clear();
+          return;
+        }
+        panelMemoryCache.forEach(function (_v, key) {
+          if (key.indexOf(prefix) === 0) panelMemoryCache.delete(key);
+        });
+        panelInFlightGet.forEach(function (_v, key) {
+          if (key.indexOf(prefix) === 0) panelInFlightGet.delete(key);
+        });
+      }
+
+      function getCachedEntry(key) {
+        var entry = panelMemoryCache.get(key);
+        if (!entry) return null;
+        if (Date.now() - entry.updatedAt > PANEL_CACHE_TTL_MS) {
+          panelMemoryCache.delete(key);
+          return null;
+        }
+        return entry;
+      }
+
+      function setCachedEntry(key, data) {
+        if (panelMemoryCache.has(key)) {
+          panelMemoryCache.delete(key);
+        } else if (panelMemoryCache.size >= PANEL_CACHE_MAX_ENTRIES) {
+          var oldestKey = panelMemoryCache.keys().next().value;
+          if (oldestKey !== undefined) panelMemoryCache.delete(oldestKey);
+        }
+        var entry = {
+          data: data,
+          hash: stableJsonFingerprint(data),
+          updatedAt: Date.now()
+        };
+        panelMemoryCache.set(key, entry);
+        return entry;
+      }
+
+      function fetchDedupedGet(url) {
+        if (panelInFlightGet.has(url)) {
+          return panelInFlightGet.get(url);
+        }
+        var reqPromise = apiFetch(url)
+          .then(function (data) {
+            setCachedEntry(url, data);
+            return data;
+          })
+          .finally(function () {
+            panelInFlightGet.delete(url);
+          });
+        panelInFlightGet.set(url, reqPromise);
+        return reqPromise;
+      }
+
+      async function swrFetch(url, onRender, options) {
+        var opts = options || {};
+        var force = Boolean(opts.force);
+        var isStale = typeof opts.isStale === 'function' ? opts.isStale : function () { return false; };
+        var cached = !force ? getCachedEntry(url) : null;
+        if (cached) {
+          onRender(cached.data, true);
+          fetchDedupedGet(url)
+            .then(function (fresh) {
+              if (isStale()) return;
+              if (stableJsonFingerprint(fresh) !== cached.hash) {
+                onRender(fresh, false);
+                if (opts.revealEl) triggerContentReveal(opts.revealEl);
+              }
+            })
+            .catch(function () {});
+          return cached.data;
+        }
+        var skeletonTimer = null;
+        var skeletonShownAt = 0;
+        if (typeof opts.onLoading === 'function') {
+          skeletonTimer = setTimeout(function () {
+            skeletonTimer = null;
+            if (isStale()) return;
+            skeletonShownAt = Date.now();
+            opts.onLoading();
+          }, SKELETON_DELAY_MS);
+        }
+        try {
+          var fresh = await fetchDedupedGet(url);
+          if (skeletonTimer) {
+            clearTimeout(skeletonTimer);
+            skeletonTimer = null;
+          }
+          if (skeletonShownAt > 0 && !isStale()) {
+            var elapsed = Date.now() - skeletonShownAt;
+            var remaining = SKELETON_MIN_SHOW_MS - elapsed;
+            if (remaining > 0) {
+              await new Promise(function (resolve) { setTimeout(resolve, remaining); });
+            }
+          }
+          if (!isStale()) {
+            onRender(fresh, false);
+            if (skeletonShownAt > 0 && opts.revealEl) {
+              triggerContentReveal(opts.revealEl);
+            }
+          }
+          return fresh;
+        } finally {
+          if (skeletonTimer) {
+            clearTimeout(skeletonTimer);
+            skeletonTimer = null;
+          }
+        }
+      }
+
+      async function swrFetchAll(urls, onRender, options) {
+        var opts = options || {};
+        var force = Boolean(opts.force);
+        var isStale = typeof opts.isStale === 'function' ? opts.isStale : function () { return false; };
+        var cachedEntries = force ? [] : urls.map(function (u) { return getCachedEntry(u); });
+        var allCached = !force && cachedEntries.length === urls.length && cachedEntries.every(Boolean);
+        if (allCached) {
+          var cachedDatas = cachedEntries.map(function (e) { return e.data; });
+          var combinedHash = cachedEntries.map(function (e) { return e.hash; }).join('|');
+          onRender(cachedDatas, true);
+          Promise.all(urls.map(function (u) { return fetchDedupedGet(u); }))
+            .then(function (freshDatas) {
+              if (isStale()) return;
+              var freshHash = freshDatas.map(function (d) { return stableJsonFingerprint(d); }).join('|');
+              if (freshHash !== combinedHash) {
+                onRender(freshDatas, false);
+                if (opts.revealEl) triggerContentReveal(opts.revealEl);
+              }
+            })
+            .catch(function () {});
+          return cachedDatas;
+        }
+        var skeletonTimer = null;
+        var skeletonShownAt = 0;
+        if (typeof opts.onLoading === 'function') {
+          skeletonTimer = setTimeout(function () {
+            skeletonTimer = null;
+            if (isStale()) return;
+            skeletonShownAt = Date.now();
+            opts.onLoading();
+          }, SKELETON_DELAY_MS);
+        }
+        try {
+          var freshDatas = await Promise.all(urls.map(function (u) { return fetchDedupedGet(u); }));
+          if (skeletonTimer) {
+            clearTimeout(skeletonTimer);
+            skeletonTimer = null;
+          }
+          if (skeletonShownAt > 0 && !isStale()) {
+            var elapsed = Date.now() - skeletonShownAt;
+            var remaining = SKELETON_MIN_SHOW_MS - elapsed;
+            if (remaining > 0) {
+              await new Promise(function (resolve) { setTimeout(resolve, remaining); });
+            }
+          }
+          if (!isStale()) {
+            onRender(freshDatas, false);
+            if (skeletonShownAt > 0 && opts.revealEl) {
+              triggerContentReveal(opts.revealEl);
+            }
+          }
+          return freshDatas;
+        } finally {
+          if (skeletonTimer) {
+            clearTimeout(skeletonTimer);
+            skeletonTimer = null;
+          }
+        }
+      }
+
+      function renderLoadingSkeleton(container, count, variant) {
+        if (!container) return;
+        container.textContent = '';
+        var stack = document.createElement('div');
+        stack.className = 'skeleton-stack';
+        stack.setAttribute('aria-busy', 'true');
+        stack.setAttribute('aria-label', 'Carregando...');
+        var total = count || 3;
+        for (var i = 0; i < total; i += 1) {
+          var line = document.createElement('div');
+          line.className = 'skeleton-line' + (variant ? ' ' + variant : '');
+          stack.appendChild(line);
+        }
+        container.appendChild(stack);
+      }
+
+      function renderTableLoadingSkeleton(tbody, colSpan, rows) {
+        if (!tbody) return;
+        tbody.textContent = '';
+        var total = rows || 4;
+        for (var i = 0; i < total; i += 1) {
+          var tr = document.createElement('tr');
+          tr.className = 'skeleton-table-row';
+          var td = document.createElement('td');
+          td.colSpan = colSpan || 5;
+          var line = document.createElement('div');
+          line.className = 'skeleton-line is-short';
+          td.appendChild(line);
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+        }
+      }
+
+      function makeSkEl(className) {
+        var node = document.createElement('div');
+        node.className = className;
+        return node;
+      }
+
+      function setMetricCardsLoading(els, isLoading) {
+        (els || []).forEach(function (node) {
+          if (!node) return;
+          node.classList.toggle('is-metric-loading', Boolean(isLoading));
+          if (isLoading) {
+            node.setAttribute('aria-busy', 'true');
+          } else {
+            node.removeAttribute('aria-busy');
+          }
+        });
+      }
+
+      function renderCardListSkeleton(container, count) {
+        if (!container) return;
+        container.textContent = '';
+        var stack = makeSkEl('skeleton-stack');
+        stack.setAttribute('aria-busy', 'true');
+        stack.setAttribute('aria-label', 'Carregando...');
+        var total = count || 3;
+        for (var i = 0; i < total; i += 1) {
+          var card = makeSkEl('skeleton-card-row');
+          var col = makeSkEl('skeleton-lines-col');
+          col.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer ' + (i % 2 === 0 ? 'w-lg' : 'w-md')));
+          col.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer ' + (i % 2 === 0 ? 'w-md' : 'w-sm')));
+          card.appendChild(col);
+          card.appendChild(makeSkEl('skeleton-pill skeleton-shimmer'));
+          stack.appendChild(card);
+        }
+        container.appendChild(stack);
+      }
+
+      function renderPatientsTableSkeleton(rows) {
+        var activeCols = getVisiblePatientCols();
+        if (el.patientsThead && el.patientsThead.children.length === 0) {
+          var headTr = document.createElement('tr');
+          var thName = document.createElement('th');
+          thName.textContent = 'Paciente';
+          headTr.appendChild(thName);
+          activeCols.forEach(function (c) {
+            var th = document.createElement('th');
+            th.textContent = c.label;
+            headTr.appendChild(th);
+          });
+          el.patientsThead.appendChild(headTr);
+        }
+        if (!el.patientsTbody) return;
+        el.patientsTbody.textContent = '';
+        var total = rows || 5;
+        for (var i = 0; i < total; i += 1) {
+          var tr = document.createElement('tr');
+          tr.className = 'skeleton-table-row';
+          var tdPat = document.createElement('td');
+          tdPat.className = 'pt-cell-main';
+          var patCell = makeSkEl('skeleton-patient-cell');
+          patCell.appendChild(makeSkEl('skeleton-avatar skeleton-shimmer'));
+          var patLines = makeSkEl('skeleton-lines-col');
+          patLines.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer ' + (i % 2 === 0 ? 'w-lg' : 'w-md')));
+          patLines.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer w-sm'));
+          patCell.appendChild(patLines);
+          tdPat.appendChild(patCell);
+          tr.appendChild(tdPat);
+
+          activeCols.forEach(function (c) {
+            var td = document.createElement('td');
+            td.setAttribute('data-col-label', c.label);
+            if (c.key === 'status') {
+              td.className = 'pt-cell-status';
+              td.appendChild(makeSkEl('skeleton-pill skeleton-shimmer'));
+            } else {
+              td.className = 'pt-cell-field';
+              if (c.key === 'plan') {
+                td.appendChild(makeSkEl('skeleton-pill skeleton-shimmer'));
+              } else if (c.key === 'age' || c.key === 'sessions') {
+                td.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer w-xs'));
+              } else if (c.key === 'email' || c.key === 'tags') {
+                td.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer w-md'));
+              } else {
+                td.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer w-sm'));
+              }
+            }
+            tr.appendChild(td);
+          });
+          el.patientsTbody.appendChild(tr);
+        }
+      }
+
+      function renderFinanceTableSkeleton(rows) {
+        if (!el.finTbody) return;
+        el.finTbody.textContent = '';
+        var total = rows || 5;
+        for (var i = 0; i < total; i += 1) {
+          var tr = document.createElement('tr');
+          tr.className = 'skeleton-table-row';
+
+          var td1 = document.createElement('td');
+          td1.className = 'fin-cell-patient';
+          var col1 = makeSkEl('skeleton-lines-col');
+          col1.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer w-md'));
+          col1.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer w-sm'));
+          td1.appendChild(col1);
+          tr.appendChild(td1);
+
+          var td2 = document.createElement('td');
+          td2.className = 'fin-cell-date';
+          td2.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer w-md'));
+          tr.appendChild(td2);
+
+          var td3 = document.createElement('td');
+          td3.className = 'fin-cell-value';
+          td3.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer w-sm'));
+          tr.appendChild(td3);
+
+          var td4 = document.createElement('td');
+          td4.className = 'fin-cell-status';
+          td4.appendChild(makeSkEl('skeleton-pill skeleton-shimmer'));
+          tr.appendChild(td4);
+
+          var td5 = document.createElement('td');
+          td5.className = 'fin-cell-actions';
+          td5.appendChild(makeSkEl('skeleton-pill skeleton-shimmer is-wide'));
+          tr.appendChild(td5);
+
+          el.finTbody.appendChild(tr);
+        }
+      }
+
+      function renderAgendaSkeleton(container, view) {
+        if (!container) return;
+        container.textContent = '';
+        container.setAttribute('aria-busy', 'true');
+        if (view === 'year') {
+          for (var y = 0; y < 12; y += 1) {
+            var yCard = makeSkEl('skeleton-year-card');
+            yCard.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer w-sm'));
+            yCard.appendChild(makeSkEl('skeleton-line is-tall'));
+            container.appendChild(yCard);
+          }
+          return;
+        }
+        if (view === 'month') {
+          for (var m = 0; m < 35; m += 1) {
+            var mCell = makeSkEl('skeleton-month-cell');
+            mCell.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer w-xs'));
+            if (m % 3 === 0 || m % 5 === 0) {
+              mCell.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer w-sm'));
+            }
+            container.appendChild(mCell);
+          }
+          return;
+        }
+        if (view === 'week' || view === 'day') {
+          var tl = makeSkEl('skeleton-timeline' + (view === 'day' ? ' is-day' : ' week-timeline-desktop'));
+          var head = makeSkEl('skeleton-timeline-head');
+          var cols = view === 'day' ? 2 : 8;
+          for (var c = 0; c < cols; c += 1) {
+            head.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer ' + (c === 0 ? 'w-xs' : 'w-sm')));
+          }
+          tl.appendChild(head);
+          for (var r = 0; r < 8; r += 1) {
+            var row = makeSkEl('skeleton-timeline-row');
+            row.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer w-xs'));
+            row.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer ' + (r % 2 === 0 ? 'w-lg' : 'w-md')));
+            tl.appendChild(row);
+          }
+          container.appendChild(tl);
+          if (view === 'week') {
+            var mWrap = makeSkEl('skeleton-week-mobile');
+            for (var mw = 0; mw < 4; mw += 1) {
+              var mCard = makeSkEl('skeleton-card-row');
+              var mCol = makeSkEl('skeleton-lines-col');
+              mCol.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer w-sm'));
+              mCol.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer w-lg'));
+              mCard.appendChild(mCol);
+              mCard.appendChild(makeSkEl('skeleton-pill skeleton-shimmer'));
+              mWrap.appendChild(mCard);
+            }
+            container.appendChild(mWrap);
+          }
+          return;
+        }
+        for (var l = 0; l < 5; l += 1) {
+          var lRow = makeSkEl('skeleton-list-row');
+          lRow.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer w-sm'));
+          lRow.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer w-lg'));
+          lRow.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer w-xs'));
+          lRow.appendChild(makeSkEl('skeleton-pill skeleton-shimmer'));
+          lRow.appendChild(makeSkEl('skeleton-pill skeleton-shimmer'));
+          lRow.appendChild(makeSkEl('skeleton-cell-bar skeleton-shimmer w-sm'));
+          container.appendChild(lRow);
+        }
+      }
+
       async function apiFetch(url, options) {
+        var method = String((options && options.method) || 'GET').toUpperCase();
         var res = await fetch(url, options);
         var data = await res.json().catch(function () { return {}; });
         if (res.status === 401) {
+          clearPanelMemoryCache();
           showLogin();
           throw new Error('Sessão expirada.');
         }
@@ -6174,7 +9813,20 @@ ${CLAREA_APP_TOKENS}
           apiErr.details = data.details || null;
           throw apiErr;
         }
+        if (method !== 'GET' && method !== 'HEAD') {
+          clearPanelMemoryCache();
+        }
         return data;
+      }
+
+      function syncAgendaMobileMoreBadge() {
+        if (!el.agendaMobileMoreBadge) return;
+        var reqCount = Number((el.agendaRequestsBadge && el.agendaRequestsBadge.textContent) || 0);
+        var filterCount = Number((el.agendaFiltersBadge && el.agendaFiltersBadge.textContent) || 0);
+        var typeExtra = state.agendaTypeFilter && state.agendaTypeFilter !== 'all' ? 1 : 0;
+        var total = reqCount + filterCount + typeExtra;
+        el.agendaMobileMoreBadge.textContent = String(total);
+        el.agendaMobileMoreBadge.classList.toggle('hidden', total <= 0);
       }
 
       function updatePendingBadges(count) {
@@ -6183,6 +9835,7 @@ ${CLAREA_APP_TOKENS}
         el.navRequestsBadge.classList.toggle('hidden', n <= 0);
         el.agendaRequestsBadge.textContent = String(n);
         el.agendaRequestsBadge.classList.toggle('hidden', n <= 0);
+        syncAgendaMobileMoreBadge();
         el.ovwPendingCard.classList.toggle('metric-card-alert', n > 0);
         el.ovwPendingActionBtn.classList.toggle('hidden', n <= 0);
         if (n > 0) {
@@ -6193,9 +9846,19 @@ ${CLAREA_APP_TOKENS}
       }
 
       function showLogin() {
+        stopNowTimeLineInterval();
         el.appView.classList.add('hidden');
         el.loginView.classList.remove('hidden');
+        document.title = 'Entrar · VernaPsi';
         var params = new URLSearchParams(window.location.search);
+        var nextParam = params.get('next');
+        if (el.googleLoginBtn) {
+          if (nextParam && nextParam.indexOf('/painel') === 0) {
+            el.googleLoginBtn.setAttribute('href', '/auth/google?next=' + encodeURIComponent(nextParam));
+          } else {
+            el.googleLoginBtn.setAttribute('href', '/auth/google');
+          }
+        }
         var err = params.get('error');
         var errMap = {
           access_denied: 'Autorização Google cancelada.',
@@ -6219,18 +9882,33 @@ ${CLAREA_APP_TOKENS}
         el.topSub.textContent = (p.email || '') + (p.crp ? ' • CRP ' + p.crp : '');
         if (p.avatarUrl) {
           el.topAvatar.src = p.avatarUrl;
-          el.topAvatar.classList.remove('hidden');
-          el.topAvatar.onerror = function () { el.topAvatar.classList.add('hidden'); };
+          el.topAvatar.classList.remove('hidden', 'avatar-brand-icon');
+          el.topAvatar.onerror = function () {
+            el.topAvatar.onerror = null;
+            el.topAvatar.src = '/vernapsiicon.png?v=2';
+            el.topAvatar.classList.remove('hidden');
+            el.topAvatar.classList.add('avatar-brand-icon');
+          };
         } else {
-          el.topAvatar.classList.add('hidden');
+          el.topAvatar.src = '/vernapsiicon.png?v=2';
+          el.topAvatar.classList.remove('hidden');
+          el.topAvatar.classList.add('avatar-brand-icon');
         }
 
         if (p.googleCalendarConnected) {
           el.gcalBadge.textContent = 'Google Calendar: Conectado';
-          el.gcalBadge.className = 'badge';
+          el.gcalBadge.className = 'badge topbar-secondary';
+          if (el.mobileGcalBadge) {
+            el.mobileGcalBadge.textContent = 'Google Calendar: Conectado';
+            el.mobileGcalBadge.className = 'badge';
+          }
         } else {
           el.gcalBadge.textContent = 'Google Calendar: Desconectado';
-          el.gcalBadge.className = 'badge badge-warn';
+          el.gcalBadge.className = 'badge badge-warn topbar-secondary';
+          if (el.mobileGcalBadge) {
+            el.mobileGcalBadge.textContent = 'Google Calendar: Desconectado';
+            el.mobileGcalBadge.className = 'badge badge-warn';
+          }
         }
 
         var fullPublicUrl = window.location.origin + p.publicBookingPath;
@@ -6267,6 +9945,9 @@ ${CLAREA_APP_TOKENS}
         el.cfgPixKey.value = p.pixKey || '';
         el.cfgPixName.value = p.pixRecipientName || '';
         el.cfgPixCity.value = p.pixRecipientCity || '';
+        if (el.cfgChargeNoShow) {
+          el.cfgChargeNoShow.checked = Boolean(p.chargeNoShowByDefault);
+        }
 
         var rem = p.googleCalendarReminders || { useDefault: true, overrides: [] };
         state.remUseDefault = rem.useDefault !== false;
@@ -6287,15 +9968,15 @@ ${CLAREA_APP_TOKENS}
       }
 
       function switchSettingsPane(pane) {
-        var validPane = ['profile', 'link', 'schedule', 'gcal', 'finance', 'documents'].includes(pane) ? pane : 'profile';
+        var validPane = ['profile', 'link', 'schedule', 'gcal', 'finance', 'evo-templates', 'documents'].includes(pane) ? pane : 'profile';
         state.settingsPane = validPane;
-        ['profile', 'link', 'schedule', 'gcal', 'finance', 'documents'].forEach(function (name) {
+        ['profile', 'link', 'schedule', 'gcal', 'finance', 'evo-templates', 'documents'].forEach(function (name) {
           var paneEl = document.getElementById('cfg-pane-' + name);
           var navEl = document.getElementById('cfg-nav-' + name);
           if (paneEl) paneEl.classList.toggle('hidden', name !== validPane);
           if (navEl) navEl.classList.toggle('active', name === validPane);
         });
-        el.settingsFooter.classList.toggle('hidden', validPane === 'documents');
+        el.settingsFooter.classList.toggle('hidden', validPane === 'documents' || validPane === 'evo-templates');
       }
 
       function getCurrentSettingsPublicUrl() {
@@ -6306,7 +9987,7 @@ ${CLAREA_APP_TOKENS}
       function updateTimeInputPlaceholders() {
         var fmt = getTimeFormat();
         var ph = fmt === '12h' ? 'hh:mm' : 'HH:MM';
-        [el.ncStart, el.ncEnd, el.ovStart, el.ovEnd].forEach(function (inp) {
+        [el.ncStart, el.ncEnd, el.ovStart, el.ovEnd, el.aiStart, el.aiEnd, el.rsStart, el.rsEnd, el.beStart, el.beEnd].forEach(function (inp) {
           if (!inp) return;
           inp.placeholder = ph;
           if (inp._ampmEl) {
@@ -6317,7 +9998,7 @@ ${CLAREA_APP_TOKENS}
 
       function refreshTimeFormatDisplays() {
         updateTimeInputPlaceholders();
-        [el.ncStart, el.ncEnd, el.ovStart, el.ovEnd].forEach(function (inp) {
+        [el.ncStart, el.ncEnd, el.ovStart, el.ovEnd, el.aiStart, el.aiEnd, el.rsStart, el.rsEnd, el.beStart, el.beEnd].forEach(function (inp) {
           if (!inp) return;
           var stored = inp.dataset.time24 || '';
           if (stored) {
@@ -6384,22 +10065,34 @@ ${CLAREA_APP_TOKENS}
         }
       }
 
-      async function loadGoogleCalendarsSettings() {
+      async function loadGoogleCalendarsSettings(forceRefresh) {
         showBoxError(el.cfgGcalWarning, '');
         if (!state.profile || !state.profile.googleCalendarConnected) {
           return;
         }
         el.cfgGcalRefreshBtn.disabled = true;
         try {
-          var data = await apiFetch('/api/panel/google-calendars');
-          state.googleCalendars = data.calendars || [];
-          renderGoogleCalendarOptions(
-            data.selectedCalendarId || (state.profile && state.profile.googleCalendarId) || 'primary',
-            state.googleCalendars
+          var data = await swrFetch(
+            '/api/panel/google-calendars',
+            function (payload) {
+              if (el.cfgGcalId) el.cfgGcalId.classList.remove('is-select-loading');
+              state.googleCalendars = (payload && payload.calendars) || [];
+              renderGoogleCalendarOptions(
+                (payload && payload.selectedCalendarId) || (state.profile && state.profile.googleCalendarId) || 'primary',
+                state.googleCalendars
+              );
+              if (payload && payload.warning) {
+                showBoxError(el.cfgGcalWarning, payload.warning);
+              }
+            },
+            {
+              force: Boolean(forceRefresh),
+              onLoading: function () {
+                if (el.cfgGcalId) el.cfgGcalId.classList.add('is-select-loading');
+              }
+            }
           );
-          if (data.warning) {
-            showBoxError(el.cfgGcalWarning, data.warning);
-          }
+          return data;
         } catch (err) {
           showBoxError(
             el.cfgGcalWarning,
@@ -6410,6 +10103,7 @@ ${CLAREA_APP_TOKENS}
             state.googleCalendars
           );
         } finally {
+          if (el.cfgGcalId) el.cfgGcalId.classList.remove('is-select-loading');
           el.cfgGcalRefreshBtn.disabled = false;
         }
       }
@@ -6580,12 +10274,18 @@ ${CLAREA_APP_TOKENS}
             confirmBtnClass: 'btn-primary',
             showReason: false,
             onConfirm: async function () {
-              await apiFetch('/api/panel/appointments/' + encodeURIComponent(appt.id) + '/status', {
+              var res = await apiFetch('/api/panel/appointments/' + encodeURIComponent(appt.id) + '/status', {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ status: 'COMPLETED' })
               });
-              showAlert('Sessão marcada como realizada.', 'ok');
+              if (res && res.packageCredit && res.packageCredit.lowBalanceWarning) {
+                showAlert('Sessão realizada! Atenção: ' + res.packageCredit.lowBalanceWarning, 'warn');
+              } else if (res && res.packageCredit) {
+                showAlert('Sessão realizada • crédito do pacote descontado (' + res.packageCredit.usedSessions + '/' + res.packageCredit.totalSessions + ').', 'ok');
+              } else {
+                showAlert('Sessão marcada como realizada.', 'ok');
+              }
               if (onRefresh) await onRefresh();
             }
           });
@@ -6603,12 +10303,16 @@ ${CLAREA_APP_TOKENS}
             confirmBtnClass: 'btn-warn-solid',
             showReason: false,
             onConfirm: async function () {
-              await apiFetch('/api/panel/appointments/' + encodeURIComponent(appt.id) + '/status', {
+              var res = await apiFetch('/api/panel/appointments/' + encodeURIComponent(appt.id) + '/status', {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ status: 'NO_SHOW' })
               });
-              showAlert('Falta registrada com sucesso.', 'ok');
+              if (res && res.noShowCharged === false) {
+                showAlert('Falta registrada e isenta conforme política do consultório.', 'ok');
+              } else {
+                showAlert('Falta registrada com sucesso.', 'ok');
+              }
               if (onRefresh) await onRefresh();
             }
           });
@@ -6693,6 +10397,372 @@ ${CLAREA_APP_TOKENS}
             if (onRefresh) await onRefresh(res, 'reject');
           }
         });
+      }
+
+      var AGENDA_CATEGORY_LABELS = {
+        PERSONAL: 'Pessoal',
+        ADMIN: 'Administrativo',
+        REMINDER: 'Lembrete'
+      };
+
+      function createCheckSvg(size) {
+        var ns = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('width', String(size || 10));
+        svg.setAttribute('height', String(size || 10));
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '2.5');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+        var poly = document.createElementNS(ns, 'polyline');
+        poly.setAttribute('points', '20 6 9 17 4 12');
+        svg.appendChild(poly);
+        return svg;
+      }
+
+      function createEvoPendingBadge() {
+        var badge = document.createElement('span');
+        badge.className = 'evo-pending-badge';
+        badge.textContent = 'Sem evolução';
+        badge.title = 'Sessão realizada ainda sem evolução clínica registrada';
+        return badge;
+      }
+
+      function buildWhatsAppReminderUrl(appt) {
+        var rawPhone = appt && appt.patient ? (appt.patient.phone || '') : '';
+        var digits = String(rawPhone).replace(/\\D/g, '');
+        if (!digits) return null;
+        var fullDigits = digits.length <= 11 && !digits.startsWith('55') ? '55' + digits : digits;
+        var patientName = (appt.patient && appt.patient.name) ? appt.patient.name.trim() : 'Paciente';
+        var dateLabel = formatFullDatePtFromIso(appt.dateIso);
+        var timeLabel = formatTimeDisplay(appt.time);
+        var msg = 'Olá, ' + patientName + '! Passando para lembrar da nossa sessão agendada para ' + dateLabel + ' às ' + timeLabel + '.';
+        if (appt.modality === 'ONLINE' && appt.meetingUrl) {
+          msg += ' Link do atendimento no Google Meet: ' + appt.meetingUrl;
+        } else if (appt.modality === 'IN_PERSON' && appt.clinicAddress) {
+          msg += ' Endereço do consultório: ' + appt.clinicAddress + '.';
+        }
+        return 'https://wa.me/' + fullDigits + '?text=' + encodeURIComponent(msg);
+      }
+
+      function updateAgendaFilterBadge() {
+        var count = 0;
+        var f = state.agendaFilters || {};
+        if (f.patientId) count += 1;
+        if (f.modality) count += 1;
+        if (f.pendingPayment) count += 1;
+        if (f.missingEvolution) count += 1;
+        if (el.agendaFiltersBadge) {
+          el.agendaFiltersBadge.textContent = String(count);
+          el.agendaFiltersBadge.classList.toggle('hidden', count === 0);
+        }
+        if (el.agendaTypeAll) el.agendaTypeAll.classList.toggle('active', state.agendaTypeFilter === 'all');
+        if (el.agendaTypeSessions) el.agendaTypeSessions.classList.toggle('active', state.agendaTypeFilter === 'sessions');
+        if (el.agendaTypeTasks) el.agendaTypeTasks.classList.toggle('active', state.agendaTypeFilter === 'tasks');
+        syncAgendaMobileMoreBadge();
+      }
+
+      function filterAgendaAppointments(appts) {
+        if (state.agendaTypeFilter === 'tasks') return [];
+        var f = state.agendaFilters || {};
+        return (appts || []).filter(function (a) {
+          if (f.patientId && (!a.patient || a.patient.id !== f.patientId)) return false;
+          if (f.modality && a.modality !== f.modality) return false;
+          if (f.pendingPayment && (a.status === 'CANCELLED' || (a.paymentStatus || 'PENDING') !== 'PENDING')) return false;
+          if (f.missingEvolution && !(a.status === 'COMPLETED' && a.hasEvolution === false)) return false;
+          return true;
+        });
+      }
+
+      function filterAgendaItems(items) {
+        if (state.agendaTypeFilter === 'sessions') return [];
+        var f = state.agendaFilters || {};
+        if (f.modality || f.pendingPayment || f.missingEvolution) return [];
+        return (items || []).filter(function (item) {
+          if (f.patientId && item.patientId !== f.patientId) return false;
+          return true;
+        });
+      }
+
+      function populateAgendaPatientSelects(selectedFilterId, selectedTaskId) {
+        var pts = state.patients || [];
+        if (el.afPatient) {
+          var prevFilter = selectedFilterId !== undefined ? selectedFilterId : el.afPatient.value;
+          el.afPatient.textContent = '';
+          var optAll = document.createElement('option');
+          optAll.value = '';
+          optAll.textContent = 'Todos os pacientes';
+          el.afPatient.appendChild(optAll);
+          pts.forEach(function (p) {
+            var opt = document.createElement('option');
+            opt.value = p.id;
+            opt.textContent = p.name || 'Paciente';
+            el.afPatient.appendChild(opt);
+          });
+          el.afPatient.value = prevFilter || '';
+        }
+        if (el.aiPatient) {
+          var prevTask = selectedTaskId !== undefined ? selectedTaskId : el.aiPatient.value;
+          el.aiPatient.textContent = '';
+          var optNone = document.createElement('option');
+          optNone.value = '';
+          optNone.textContent = 'Nenhum paciente vinculado';
+          el.aiPatient.appendChild(optNone);
+          pts.forEach(function (p) {
+            var opt2 = document.createElement('option');
+            opt2.value = p.id;
+            opt2.textContent = p.name || 'Paciente';
+            el.aiPatient.appendChild(opt2);
+          });
+          el.aiPatient.value = prevTask || '';
+        }
+      }
+
+      function hideAgendaConflictsBanner() {
+        state.lastAgendaConflicts = [];
+        if (!el.agendaConflictsBanner) return;
+        el.agendaConflictsBanner.textContent = '';
+        el.agendaConflictsBanner.classList.add('hidden');
+      }
+
+      function showAgendaConflictsBanner(conflicts, contextLabel) {
+        if (!el.agendaConflictsBanner || !Array.isArray(conflicts) || conflicts.length === 0) {
+          hideAgendaConflictsBanner();
+          return;
+        }
+        state.lastAgendaConflicts = conflicts;
+        el.agendaConflictsBanner.textContent = '';
+
+        var head = document.createElement('div');
+        head.className = 'conflicts-head';
+        var title = document.createElement('span');
+        title.textContent = (contextLabel || 'Série recorrente') + ': ' + conflicts.length + (conflicts.length === 1 ? ' data não pôde ser aplicada por conflito ou feriado' : ' datas não puderam ser aplicadas por conflito ou feriado');
+        head.appendChild(title);
+
+        var dismissBtn = document.createElement('button');
+        dismissBtn.type = 'button';
+        dismissBtn.className = 'btn btn-secondary btn-sm';
+        dismissBtn.textContent = 'Dispensar';
+        dismissBtn.addEventListener('click', hideAgendaConflictsBanner);
+        head.appendChild(dismissBtn);
+        el.agendaConflictsBanner.appendChild(head);
+
+        var ul = document.createElement('ul');
+        ul.className = 'conflicts-list';
+        conflicts.forEach(function (c) {
+          var li = document.createElement('li');
+          var dateTxt = c.date ? formatDateBr(c.date) : 'Data';
+          li.textContent = dateTxt + ' — ' + (c.reason || c.holidayName || 'Horário indisponível');
+          ul.appendChild(li);
+        });
+        el.agendaConflictsBanner.appendChild(ul);
+        el.agendaConflictsBanner.classList.remove('hidden');
+      }
+
+      function createTaskQuickCheckButton(item, onUpdated) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'task-quick-check' + (item.completed ? ' is-checked' : '');
+        btn.setAttribute('aria-pressed', item.completed ? 'true' : 'false');
+        btn.setAttribute('aria-label', item.completed ? 'Desmarcar conclusão' : 'Concluir tarefa');
+        btn.title = item.completed ? 'Concluída (clique para reabrir)' : 'Marcar como concluída';
+        if (item.completed) {
+          btn.appendChild(createCheckSvg(10));
+        }
+        btn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          toggleAgendaItemComplete(item, onUpdated).catch(function (err) {
+            showAlert(err.message || 'Não foi possível atualizar a tarefa.', 'error');
+          });
+        });
+        return btn;
+      }
+
+      async function toggleAgendaItemComplete(item, onUpdated) {
+        await apiFetch('/api/panel/agenda-items/' + encodeURIComponent(item.id) + '/toggle', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ completed: !item.completed })
+        });
+        if (typeof onUpdated === 'function') {
+          await onUpdated();
+        } else {
+          await loadAgenda();
+        }
+      }
+
+      async function refreshAgendaCounters(forceRefresh) {
+        swrFetch(
+          '/api/panel/waiting-list',
+          function (wlData) {
+            var count = (wlData && Array.isArray(wlData.patients)) ? wlData.patients.length : 0;
+            state.waitingListCount = count;
+            if (el.agendaWaitlistBadge) {
+              el.agendaWaitlistBadge.textContent = String(count);
+            }
+          },
+          { force: Boolean(forceRefresh) }
+        ).catch(function () {});
+
+        if (!state.patients || state.patients.length === 0 || forceRefresh) {
+          swrFetch(
+            '/api/panel/patients',
+            function (d) {
+              state.patients = (d && d.patients) || [];
+              populateAgendaPatientSelects();
+            },
+            { force: Boolean(forceRefresh) }
+          ).catch(function () {});
+        } else {
+          populateAgendaPatientSelects();
+        }
+      }
+
+      function layoutTimedEvents(events) {
+        var sorted = (events || []).slice().sort(function (a, b) {
+          return a.startMin - b.startMin || a.endMin - b.endMin;
+        });
+        var placed = [];
+        var active = [];
+        var groupItems = [];
+        var groupMaxEnd = -1;
+
+        function finalizeGroup() {
+          if (groupItems.length === 0) return;
+          var maxCols = 1;
+          groupItems.forEach(function (ev) {
+            if (ev.colIndex + 1 > maxCols) maxCols = ev.colIndex + 1;
+          });
+          groupItems.forEach(function (ev) {
+            ev.colCount = maxCols;
+          });
+          groupItems = [];
+        }
+
+        sorted.forEach(function (ev) {
+          if (groupItems.length > 0 && ev.startMin >= groupMaxEnd) {
+            finalizeGroup();
+          }
+          active = active.filter(function (a) { return a.endMin > ev.startMin; });
+          var usedCols = {};
+          active.forEach(function (a) { usedCols[a.colIndex] = true; });
+          var col = 0;
+          while (usedCols[col]) col += 1;
+          var item = {
+            kind: ev.kind,
+            data: ev.data,
+            startMin: ev.startMin,
+            endMin: Math.max(ev.endMin, ev.startMin + 25),
+            colIndex: col,
+            colCount: 1
+          };
+          active.push(item);
+          groupItems.push(item);
+          if (item.endMin > groupMaxEnd) groupMaxEnd = item.endMin;
+          placed.push(item);
+        });
+        finalizeGroup();
+        return placed;
+      }
+
+      function buildNowTimeLineElement(startHour, endHour, pxPerHour, showLabel) {
+        var now = new Date();
+        var mins = now.getHours() * 60 + now.getMinutes();
+        var minBound = startHour * 60;
+        var maxBound = endHour * 60;
+        if (mins < minBound || mins > maxBound) return null;
+        var topPx = ((mins - minBound) / 60) * pxPerHour;
+        var timeLabel = formatTimeDisplay(minsToTime(mins));
+        var line = document.createElement('div');
+        line.className = 'now-time-line';
+        line.style.top = topPx.toFixed(1) + 'px';
+        line.title = 'Agora · ' + timeLabel;
+        line.setAttribute('data-start-hour', String(startHour));
+        line.setAttribute('data-end-hour', String(endHour));
+        line.setAttribute('data-px-hour', String(pxPerHour));
+        var dot = document.createElement('span');
+        dot.className = 'now-time-dot';
+        line.appendChild(dot);
+        if (showLabel) {
+          var tag = document.createElement('span');
+          tag.className = 'now-time-tag';
+          tag.textContent = timeLabel;
+          line.appendChild(tag);
+        }
+        return line;
+      }
+
+      function refreshNowTimeLines() {
+        var now = new Date();
+        var mins = now.getHours() * 60 + now.getMinutes();
+        var timeLabel = formatTimeDisplay(minsToTime(mins));
+        document.querySelectorAll('.now-time-line').forEach(function (lineEl) {
+          var sh = Number(lineEl.getAttribute('data-start-hour') || 0);
+          var eh = Number(lineEl.getAttribute('data-end-hour') || 24);
+          var pxH = Number(lineEl.getAttribute('data-px-hour') || 60);
+          if (mins < sh * 60 || mins > eh * 60) {
+            lineEl.classList.add('hidden');
+          } else {
+            lineEl.classList.remove('hidden');
+            lineEl.style.top = (((mins - sh * 60) / 60) * pxH).toFixed(1) + 'px';
+            lineEl.title = 'Agora · ' + timeLabel;
+            var tagEl = lineEl.querySelector('.now-time-tag');
+            if (tagEl) tagEl.textContent = timeLabel;
+          }
+        });
+      }
+
+      function ensureNowTimeLineInterval() {
+        if (state.nowLineTimer) {
+          clearInterval(state.nowLineTimer);
+          state.nowLineTimer = null;
+        }
+        state.nowLineTimer = setInterval(refreshNowTimeLines, 60000);
+      }
+
+      function stopNowTimeLineInterval() {
+        if (state.nowLineTimer) {
+          clearInterval(state.nowLineTimer);
+          state.nowLineTimer = null;
+        }
+      }
+
+      function closeSlotQuickMenu() {
+        state.slotQuickTarget = null;
+        if (state.activeDragSelectionEl && state.activeDragSelectionEl.parentNode) {
+          state.activeDragSelectionEl.parentNode.removeChild(state.activeDragSelectionEl);
+        }
+        state.activeDragSelectionEl = null;
+        if (el.slotQuickMenu) el.slotQuickMenu.classList.add('hidden');
+      }
+
+      function openSlotQuickMenu(anchorEl, dateIso, timeHHMM, endTimeHHMM, posOverride) {
+        if (!el.slotQuickMenu) return;
+        state.slotQuickTarget = {
+          dateIso: dateIso,
+          time: timeHHMM,
+          endTime: endTimeHHMM || null
+        };
+        if (el.sqLabel) {
+          el.sqLabel.textContent =
+            formatDateBr(dateIso) +
+            ' · ' +
+            (endTimeHHMM
+              ? formatTimeRangeDisplay(timeHHMM, endTimeHHMM, ' – ')
+              : formatTimeDisplay(timeHHMM));
+        }
+        el.slotQuickMenu.classList.remove('hidden');
+        var rect = anchorEl.getBoundingClientRect();
+        var baseLeft = posOverride && typeof posOverride.clientX === 'number' ? posOverride.clientX + 6 : rect.left + 8;
+        var baseTop = posOverride && typeof posOverride.clientY === 'number' ? posOverride.clientY + 6 : rect.top + 8;
+        var menuWidth = 225;
+        var left = Math.min(window.innerWidth - menuWidth - 10, Math.max(10, baseLeft));
+        var top = Math.min(window.innerHeight - 178, Math.max(10, baseTop));
+        el.slotQuickMenu.style.left = left + 'px';
+        el.slotQuickMenu.style.top = top + 'px';
       }
 
       function createApptGridHeader(showDate) {
@@ -6784,6 +10854,9 @@ ${CLAREA_APP_TOKENS}
         pill.className = 'status-pill status-' + appt.status;
         pill.textContent = STATUS_LABELS[appt.status] || appt.status;
         statusCol.appendChild(pill);
+        if (appt.status === 'COMPLETED' && appt.hasEvolution === false) {
+          statusCol.appendChild(createEvoPendingBadge());
+        }
         badgesWrap.appendChild(statusCol);
 
         var payCol = document.createElement('div');
@@ -6880,6 +10953,10 @@ ${CLAREA_APP_TOKENS}
         pill.textContent = STATUS_LABELS[appt.status] || appt.status;
         head.appendChild(pill);
 
+        if (appt.status === 'COMPLETED' && appt.hasEvolution === false) {
+          head.appendChild(createEvoPendingBadge());
+        }
+
         var modSpan = document.createElement('span');
         modSpan.className = 'badge ' + (appt.modality === 'IN_PERSON' ? 'badge-warn' : 'badge-info');
         modSpan.textContent = appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online';
@@ -6926,8 +11003,10 @@ ${CLAREA_APP_TOKENS}
         var frag = document.createDocumentFragment();
 
         var hasMeet = appt.modality === 'ONLINE' && appt.meetingUrl && appt.status === 'CONFIRMED';
+        var waReminderUrl = appt.status !== 'CANCELLED' ? buildWhatsAppReminderUrl(appt) : null;
         var hasWa = Boolean(appt.patient && appt.patient.whatsappUrl);
-        if (hasMeet || hasWa) {
+        var needsEvolution = appt.status === 'COMPLETED' && appt.hasEvolution === false;
+        if (hasMeet || waReminderUrl || hasWa || needsEvolution) {
           var secCare = document.createElement('div');
           secCare.className = 'ad-section';
 
@@ -6949,6 +11028,16 @@ ${CLAREA_APP_TOKENS}
             careActions.appendChild(meet);
           }
 
+          if (waReminderUrl) {
+            var waRem = document.createElement('a');
+            waRem.className = 'btn btn-secondary btn-sm';
+            waRem.href = waReminderUrl;
+            waRem.target = '_blank';
+            waRem.rel = 'noopener noreferrer';
+            waRem.textContent = 'Lembrete WhatsApp';
+            careActions.appendChild(waRem);
+          }
+
           if (hasWa) {
             var wa = document.createElement('a');
             wa.className = 'btn btn-secondary btn-sm';
@@ -6957,6 +11046,31 @@ ${CLAREA_APP_TOKENS}
             wa.rel = 'noopener noreferrer';
             wa.textContent = 'WhatsApp';
             careActions.appendChild(wa);
+          }
+
+          if (needsEvolution && appt.patient && appt.patient.id) {
+            var regEvoBtn = document.createElement('button');
+            regEvoBtn.type = 'button';
+            regEvoBtn.className = 'btn btn-secondary btn-sm';
+            regEvoBtn.textContent = 'Registrar evolução';
+            regEvoBtn.addEventListener('click', async function () {
+              regEvoBtn.disabled = true;
+              try {
+                el.apptDetailModal.classList.add('hidden');
+                await openPatientProfile(appt.patient.id, 'records');
+                openEvolutionForm(null, {
+                  sessionDate: appt.dateIso,
+                  appointmentId: appt.id,
+                  title: 'Sessão de ' + formatDateBr(appt.dateIso),
+                  content: ''
+                });
+              } catch (err) {
+                showAlert((err && err.message) || 'Não foi possível abrir o prontuário.', 'error');
+              } finally {
+                regEvoBtn.disabled = false;
+              }
+            });
+            careActions.appendChild(regEvoBtn);
           }
 
           secCare.appendChild(careActions);
@@ -7012,6 +11126,17 @@ ${CLAREA_APP_TOKENS}
             btnNoShow.textContent = 'Falta';
             btnNoShow.addEventListener('click', function () { requestStatusChange(appt, 'NO_SHOW', onRefresh); });
             statusActions.appendChild(btnNoShow);
+          }
+
+          if (appt.status === 'PENDING' || appt.status === 'CONFIRMED') {
+            var btnReschedule = document.createElement('button');
+            btnReschedule.type = 'button';
+            btnReschedule.className = 'btn btn-secondary btn-sm';
+            btnReschedule.textContent = 'Reagendar';
+            btnReschedule.addEventListener('click', function () {
+              openRescheduleModal(appt, onRefresh);
+            });
+            statusActions.appendChild(btnReschedule);
           }
 
           if (appt.status !== 'CANCELLED') {
@@ -7111,9 +11236,26 @@ ${CLAREA_APP_TOKENS}
         return frag;
       }
 
-      /* ---------- Tab: Painel (Visão geral) ---------- */
-      async function loadOverview() {
-        var data = await apiFetch('/api/panel/overview');
+      /* ---------- Tab: Painel Unificado (Visão Geral + Foco Clínico) ---------- */
+      function applyOverviewFocusMode(enabled) {
+        state.focusMode = Boolean(enabled);
+        if (el.tabOverview) {
+          el.tabOverview.classList.toggle('is-focus-mode', state.focusMode);
+        }
+        if (el.ovwFocusToggleBtn) {
+          el.ovwFocusToggleBtn.classList.toggle('is-active', state.focusMode);
+          el.ovwFocusToggleBtn.setAttribute('aria-pressed', state.focusMode ? 'true' : 'false');
+          var lbl = el.ovwFocusToggleBtn.querySelector('span');
+          if (lbl) lbl.textContent = state.focusMode ? 'Sair do foco' : 'Modo Foco';
+        }
+      }
+
+      function renderOverviewData(data) {
+        setMetricCardsLoading(
+          [el.ovwTodayCount, el.ovwPendingCount, el.ovwMonthReceived, el.ovwMonthPending],
+          false
+        );
+        if (el.mydayFocusSkeleton) el.mydayFocusSkeleton.classList.add('hidden');
         var firstName = ((state.profile && state.profile.name) || '').split(' ')[0] || 'Profissional';
         el.ovwGreeting.textContent = 'Olá, ' + firstName + '!';
         el.ovwDateLabel.textContent = data.todayFullLabel || formatFullDatePtFromIso(data.todayDateIso || getLocalTodayIso());
@@ -7132,40 +11274,90 @@ ${CLAREA_APP_TOKENS}
 
         updatePendingBadges(data.pendingApprovalsCount || 0);
 
-        el.ovwTodayList.textContent = '';
-        var todayList = data.todayAppointments || [];
-        if (todayList.length === 0) {
-          var emptyBox = document.createElement('div');
-          emptyBox.className = 'empty';
-          var msg = document.createElement('p');
-          msg.style.margin = '0 0 12px';
-          msg.textContent = 'Nenhuma consulta agendada para hoje.';
-          var addBtn = document.createElement('button');
-          addBtn.type = 'button';
-          addBtn.className = 'btn btn-primary btn-sm';
-          addBtn.textContent = '+ Nova consulta';
-          addBtn.addEventListener('click', function () {
-            openNewAppointmentScreen({ date: data.todayDateIso || getLocalTodayIso() });
-          });
-          emptyBox.appendChild(msg);
-          emptyBox.appendChild(addBtn);
-          el.ovwTodayList.appendChild(emptyBox);
-        } else {
-          todayList.forEach(function (appt) {
-            el.ovwTodayList.appendChild(buildAppointmentRow(appt, {
-              showDate: false,
-              onRefresh: loadOverview
-            }));
+        state.myDayData = data;
+        var pendingEvos = Number(data.pendingEvolutionsCount || 0);
+        if (el.mydayPendingEvoBadge) {
+          el.mydayPendingEvoBadge.textContent = pendingEvos + (pendingEvos === 1 ? ' evolução pendente' : ' evoluções pendentes');
+          el.mydayPendingEvoBadge.classList.toggle('hidden', pendingEvos <= 0);
+        }
+
+        var queue = Array.isArray(data.queue) ? data.queue : (data.todayAppointments || []);
+        if (el.ovwQueueCount) {
+          el.ovwQueueCount.textContent = queue.length + (queue.length === 1 ? ' atendimento' : ' atendimentos');
+        }
+        var selected = (state.myDaySelectedApptId && queue.find(function (q) { return q.id === state.myDaySelectedApptId; })) ||
+          data.featuredAppointment ||
+          queue[0] ||
+          null;
+
+        if (el.mydayQueueList) {
+          el.mydayQueueList.textContent = '';
+          if (queue.length > 0) {
+            queue.forEach(function (item) {
+              var btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'myday-queue-item' + (selected && selected.id === item.id ? ' is-selected' : '');
+
+              var left = document.createElement('div');
+              var tLine = document.createElement('div');
+              tLine.style.fontWeight = '700';
+              tLine.style.fontSize = '0.88rem';
+              tLine.textContent = formatTimeRangeDisplay(item.time, item.endTime, ' – ');
+              var pLine = document.createElement('div');
+              pLine.className = 'privacy-blur';
+              pLine.style.fontSize = '0.86rem';
+              pLine.textContent = (item.patient && item.patient.name) || 'Paciente';
+              left.appendChild(tLine);
+              left.appendChild(pLine);
+
+              var right = document.createElement('div');
+              var pill = document.createElement('span');
+              pill.className = 'status-pill status-' + item.status;
+              pill.textContent = STATUS_LABELS[item.status] || item.status;
+              right.appendChild(pill);
+
+              btn.appendChild(left);
+              btn.appendChild(right);
+              btn.addEventListener('click', function () {
+                renderMyDayFocusAppt(item);
+                el.mydayQueueList.querySelectorAll('.myday-queue-item').forEach(function (node) {
+                  node.classList.remove('is-selected');
+                });
+                btn.classList.add('is-selected');
+              });
+              el.mydayQueueList.appendChild(btn);
+            });
+          }
+        }
+        renderMyDayFocusAppt(queue.length > 0 ? selected : null);
+
+        if (el.mydayTasksList && el.mydayTasksWrap) {
+          el.mydayTasksList.textContent = '';
+          var tasks = data.todayTasks || [];
+          el.mydayTasksWrap.classList.toggle('hidden', tasks.length === 0);
+          tasks.forEach(function (t) {
+            var row = document.createElement('div');
+            row.className = 'birthday-row';
+            var lbl = document.createElement('span');
+            lbl.textContent = (t.allDay ? 'Dia inteiro · ' : formatTimeDisplay(t.startTime) + ' · ') + t.title;
+            if (t.completed) lbl.style.textDecoration = 'line-through';
+            row.appendChild(lbl);
+            el.mydayTasksList.appendChild(row);
           });
         }
 
         el.ovwPendingList.textContent = '';
         var pendingList = data.pendingAppointments || [];
         if (pendingList.length === 0) {
-          var emptyPending = document.createElement('div');
-          emptyPending.className = 'empty';
-          emptyPending.textContent = 'Nenhum pedido aguardando aprovação no momento.';
-          el.ovwPendingList.appendChild(emptyPending);
+          el.ovwPendingList.appendChild(
+            createEmptyState(
+              'Nenhum pedido aguardando aprovação no momento.',
+              'Solicitações enviadas pelos pacientes pelo link público aparecerão aqui.',
+              null,
+              null,
+              'inbox'
+            )
+          );
         } else {
           pendingList.forEach(function (appt) {
             el.ovwPendingList.appendChild(buildAppointmentRow(appt, {
@@ -7174,6 +11366,101 @@ ${CLAREA_APP_TOKENS}
               onRefresh: loadOverview
             }));
           });
+        }
+
+        if (el.ovwBirthdaysList) {
+          el.ovwBirthdaysList.textContent = '';
+          var bData = data.birthdays || { today: [], month: [] };
+          var bMonth = Array.isArray(bData.month) ? bData.month : [];
+          if (el.ovwBirthdaysBadge) {
+            el.ovwBirthdaysBadge.textContent = String(bMonth.length);
+            el.ovwBirthdaysBadge.classList.toggle('hidden', bMonth.length === 0);
+          }
+          if (bMonth.length === 0) {
+            var noneBday = document.createElement('p');
+            noneBday.className = 'item-meta';
+            noneBday.style.margin = '0';
+            noneBday.textContent = 'Nenhum paciente ativo faz aniversário neste mês.';
+            el.ovwBirthdaysList.appendChild(noneBday);
+          } else {
+            bMonth.forEach(function (b) {
+              var bRow = document.createElement('div');
+              bRow.className = 'birthday-row';
+
+              var bLeft = document.createElement('div');
+              var bTitle = document.createElement('div');
+              bTitle.style.display = 'flex';
+              bTitle.style.alignItems = 'center';
+              bTitle.style.gap = '8px';
+              bTitle.style.flexWrap = 'wrap';
+
+              var bName = document.createElement('strong');
+              bName.className = 'privacy-blur';
+              bName.textContent = b.name;
+              bTitle.appendChild(bName);
+
+              if (b.isToday) {
+                var todayTag = document.createElement('span');
+                todayTag.className = 'badge';
+                todayTag.textContent = 'Hoje';
+                bTitle.appendChild(todayTag);
+              }
+
+              var bMeta = document.createElement('div');
+              bMeta.className = 'item-meta';
+              bMeta.style.fontSize = '0.8rem';
+              bMeta.textContent = b.dayMonthLabel + (b.ageTurning ? ' • ' + b.ageTurning + ' anos' : '');
+
+              bLeft.appendChild(bTitle);
+              bLeft.appendChild(bMeta);
+              bRow.appendChild(bLeft);
+
+              if (b.whatsappUrl) {
+                var bWa = document.createElement('a');
+                bWa.className = 'btn btn-secondary btn-sm';
+                bWa.href = b.whatsappUrl;
+                bWa.target = '_blank';
+                bWa.rel = 'noopener noreferrer';
+                bWa.textContent = 'WhatsApp';
+                bRow.appendChild(bWa);
+              }
+
+              el.ovwBirthdaysList.appendChild(bRow);
+            });
+          }
+        }
+      }
+
+      async function loadOverview(forceRefresh) {
+        var reqSeq = ++state.overviewLoadSeq;
+        try {
+          await Promise.all([
+            loadEvolutionTemplates(false).catch(function () {}),
+            swrFetch('/api/panel/overview', renderOverviewData, {
+              force: Boolean(forceRefresh),
+              revealEl: el.ovwDayCard,
+              isStale: function () { return reqSeq !== state.overviewLoadSeq; },
+              onLoading: function () {
+                setMetricCardsLoading(
+                  [el.ovwTodayCount, el.ovwPendingCount, el.ovwMonthReceived, el.ovwMonthPending],
+                  true
+                );
+                if (el.mydayFocusSkeleton && (!el.mydayActiveWrap || el.mydayActiveWrap.classList.contains('hidden'))) {
+                  el.mydayFocusSkeleton.classList.remove('hidden');
+                  if (el.mydayFocusEmpty) el.mydayFocusEmpty.classList.add('hidden');
+                }
+                renderCardListSkeleton(el.ovwPendingList, 2);
+              }
+            })
+          ]);
+        } finally {
+          if (reqSeq === state.overviewLoadSeq) {
+            setMetricCardsLoading(
+              [el.ovwTodayCount, el.ovwPendingCount, el.ovwMonthReceived, el.ovwMonthPending],
+              false
+            );
+            if (el.mydayFocusSkeleton) el.mydayFocusSkeleton.classList.add('hidden');
+          }
         }
       }
 
@@ -7240,11 +11527,30 @@ ${CLAREA_APP_TOKENS}
           return sMins < bEffEnd && eMins > bStart;
         });
 
+        var blockOverlapItem = !conflictItem && !bufferConflictItem && (state.ncBlockOverrides || []).find(function (ov) {
+          if (!ov || (ov.type && ov.type !== 'BLOCK')) return false;
+          if (!ov.startTime || !ov.endTime) return true;
+          var bStart = toMins(ov.startTime);
+          var bEnd = toMins(ov.endTime);
+          if (bStart === null || bEnd === null) return false;
+          return sMins < bEnd && eMins > bStart;
+        });
+
+        var ncDateIso = getDateIso(el.ncDate);
+        var ncHoliday = ncDateIso ? getHolidayForDate(ncDateIso) : null;
+        var isBlockedHoliday = Boolean(ncHoliday && !ncHoliday.isOpen);
+
         if (conflictItem) {
           el.ncConflictBadge.textContent = 'Conflito de horário (' + formatTimeRangeDisplay(conflictItem.startTime, conflictItem.endTime, '–') + ')';
           el.ncConflictBadge.className = 'badge badge-danger';
         } else if (bufferConflictItem) {
           el.ncConflictBadge.textContent = 'Intervalo entre sessões (' + formatTimeRangeDisplay(bufferConflictItem.endTime, bufferConflictItem.effectiveEndTime, '–') + ')';
+          el.ncConflictBadge.className = 'badge badge-warn';
+        } else if (blockOverlapItem) {
+          el.ncConflictBadge.textContent = 'Horário bloqueado no público · encaixe permitido';
+          el.ncConflictBadge.className = 'badge badge-warn';
+        } else if (isBlockedHoliday) {
+          el.ncConflictBadge.textContent = 'Feriado bloqueado no público · encaixe permitido';
           el.ncConflictBadge.className = 'badge badge-warn';
         } else {
           el.ncConflictBadge.textContent = 'Horário livre';
@@ -7257,6 +11563,7 @@ ${CLAREA_APP_TOKENS}
         if (!dateIso) {
           el.ncFreeSlots.textContent = '';
           state.ncBusyIntervals = [];
+          state.ncBlockOverrides = [];
           updateNewConsultationSummary();
           return;
         }
@@ -7264,6 +11571,7 @@ ${CLAREA_APP_TOKENS}
         try {
           var data = await apiFetch('/api/panel/slots-preview?date=' + encodeURIComponent(dateIso));
           state.ncBusyIntervals = data.busyIntervals || [];
+          state.ncBlockOverrides = data.blockOverrides || [];
           el.ncFreeSlots.textContent = '';
           if (data.holiday) {
             var previewHoliday = Object.assign({
@@ -7277,6 +11585,32 @@ ${CLAREA_APP_TOKENS}
             });
             hBanner.style.marginBottom = '10px';
             el.ncFreeSlots.appendChild(hBanner);
+          }
+          if (state.ncBlockOverrides.length > 0) {
+            var ncBlockNotice = document.createElement('div');
+            ncBlockNotice.className = 'list-block-row';
+            ncBlockNotice.style.marginBottom = '10px';
+            var nbLeft = document.createElement('div');
+            nbLeft.style.display = 'flex';
+            nbLeft.style.flexDirection = 'column';
+            nbLeft.style.gap = '2px';
+            var nbTitle = document.createElement('strong');
+            nbTitle.style.fontSize = '0.82rem';
+            nbTitle.textContent = 'Bloqueio ativo nesta data (' + state.ncBlockOverrides.map(function (ov) {
+              var spanTxt = ov.startTime && ov.endTime ? formatTimeRangeDisplay(ov.startTime, ov.endTime, '–') : 'Dia inteiro';
+              return spanTxt + (ov.reason ? ' — ' + ov.reason : '');
+            }).join(' · ') + ')';
+            var nbDesc = document.createElement('span');
+            nbDesc.className = 'item-meta';
+            nbDesc.textContent = 'O agendamento público está fechado neste período, mas o encaixe manual por você é permitido.';
+            nbLeft.appendChild(nbTitle);
+            nbLeft.appendChild(nbDesc);
+            var nbBadge = document.createElement('span');
+            nbBadge.className = 'badge badge-warn';
+            nbBadge.textContent = 'Encaixe manual';
+            ncBlockNotice.appendChild(nbLeft);
+            ncBlockNotice.appendChild(nbBadge);
+            el.ncFreeSlots.appendChild(ncBlockNotice);
           }
           var slots = data.freeSlots || [];
           if (slots.length === 0) {
@@ -7315,9 +11649,53 @@ ${CLAREA_APP_TOKENS}
         updateNewConsultationSummary();
       }
 
-      function createEmptyState(title, subtitle, actionLabel, onAction) {
+      function createEmptyStateSvg(iconKind) {
+        var ns = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('width', '18');
+        svg.setAttribute('height', '18');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '1.75');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+        function addEl(tag, attrs) {
+          var node = document.createElementNS(ns, tag);
+          Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+          svg.appendChild(node);
+        }
+        if (iconKind === 'inbox') {
+          addEl('polyline', { points: '22 12 16 12 14 15 10 15 8 12 2 12' });
+          addEl('path', { d: 'M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z' });
+        } else if (iconKind === 'users') {
+          addEl('path', { d: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2' });
+          addEl('circle', { cx: '9', cy: '7', r: '4' });
+          addEl('path', { d: 'M23 21v-2a4 4 0 0 0-3-3.87' });
+          addEl('path', { d: 'M16 3.13a4 4 0 0 1 0 7.75' });
+        } else if (iconKind === 'file') {
+          addEl('path', { d: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z' });
+          addEl('polyline', { points: '14 2 14 8 20 8' });
+          addEl('line', { x1: '16', y1: '13', x2: '8', y2: '13' });
+          addEl('line', { x1: '16', y1: '17', x2: '8', y2: '17' });
+        } else {
+          addEl('rect', { x: '3', y: '4', width: '18', height: '18', rx: '2' });
+          addEl('line', { x1: '16', y1: '2', x2: '16', y2: '6' });
+          addEl('line', { x1: '8', y1: '2', x2: '8', y2: '6' });
+          addEl('line', { x1: '3', y1: '10', x2: '21', y2: '10' });
+        }
+        return svg;
+      }
+
+      function createEmptyState(title, subtitle, actionLabel, onAction, iconKind) {
         var wrap = document.createElement('div');
         wrap.className = 'empty-state';
+        var iconBox = document.createElement('span');
+        iconBox.className = 'empty-state-icon';
+        iconBox.setAttribute('aria-hidden', 'true');
+        iconBox.appendChild(createEmptyStateSvg(iconKind || 'calendar'));
+        wrap.appendChild(iconBox);
         var t = document.createElement('div');
         t.className = 'empty-state-title';
         t.textContent = title;
@@ -7433,7 +11811,17 @@ ${CLAREA_APP_TOKENS}
         var startTime = (prefill && prefill.time) || '09:00';
         setTimeInputValue(el.ncStart, startTime);
         var sm = toMins(startTime);
-        setTimeInputValue(el.ncEnd, sm !== null ? minsToTime(sm + defaultDur) : '09:50');
+        var endTime = (prefill && prefill.endTime) || '';
+        var em = toMins(endTime);
+        if (sm !== null && em !== null && em > sm && em - sm >= 15 && em - sm <= 240) {
+          state.ncDurationMinutes = em - sm;
+          document.querySelectorAll('.dur-btn').forEach(function (b) {
+            b.classList.toggle('active', Number(b.getAttribute('data-dur')) === state.ncDurationMinutes);
+          });
+          setTimeInputValue(el.ncEnd, minsToTime(em));
+        } else {
+          setTimeInputValue(el.ncEnd, sm !== null ? minsToTime(sm + defaultDur) : '09:50');
+        }
         el.ncModality.value =
           (prefill && prefill.modality) ||
           (prefill && prefill.patient && prefill.patient.preferredModality) ||
@@ -7705,14 +12093,82 @@ ${CLAREA_APP_TOKENS}
         return populateHolidayBannerElement(elBanner, holiday, options);
       }
 
+      function buildAgendaTaskRow(item, options) {
+        var opts = options || {};
+        var row = document.createElement('div');
+        row.className = 'agenda-task-row cat-' + (item.category || 'PERSONAL');
+        row.style.cursor = 'pointer';
+
+        var left = document.createElement('div');
+        left.style.display = 'flex';
+        left.style.alignItems = 'center';
+        left.style.gap = '10px';
+        left.style.minWidth = '0';
+        left.style.flex = '1';
+
+        left.appendChild(createTaskQuickCheckButton(item, opts.onUpdated));
+
+        var info = document.createElement('div');
+        info.style.minWidth = '0';
+        info.style.flex = '1';
+
+        var titleEl = document.createElement('div');
+        titleEl.className = 'task-title' + (item.completed ? ' is-completed' : '');
+        titleEl.style.fontWeight = '700';
+        titleEl.style.fontSize = '0.88rem';
+        titleEl.textContent = item.title;
+        info.appendChild(titleEl);
+
+        var metaParts = [AGENDA_CATEGORY_LABELS[item.category] || 'Pessoal'];
+        metaParts.push(
+          item.allDay
+            ? 'Dia inteiro'
+            : formatTimeRangeDisplay(item.startTime, item.endTime, ' – ')
+        );
+        if (item.blocksAvailability) metaParts.push('Bloqueia agenda');
+        var meta = document.createElement('div');
+        meta.className = 'item-meta';
+        meta.style.fontSize = '0.77rem';
+        meta.appendChild(document.createTextNode(metaParts.join(' • ')));
+        if (item.patient && item.patient.name) {
+          meta.appendChild(document.createTextNode(' • '));
+          var patSpan = document.createElement('span');
+          patSpan.className = 'privacy-blur';
+          patSpan.textContent = item.patient.name;
+          meta.appendChild(patSpan);
+        }
+        info.appendChild(meta);
+        left.appendChild(info);
+
+        var editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'btn btn-secondary btn-sm';
+        editBtn.textContent = 'Editar';
+        editBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          openAgendaItemModal(item, null, opts.onUpdated);
+        });
+
+        row.appendChild(left);
+        row.appendChild(editBtn);
+        row.addEventListener('click', function () {
+          openAgendaItemModal(item, null, opts.onUpdated);
+        });
+        return row;
+      }
+
       function renderMonthSelectedDayPanel() {
         var targetIso = state.monthSelectedDateIso || state.agendaCursorIso || getLocalTodayIso();
         el.monthSelectedDayTitle.textContent = 'Agenda do dia • ' + formatDateBr(targetIso);
         var dayAppts = state.monthByDate[targetIso] || [];
+        var dayTasks = state.monthTasksByDate[targetIso] || [];
+        var dayBlocks = getBlocksForDate(targetIso);
         var holiday = getHolidayForDate(targetIso);
-        var countLabel = dayAppts.length === 0
-          ? 'Nenhuma sessão agendada'
-          : (dayAppts.length === 1 ? '1 sessão' : dayAppts.length + ' sessões');
+        var countParts = [];
+        if (dayAppts.length > 0) countParts.push(dayAppts.length === 1 ? '1 sessão' : dayAppts.length + ' sessões');
+        if (dayTasks.length > 0) countParts.push(dayTasks.length === 1 ? '1 tarefa' : dayTasks.length + ' tarefas');
+        if (dayBlocks.all.length > 0) countParts.push(dayBlocks.all.length === 1 ? '1 bloqueio' : dayBlocks.all.length + ' bloqueios');
+        var countLabel = countParts.length > 0 ? countParts.join(' · ') : 'Nenhum item agendado';
         var subParts = [formatFullDatePtFromIso(targetIso)];
         if (holiday) {
           subParts.push('Feriado: ' + holiday.name + ' • ' + getHolidayStatusLabel(holiday));
@@ -7732,28 +12188,44 @@ ${CLAREA_APP_TOKENS}
         }
 
         el.monthSelectedDayList.textContent = '';
-        if (dayAppts.length === 0) {
-          var emptyTitle = 'Nenhuma sessão neste dia';
-          var emptySub = 'Agende um novo horário diretamente para esta data.';
+        if (dayAppts.length === 0 && dayTasks.length === 0 && dayBlocks.all.length === 0) {
+          var emptyTitle = 'Nada agendado neste dia';
+          var emptySub = 'Use os botões acima para registrar uma consulta ou tarefa para esta data.';
           if (holiday && !holiday.isOpen && !holiday.isPast) {
             emptyTitle = 'Feriado bloqueado (' + holiday.name + ')';
-            emptySub = 'A data está fechada no agendamento público, mas você pode abrir para atendimento acima ou criar uma consulta manual.';
+            emptySub = 'A data está fechada no agendamento público, mas você pode abrir para atendimento acima ou criar um compromisso manual.';
           }
-          el.monthSelectedDayList.appendChild(
-            createEmptyState(
-              emptyTitle,
-              emptySub,
-              '+ Nova consulta',
-              function () { openNewAppointmentScreen({ date: targetIso }); }
-            )
-          );
+          var emptyFlat = document.createElement('div');
+          emptyFlat.className = 'month-day-empty';
+          var emptyTitleEl = document.createElement('div');
+          emptyTitleEl.className = 'month-day-empty-title';
+          emptyTitleEl.textContent = emptyTitle;
+          var emptySubEl = document.createElement('p');
+          emptySubEl.className = 'month-day-empty-sub';
+          emptySubEl.textContent = emptySub;
+          emptyFlat.appendChild(emptyTitleEl);
+          emptyFlat.appendChild(emptySubEl);
+          el.monthSelectedDayList.appendChild(emptyFlat);
           return;
         }
 
-        dayAppts.forEach(function (appt) {
-          el.monthSelectedDayList.appendChild(buildAppointmentRow(appt, {
-            showDate: false,
-            onRefresh: loadAgenda
+        dayBlocks.all.forEach(function (ov) {
+          el.monthSelectedDayList.appendChild(buildListBlockRow(ov, false));
+        });
+
+        if (dayAppts.length > 0) {
+          el.monthSelectedDayList.appendChild(createApptGridHeader(false));
+          dayAppts.forEach(function (appt) {
+            el.monthSelectedDayList.appendChild(buildAppointmentRow(appt, {
+              showDate: false,
+              onRefresh: loadAgenda
+            }));
+          });
+        }
+
+        dayTasks.forEach(function (task) {
+          el.monthSelectedDayList.appendChild(buildAgendaTaskRow(task, {
+            onUpdated: loadAgenda
           }));
         });
       }
@@ -8043,6 +12515,33 @@ ${CLAREA_APP_TOKENS}
         apiFetch('/api/panel/appointments/' + encodeURIComponent(appt.id))
           .then(function (data) {
             if (reqId !== state.apptDetailReqSeq || el.apptDetailModal.classList.contains('hidden')) return;
+            if (data && data.appointment) {
+              var prevEvo = appt.hasEvolution;
+              var prevRec = appt.recurrenceGroupId;
+              appt.hasEvolution = data.appointment.hasEvolution;
+              appt.recurrenceGroupId = data.appointment.recurrenceGroupId;
+              state.currentDetailAppt = data.appointment;
+              if (prevEvo !== data.appointment.hasEvolution || prevRec !== data.appointment.recurrenceGroupId) {
+                renderAppointmentDetailSummary(el.adSummary, data.appointment);
+                el.adBody.textContent = '';
+                el.adBody.appendChild(buildAppointmentDetailSections(data.appointment, async function (actionRes, actionKind) {
+                  el.apptDetailModal.classList.add('hidden');
+                  if (typeof onRefreshOverride === 'function') {
+                    await onRefreshOverride(actionRes, actionKind);
+                    return;
+                  }
+                  if (state.activeTab === 'overview') {
+                    await loadOverview();
+                  } else if (state.activeTab === 'requests') {
+                    await loadBookingRequests();
+                  } else if (state.activeTab === 'patient-form' && state.currentPatientId) {
+                    await openPatientProfile(state.currentPatientId, state.pfPane || 'sessions');
+                  } else {
+                    await loadAgenda();
+                  }
+                }));
+              }
+            }
             renderPreSessionSummary(el.adPresession, data && data.preSessionSummary);
             if (el.adTranscriptInput) {
               var loadedTranscript = (data && data.sessionTranscript) || '';
@@ -8065,19 +12564,1142 @@ ${CLAREA_APP_TOKENS}
           });
       }
 
-      async function loadAgenda() {
+      function isDesktopMousePointer(ev) {
+        return Boolean(ev && ev.button === 0 && ev.pointerType === 'mouse' && window.innerWidth > 640);
+      }
+
+      function snapMinutes(mins, step) {
+        var s = step || 15;
+        return Math.round(mins / s) * s;
+      }
+
+      function snapMinutes15(mins) {
+        return snapMinutes(mins, 15);
+      }
+
+      function getSnapStep(ev) {
+        return (ev && ev.altKey) ? 5 : 15;
+      }
+
+      function getClickedSlotTime(slotEl, hourVal, maxEndHour, ev) {
+        var rect = slotEl.getBoundingClientRect();
+        var relY = rect.height > 0 ? Math.max(0, Math.min(rect.height, ev.clientY - rect.top)) : 0;
+        var rawMin = hourVal * 60 + (relY / (rect.height || 60)) * 60;
+        var step = getSnapStep(ev);
+        var snappedMin = Math.max(hourVal * 60, Math.min(maxEndHour * 60 - 15, snapMinutes(rawMin, step)));
+        return minsToTime(snappedMin);
+      }
+
+      function attachTimelineEventInteractions(box, evLayout, config) {
+        if (!box || !config || !config.colEl) return;
+        var kind = evLayout.kind;
+        var data = evLayout.data;
+        var canInteract = kind === 'task'
+          ? !data.allDay
+          : (data.status === 'PENDING' || data.status === 'CONFIRMED');
+        if (!canInteract) return;
+
+        box.classList.add('is-draggable');
+        var minBound = config.startHour * 60;
+        var maxBound = config.endHour * 60;
+        var pxPerHour = config.pxPerHour;
+        var origStartMin = evLayout.startMin;
+        var origEndMin = Math.max(origStartMin + 15, evLayout.endMin);
+        var durationMin = Math.max(15, origEndMin - origStartMin);
+
+        async function commitMoveOrResize(targetDateIso, newStartMin, newEndMin) {
+          var sStr = minsToTime(newStartMin);
+          var eStr = minsToTime(newEndMin);
+          if (kind === 'task') {
+            try {
+              await apiFetch('/api/panel/agenda-items/' + encodeURIComponent(data.id), {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  date: targetDateIso,
+                  startTime: sStr,
+                  endTime: eStr
+                })
+              });
+              state.agendaCursorIso = targetDateIso;
+              showAlert('Compromisso atualizado para ' + formatDateBr(targetDateIso) + ' · ' + formatTimeRangeDisplay(sStr, eStr, ' – ') + '.', 'ok');
+              await config.onRefresh();
+            } catch (err) {
+              showAlert((err && err.message) || 'Não foi possível mover o compromisso.', 'error');
+              await config.onRefresh();
+            }
+            return;
+          }
+
+          if (data.recurrenceGroupId) {
+            openRescheduleModal(data, config.onRefresh, {
+              date: targetDateIso,
+              time: sStr,
+              endTime: eStr
+            });
+            return;
+          }
+
+          try {
+            await apiFetch('/api/panel/appointments/' + encodeURIComponent(data.id) + '/reschedule', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                date: targetDateIso,
+                time: sStr,
+                endTime: eStr,
+                durationMinutes: newEndMin - newStartMin,
+                scope: 'SINGLE'
+              })
+            });
+            state.agendaCursorIso = targetDateIso;
+            showAlert('Consulta atualizada para ' + formatDateBr(targetDateIso) + ' · ' + formatTimeRangeDisplay(sStr, eStr, ' – ') + '.', 'ok');
+            await config.onRefresh();
+          } catch (err) {
+            showAlert((err && err.message) || 'Não foi possível atualizar a consulta.', 'error');
+            await config.onRefresh();
+          }
+        }
+
+        // Bottom-edge resize handle (15-min default / 5-min Alt snap, min 15 min)
+        var handle = document.createElement('div');
+        handle.className = 'timeline-resize-handle';
+        handle.title = 'Arraste para ajustar a duração (Alt para 5 min)';
+        handle.setAttribute('aria-hidden', 'true');
+        handle.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+        });
+        handle.addEventListener('pointerdown', function (ev) {
+          if (!isDesktopMousePointer(ev)) return;
+          ev.stopPropagation();
+          ev.preventDefault();
+
+          var startY = ev.clientY;
+          var lastClientY = startY;
+          var origHeight = parseFloat(box.style.height) || ((origEndMin - origStartMin) / 60) * pxPerHour;
+          var active = false;
+          var currentEndMin = origEndMin;
+          var badge = null;
+
+          function updateResize(clientY, altKey) {
+            var step = altKey ? 5 : 15;
+            var rawEndMin = origEndMin + ((clientY - startY) / pxPerHour) * 60;
+            var maxEndAllowed = Math.min(maxBound, origStartMin + 240);
+            currentEndMin = Math.max(origStartMin + 15, Math.min(maxEndAllowed, snapMinutes(rawEndMin, step)));
+            var newHeight = Math.max(16, ((currentEndMin - origStartMin) / 60) * pxPerHour - 2);
+            box.style.height = newHeight.toFixed(1) + 'px';
+            if (badge) {
+              badge.textContent = formatTimeRangeDisplay(minsToTime(origStartMin), minsToTime(currentEndMin), ' – ');
+            }
+          }
+
+          function onMove(moveEv) {
+            lastClientY = moveEv.clientY;
+            var dy = moveEv.clientY - startY;
+            if (!active && Math.abs(dy) < 4) return;
+            if (!active) {
+              active = true;
+              box.classList.add('is-resizing');
+              badge = document.createElement('span');
+              badge.className = 'timeline-resize-badge';
+              box.appendChild(badge);
+            }
+            updateResize(moveEv.clientY, moveEv.altKey);
+          }
+
+          function onKeyToggle(keyEv) {
+            if (!active || keyEv.key !== 'Alt') return;
+            updateResize(lastClientY, keyEv.altKey);
+          }
+
+          function cleanup() {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onCancel);
+            window.removeEventListener('keydown', onKeyToggle);
+            window.removeEventListener('keyup', onKeyToggle);
+            box.classList.remove('is-resizing');
+            if (badge && badge.parentNode) badge.parentNode.removeChild(badge);
+          }
+
+          function onCancel() {
+            cleanup();
+            box.style.height = origHeight.toFixed(1) + 'px';
+          }
+
+          function onUp() {
+            cleanup();
+            if (!active) return;
+            state.suppressNextTimelineClickUntil = Date.now() + 260;
+            if (currentEndMin === origEndMin) {
+              box.style.height = origHeight.toFixed(1) + 'px';
+              return;
+            }
+            commitMoveOrResize(config.dateIso, origStartMin, currentEndMin);
+          }
+
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+          window.addEventListener('pointercancel', onCancel);
+          window.addEventListener('keydown', onKeyToggle);
+          window.addEventListener('keyup', onKeyToggle);
+        });
+        box.appendChild(handle);
+
+        // Drag card to move (15-min default / 5-min Alt snap, preserving exact duration)
+        box.addEventListener('pointerdown', function (ev) {
+          if (!isDesktopMousePointer(ev)) return;
+          if (ev.target && ev.target.closest && (ev.target.closest('.timeline-resize-handle') || ev.target.closest('.task-quick-check'))) {
+            return;
+          }
+          var startX = ev.clientX;
+          var startY = ev.clientY;
+          var lastClientX = startX;
+          var lastClientY = startY;
+          var active = false;
+          var targetDateIso = config.dateIso;
+          var targetCol = config.colEl;
+          var newStartMin = origStartMin;
+          var ghost = null;
+          var allCols = (config.allowHorizontal && config.containerEl)
+            ? Array.from(config.containerEl.querySelectorAll('.timeline-col[data-date-iso]'))
+            : [config.colEl];
+
+          function clearDropTargets() {
+            allCols.forEach(function (c) { c.classList.remove('is-drop-target'); });
+          }
+
+          function updateGhost(clientX, clientY, altKey) {
+            var step = altKey ? 5 : 15;
+            var rawStartMin = origStartMin + ((clientY - startY) / pxPerHour) * 60;
+            newStartMin = Math.max(minBound, Math.min(maxBound - durationMin, snapMinutes(rawStartMin, step)));
+            var newEndMin = newStartMin + durationMin;
+
+            if (config.allowHorizontal) {
+              var matchedCol = targetCol;
+              for (var ci = 0; ci < allCols.length; ci += 1) {
+                var r = allCols[ci].getBoundingClientRect();
+                if (clientX >= r.left && clientX <= r.right) {
+                  matchedCol = allCols[ci];
+                  break;
+                }
+              }
+              if (matchedCol && matchedCol !== targetCol) {
+                targetCol = matchedCol;
+                targetDateIso = matchedCol.getAttribute('data-date-iso') || config.dateIso;
+              }
+            }
+
+            clearDropTargets();
+            if (targetCol) {
+              targetCol.classList.add('is-drop-target');
+              if (ghost && ghost.parentNode !== targetCol) {
+                targetCol.appendChild(ghost);
+              }
+            }
+            if (ghost) {
+              var topPx = ((newStartMin - minBound) / 60) * pxPerHour;
+              var hPx = Math.max(24, (durationMin / 60) * pxPerHour - 2);
+              ghost.style.top = topPx.toFixed(1) + 'px';
+              ghost.style.height = hPx.toFixed(1) + 'px';
+              ghost.textContent = '';
+              var gTime = document.createElement('div');
+              gTime.textContent = formatTimeRangeDisplay(minsToTime(newStartMin), minsToTime(newEndMin), ' – ');
+              var gName = document.createElement('div');
+              gName.className = 'privacy-blur';
+              gName.style.fontWeight = '600';
+              gName.style.whiteSpace = 'nowrap';
+              gName.style.overflow = 'hidden';
+              gName.style.textOverflow = 'ellipsis';
+              gName.textContent = kind === 'task' ? data.title : ((data.patient && data.patient.name) || 'Paciente');
+              ghost.appendChild(gTime);
+              ghost.appendChild(gName);
+            }
+          }
+
+          function onMove(moveEv) {
+            lastClientX = moveEv.clientX;
+            lastClientY = moveEv.clientY;
+            var dx = moveEv.clientX - startX;
+            var dy = moveEv.clientY - startY;
+            if (!active && Math.hypot(dx, dy) < 6) return;
+            if (!active) {
+              active = true;
+              box.classList.add('is-dragging-source');
+              ghost = document.createElement('div');
+              ghost.className = 'timeline-drag-ghost';
+            }
+            updateGhost(moveEv.clientX, moveEv.clientY, moveEv.altKey);
+          }
+
+          function onKeyToggle(keyEv) {
+            if (!active || keyEv.key !== 'Alt') return;
+            updateGhost(lastClientX, lastClientY, keyEv.altKey);
+          }
+
+          function cleanup() {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onCancel);
+            window.removeEventListener('keydown', onKeyToggle);
+            window.removeEventListener('keyup', onKeyToggle);
+            box.classList.remove('is-dragging-source');
+            clearDropTargets();
+            if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+          }
+
+          function onCancel() {
+            cleanup();
+          }
+
+          function onUp() {
+            cleanup();
+            if (!active) return;
+            state.suppressNextTimelineClickUntil = Date.now() + 260;
+            if (targetDateIso === config.dateIso && newStartMin === origStartMin) {
+              return;
+            }
+            commitMoveOrResize(targetDateIso, newStartMin, newStartMin + durationMin);
+          }
+
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+          window.addEventListener('pointercancel', onCancel);
+          window.addEventListener('keydown', onKeyToggle);
+          window.addEventListener('keyup', onKeyToggle);
+        });
+      }
+
+      function attachTimelineColumnDragCreate(colEl, dateIso, startHour, endHour, pxPerHour) {
+        if (!colEl) return;
+        var minBound = startHour * 60;
+        var maxBound = endHour * 60;
+
+        colEl.addEventListener('pointerdown', function (ev) {
+          if (!isDesktopMousePointer(ev)) return;
+          if (!ev.target || !ev.target.classList || !ev.target.classList.contains('timeline-hour-slot')) {
+            return;
+          }
+          ev.preventDefault();
+          closeSlotQuickMenu();
+          var startRect = colEl.getBoundingClientRect();
+          var startY = ev.clientY;
+          var lastClientY = startY;
+          var rawAnchor = minBound + ((startY - startRect.top) / pxPerHour) * 60;
+          var anchorMin = Math.max(minBound, Math.min(maxBound - 15, snapMinutes(rawAnchor, getSnapStep(ev))));
+          var active = false;
+          var finished = false;
+          var selStart = anchorMin;
+          var selEnd = Math.min(maxBound, anchorMin + 60);
+          var preview = null;
+
+          function updateSelection(clientY, altKey) {
+            var curRect = colEl.getBoundingClientRect();
+            var step = altKey ? 5 : 15;
+            var effectiveAnchor = Math.max(minBound, Math.min(maxBound - 15, snapMinutes(rawAnchor, step)));
+            var curRaw = minBound + ((clientY - curRect.top) / pxPerHour) * 60;
+            var curSnap = Math.max(minBound, Math.min(maxBound, snapMinutes(curRaw, step)));
+            if (curSnap >= effectiveAnchor) {
+              selStart = effectiveAnchor;
+              selEnd = Math.max(selStart + 15, Math.min(maxBound, curSnap));
+            } else {
+              selStart = Math.max(minBound, curSnap);
+              selEnd = Math.max(selStart + 15, Math.min(maxBound, effectiveAnchor + 15));
+            }
+            if (preview) {
+              var topPx = ((selStart - minBound) / 60) * pxPerHour;
+              var hPx = Math.max(18, ((selEnd - selStart) / 60) * pxPerHour - 2);
+              preview.style.top = topPx.toFixed(1) + 'px';
+              preview.style.height = hPx.toFixed(1) + 'px';
+              preview.textContent = formatTimeRangeDisplay(minsToTime(selStart), minsToTime(selEnd), ' – ');
+            }
+          }
+
+          function onMove(moveEv) {
+            if (finished) return;
+            lastClientY = moveEv.clientY;
+            if (!active && Math.abs(moveEv.clientY - startY) < 6) return;
+            if (!active) {
+              active = true;
+              preview = document.createElement('div');
+              preview.className = 'timeline-create-preview';
+              colEl.appendChild(preview);
+            }
+            updateSelection(moveEv.clientY, moveEv.altKey);
+          }
+
+          function removeWindowListeners() {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('mouseup', onUp);
+            window.removeEventListener('pointercancel', onCancel);
+            window.removeEventListener('keydown', onKeyToggle);
+            window.removeEventListener('keyup', onKeyToggle);
+          }
+
+          function onKeyToggle(keyEv) {
+            if (finished) return;
+            if (keyEv.type === 'keydown' && keyEv.key === 'Escape') {
+              onCancel();
+              return;
+            }
+            if (!active || keyEv.key !== 'Alt') return;
+            updateSelection(lastClientY, keyEv.altKey);
+          }
+
+          function onCancel() {
+            if (finished) return;
+            finished = true;
+            removeWindowListeners();
+            if (preview && preview.parentNode) preview.parentNode.removeChild(preview);
+          }
+
+          function onUp(upEv) {
+            if (finished) return;
+            finished = true;
+            removeWindowListeners();
+            if (!active) {
+              if (preview && preview.parentNode) preview.parentNode.removeChild(preview);
+              return;
+            }
+            if (preview) state.activeDragSelectionEl = preview;
+            state.suppressNextTimelineClickUntil = Date.now() + 300;
+            openSlotQuickMenu(colEl, dateIso, minsToTime(selStart), minsToTime(selEnd), {
+              clientX: upEv.clientX,
+              clientY: upEv.clientY
+            });
+          }
+
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+          window.addEventListener('mouseup', onUp);
+          window.addEventListener('pointercancel', onCancel);
+          window.addEventListener('keydown', onKeyToggle);
+          window.addEventListener('keyup', onKeyToggle);
+        });
+      }
+
+      function buildTimelineEventNode(evLayout, startHour, endHour, pxPerHour, onRefresh, interactionOpts) {
+        var minBound = startHour * 60;
+        var maxBound = endHour * 60;
+        var durationMin = Math.max(15, evLayout.endMin - evLayout.startMin);
+        var clampedStart = Math.max(minBound, Math.min(maxBound - 15, evLayout.startMin));
+        var clampedEnd = Math.min(maxBound, Math.max(clampedStart + 15, evLayout.endMin));
+        var topPx = ((clampedStart - minBound) / 60) * pxPerHour;
+        var heightPx = Math.max(22, ((clampedEnd - clampedStart) / 60) * pxPerHour - 2);
+        var density = (durationMin <= 35 || heightPx < 36)
+          ? 'short'
+          : ((durationMin <= 55 || heightPx < 54) ? 'medium' : 'long');
+        var widthPct = 100 / Math.max(1, evLayout.colCount);
+        var leftPct = evLayout.colIndex * widthPct;
+
+        var box = document.createElement('button');
+        box.type = 'button';
+        box.style.top = topPx.toFixed(1) + 'px';
+        box.style.height = heightPx.toFixed(1) + 'px';
+        box.style.left = 'calc(' + leftPct.toFixed(2) + '% + 2px)';
+        box.style.width = 'calc(' + widthPct.toFixed(2) + '% - 4px)';
+
+        if (evLayout.kind === 'session') {
+          var appt = evLayout.data;
+          var modalityLabel = appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online';
+          var statusLabel = STATUS_LABELS[appt.status] || appt.status;
+          var timeRangeTxt = formatTimeRangeDisplay(appt.time, appt.endTime, ' – ');
+          var patientNameTxt = (appt.patient && appt.patient.name) ? appt.patient.name : 'Paciente';
+          var payLabel = PAYMENT_STATUS_LABELS[appt.paymentStatus || 'PENDING'] || 'Pendente';
+
+          box.className = 'timeline-event timeline-event-' + density + ' status-' + appt.status;
+          box.title = timeRangeTxt + ' · ' + patientNameTxt + ' · ' + modalityLabel + ' · ' + statusLabel + (appt.status !== 'CANCELLED' ? ' · ' + payLabel : '');
+
+          if (density === 'short') {
+            var sRow = document.createElement('div');
+            sRow.className = 'timeline-ev-short-row';
+            var sInline = document.createElement('div');
+            sInline.className = 'timeline-ev-inline';
+            var sTimeSpan = document.createElement('span');
+            sTimeSpan.className = 'timeline-ev-inline-time';
+            sTimeSpan.textContent = formatTimeDisplay(appt.time);
+            var sNameSpan = document.createElement('strong');
+            sNameSpan.className = 'privacy-blur';
+            sNameSpan.textContent = patientNameTxt;
+            sInline.appendChild(sTimeSpan);
+            sInline.appendChild(sNameSpan);
+            sRow.appendChild(sInline);
+            if (appt.status !== 'CANCELLED') {
+              var spDot = document.createElement('span');
+              spDot.className = 'pay-dot pay-dot-' + (appt.paymentStatus || 'PENDING');
+              spDot.setAttribute('aria-hidden', 'true');
+              sRow.appendChild(spDot);
+            }
+            box.appendChild(sRow);
+          } else if (density === 'medium') {
+            var mTop = document.createElement('div');
+            mTop.className = 'timeline-ev-primary-row';
+            var mTitle = document.createElement('div');
+            mTitle.className = 'timeline-ev-title privacy-blur';
+            mTitle.textContent = patientNameTxt;
+            mTop.appendChild(mTitle);
+            if (appt.status !== 'CANCELLED') {
+              var mpDot = document.createElement('span');
+              mpDot.className = 'pay-dot pay-dot-' + (appt.paymentStatus || 'PENDING');
+              mpDot.setAttribute('aria-hidden', 'true');
+              mTop.appendChild(mpDot);
+            }
+            box.appendChild(mTop);
+
+            var mMeta = document.createElement('div');
+            mMeta.className = 'timeline-ev-meta';
+            mMeta.appendChild(document.createTextNode(timeRangeTxt + ' · ' + modalityLabel));
+            if (appt.status === 'COMPLETED' && appt.hasEvolution === false) {
+              mMeta.appendChild(createEvoPendingBadge());
+            }
+            box.appendChild(mMeta);
+          } else {
+            var head = document.createElement('div');
+            head.className = 'timeline-ev-head';
+            var timeTxt = document.createElement('span');
+            timeTxt.textContent = timeRangeTxt;
+            head.appendChild(timeTxt);
+            if (appt.status !== 'CANCELLED') {
+              var pDot = document.createElement('span');
+              pDot.className = 'pay-dot pay-dot-' + (appt.paymentStatus || 'PENDING');
+              pDot.setAttribute('aria-hidden', 'true');
+              head.appendChild(pDot);
+            }
+            box.appendChild(head);
+
+            var titleEl = document.createElement('div');
+            titleEl.className = 'timeline-ev-title privacy-blur';
+            titleEl.textContent = patientNameTxt;
+            box.appendChild(titleEl);
+
+            var metaEl = document.createElement('div');
+            metaEl.className = 'timeline-ev-meta';
+            metaEl.appendChild(document.createTextNode(modalityLabel + ' · ' + statusLabel));
+            if (appt.status === 'COMPLETED' && appt.hasEvolution === false) {
+              metaEl.appendChild(createEvoPendingBadge());
+            }
+            box.appendChild(metaEl);
+          }
+
+          box.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            if (Date.now() < state.suppressNextTimelineClickUntil) return;
+            openApptDetailModal(appt, onRefresh);
+          });
+        } else {
+          var task = evLayout.data;
+          var taskTimeTxt = formatTimeRangeDisplay(task.startTime, task.endTime, ' – ');
+          var taskCatTxt = (AGENDA_CATEGORY_LABELS[task.category] || 'Pessoal') + (task.blocksAvailability ? ' · Bloqueia' : '');
+
+          box.className = 'timeline-event timeline-event-' + density + ' is-task cat-' + (task.category || 'PERSONAL') + (task.completed ? ' is-completed' : '');
+          box.title = taskTimeTxt + ' · ' + task.title + ' · ' + taskCatTxt + (task.completed ? ' · Concluída' : '');
+
+          if (density === 'short') {
+            var tsRow = document.createElement('div');
+            tsRow.className = 'timeline-ev-short-row';
+            var tsInline = document.createElement('div');
+            tsInline.className = 'timeline-ev-inline';
+            var tsTime = document.createElement('span');
+            tsTime.className = 'timeline-ev-inline-time';
+            tsTime.textContent = formatTimeDisplay(task.startTime);
+            var tsName = document.createElement('strong');
+            tsName.className = 'pill-title task-title' + (task.completed ? ' is-completed' : '');
+            tsName.textContent = task.title;
+            tsInline.appendChild(tsTime);
+            tsInline.appendChild(tsName);
+            tsRow.appendChild(tsInline);
+            tsRow.appendChild(createTaskQuickCheckButton(task, onRefresh));
+            box.appendChild(tsRow);
+          } else if (density === 'medium') {
+            var tmRow = document.createElement('div');
+            tmRow.className = 'timeline-ev-primary-row';
+            var tmTitle = document.createElement('div');
+            tmTitle.className = 'timeline-ev-title pill-title task-title' + (task.completed ? ' is-completed' : '');
+            tmTitle.textContent = task.title;
+            tmRow.appendChild(tmTitle);
+            tmRow.appendChild(createTaskQuickCheckButton(task, onRefresh));
+            box.appendChild(tmRow);
+
+            var tmMeta = document.createElement('div');
+            tmMeta.className = 'timeline-ev-meta';
+            tmMeta.textContent = taskTimeTxt + ' · ' + taskCatTxt;
+            box.appendChild(tmMeta);
+          } else {
+            var tHead = document.createElement('div');
+            tHead.className = 'timeline-ev-head';
+            var tTime = document.createElement('span');
+            tTime.textContent = taskTimeTxt;
+            tHead.appendChild(tTime);
+            tHead.appendChild(createTaskQuickCheckButton(task, onRefresh));
+            box.appendChild(tHead);
+
+            var tTitle = document.createElement('div');
+            tTitle.className = 'timeline-ev-title pill-title task-title' + (task.completed ? ' is-completed' : '');
+            tTitle.textContent = task.title;
+            box.appendChild(tTitle);
+
+            var tMeta = document.createElement('div');
+            tMeta.className = 'timeline-ev-meta';
+            tMeta.textContent = taskCatTxt;
+            box.appendChild(tMeta);
+          }
+
+          box.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            if (Date.now() < state.suppressNextTimelineClickUntil) return;
+            openAgendaItemModal(task, null, onRefresh);
+          });
+        }
+
+        if (interactionOpts && interactionOpts.colEl) {
+          attachTimelineEventInteractions(box, evLayout, {
+            colEl: interactionOpts.colEl,
+            containerEl: interactionOpts.containerEl,
+            dateIso: interactionOpts.dateIso,
+            startHour: startHour,
+            endHour: endHour,
+            pxPerHour: pxPerHour,
+            allowHorizontal: Boolean(interactionOpts.allowHorizontal),
+            onRefresh: onRefresh
+          });
+        }
+
+        return box;
+      }
+
+      function expandAgendaItemsByDate(items, rangeStartIso, rangeEndIso) {
+        var map = {};
+        (items || []).forEach(function (item) {
+          var sIso = item.dateIso;
+          var eIso = item.endDateIso || item.dateIso;
+          if (!sIso) return;
+          var cur = sIso < rangeStartIso ? rangeStartIso : sIso;
+          var end = eIso > rangeEndIso ? rangeEndIso : eIso;
+          var guard = 0;
+          while (cur <= end && guard < 90) {
+            if (!map[cur]) map[cur] = [];
+            map[cur].push(item);
+            cur = addDaysIso(cur, 1);
+            guard += 1;
+          }
+        });
+        return map;
+      }
+
+      function getBlocksForDate(dateIso) {
+        var norm = String(dateIso || '').slice(0, 10);
+        var all = (state.agendaBlockOverrides || []).filter(function (ov) {
+          return ov && ov.type === 'BLOCK' && String(ov.date || '').slice(0, 10) === norm;
+        });
+        var fullDay = all.filter(function (ov) { return !ov.startTime || !ov.endTime; });
+        var partial = all.filter(function (ov) { return Boolean(ov.startTime && ov.endTime); });
+        return { all: all, fullDay: fullDay, partial: partial };
+      }
+
+      function formatBlockLabel(ov) {
+        return ov && ov.reason ? ('Bloqueado — ' + ov.reason) : 'Bloqueado';
+      }
+
+      function createLockSvgIcon() {
+        var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('width', '12');
+        svg.setAttribute('height', '12');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '1.75');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+        var rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        rect.setAttribute('x', '3');
+        rect.setAttribute('y', '11');
+        rect.setAttribute('width', '18');
+        rect.setAttribute('height', '11');
+        rect.setAttribute('rx', '2');
+        var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', 'M7 11V7a5 5 0 0 1 10 0v4');
+        svg.appendChild(rect);
+        svg.appendChild(path);
+        return svg;
+      }
+
+      function updateBlockEditTimeVisibility() {
+        if (!el.beTimeRow || !el.beAllDay) return;
+        el.beTimeRow.classList.toggle('hidden', Boolean(el.beAllDay.checked));
+      }
+
+      function getIsoWeekdayFromDateIso(dateIso) {
+        var parts = String(dateIso || '').split('-');
+        if (parts.length !== 3) return 1;
+        var dt = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])));
+        var jsDay = dt.getUTCDay();
+        return jsDay === 0 ? 7 : jsDay;
+      }
+
+      function getOpenIntervalsForDate(dateIso, rules, overrides) {
+        var norm = String(dateIso || '').slice(0, 10);
+        var isoWd = getIsoWeekdayFromDateIso(norm);
+        var raw = [];
+        (rules || []).forEach(function (r) {
+          if (!r || r.isActive === false || Number(r.dayOfWeek) !== isoWd) return;
+          var s = toMins(r.startTime);
+          var e = toMins(r.endTime);
+          if (s !== null && e !== null && e > s) raw.push([s, e]);
+        });
+        (overrides || []).forEach(function (ov) {
+          if (!ov || ov.type !== 'OPEN' || String(ov.date || '').slice(0, 10) !== norm) return;
+          if (ov.startTime && ov.endTime) {
+            var s = toMins(ov.startTime);
+            var e = toMins(ov.endTime);
+            if (s !== null && e !== null && e > s) raw.push([s, e]);
+          }
+        });
+        if (raw.length === 0) return [];
+        raw.sort(function (a, b) { return a[0] - b[0]; });
+        var merged = [raw[0]];
+        for (var i = 1; i < raw.length; i += 1) {
+          var prev = merged[merged.length - 1];
+          var cur = raw[i];
+          if (cur[0] <= prev[1]) {
+            prev[1] = Math.max(prev[1], cur[1]);
+          } else {
+            merged.push(cur);
+          }
+        }
+        return merged.map(function (pair) { return { startMin: pair[0], endMin: pair[1] }; });
+      }
+
+      function getOffHoursIntervalsForDate(dateIso, rules, overrides) {
+        var open = getOpenIntervalsForDate(dateIso, rules, overrides);
+        if (open.length === 0) return [{ startMin: 0, endMin: 1440 }];
+        var off = [];
+        var cursor = 0;
+        open.forEach(function (seg) {
+          if (seg.startMin > cursor) {
+            off.push({ startMin: cursor, endMin: seg.startMin });
+          }
+          cursor = Math.max(cursor, seg.endMin);
+        });
+        if (cursor < 1440) {
+          off.push({ startMin: cursor, endMin: 1440 });
+        }
+        return off;
+      }
+
+      function isOffWorkDay(dateIso, rules, overrides) {
+        var activeRules = (rules || []).filter(function (r) { return r && r.isActive !== false; });
+        if (activeRules.length === 0) return false;
+        return getOpenIntervalsForDate(dateIso, rules, overrides).length === 0;
+      }
+
+      function appendTimelineOffHoursBands(colEl, dateIso, rules, overrides, startHour, endHour, pxPerHour) {
+        var activeRules = (rules || []).filter(function (r) { return r && r.isActive !== false; });
+        if (activeRules.length === 0) return;
+        var minBound = startHour * 60;
+        var maxBound = endHour * 60;
+        var offIntervals = getOffHoursIntervalsForDate(dateIso, rules, overrides);
+        offIntervals.forEach(function (seg) {
+          var cs = Math.max(minBound, seg.startMin);
+          var ce = Math.min(maxBound, seg.endMin);
+          if (ce <= cs) return;
+          var band = document.createElement('div');
+          band.className = 'timeline-offhours-band';
+          band.setAttribute('aria-hidden', 'true');
+          band.style.top = (((cs - minBound) / 60) * pxPerHour).toFixed(1) + 'px';
+          band.style.height = (((ce - cs) / 60) * pxPerHour).toFixed(1) + 'px';
+          colEl.appendChild(band);
+        });
+      }
+
+      function scrollTimelineToSmartPosition(scrollEl, dateIsos, rules, pxPerHour, scrollKey) {
+        if (!scrollEl || !scrollKey || state.lastTimelineAutoScrollKey === scrollKey) return;
+        state.lastTimelineAutoScrollKey = scrollKey;
+
+        var activeRules = (rules || []).filter(function (r) { return r && r.isActive !== false; });
+        var visibleWeekdays = {};
+        (dateIsos || []).forEach(function (d) { visibleWeekdays[getIsoWeekdayFromDateIso(d)] = true; });
+        var visibleRules = activeRules.filter(function (r) { return visibleWeekdays[Number(r.dayOfWeek)]; });
+        var refRules = visibleRules.length > 0 ? visibleRules : activeRules;
+
+        var earliestStart = null;
+        var latestEnd = null;
+        refRules.forEach(function (r) {
+          var s = toMins(r.startTime);
+          var e = toMins(r.endTime);
+          if (s !== null && (earliestStart === null || s < earliestStart)) earliestStart = s;
+          if (e !== null && (latestEnd === null || e > latestEnd)) latestEnd = e;
+        });
+        if (earliestStart === null) earliestStart = 8 * 60;
+        if (latestEnd === null) latestEnd = 18 * 60;
+
+        var todayIso = getLocalTodayIso();
+        var now = new Date();
+        var nowMins = now.getHours() * 60 + now.getMinutes();
+        var isTodayVisible = (dateIsos || []).indexOf(todayIso) >= 0;
+        var anchorMin = (isTodayVisible && nowMins >= earliestStart && nowMins <= latestEnd)
+          ? nowMins
+          : earliestStart;
+        var targetMin = Math.max(0, Math.min(20 * 60, anchorMin - 60));
+
+        requestAnimationFrame(function () {
+          scrollEl.scrollTop = Math.round((targetMin / 60) * pxPerHour);
+        });
+      }
+
+      function openBlockEditModal(ov) {
+        if (!ov || !el.blockEditModal) return;
+        state.editingBlockOverride = ov;
+        showBoxError(el.beError, '');
+        if (el.beModalTitle) el.beModalTitle.textContent = 'Bloqueio de agenda';
+        if (el.beDeleteBtn) el.beDeleteBtn.classList.remove('hidden');
+        if (el.beFitBtn) el.beFitBtn.classList.remove('hidden');
+        if (el.beSaveBtn) el.beSaveBtn.textContent = 'Salvar alterações';
+        var ovDate = String(ov.date || '').slice(0, 10);
+        setDateIso(el.beDate, ovDate, false);
+        var isAllDay = !ov.startTime || !ov.endTime;
+        if (el.beAllDay) el.beAllDay.checked = isAllDay;
+        setTimeInputValue(el.beStart, ov.startTime || '12:00');
+        setTimeInputValue(el.beEnd, ov.endTime || '13:00');
+        if (el.beReason) el.beReason.value = ov.reason || '';
+        updateBlockEditTimeVisibility();
+        el.blockEditModal.classList.remove('hidden');
+      }
+
+      function openBlockCreateModal(dateIso, startTime, endTime) {
+        if (!el.blockEditModal) return;
+        state.editingBlockOverride = null;
+        showBoxError(el.beError, '');
+        if (el.beModalTitle) el.beModalTitle.textContent = 'Bloquear período';
+        if (el.beDeleteBtn) el.beDeleteBtn.classList.add('hidden');
+        if (el.beFitBtn) el.beFitBtn.classList.add('hidden');
+        if (el.beSaveBtn) el.beSaveBtn.textContent = 'Salvar bloqueio';
+        setDateIso(el.beDate, dateIso || getLocalTodayIso(), false);
+        var hasRange = Boolean(startTime && endTime);
+        if (el.beAllDay) el.beAllDay.checked = !hasRange;
+        setTimeInputValue(el.beStart, startTime || '12:00');
+        setTimeInputValue(el.beEnd, endTime || '13:00');
+        if (el.beReason) el.beReason.value = '';
+        updateBlockEditTimeVisibility();
+        el.blockEditModal.classList.remove('hidden');
+      }
+
+      function buildTimelineBlockElement(ov, startHour, endHour, pxPerHour) {
+        var sMins = toMins(ov.startTime);
+        var eMins = toMins(ov.endTime);
+        if (sMins === null || eMins === null || eMins <= sMins) return null;
+        var minBoundary = startHour * 60;
+        var maxBoundary = endHour * 60;
+        var clippedStart = Math.max(minBoundary, sMins);
+        var clippedEnd = Math.min(maxBoundary, eMins);
+        if (clippedEnd <= clippedStart) return null;
+        var topPx = ((clippedStart - minBoundary) / 60) * pxPerHour;
+        var heightPx = Math.max(22, ((clippedEnd - clippedStart) / 60) * pxPerHour);
+
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'timeline-block-event';
+        btn.style.top = topPx.toFixed(1) + 'px';
+        btn.style.height = heightPx.toFixed(1) + 'px';
+        var timeRange = formatTimeRangeDisplay(ov.startTime, ov.endTime, '–');
+        var labelTxt = formatBlockLabel(ov);
+        btn.title = labelTxt + ' (' + timeRange + ') · Clique para editar ou encaixar consulta';
+
+        var titleSpan = document.createElement('div');
+        titleSpan.style.fontWeight = '700';
+        titleSpan.style.whiteSpace = 'nowrap';
+        titleSpan.style.overflow = 'hidden';
+        titleSpan.style.textOverflow = 'ellipsis';
+        titleSpan.style.display = 'flex';
+        titleSpan.style.alignItems = 'center';
+        titleSpan.style.gap = '4px';
+        titleSpan.appendChild(createLockSvgIcon());
+        var labelTextNode = document.createElement('span');
+        labelTextNode.textContent = labelTxt;
+        titleSpan.appendChild(labelTextNode);
+        btn.appendChild(titleSpan);
+
+        if (heightPx >= 34) {
+          var subSpan = document.createElement('div');
+          subSpan.style.fontSize = '0.68rem';
+          subSpan.style.opacity = '0.86';
+          subSpan.textContent = timeRange;
+          btn.appendChild(subSpan);
+        }
+
+        btn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          if (Date.now() < state.suppressNextTimelineClickUntil) return;
+          openBlockEditModal(ov);
+        });
+        return btn;
+      }
+
+      function buildAllDayBlockChip(ov) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'agenda-block-allday-chip';
+        var label = formatBlockLabel(ov);
+        btn.title = label + ' · Clique para editar ou encaixar consulta';
+        btn.appendChild(createLockSvgIcon());
+        var span = document.createElement('span');
+        span.style.overflow = 'hidden';
+        span.style.textOverflow = 'ellipsis';
+        span.style.whiteSpace = 'nowrap';
+        span.textContent = label;
+        btn.appendChild(span);
+        btn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          openBlockEditModal(ov);
+        });
+        return btn;
+      }
+
+      function buildListBlockRow(ovOrHoliday, isHoliday) {
+        var row = document.createElement('div');
+        row.className = 'list-block-row' + (isHoliday ? ' is-holiday' : '');
+
+        var left = document.createElement('div');
+        left.style.display = 'flex';
+        left.style.flexDirection = 'column';
+        left.style.gap = '2px';
+
+        var topLine = document.createElement('div');
+        topLine.style.display = 'flex';
+        topLine.style.alignItems = 'center';
+        topLine.style.gap = '8px';
+        topLine.style.flexWrap = 'wrap';
+
+        var badge = document.createElement('span');
+        badge.className = isHoliday ? 'badge badge-warn' : 'badge';
+        badge.textContent = isHoliday ? 'Feriado bloqueado' : 'Bloqueio';
+        topLine.appendChild(badge);
+
+        var title = document.createElement('strong');
+        title.style.fontSize = '0.88rem';
+        if (isHoliday) {
+          title.textContent = ovOrHoliday.name || 'Feriado nacional';
+        } else {
+          title.textContent = formatBlockLabel(ovOrHoliday);
+        }
+        topLine.appendChild(title);
+        left.appendChild(topLine);
+
+        var meta = document.createElement('span');
+        meta.className = 'item-meta';
+        var dateIso = isHoliday ? ovOrHoliday.date : String(ovOrHoliday.date || '').slice(0, 10);
+        if (isHoliday) {
+          meta.textContent = formatDateBr(dateIso) + ' · Bloqueado no link público (encaixe manual permitido)';
+        } else {
+          var rangeTxt = ovOrHoliday.startTime && ovOrHoliday.endTime
+            ? formatTimeRangeDisplay(ovOrHoliday.startTime, ovOrHoliday.endTime, '–')
+            : 'Dia inteiro';
+          meta.textContent = formatDateBr(dateIso) + ' · ' + rangeTxt + ' · Bloqueado no agendamento público';
+        }
+        left.appendChild(meta);
+        row.appendChild(left);
+
+        var actions = document.createElement('div');
+        actions.style.display = 'flex';
+        actions.style.gap = '8px';
+        actions.style.flexWrap = 'wrap';
+
+        if (isHoliday) {
+          if (!ovOrHoliday.isPast) {
+            var openHolBtn = document.createElement('button');
+            openHolBtn.type = 'button';
+            openHolBtn.className = 'btn btn-secondary btn-sm';
+            openHolBtn.textContent = 'Abrir dia';
+            openHolBtn.addEventListener('click', function () {
+              toggleHolidayOpenState(ovOrHoliday, true);
+            });
+            actions.appendChild(openHolBtn);
+          }
+        } else {
+          var editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'btn btn-secondary btn-sm';
+          editBtn.textContent = 'Editar bloqueio';
+          editBtn.addEventListener('click', function () {
+            openBlockEditModal(ovOrHoliday);
+          });
+          actions.appendChild(editBtn);
+        }
+        row.appendChild(actions);
+        return row;
+      }
+
+      async function loadAgenda(forceRefresh) {
+        var force = forceRefresh === true;
+        var reqSeq = ++state.agendaLoadSeq;
+        function isStaleAgenda() {
+          return reqSeq !== state.agendaLoadSeq;
+        }
+
+        closeSlotQuickMenu();
+        updateAgendaFilterBadge();
+        if (state.agendaView !== 'week' && state.agendaView !== 'day') {
+          state.lastTimelineAutoScrollKey = '';
+        }
+
+        if (el.agendaYearPane) el.agendaYearPane.classList.toggle('hidden', state.agendaView !== 'year');
         el.agendaMonthPane.classList.toggle('hidden', state.agendaView !== 'month');
         el.agendaWeekPane.classList.toggle('hidden', state.agendaView !== 'week');
         el.agendaDayPane.classList.toggle('hidden', state.agendaView !== 'day');
         el.agendaListPane.classList.toggle('hidden', state.agendaView !== 'list');
         el.agendaCalNav.classList.toggle('hidden', state.agendaView === 'list');
 
+        if (el.viewYearBtn) el.viewYearBtn.classList.toggle('active', state.agendaView === 'year');
         el.viewMonthBtn.classList.toggle('active', state.agendaView === 'month');
         el.viewWeekBtn.classList.toggle('active', state.agendaView === 'week');
         el.viewDayBtn.classList.toggle('active', state.agendaView === 'day');
         el.viewListBtn.classList.toggle('active', state.agendaView === 'list');
 
+        refreshAgendaCounters(force);
         var todayIso = getLocalTodayIso();
+
+        if (state.agendaView === 'year') {
+          var targetYear = Number((state.agendaCursorIso || todayIso).slice(0, 4)) || new Date().getFullYear();
+          el.calRangeLabel.textContent = 'Visão anual · ' + targetYear;
+          var annualUrl = '/api/panel/calendar/annual?' + new URLSearchParams({ year: String(targetYear) }).toString();
+          await swrFetch(
+            annualUrl,
+            function (annual) {
+              var daysMap = (annual && annual.days) || {};
+              if (el.yearGrid) {
+                el.yearGrid.removeAttribute('aria-busy');
+                el.yearGrid.textContent = '';
+                ((annual && annual.months) || []).forEach(function (m) {
+              var card = document.createElement('div');
+              card.className = 'year-month-card' + (!m.isTargetYear ? ' is-adjacent-year' : '');
+
+              var mHead = document.createElement('div');
+              mHead.className = 'year-month-head';
+              var titleBtn = document.createElement('button');
+              titleBtn.type = 'button';
+              titleBtn.className = 'year-month-title-btn';
+              titleBtn.textContent = (MONTHS_PT[m.monthNumber - 1] || m.label) + ' ' + m.year;
+              titleBtn.addEventListener('click', function () {
+                state.agendaCursorIso = m.month + '-01';
+                state.monthSelectedDateIso = m.month + '-01';
+                state.agendaView = 'month';
+                loadAgenda().catch(function (e) { showAlert(e.message, 'error'); });
+              });
+              mHead.appendChild(titleBtn);
+              if (m.holidaysCount > 0) {
+                var hBadge = document.createElement('span');
+                hBadge.className = 'badge';
+                hBadge.style.fontSize = '0.68rem';
+                hBadge.style.padding = '2px 7px';
+                hBadge.textContent = m.holidaysCount + (m.holidaysCount === 1 ? ' feriado' : ' feriados');
+                mHead.appendChild(hBadge);
+              }
+              card.appendChild(mHead);
+
+              var wdRow = document.createElement('div');
+              wdRow.className = 'year-mini-weekdays';
+              ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].forEach(function (ch) {
+                var s = document.createElement('span');
+                s.textContent = ch;
+                wdRow.appendChild(s);
+              });
+              card.appendChild(wdRow);
+
+              var miniGrid = document.createElement('div');
+              miniGrid.className = 'year-mini-grid';
+              var firstDt = new Date(Date.UTC(m.year, m.monthNumber - 1, 1));
+              var startOffset = firstDt.getUTCDay();
+              var daysInMonth = new Date(Date.UTC(m.year, m.monthNumber, 0)).getUTCDate();
+
+              for (var pad = 0; pad < startOffset; pad += 1) {
+                var emptyCell = document.createElement('span');
+                emptyCell.className = 'year-mini-day is-empty';
+                emptyCell.setAttribute('aria-hidden', 'true');
+                miniGrid.appendChild(emptyCell);
+              }
+
+              for (var dayNum = 1; dayNum <= daysInMonth; dayNum += 1) {
+                (function (dIso, dNum) {
+                  var dayBtn = document.createElement('button');
+                  dayBtn.type = 'button';
+                  var dayInfo = daysMap[dIso];
+                  var yHasBlockedHoliday = Boolean(dayInfo && dayInfo.holidays && dayInfo.holidays.some(function (h) { return !h.isOpen; }));
+                  var yHasBlock = Boolean(dayInfo && (dayInfo.hasFullDayBlock || dayInfo.hasPartialBlock));
+                  dayBtn.className = 'year-mini-day' +
+                    (dIso === todayIso ? ' is-today' : '') +
+                    (yHasBlock ? ' is-day-blocked' : '') +
+                    (yHasBlockedHoliday ? ' is-holiday-blocked' : '');
+                  var numSpan = document.createElement('span');
+                  numSpan.textContent = String(dNum);
+                  dayBtn.appendChild(numSpan);
+
+                  var dots = document.createElement('span');
+                  dots.className = 'year-mini-dots';
+                  var tipParts = [formatDateBr(dIso)];
+                  if (dayInfo) {
+                    if (dayInfo.appointmentsCount > 0) {
+                      var da = document.createElement('span');
+                      da.className = 'year-mini-dot dot-appt';
+                      dots.appendChild(da);
+                      tipParts.push(dayInfo.appointmentsCount + (dayInfo.appointmentsCount === 1 ? ' sessão' : ' sessões'));
+                    }
+                    if (dayInfo.agendaItemsCount > 0) {
+                      var dt = document.createElement('span');
+                      dt.className = 'year-mini-dot dot-task';
+                      dots.appendChild(dt);
+                      tipParts.push(dayInfo.agendaItemsCount + (dayInfo.agendaItemsCount === 1 ? ' tarefa' : ' tarefas'));
+                    }
+                    if (yHasBlock) {
+                      var db = document.createElement('span');
+                      db.className = 'year-mini-dot dot-block';
+                      dots.appendChild(db);
+                      var reasons = (dayInfo.blockReasons || []).filter(Boolean);
+                      tipParts.push(reasons.length > 0 ? ('Bloqueado: ' + reasons.join(', ')) : 'Bloqueio na agenda');
+                    }
+                    if (dayInfo.holidays && dayInfo.holidays.length > 0) {
+                      var hol = dayInfo.holidays[0];
+                      var dh = document.createElement('span');
+                      dh.className = 'year-mini-dot ' + (hol.isOpen ? 'dot-holiday-open' : 'dot-holiday-blocked');
+                      dots.appendChild(dh);
+                      tipParts.push(hol.name + (hol.isOpen ? ' (aberto)' : ' (bloqueado)'));
+                    }
+                  }
+                  dayBtn.appendChild(dots);
+                  dayBtn.title = tipParts.join(' · ');
+                  dayBtn.addEventListener('click', function () {
+                    state.agendaCursorIso = dIso;
+                    state.monthSelectedDateIso = dIso;
+                    state.agendaView = 'day';
+                    loadAgenda().catch(function (e) { showAlert(e.message, 'error'); });
+                  });
+                  miniGrid.appendChild(dayBtn);
+                })(m.month + '-' + String(dayNum).padStart(2, '0'), dayNum);
+              }
+              card.appendChild(miniGrid);
+
+              var footer = document.createElement('div');
+              footer.className = 'year-month-footer';
+              var apTxt = m.appointmentsCount === 1 ? '1 sessão' : m.appointmentsCount + ' sessões';
+              var tkTxt = m.agendaItemsCount === 1 ? '1 tarefa' : m.agendaItemsCount + ' tarefas';
+              footer.textContent = apTxt + ' · ' + tkTxt;
+              card.appendChild(footer);
+
+              el.yearGrid.appendChild(card);
+            });
+          }
+            },
+            {
+              force: force,
+              revealEl: el.yearGrid,
+              isStale: isStaleAgenda,
+              onLoading: function () {
+                if (el.yearGrid) renderAgendaSkeleton(el.yearGrid, 'year');
+              }
+            }
+          );
+          return;
+        }
 
         if (state.agendaView === 'month') {
           var monthIso = state.agendaCursorIso.slice(0, 7);
@@ -8095,17 +13717,29 @@ ${CLAREA_APP_TOKENS}
           var gridEndIso = addDaysIso(gridStartIso, totalCells - 1);
           var gridYears = [Number(gridStartIso.slice(0, 4)), Number(gridEndIso.slice(0, 4))];
 
-          var mResults = await Promise.all([
-            apiFetch('/api/panel/appointments?' + new URLSearchParams({ from: gridStartIso, to: gridEndIso }).toString()),
-            ensureHolidaysLoadedForYears(gridYears, false).catch(function () {})
-          ]);
-          var mData = mResults[0];
+          await ensureHolidaysLoadedForYears(gridYears, false).catch(function () {});
+          if (isStaleAgenda()) return;
+
+          var monthApptsUrl = '/api/panel/appointments?' + new URLSearchParams({ from: gridStartIso, to: gridEndIso }).toString();
+          var monthItemsUrl = '/api/panel/agenda-items?' + new URLSearchParams({ from: gridStartIso, to: gridEndIso }).toString();
+          var monthAvailUrl = '/api/panel/availability?' + new URLSearchParams({ from: gridStartIso, to: gridEndIso }).toString();
+          await swrFetchAll(
+            [monthApptsUrl, monthItemsUrl, monthAvailUrl],
+            function (mResults) {
+              var filteredAppts = filterAgendaAppointments((mResults[0] && mResults[0].appointments) || []);
+          var filteredTasks = filterAgendaItems((mResults[1] && mResults[1].items) || []);
+          state.agendaItems = filteredTasks;
+          state.agendaBlockOverrides = (mResults[2] && mResults[2].overrides) || [];
+          state.agendaAvailabilityRules = (mResults[2] && mResults[2].rules) || [];
+
           var byDate = {};
-          (mData.appointments || []).forEach(function (a) {
+          filteredAppts.forEach(function (a) {
             if (!byDate[a.dateIso]) byDate[a.dateIso] = [];
             byDate[a.dateIso].push(a);
           });
           state.monthByDate = byDate;
+          var tasksByDate = expandAgendaItemsByDate(filteredTasks, gridStartIso, gridEndIso);
+          state.monthTasksByDate = tasksByDate;
 
           if (!state.monthSelectedDateIso || state.monthSelectedDateIso < gridStartIso || state.monthSelectedDateIso > gridEndIso) {
             if (todayIso.slice(0, 7) === monthIso) {
@@ -8115,24 +13749,35 @@ ${CLAREA_APP_TOKENS}
             }
           }
 
+          el.monthGrid.removeAttribute('aria-busy');
           el.monthGrid.textContent = '';
           for (var i = 0; i < totalCells; i += 1) {
             (function (cellIso) {
               var isOther = cellIso.slice(0, 7) !== monthIso;
               var isSelected = cellIso === state.monthSelectedDateIso;
               var holiday = getHolidayForDate(cellIso);
+              var dayBlocks = getBlocksForDate(cellIso);
+              var hasFullDayBlock = dayBlocks.fullDay.length > 0;
+              var isOffWork = isOffWorkDay(cellIso, state.agendaAvailabilityRules, state.agendaBlockOverrides);
               var cell = document.createElement('div');
               cell.className = 'month-cell' +
+                (isOffWork && !hasFullDayBlock && !holiday ? ' is-off-day' : '') +
                 (isOther ? ' other-month' : '') +
                 (cellIso === todayIso ? ' today' : '') +
                 (holiday ? (holiday.isOpen ? ' holiday-open' : ' holiday-blocked') : '') +
+                (hasFullDayBlock ? ' is-day-blocked' : '') +
                 (isSelected ? ' selected' : '');
               cell.setAttribute('data-date-iso', cellIso);
               cell.setAttribute('role', 'button');
               cell.setAttribute('tabindex', '0');
               cell.setAttribute('aria-selected', isSelected ? 'true' : 'false');
-              if (holiday) {
-                cell.title = 'Feriado: ' + holiday.name + ' • ' + getHolidayStatusLabel(holiday);
+              var cellTitleParts = [];
+              if (holiday) cellTitleParts.push('Feriado: ' + holiday.name + ' • ' + getHolidayStatusLabel(holiday));
+              if (dayBlocks.all.length > 0) {
+                cellTitleParts.push(dayBlocks.all.map(function (ov) { return formatBlockLabel(ov); }).join(' · '));
+              }
+              if (cellTitleParts.length > 0) {
+                cell.title = cellTitleParts.join(' · ');
               }
               cell.addEventListener('click', function () {
                 selectMonthDay(cellIso);
@@ -8164,10 +13809,10 @@ ${CLAREA_APP_TOKENS}
               addBtn.className = 'btn btn-secondary btn-sm month-add-btn';
               addBtn.style.padding = '1px 6px';
               addBtn.textContent = '+';
-              addBtn.title = 'Nova consulta em ' + formatDateBr(cellIso);
+              addBtn.title = 'Novo item em ' + formatDateBr(cellIso);
               addBtn.addEventListener('click', function (ev) {
                 ev.stopPropagation();
-                openNewAppointmentScreen({ date: cellIso });
+                openSlotQuickMenu(addBtn, cellIso, '09:00');
               });
 
               head.appendChild(dayBtn);
@@ -8175,6 +13820,10 @@ ${CLAREA_APP_TOKENS}
               cell.appendChild(head);
 
               var dayAppts = byDate[cellIso] || [];
+              var dayTasks = tasksByDate[cellIso] || [];
+              var combined = [];
+              dayAppts.forEach(function (a) { combined.push({ kind: 'session', item: a }); });
+              dayTasks.forEach(function (t) { combined.push({ kind: 'task', item: t }); });
 
               var desktopWrap = document.createElement('div');
               desktopWrap.className = 'month-cell-desktop';
@@ -8196,40 +13845,83 @@ ${CLAREA_APP_TOKENS}
                 hTag.appendChild(hText);
                 desktopWrap.appendChild(hTag);
               }
-              dayAppts.slice(0, 3).forEach(function (appt) {
-                var pill = document.createElement('button');
-                pill.type = 'button';
-                pill.className = 'month-pill status-' + appt.status;
-                if (appt.status !== 'CANCELLED') {
-                  var paySt = appt.paymentStatus || 'PENDING';
-                  var pDot = document.createElement('span');
-                  pDot.className = 'pay-dot pay-dot-' + paySt;
-                  pDot.setAttribute('aria-hidden', 'true');
-                  pill.appendChild(pDot);
-                  var pillTimeLabel = formatTimeDisplay(appt.time);
-                  pill.title = pillTimeLabel + ' • ' + appt.patient.name + ' • Pagamento: ' + (PAYMENT_STATUS_LABELS[paySt] || 'Pendente');
-                }
-                var pillTxt = document.createElement('span');
-                pillTxt.style.overflow = 'hidden';
-                pillTxt.style.textOverflow = 'ellipsis';
-                pillTxt.appendChild(document.createTextNode(formatTimeDisplay(appt.time) + ' '));
-                var pillPat = document.createElement('span');
-                pillPat.className = 'privacy-blur';
-                pillPat.textContent = appt.patient.name;
-                pillTxt.appendChild(pillPat);
-                pill.appendChild(pillTxt);
-                pill.addEventListener('click', function (ev) {
+              dayBlocks.all.slice(0, 2).forEach(function (ov) {
+                var bChip = document.createElement('button');
+                bChip.type = 'button';
+                bChip.className = 'month-block-chip';
+                var ovTimeTxt = ov.startTime && ov.endTime ? formatTimeDisplay(ov.startTime) + ' ' : '';
+                var ovLabel = formatBlockLabel(ov);
+                bChip.title = (ov.startTime && ov.endTime ? formatTimeRangeDisplay(ov.startTime, ov.endTime, '–') + ' · ' : 'Dia inteiro · ') + ovLabel;
+                bChip.appendChild(createLockSvgIcon());
+                var bChipTxt = document.createElement('span');
+                bChipTxt.style.overflow = 'hidden';
+                bChipTxt.style.textOverflow = 'ellipsis';
+                bChipTxt.textContent = ovTimeTxt + ovLabel;
+                bChip.appendChild(bChipTxt);
+                bChip.addEventListener('click', function (ev) {
                   ev.stopPropagation();
-                  openApptDetailModal(appt);
+                  openBlockEditModal(ov);
                 });
-                desktopWrap.appendChild(pill);
+                desktopWrap.appendChild(bChip);
               });
 
-              if (dayAppts.length > 3) {
+              combined.slice(0, 3).forEach(function (entry) {
+                if (entry.kind === 'session') {
+                  var appt = entry.item;
+                  var pill = document.createElement('button');
+                  pill.type = 'button';
+                  pill.className = 'month-pill status-' + appt.status;
+                  if (appt.status !== 'CANCELLED') {
+                    var paySt = appt.paymentStatus || 'PENDING';
+                    var pDot = document.createElement('span');
+                    pDot.className = 'pay-dot pay-dot-' + paySt;
+                    pDot.setAttribute('aria-hidden', 'true');
+                    pill.appendChild(pDot);
+                    var pillTimeLabel = formatTimeDisplay(appt.time);
+                    pill.title = pillTimeLabel + ' • ' + appt.patient.name + ' • Pagamento: ' + (PAYMENT_STATUS_LABELS[paySt] || 'Pendente');
+                  }
+                  var pillTxt = document.createElement('span');
+                  pillTxt.className = 'pill-title';
+                  pillTxt.style.overflow = 'hidden';
+                  pillTxt.style.textOverflow = 'ellipsis';
+                  pillTxt.appendChild(document.createTextNode(formatTimeDisplay(appt.time) + ' '));
+                  var pillPat = document.createElement('span');
+                  pillPat.className = 'privacy-blur';
+                  pillPat.textContent = appt.patient.name;
+                  pillTxt.appendChild(pillPat);
+                  pill.appendChild(pillTxt);
+                  pill.addEventListener('click', function (ev) {
+                    ev.stopPropagation();
+                    openApptDetailModal(appt);
+                  });
+                  desktopWrap.appendChild(pill);
+                } else {
+                  var task = entry.item;
+                  var tPill = document.createElement('div');
+                  tPill.className = 'month-pill is-task cat-' + (task.category || 'PERSONAL') + (task.completed ? ' is-completed' : '');
+                  tPill.setAttribute('role', 'button');
+                  tPill.setAttribute('tabindex', '0');
+                  tPill.title = (task.allDay ? 'Dia inteiro' : formatTimeDisplay(task.startTime)) + ' · ' + task.title;
+                  tPill.appendChild(createTaskQuickCheckButton(task, loadAgenda));
+                  var tTxt = document.createElement('span');
+                  tTxt.className = 'pill-title';
+                  tTxt.style.overflow = 'hidden';
+                  tTxt.style.textOverflow = 'ellipsis';
+                  tTxt.textContent = (task.allDay ? '' : formatTimeDisplay(task.startTime) + ' ') + task.title;
+                  tPill.appendChild(tTxt);
+                  tPill.addEventListener('click', function (ev) {
+                    ev.stopPropagation();
+                    openAgendaItemModal(task, null, loadAgenda);
+                  });
+                  desktopWrap.appendChild(tPill);
+                }
+              });
+
+              if (combined.length > 3) {
                 var more = document.createElement('button');
                 more.type = 'button';
                 more.className = 'month-more-btn';
-                more.textContent = '+' + (dayAppts.length - 3) + ' mais';
+                more.textContent = '+' + (combined.length - 3) + ' mais';
                 more.addEventListener('click', function (ev) {
                   ev.stopPropagation();
                   selectMonthDay(cellIso);
@@ -8248,7 +13940,14 @@ ${CLAREA_APP_TOKENS}
                 mHolidayDot.setAttribute('aria-label', mHolidayDot.title);
                 mobileInd.appendChild(mHolidayDot);
               }
-              if (dayAppts.length > 0) {
+              if (dayBlocks.all.length > 0) {
+                var mBlockDot = document.createElement('span');
+                mBlockDot.className = 'month-dot block-dot';
+                mBlockDot.title = dayBlocks.all.map(function (ov) { return formatBlockLabel(ov); }).join(' · ');
+                mBlockDot.setAttribute('aria-label', mBlockDot.title);
+                mobileInd.appendChild(mBlockDot);
+              }
+              if (combined.length > 0) {
                 dayAppts.slice(0, 3).forEach(function (appt) {
                   var dot = document.createElement('span');
                   dot.className = 'month-dot status-' + appt.status;
@@ -8257,8 +13956,8 @@ ${CLAREA_APP_TOKENS}
                 });
                 var countBadge = document.createElement('span');
                 countBadge.className = 'month-count-badge';
-                countBadge.textContent = String(dayAppts.length);
-                countBadge.title = dayAppts.length === 1 ? '1 sessão' : dayAppts.length + ' sessões';
+                countBadge.textContent = String(combined.length);
+                countBadge.title = combined.length === 1 ? '1 item' : combined.length + ' itens';
                 countBadge.setAttribute('aria-label', countBadge.title);
                 mobileInd.appendChild(countBadge);
               }
@@ -8268,64 +13967,288 @@ ${CLAREA_APP_TOKENS}
             })(addDaysIso(gridStartIso, i));
           }
           renderMonthSelectedDayPanel();
+            },
+            {
+              force: force,
+              revealEl: el.monthGrid,
+              isStale: isStaleAgenda,
+              onLoading: function () {
+                renderAgendaSkeleton(el.monthGrid, 'month');
+                if (el.monthSelectedDayList) renderCardListSkeleton(el.monthSelectedDayList, 2);
+              }
+            }
+          );
           return;
         }
 
         if (state.agendaView === 'week') {
-          var weekStart = getMondayIsoFromIso(state.agendaCursorIso);
+          var weekStart = getSundayIsoFromIso(state.agendaCursorIso);
           state.weekStartIso = weekStart;
           var weekEndIso = addDaysIso(weekStart, 6);
           el.calRangeLabel.textContent = formatDayMonth(weekStart) + ' a ' + formatDayMonth(weekEndIso);
           var weekYears = [Number(weekStart.slice(0, 4)), Number(weekEndIso.slice(0, 4))];
-          var wResults = await Promise.all([
-            apiFetch('/api/panel/appointments?' + new URLSearchParams({ from: weekStart, to: weekEndIso }).toString()),
-            ensureHolidaysLoadedForYears(weekYears, false).catch(function () {})
-          ]);
-          var wData = wResults[0];
+          await ensureHolidaysLoadedForYears(weekYears, false).catch(function () {});
+          if (isStaleAgenda()) return;
 
+          var weekApptsUrl = '/api/panel/appointments?' + new URLSearchParams({ from: weekStart, to: weekEndIso }).toString();
+          var weekItemsUrl = '/api/panel/agenda-items?' + new URLSearchParams({ from: weekStart, to: weekEndIso }).toString();
+          var weekAvailUrl = '/api/panel/availability?' + new URLSearchParams({ from: weekStart, to: weekEndIso }).toString();
+          await swrFetchAll(
+            [weekApptsUrl, weekItemsUrl, weekAvailUrl],
+            function (wResults) {
+              var wAppts = filterAgendaAppointments((wResults[0] && wResults[0].appointments) || []);
+          var wTasks = filterAgendaItems((wResults[1] && wResults[1].items) || []);
+          state.agendaBlockOverrides = (wResults[2] && wResults[2].overrides) || [];
+          state.agendaAvailabilityRules = (wResults[2] && wResults[2].rules) || [];
+          var wTasksByDate = expandAgendaItemsByDate(wTasks, weekStart, weekEndIso);
+
+          var WEEK_START_HOUR = 0;
+          var WEEK_END_HOUR = 24;
+          var WEEK_PX_PER_HOUR = 60;
+          var weekDateIsos = [];
+          for (var wdi = 0; wdi < 7; wdi += 1) {
+            weekDateIsos.push(addDaysIso(weekStart, wdi));
+          }
+
+          el.weekGrid.removeAttribute('aria-busy');
           el.weekGrid.textContent = '';
+
+          var desktopWrap = document.createElement('div');
+          desktopWrap.className = 'timeline-wrap week-timeline-desktop';
+
+          var tHead = document.createElement('div');
+          tHead.className = 'week-timeline-head';
+          var gutterHead = document.createElement('div');
+          gutterHead.style.padding = '8px 6px';
+          gutterHead.style.fontSize = '0.7rem';
+          gutterHead.style.fontWeight = '700';
+          gutterHead.style.color = 'var(--muted)';
+          gutterHead.textContent = 'Hora';
+          tHead.appendChild(gutterHead);
+
+          var allDayRow = document.createElement('div');
+          allDayRow.className = 'week-allday-row';
+          var allDayLabel = document.createElement('div');
+          allDayLabel.className = 'week-allday-label';
+          allDayLabel.textContent = 'Dia todo';
+          allDayRow.appendChild(allDayLabel);
+          var hasAnyWeekAllDay = false;
+
+          var tBody = document.createElement('div');
+          tBody.className = 'week-timeline-body';
+          var wGutter = document.createElement('div');
+          wGutter.className = 'timeline-gutter';
+          for (var wh = WEEK_START_HOUR; wh < WEEK_END_HOUR; wh += 1) {
+            var hLbl = document.createElement('div');
+            hLbl.className = 'timeline-hour-label';
+            hLbl.textContent = formatTimeDisplay(String(wh).padStart(2, '0') + ':00');
+            wGutter.appendChild(hLbl);
+          }
+          tBody.appendChild(wGutter);
+
           for (var d = 0; d < 7; d += 1) {
             (function (dayOffset) {
               var dayIso = addDaysIso(weekStart, dayOffset);
               var holiday = getHolidayForDate(dayIso);
-              var col = document.createElement('div');
-              col.className = 'week-col' +
-                (dayIso === todayIso ? ' today' : '') +
-                (holiday ? (holiday.isOpen ? ' holiday-open' : ' holiday-blocked') : '');
+              var dayBlocks = getBlocksForDate(dayIso);
+              var isHolidayBlocked = Boolean(holiday && !holiday.isOpen);
+              var hasFullDayBlock = dayBlocks.fullDay.length > 0;
+              var dayAppts = wAppts.filter(function (a) { return a.dateIso === dayIso; });
+              var dayTasks = wTasksByDate[dayIso] || [];
+              var allDayTasks = dayTasks.filter(function (t) { return t.allDay; });
+              var timedTasks = dayTasks.filter(function (t) { return !t.allDay; });
 
-              var head = document.createElement('div');
-              head.className = 'week-col-head';
-              var lbl = document.createElement('span');
-              lbl.textContent = WEEKDAYS_SHORT_MON[dayOffset] + ' ' + formatDayMonth(dayIso);
+              var hCell = document.createElement('div');
+              hCell.className = 'week-head-cell' + (dayIso === todayIso ? ' today' : '');
+              var hTop = document.createElement('div');
+              hTop.className = 'week-head-top';
+              var lblBtn = document.createElement('button');
+              lblBtn.type = 'button';
+              lblBtn.className = 'year-month-title-btn';
+              lblBtn.style.fontSize = '0.78rem';
+              lblBtn.textContent = WEEKDAYS_SHORT_SUN[dayOffset] + ' ' + formatDayMonth(dayIso);
+              lblBtn.addEventListener('click', function () {
+                state.agendaCursorIso = dayIso;
+                state.agendaView = 'day';
+                loadAgenda().catch(function (e) { showAlert(e.message, 'error'); });
+              });
               var addDayBtn = document.createElement('button');
               addDayBtn.type = 'button';
               addDayBtn.className = 'btn btn-secondary btn-sm';
-              addDayBtn.style.padding = '2px 7px';
+              addDayBtn.style.padding = '1px 7px';
               addDayBtn.textContent = '+';
-              addDayBtn.title = 'Nova consulta em ' + formatDateBr(dayIso);
-              addDayBtn.addEventListener('click', function () {
-                openNewAppointmentScreen({ date: dayIso });
+              addDayBtn.title = 'Novo item em ' + formatDateBr(dayIso);
+              addDayBtn.addEventListener('click', function (ev) {
+                ev.stopPropagation();
+                openSlotQuickMenu(addDayBtn, dayIso, '09:00');
               });
-              head.appendChild(lbl);
-              head.appendChild(addDayBtn);
-              col.appendChild(head);
-
+              hTop.appendChild(lblBtn);
+              hTop.appendChild(addDayBtn);
+              hCell.appendChild(hTop);
               if (holiday) {
-                col.appendChild(buildHolidaySlimBar(holiday, {
-                  extraClass: 'week-holiday-chip'
+                hCell.appendChild(buildHolidaySlimBar(holiday, { extraClass: 'week-holiday-chip' }));
+              }
+              tHead.appendChild(hCell);
+
+              var adCell = document.createElement('div');
+              adCell.className = 'week-allday-cell';
+              if (allDayTasks.length > 0 || hasFullDayBlock || isHolidayBlocked) hasAnyWeekAllDay = true;
+              if (isHolidayBlocked) {
+                var holAd = document.createElement('div');
+                holAd.className = 'month-holiday-tag is-blocked';
+                holAd.style.maxWidth = '100%';
+                holAd.title = holiday.name + ' • Bloqueado no link público';
+                holAd.appendChild(createHolidayLockIconSvg(10));
+                var holAdTxt = document.createElement('span');
+                holAdTxt.className = 'month-holiday-tag-text';
+                holAdTxt.textContent = 'Feriado bloqueado';
+                holAd.appendChild(holAdTxt);
+                adCell.appendChild(holAd);
+              }
+              dayBlocks.fullDay.forEach(function (ov) {
+                adCell.appendChild(buildAllDayBlockChip(ov));
+              });
+              allDayTasks.forEach(function (t) {
+                var adPill = document.createElement('div');
+                adPill.className = 'month-pill is-task cat-' + (t.category || 'PERSONAL') + (t.completed ? ' is-completed' : '');
+                adPill.appendChild(createTaskQuickCheckButton(t, loadAgenda));
+                var adTitle = document.createElement('span');
+                adTitle.className = 'pill-title';
+                adTitle.textContent = t.title;
+                adPill.appendChild(adTitle);
+                adPill.addEventListener('click', function () {
+                  openAgendaItemModal(t, null, loadAgenda);
+                });
+                adCell.appendChild(adPill);
+              });
+              allDayRow.appendChild(adCell);
+
+              var col = document.createElement('div');
+              col.className = 'timeline-col' +
+                (dayIso === todayIso ? ' today' : '') +
+                (hasFullDayBlock ? ' is-day-blocked' : '') +
+                (isHolidayBlocked ? ' is-holiday-blocked' : '');
+              col.setAttribute('data-date-iso', dayIso);
+              for (var hr = WEEK_START_HOUR; hr < WEEK_END_HOUR; hr += 1) {
+                (function (hourVal) {
+                  var slotDiv = document.createElement('div');
+                  slotDiv.className = 'timeline-hour-slot';
+                  slotDiv.title = 'Clique ou arraste para agendar em ' + formatDateBr(dayIso);
+                  slotDiv.addEventListener('click', function (ev) {
+                    ev.stopPropagation();
+                    if (Date.now() < state.suppressNextTimelineClickUntil) return;
+                    var clickedTime = getClickedSlotTime(slotDiv, hourVal, WEEK_END_HOUR, ev);
+                    openSlotQuickMenu(slotDiv, dayIso, clickedTime, null, { clientX: ev.clientX, clientY: ev.clientY });
+                  });
+                  col.appendChild(slotDiv);
+                })(hr);
+              }
+              attachTimelineColumnDragCreate(col, dayIso, WEEK_START_HOUR, WEEK_END_HOUR, WEEK_PX_PER_HOUR);
+              appendTimelineOffHoursBands(col, dayIso, state.agendaAvailabilityRules, state.agendaBlockOverrides, WEEK_START_HOUR, WEEK_END_HOUR, WEEK_PX_PER_HOUR);
+
+              dayBlocks.partial.forEach(function (ov) {
+                var blockEl = buildTimelineBlockElement(ov, WEEK_START_HOUR, WEEK_END_HOUR, WEEK_PX_PER_HOUR);
+                if (blockEl) col.appendChild(blockEl);
+              });
+
+              var rawEvents = [];
+              dayAppts.forEach(function (a) {
+                var sM = toMins(a.time);
+                var eM = toMins(a.endTime);
+                if (sM !== null) {
+                  rawEvents.push({
+                    kind: 'session',
+                    data: a,
+                    startMin: sM,
+                    endMin: eM && eM > sM ? eM : sM + 50
+                  });
+                }
+              });
+              timedTasks.forEach(function (t) {
+                var tsM = toMins(t.startTime);
+                var teM = toMins(t.endTime);
+                if (tsM !== null) {
+                  rawEvents.push({
+                    kind: 'task',
+                    data: t,
+                    startMin: tsM,
+                    endMin: teM && teM > tsM ? teM : tsM + 30
+                  });
+                }
+              });
+              layoutTimedEvents(rawEvents).forEach(function (placed) {
+                col.appendChild(buildTimelineEventNode(placed, WEEK_START_HOUR, WEEK_END_HOUR, WEEK_PX_PER_HOUR, loadAgenda, {
+                  colEl: col,
+                  containerEl: tBody,
+                  dateIso: dayIso,
+                  allowHorizontal: true
                 }));
+              });
+
+              if (dayIso === todayIso) {
+                var nowLine = buildNowTimeLineElement(WEEK_START_HOUR, WEEK_END_HOUR, WEEK_PX_PER_HOUR, false);
+                if (nowLine) col.appendChild(nowLine);
               }
 
-              var body = document.createElement('div');
-              body.className = 'week-col-body';
-              var dayAppts = (wData.appointments || []).filter(function (a) { return a.dateIso === dayIso; });
+              tBody.appendChild(col);
+            })(d);
+          }
 
-              if (dayAppts.length === 0) {
-                var none = document.createElement('div');
-                none.className = 'item-meta';
-                none.style.fontSize = '0.78rem';
-                none.textContent = holiday && !holiday.isOpen ? 'Feriado bloqueado' : 'Livre';
-                body.appendChild(none);
+          desktopWrap.appendChild(tHead);
+          if (hasAnyWeekAllDay) desktopWrap.appendChild(allDayRow);
+          desktopWrap.appendChild(tBody);
+          el.weekGrid.appendChild(desktopWrap);
+          ensureNowTimeLineInterval();
+          scrollTimelineToSmartPosition(desktopWrap, weekDateIsos, state.agendaAvailabilityRules, WEEK_PX_PER_HOUR, 'week:' + weekStart);
+
+          var mobileList = document.createElement('div');
+          mobileList.className = 'week-mobile-list';
+          for (var md = 0; md < 7; md += 1) {
+            (function (dayOffset) {
+              var dayIso = addDaysIso(weekStart, dayOffset);
+              var holiday = getHolidayForDate(dayIso);
+              var mDayBlocks = getBlocksForDate(dayIso);
+              var dayAppts = wAppts.filter(function (a) { return a.dateIso === dayIso; });
+              var dayTasks = wTasksByDate[dayIso] || [];
+
+              var card = document.createElement('div');
+              card.className = 'week-mobile-day' + (dayIso === todayIso ? ' today' : '');
+              var cHead = document.createElement('div');
+              cHead.className = 'week-col-head';
+              cHead.style.padding = '0';
+              cHead.style.borderBottom = 'none';
+              var cTitle = document.createElement('strong');
+              cTitle.style.fontSize = '0.88rem';
+              cTitle.textContent = WEEKDAYS_SHORT_SUN[dayOffset] + ' · ' + formatDateBr(dayIso);
+              var cAdd = document.createElement('button');
+              cAdd.type = 'button';
+              cAdd.className = 'btn btn-secondary btn-sm';
+              cAdd.textContent = '+ Novo';
+              cAdd.addEventListener('click', function (ev) {
+                ev.stopPropagation();
+                openSlotQuickMenu(cAdd, dayIso, '09:00');
+              });
+              cHead.appendChild(cTitle);
+              cHead.appendChild(cAdd);
+              card.appendChild(cHead);
+
+              if (holiday) {
+                card.appendChild(buildHolidaySlimBar(holiday, { extraClass: 'week-holiday-chip' }));
+              }
+              mDayBlocks.all.forEach(function (ov) {
+                var mbChip = buildAllDayBlockChip(ov);
+                if (ov.startTime && ov.endTime) {
+                  mbChip.lastChild.textContent = formatTimeRangeDisplay(ov.startTime, ov.endTime, '–') + ' · ' + formatBlockLabel(ov);
+                }
+                card.appendChild(mbChip);
+              });
+
+              if (dayAppts.length === 0 && dayTasks.length === 0 && mDayBlocks.all.length === 0) {
+                var freeEl = document.createElement('div');
+                freeEl.className = 'item-meta';
+                freeEl.style.fontSize = '0.8rem';
+                freeEl.textContent = holiday && !holiday.isOpen ? 'Feriado bloqueado' : 'Horários livres';
+                card.appendChild(freeEl);
               } else {
                 dayAppts.forEach(function (appt) {
                   var item = document.createElement('button');
@@ -8357,67 +14280,209 @@ ${CLAREA_APP_TOKENS}
                     item.appendChild(payInline);
                   }
                   item.addEventListener('click', function () { openApptDetailModal(appt); });
-                  body.appendChild(item);
+                  card.appendChild(item);
+                });
+                dayTasks.forEach(function (task) {
+                  card.appendChild(buildAgendaTaskRow(task, { onUpdated: loadAgenda }));
                 });
               }
-
-              col.appendChild(body);
-              el.weekGrid.appendChild(col);
-            })(d);
+              mobileList.appendChild(card);
+            })(md);
           }
+          el.weekGrid.appendChild(mobileList);
+            },
+            {
+              force: force,
+              revealEl: el.weekGrid,
+              isStale: isStaleAgenda,
+              onLoading: function () {
+                renderAgendaSkeleton(el.weekGrid, 'week');
+              }
+            }
+          );
           return;
         }
 
         if (state.agendaView === 'day') {
           var targetDay = state.agendaCursorIso;
           el.calRangeLabel.textContent = formatFullDatePtFromIso(targetDay);
-          var dResults = await Promise.all([
-            apiFetch('/api/panel/appointments?' + new URLSearchParams({ from: targetDay, to: targetDay }).toString()),
-            ensureHolidaysLoadedForYears([Number(targetDay.slice(0, 4))], false).catch(function () {})
-          ]);
-          var dData = dResults[0];
+          await ensureHolidaysLoadedForYears([Number(targetDay.slice(0, 4))], false).catch(function () {});
+          if (isStaleAgenda()) return;
+
+          var dayApptsUrl = '/api/panel/appointments?' + new URLSearchParams({ from: targetDay, to: targetDay }).toString();
+          var dayItemsUrl = '/api/panel/agenda-items?' + new URLSearchParams({ from: targetDay, to: targetDay }).toString();
+          var dayAvailUrl = '/api/panel/availability?' + new URLSearchParams({ from: targetDay, to: targetDay }).toString();
+          await swrFetchAll(
+            [dayApptsUrl, dayItemsUrl, dayAvailUrl],
+            function (dResults) {
+              var dAppts = filterAgendaAppointments((dResults[0] && dResults[0].appointments) || []);
+          var dTasks = filterAgendaItems((dResults[1] && dResults[1].items) || []);
+          state.agendaBlockOverrides = (dResults[2] && dResults[2].overrides) || [];
+          state.agendaAvailabilityRules = (dResults[2] && dResults[2].rules) || [];
+          var dayBlocks = getBlocksForDate(targetDay);
+          var allDayTasks = dTasks.filter(function (t) { return t.allDay; });
+          var timedTasks = dTasks.filter(function (t) { return !t.allDay; });
+
+          el.dayApptsList.removeAttribute('aria-busy');
           el.dayApptsList.textContent = '';
 
           var dayHoliday = getHolidayForDate(targetDay);
+          var isDayHolidayBlocked = Boolean(dayHoliday && !dayHoliday.isOpen);
           if (dayHoliday) {
             el.dayApptsList.appendChild(buildHolidaySlimBar(dayHoliday, {
               extraClass: 'holiday-day-banner'
             }));
           }
 
+          if (dayBlocks.fullDay.length > 0) {
+            var blockTopSection = document.createElement('div');
+            blockTopSection.className = 'day-allday-section';
+            dayBlocks.fullDay.forEach(function (ov) {
+              blockTopSection.appendChild(buildListBlockRow(ov, false));
+            });
+            el.dayApptsList.appendChild(blockTopSection);
+          }
+
           var dayHeaderRow = document.createElement('div');
           dayHeaderRow.style.display = 'flex';
           dayHeaderRow.style.justifyContent = 'flex-end';
+          dayHeaderRow.style.gap = '8px';
+          dayHeaderRow.style.flexWrap = 'wrap';
+          var addDayTaskBtn = document.createElement('button');
+          addDayTaskBtn.type = 'button';
+          addDayTaskBtn.className = 'btn btn-secondary btn-sm';
+          addDayTaskBtn.textContent = '+ Nova tarefa';
+          addDayTaskBtn.addEventListener('click', function () {
+            openAgendaItemModal(null, { dateIso: targetDay }, loadAgenda);
+          });
           var addDayConsultBtn = document.createElement('button');
           addDayConsultBtn.type = 'button';
-          addDayConsultBtn.className = 'btn btn-primary btn-sm';
+          addDayConsultBtn.className = 'btn btn-secondary btn-sm';
           addDayConsultBtn.textContent = '+ Nova consulta em ' + formatDateBr(targetDay);
           addDayConsultBtn.addEventListener('click', function () {
             openNewAppointmentScreen({ date: targetDay });
           });
+          dayHeaderRow.appendChild(addDayTaskBtn);
           dayHeaderRow.appendChild(addDayConsultBtn);
           el.dayApptsList.appendChild(dayHeaderRow);
 
-          if (!dData.appointments || dData.appointments.length === 0) {
-            el.dayApptsList.appendChild(
-              createEmptyState(
-                dayHoliday && !dayHoliday.isOpen ? 'Feriado bloqueado (' + dayHoliday.name + ')' : 'Nenhuma consulta agendada',
-                dayHoliday && !dayHoliday.isOpen
-                  ? 'A data está bloqueada no agendamento público. Você pode abri-la acima ou registrar uma consulta manual.'
-                  : 'Não há atendimentos registrados para este dia.',
-                '+ Nova consulta',
-                function () { openNewAppointmentScreen({ date: targetDay }); }
-              )
-            );
-            return;
+          if (allDayTasks.length > 0) {
+            var adSection = document.createElement('div');
+            adSection.className = 'day-allday-section';
+            var adTitle = document.createElement('div');
+            adTitle.style.fontSize = '0.78rem';
+            adTitle.style.fontWeight = '700';
+            adTitle.style.color = 'var(--muted)';
+            adTitle.textContent = 'Tarefas de dia inteiro';
+            adSection.appendChild(adTitle);
+            allDayTasks.forEach(function (t) {
+              adSection.appendChild(buildAgendaTaskRow(t, { onUpdated: loadAgenda }));
+            });
+            el.dayApptsList.appendChild(adSection);
           }
-          el.dayApptsList.appendChild(createApptGridHeader(false));
-          dData.appointments.forEach(function (appt) {
-            el.dayApptsList.appendChild(buildAppointmentRow(appt, {
-              showDate: false,
-              onRefresh: loadAgenda
+
+          var DAY_START_HOUR = 0;
+          var DAY_END_HOUR = 24;
+          var DAY_PX_PER_HOUR = 60;
+
+          var dWrap = document.createElement('div');
+          dWrap.className = 'timeline-wrap';
+          var dBody = document.createElement('div');
+          dBody.className = 'day-timeline-body';
+
+          var dGutter = document.createElement('div');
+          dGutter.className = 'timeline-gutter';
+          for (var dh = DAY_START_HOUR; dh < DAY_END_HOUR; dh += 1) {
+            var dl = document.createElement('div');
+            dl.className = 'timeline-hour-label';
+            dl.textContent = formatTimeDisplay(String(dh).padStart(2, '0') + ':00');
+            dGutter.appendChild(dl);
+          }
+          dBody.appendChild(dGutter);
+
+          var dCol = document.createElement('div');
+          dCol.className = 'timeline-col' +
+            (targetDay === todayIso ? ' today' : '') +
+            (dayBlocks.fullDay.length > 0 ? ' is-day-blocked' : '') +
+            (isDayHolidayBlocked ? ' is-holiday-blocked' : '');
+          dCol.setAttribute('data-date-iso', targetDay);
+          for (var dhr = DAY_START_HOUR; dhr < DAY_END_HOUR; dhr += 1) {
+            (function (hourVal) {
+              var dSlot = document.createElement('div');
+              dSlot.className = 'timeline-hour-slot';
+              dSlot.title = 'Clique ou arraste para agendar em ' + formatDateBr(targetDay);
+              dSlot.addEventListener('click', function (ev) {
+                ev.stopPropagation();
+                if (Date.now() < state.suppressNextTimelineClickUntil) return;
+                var clickedTime = getClickedSlotTime(dSlot, hourVal, DAY_END_HOUR, ev);
+                openSlotQuickMenu(dSlot, targetDay, clickedTime, null, { clientX: ev.clientX, clientY: ev.clientY });
+              });
+              dCol.appendChild(dSlot);
+            })(dhr);
+          }
+          attachTimelineColumnDragCreate(dCol, targetDay, DAY_START_HOUR, DAY_END_HOUR, DAY_PX_PER_HOUR);
+          appendTimelineOffHoursBands(dCol, targetDay, state.agendaAvailabilityRules, state.agendaBlockOverrides, DAY_START_HOUR, DAY_END_HOUR, DAY_PX_PER_HOUR);
+
+          dayBlocks.partial.forEach(function (ov) {
+            var dBlockEl = buildTimelineBlockElement(ov, DAY_START_HOUR, DAY_END_HOUR, DAY_PX_PER_HOUR);
+            if (dBlockEl) dCol.appendChild(dBlockEl);
+          });
+
+          var dayEvents = [];
+          dAppts.forEach(function (a) {
+            var sM = toMins(a.time);
+            var eM = toMins(a.endTime);
+            if (sM !== null) {
+              dayEvents.push({
+                kind: 'session',
+                data: a,
+                startMin: sM,
+                endMin: eM && eM > sM ? eM : sM + 50
+              });
+            }
+          });
+          timedTasks.forEach(function (t) {
+            var tsM = toMins(t.startTime);
+            var teM = toMins(t.endTime);
+            if (tsM !== null) {
+              dayEvents.push({
+                kind: 'task',
+                data: t,
+                startMin: tsM,
+                endMin: teM && teM > tsM ? teM : tsM + 30
+              });
+            }
+          });
+
+          layoutTimedEvents(dayEvents).forEach(function (placed) {
+            dCol.appendChild(buildTimelineEventNode(placed, DAY_START_HOUR, DAY_END_HOUR, DAY_PX_PER_HOUR, loadAgenda, {
+              colEl: dCol,
+              containerEl: dBody,
+              dateIso: targetDay,
+              allowHorizontal: false
             }));
           });
+
+          if (targetDay === todayIso) {
+            var dNowLine = buildNowTimeLineElement(DAY_START_HOUR, DAY_END_HOUR, DAY_PX_PER_HOUR, true);
+            if (dNowLine) dCol.appendChild(dNowLine);
+          }
+
+          dBody.appendChild(dCol);
+          dWrap.appendChild(dBody);
+          el.dayApptsList.appendChild(dWrap);
+          ensureNowTimeLineInterval();
+          scrollTimelineToSmartPosition(dWrap, [targetDay], state.agendaAvailabilityRules, DAY_PX_PER_HOUR, 'day:' + targetDay);
+            },
+            {
+              force: force,
+              revealEl: el.dayApptsList,
+              isStale: isStaleAgenda,
+              onLoading: function () {
+                renderAgendaSkeleton(el.dayApptsList, 'day');
+              }
+            }
+          );
           return;
         }
 
@@ -8428,60 +14493,135 @@ ${CLAREA_APP_TOKENS}
         if (fromIso) qs.set('from', fromIso);
         if (toIso) qs.set('to', toIso);
 
-        var listData = await apiFetch('/api/panel/appointments?' + qs.toString());
-        el.apptsList.textContent = '';
+        var blockFromIso = fromIso || todayIso;
+        var blockToIso = toIso || addDaysIso(blockFromIso, 45);
+        await ensureHolidaysLoadedForYears([Number(blockFromIso.slice(0, 4)), Number(blockToIso.slice(0, 4))], false).catch(function () {});
+        if (isStaleAgenda()) return;
 
-        if (!listData.appointments || listData.appointments.length === 0) {
-          var empty = document.createElement('div');
-          empty.className = 'empty';
-          empty.textContent = 'Nenhuma consulta encontrada para este filtro.';
-          el.apptsList.appendChild(empty);
-          return;
-        }
+        var listUrl = '/api/panel/appointments?' + qs.toString();
+        var listAvailUrl = '/api/panel/availability?' + new URLSearchParams({ from: blockFromIso, to: blockToIso }).toString();
+        await swrFetchAll(
+          [listUrl, listAvailUrl],
+          function (lResults) {
+            var listData = lResults[0] || {};
+            var listAvail = lResults[1] || {};
+            var listFiltered = filterAgendaAppointments((listData && listData.appointments) || []);
+            var listOverrides = (listAvail && listAvail.overrides) || [];
+            state.agendaBlockOverrides = listOverrides;
+            var listBlocks = !el.filterStatus.value
+              ? listOverrides.filter(function (ov) { return ov && ov.type === 'BLOCK'; })
+              : [];
+            var listBlockedHolidays = [];
+            if (!el.filterStatus.value) {
+              Object.keys(state.holidaysByDate || {}).sort().forEach(function (hIso) {
+                if (hIso < blockFromIso || hIso > blockToIso) return;
+                var h = state.holidaysByDate[hIso];
+                if (h && !h.isOpen) listBlockedHolidays.push(h);
+              });
+            }
 
-        el.apptsList.appendChild(createApptGridHeader(true));
-        listData.appointments.forEach(function (appt) {
-          el.apptsList.appendChild(buildAppointmentRow(appt, {
-            showDate: true,
-            onRefresh: loadAgenda
-          }));
-        });
+            el.apptsList.removeAttribute('aria-busy');
+            el.apptsList.textContent = '';
+
+            if (listFiltered.length === 0 && listBlocks.length === 0 && listBlockedHolidays.length === 0) {
+              el.apptsList.appendChild(
+                createEmptyState(
+                  'Nenhuma consulta encontrada para este filtro.',
+                  'Ajuste os filtros ou crie um novo agendamento para este período.',
+                  null,
+                  null,
+                  'calendar'
+                )
+              );
+              return;
+            }
+
+            if (listBlocks.length > 0 || listBlockedHolidays.length > 0) {
+              var blocksWrap = document.createElement('div');
+              blocksWrap.className = 'list';
+              blocksWrap.style.marginBottom = listFiltered.length > 0 ? '14px' : '0';
+              listBlockedHolidays.forEach(function (h) {
+                blocksWrap.appendChild(buildListBlockRow(h, true));
+              });
+              listBlocks.forEach(function (ov) {
+                blocksWrap.appendChild(buildListBlockRow(ov, false));
+              });
+              el.apptsList.appendChild(blocksWrap);
+            }
+
+            if (listFiltered.length > 0) {
+              el.apptsList.appendChild(createApptGridHeader(true));
+              listFiltered.forEach(function (appt) {
+                el.apptsList.appendChild(buildAppointmentRow(appt, {
+                  showDate: true,
+                  onRefresh: loadAgenda
+                }));
+              });
+            }
+          },
+          {
+            force: force,
+            revealEl: el.apptsList,
+            isStale: isStaleAgenda,
+            onLoading: function () {
+              renderAgendaSkeleton(el.apptsList, 'list');
+            }
+          }
+        );
       }
 
       /* ---------- Tab: Pedidos de Agendamento ---------- */
-      async function loadBookingRequests() {
-        var data = await apiFetch('/api/panel/booking-requests');
-        state.requests = data.requests || [];
-        updatePendingBadges(state.requests.length);
+      async function loadBookingRequests(forceRefresh) {
+        var reqSeq = ++state.requestsLoadSeq;
+        await swrFetch(
+          '/api/panel/booking-requests',
+          function (data) {
+            state.requests = (data && data.requests) || [];
+            updatePendingBadges(state.requests.length);
 
-        el.requestsList.textContent = '';
-        if (state.requests.length === 0) {
-          var empty = document.createElement('div');
-          empty.className = 'empty';
-          empty.textContent = 'Nenhum pedido de agendamento pendente no momento.';
-          el.requestsList.appendChild(empty);
-          return;
-        }
-
-        state.requests.forEach(function (appt) {
-          el.requestsList.appendChild(buildAppointmentRow(appt, {
-            showDate: true,
-            mode: 'request',
-            onRefresh: async function (actionRes, actionKind) {
-              if (actionRes && actionRes.whatsappUrl) {
-                el.requestsWaText.textContent =
-                  actionKind === 'approve'
-                    ? 'Consulta confirmada! Deseja enviar a confirmação pronta pelo WhatsApp para ' + appt.patient.name + '?'
-                    : 'Pedido recusado. Deseja avisar ' + appt.patient.name + ' pelo WhatsApp?';
-                el.requestsWaLink.href = actionRes.whatsappUrl;
-                el.requestsWaBanner.classList.add('visible');
-              } else {
-                el.requestsWaBanner.classList.remove('visible');
-              }
-              await loadBookingRequests();
+            el.requestsList.textContent = '';
+            if (state.requests.length === 0) {
+              el.requestsList.appendChild(
+                createEmptyState(
+                  'Nenhum pedido de agendamento pendente no momento.',
+                  'Quando um paciente solicitar horário pelo link público, o pedido aparecerá aqui.',
+                  null,
+                  null,
+                  'inbox'
+                )
+              );
+              return;
             }
-          }));
-        });
+
+            state.requests.forEach(function (appt) {
+              el.requestsList.appendChild(buildAppointmentRow(appt, {
+                showDate: true,
+                mode: 'request',
+                onRefresh: async function (actionRes, actionKind) {
+                  if (actionRes && actionRes.whatsappUrl) {
+                    el.requestsWaText.textContent =
+                      actionKind === 'approve'
+                        ? 'Consulta confirmada! Deseja enviar a confirmação pronta pelo WhatsApp para ' + appt.patient.name + '?'
+                        : 'Pedido recusado. Deseja avisar ' + appt.patient.name + ' pelo WhatsApp?';
+                    el.requestsWaLink.href = actionRes.whatsappUrl;
+                    el.requestsWaBanner.classList.add('visible');
+                  } else {
+                    el.requestsWaBanner.classList.remove('visible');
+                  }
+                  await loadBookingRequests(true);
+                }
+              }));
+            });
+          },
+          {
+            force: forceRefresh === true,
+            revealEl: el.requestsList,
+            isStale: function () { return reqSeq !== state.requestsLoadSeq; },
+            onLoading: function () {
+              renderCardListSkeleton(el.requestsList, 3);
+            }
+          }
+        );
       }
 
       /* ---------- Tab: Horários e Bloqueios ---------- */
@@ -8891,19 +15031,60 @@ ${CLAREA_APP_TOKENS}
       async function loadHolidays(forceRefresh) {
         syncHolidaysYearOptions(state.holidayAvailableYears);
         var yearVal = el.holidaysYearSelect ? Number(el.holidaysYearSelect.value) : computeDefaultHolidayYears()[0];
-        await ensureHolidaysLoadedForYears([yearVal], forceRefresh !== false);
-        syncHolidaysYearOptions(state.holidayAvailableYears, yearVal);
-        renderHolidaysList(state.holidaysByYear[yearVal] || []);
+        var skTimer = null;
+        var skShownAt = 0;
+        if (!Array.isArray(state.holidaysByYear[yearVal]) && el.holidaysList) {
+          skTimer = setTimeout(function () {
+            skTimer = null;
+            skShownAt = Date.now();
+            renderCardListSkeleton(el.holidaysList, 4);
+          }, SKELETON_DELAY_MS);
+        }
+        try {
+          await ensureHolidaysLoadedForYears([yearVal], forceRefresh !== false);
+          if (skTimer) {
+            clearTimeout(skTimer);
+            skTimer = null;
+          }
+          if (skShownAt > 0) {
+            var remaining = SKELETON_MIN_SHOW_MS - (Date.now() - skShownAt);
+            if (remaining > 0) {
+              await new Promise(function (resolve) { setTimeout(resolve, remaining); });
+            }
+          }
+          syncHolidaysYearOptions(state.holidayAvailableYears, yearVal);
+          renderHolidaysList(state.holidaysByYear[yearVal] || []);
+          if (skShownAt > 0 && el.holidaysList) {
+            triggerContentReveal(el.holidaysList);
+          }
+        } finally {
+          if (skTimer) {
+            clearTimeout(skTimer);
+            skTimer = null;
+          }
+        }
       }
 
-      async function loadAvailability() {
-        var data = await apiFetch('/api/panel/availability');
-        state.savedRules = cloneList(data.rules || []);
-        state.rules = cloneList(data.rules || []);
-        state.savedOverrides = cloneList(data.overrides || []);
-        state.overrides = cloneList(data.overrides || []);
-        state.rulesDirty = false;
-        renderAvailabilityEditor();
+      async function loadAvailability(forceRefresh) {
+        var reqSeq = ++state.availabilityLoadSeq;
+        await swrFetch(
+          '/api/panel/availability',
+          function (data) {
+            state.savedRules = cloneList((data && data.rules) || []);
+            state.rules = cloneList((data && data.rules) || []);
+            state.savedOverrides = cloneList((data && data.overrides) || []);
+            state.overrides = cloneList((data && data.overrides) || []);
+            state.rulesDirty = false;
+            renderAvailabilityEditor();
+          },
+          {
+            force: forceRefresh === true,
+            isStale: function () { return reqSeq !== state.availabilityLoadSeq; },
+            onLoading: function () {
+              if (el.weeklyEditor) renderCardListSkeleton(el.weeklyEditor, 5);
+            }
+          }
+        );
         await loadHolidays(true).catch(function () {});
       }
 
@@ -8955,11 +15136,15 @@ ${CLAREA_APP_TOKENS}
         });
       }
 
+      function getVisiblePatientCols() {
+        return PATIENT_COLS.filter(function (c) {
+          return !state.patientCols || state.patientCols[c.key] !== false;
+        });
+      }
+
       function renderPatientsTable(patients) {
         var list = patients || state.patients || [];
-        var activeCols = PATIENT_COLS.filter(function (c) {
-          return state.patientCols[c.key] !== false;
-        });
+        var activeCols = getVisiblePatientCols();
 
         el.patientsThead.textContent = '';
         var headTr = document.createElement('tr');
@@ -8974,6 +15159,10 @@ ${CLAREA_APP_TOKENS}
         el.patientsThead.appendChild(headTr);
 
         el.patientsTbody.textContent = '';
+        if (el.patientsScrollWrap) {
+          el.patientsScrollWrap.classList.remove('is-loading');
+          el.patientsScrollWrap.classList.toggle('hidden', list.length === 0);
+        }
         if (list.length === 0) {
           el.patientsEmpty.classList.remove('hidden');
           return;
@@ -8987,6 +15176,7 @@ ${CLAREA_APP_TOKENS}
           });
 
           var tdPatient = document.createElement('td');
+          tdPatient.className = 'pt-cell-main';
           var cell = document.createElement('div');
           cell.className = 'patient-cell';
           var pal = getAvatarPalette(p.name);
@@ -9009,6 +15199,13 @@ ${CLAREA_APP_TOKENS}
             sn.textContent = 'Nome social: ' + p.socialName;
             nameWrap.appendChild(sn);
           }
+          if (p.activePackage) {
+            var pkgSpan = document.createElement('span');
+            pkgSpan.className = 'pkg-progress';
+            pkgSpan.style.marginTop = '4px';
+            pkgSpan.textContent = 'Pacote ' + p.activePackage.usedSessions + '/' + p.activePackage.totalSessions;
+            nameWrap.appendChild(pkgSpan);
+          }
 
           cell.appendChild(av);
           cell.appendChild(nameWrap);
@@ -9017,23 +15214,28 @@ ${CLAREA_APP_TOKENS}
 
           activeCols.forEach(function (c) {
             var td = document.createElement('td');
+            td.setAttribute('data-col-label', c.label);
             if (c.key === 'status') {
+              td.className = 'pt-cell-status';
               var stBadge = document.createElement('span');
               stBadge.className = p.status === 'INACTIVE' ? 'status-pill' : 'status-pill status-CONFIRMED';
               stBadge.textContent = p.status === 'INACTIVE' ? 'Inativo' : 'Ativo';
               td.appendChild(stBadge);
             } else if (c.key === 'age') {
+              td.className = 'pt-cell-field';
               td.textContent = formatAgeLabel(p.birthDate);
             } else if (c.key === 'email') {
-              td.className = 'privacy-blur';
+              td.className = 'pt-cell-field privacy-blur';
               td.textContent = p.email || '—';
             } else if (c.key === 'phone') {
-              td.className = 'privacy-blur';
+              td.className = 'pt-cell-field privacy-blur';
               td.textContent = formatBrPhone(extractBrPhoneDigits(p.phone));
               td.style.whiteSpace = 'nowrap';
             } else if (c.key === 'group') {
+              td.className = 'pt-cell-field';
               td.textContent = GROUP_LABELS[p.patientGroup] || 'Adulto';
             } else if (c.key === 'tags') {
+              td.className = 'pt-cell-field';
               var tags = Array.isArray(p.tags) ? p.tags : [];
               if (tags.length === 0) {
                 td.textContent = '—';
@@ -9055,10 +15257,12 @@ ${CLAREA_APP_TOKENS}
                 td.appendChild(row);
               }
             } else if (c.key === 'sessions') {
+              td.className = 'pt-cell-field';
               var count = typeof p.sessionsCount === 'number' ? p.sessionsCount : (p.appointmentsCount || 0);
               td.textContent = String(count);
               td.style.fontWeight = '700';
             } else if (c.key === 'plan') {
+              td.className = 'pt-cell-field';
               td.textContent = PLAN_LABELS[p.billingPlan] || 'Por sessão';
             }
             tr.appendChild(td);
@@ -9068,7 +15272,8 @@ ${CLAREA_APP_TOKENS}
         });
       }
 
-      async function loadPatients(queryText) {
+      async function loadPatients(queryText, forceRefresh) {
+        var reqSeq = ++state.patientsLoadSeq;
         var params = new URLSearchParams();
         var q = queryText !== undefined ? queryText : el.patientSearch.value.trim();
         var st = el.patientFilterStatus.value;
@@ -9077,12 +15282,35 @@ ${CLAREA_APP_TOKENS}
         if (st) params.set('status', st);
         if (grp) params.set('group', grp);
         var qs = params.toString();
-        var data = await apiFetch('/api/panel/patients' + (qs ? '?' + qs : ''));
-        state.patients = data.patients || [];
-        var n = state.patients.length;
-        el.patientsTotalBadge.textContent = n + (n === 1 ? ' paciente' : ' pacientes');
-        syncPatientColsCheckboxes();
-        renderPatientsTable(state.patients);
+        try {
+          await swrFetch(
+            '/api/panel/patients' + (qs ? '?' + qs : ''),
+            function (data) {
+              state.patients = (data && data.patients) || [];
+              var n = state.patients.length;
+              el.patientsTotalBadge.textContent = n + (n === 1 ? ' paciente' : ' pacientes');
+              syncPatientColsCheckboxes();
+              renderPatientsTable(state.patients);
+            },
+            {
+              force: forceRefresh === true,
+              revealEl: el.patientsScrollWrap,
+              isStale: function () { return reqSeq !== state.patientsLoadSeq; },
+              onLoading: function () {
+                if (el.patientsEmpty) el.patientsEmpty.classList.add('hidden');
+                if (el.patientsScrollWrap) {
+                  el.patientsScrollWrap.classList.remove('hidden');
+                  el.patientsScrollWrap.classList.add('is-loading');
+                }
+                renderPatientsTableSkeleton(5);
+              }
+            }
+          );
+        } finally {
+          if (reqSeq === state.patientsLoadSeq && el.patientsScrollWrap) {
+            el.patientsScrollWrap.classList.remove('is-loading');
+          }
+        }
       }
 
       function switchPatientProfilePane(pane) {
@@ -9098,7 +15326,8 @@ ${CLAREA_APP_TOKENS}
         el.pfActionsBar.classList.toggle('hidden', hideFormActions);
         el.pfSaveTopBtn.classList.toggle('hidden', hideFormActions);
         if (pane === 'records' && state.currentPatientId) {
-          loadPatientEvolutions().catch(function (e) { showAlert(e.message, 'error'); });
+          Promise.all([loadPatientEvolutions(), loadEvolutionTemplates()])
+            .catch(function (e) { showAlert(e.message, 'error'); });
         }
         if (pane === 'documents' && state.currentPatientId) {
           Promise.all([loadDocumentTemplates(), loadPatientDocuments()])
@@ -9196,7 +15425,11 @@ ${CLAREA_APP_TOKENS}
         el.pfForm.reset();
         el.pfTitle.textContent = 'Novo paciente';
         el.pfHeaderNewApptBtn.classList.add('hidden');
+        if (el.pfIntakeLinkBtn) el.pfIntakeLinkBtn.classList.add('hidden');
         el.pfExportBtn.classList.add('hidden');
+        if (el.pfFinRespCpf) el.pfFinRespCpf.value = '';
+        state.currentPatientPackages = [];
+        renderPatientPackages();
         el.pfSaveTopBtn.textContent = 'Cadastrar paciente';
         el.pfSaveBtn.textContent = 'Cadastrar paciente';
         el.pfStatus.value = 'ACTIVE';
@@ -9236,6 +15469,7 @@ ${CLAREA_APP_TOKENS}
         state.currentPatientAppointments = data.appointments || [];
         el.pfTitle.textContent = p.name || 'Ficha do paciente';
         el.pfHeaderNewApptBtn.classList.remove('hidden');
+        if (el.pfIntakeLinkBtn) el.pfIntakeLinkBtn.classList.remove('hidden');
         el.pfExportBtn.classList.remove('hidden');
         el.pfSaveTopBtn.textContent = 'Salvar alterações';
         el.pfSaveBtn.textContent = 'Salvar alterações';
@@ -9270,6 +15504,10 @@ ${CLAREA_APP_TOKENS}
         el.pfGuardianRel.value = p.guardianRelationship || '';
         el.pfGuardianPhone.value = formatBrPhone(extractBrPhoneDigits(p.guardianPhone || ''));
         el.pfGuardianCpf.value = formatCpf(p.guardianCpf || '');
+        if (el.pfFinRespCpf) el.pfFinRespCpf.value = formatCpf(p.financialResponsibleCpf || '');
+        state.currentPatientPackages = Array.isArray(p.packages) ? p.packages : [];
+        if (el.pfPkgError) showBoxError(el.pfPkgError, '');
+        renderPatientPackages();
 
         el.pfMod.value = p.preferredModality || '';
         el.pfPlan.value = p.billingPlan || 'PER_SESSION';
@@ -9346,7 +15584,7 @@ ${CLAREA_APP_TOKENS}
         var prof = state.profile || {};
         var ageText = 'não informada';
         if (p.birthDate) {
-          var ageNum = calculateAgeFromIso(p.birthDate);
+          var ageNum = calcAgeYears(p.birthDate);
           if (ageNum !== null) ageText = ageNum === 1 ? '1 ano' : ageNum + ' anos';
         }
         var map = {
@@ -9493,23 +15731,34 @@ ${CLAREA_APP_TOKENS}
       }
 
       async function loadDocumentTemplates(forceReload) {
-        if (state.docTemplatesLoaded && !forceReload) {
-          renderDocumentTemplatesList();
-          return;
-        }
-        var data = await apiFetch('/api/panel/document-templates');
-        state.docTemplates = data.templates || [];
-        state.docTemplatesLoaded = true;
-        renderDocumentTemplatesList();
+        await swrFetch(
+          '/api/panel/document-templates',
+          function (data) {
+            state.docTemplates = (data && data.templates) || [];
+            state.docTemplatesLoaded = true;
+            renderDocumentTemplatesList();
+          },
+          {
+            force: Boolean(forceReload),
+            onLoading: function () {
+              renderCardListSkeleton(el.docTplList, 3);
+            }
+          }
+        );
       }
 
       function renderDocumentTemplatesList() {
         el.docTplList.textContent = '';
         if (!state.docTemplates || state.docTemplates.length === 0) {
-          var empty = document.createElement('div');
-          empty.className = 'empty';
-          empty.textContent = 'Nenhum modelo cadastrado.';
-          el.docTplList.appendChild(empty);
+          el.docTplList.appendChild(
+            createEmptyState(
+              'Nenhum modelo cadastrado.',
+              'Crie um modelo para gerar atestados, declarações e encaminhamentos rapidamente.',
+              null,
+              null,
+              'file'
+            )
+          );
           return;
         }
         state.docTemplates.forEach(function (tpl) {
@@ -9747,7 +15996,8 @@ ${CLAREA_APP_TOKENS}
       }
 
       /* ---------- Tab: Financeiro, Pix e Recibo ---------- */
-      async function loadFinance() {
+      async function loadFinance(forceRefresh) {
+        var reqSeq = ++state.financeLoadSeq;
         var monthIso = state.financeMonth || getLocalTodayIso().slice(0, 7);
         state.financeMonth = monthIso;
         var mParts = monthIso.split('-');
@@ -9757,117 +16007,152 @@ ${CLAREA_APP_TOKENS}
           month: monthIso,
           paymentStatus: el.finFilterStatus.value || 'ALL'
         });
-        var data = await apiFetch('/api/panel/finance?' + qs.toString());
-        el.finReceived.textContent = formatBrlFromCents(data.summary.receivedCents);
-        el.finPending.textContent = formatBrlFromCents(data.summary.pendingCents);
-        el.finOverdue.textContent = formatBrlFromCents(data.summary.overdueCents);
+        try {
+          await swrFetch(
+            '/api/panel/finance?' + qs.toString(),
+            function (data) {
+              setMetricCardsLoading([el.finReceived, el.finPending, el.finOverdue], false);
+              var summary = (data && data.summary) || { receivedCents: 0, pendingCents: 0, overdueCents: 0 };
+              el.finReceived.textContent = formatBrlFromCents(summary.receivedCents || 0);
+              el.finPending.textContent = formatBrlFromCents(summary.pendingCents || 0);
+              el.finOverdue.textContent = formatBrlFromCents(summary.overdueCents || 0);
 
-        state.financeItems = data.items || [];
-        el.finTbody.textContent = '';
-        if (state.financeItems.length === 0) {
-          el.finEmpty.classList.remove('hidden');
-          return;
+              state.financeItems = (data && data.items) || [];
+              el.finTbody.textContent = '';
+              if (el.finScrollWrap) {
+                el.finScrollWrap.classList.remove('is-loading');
+                el.finScrollWrap.classList.toggle('hidden', state.financeItems.length === 0);
+              }
+              if (state.financeItems.length === 0) {
+                el.finEmpty.classList.remove('hidden');
+                return;
+              }
+              el.finEmpty.classList.add('hidden');
+
+              state.financeItems.forEach(function (item) {
+                var tr = document.createElement('tr');
+                tr.style.cursor = 'default';
+
+                var tdPat = document.createElement('td');
+                tdPat.className = 'fin-cell-patient';
+                var patName = document.createElement('div');
+                patName.className = 'privacy-blur';
+                patName.style.fontWeight = '700';
+                patName.textContent = item.patient.name;
+                var patMod = document.createElement('div');
+                patMod.className = 'item-meta';
+                patMod.style.fontSize = '0.76rem';
+                patMod.textContent = (item.modality === 'IN_PERSON' ? 'Presencial' : 'Online') + ' • ' + (STATUS_LABELS[item.status] || item.status);
+                tdPat.appendChild(patName);
+                tdPat.appendChild(patMod);
+                tr.appendChild(tdPat);
+
+                var tdDate = document.createElement('td');
+                tdDate.className = 'fin-cell-date';
+                tdDate.textContent = formatDateBr(item.dateIso) + ' às ' + formatTimeDisplay(item.time);
+                tdDate.style.whiteSpace = 'nowrap';
+                tr.appendChild(tdDate);
+
+                var tdVal = document.createElement('td');
+                tdVal.className = 'fin-cell-value privacy-blur';
+                tdVal.style.fontWeight = '700';
+                tdVal.style.whiteSpace = 'nowrap';
+                tdVal.textContent = item.priceCents !== null && item.priceCents !== undefined ? formatBrlFromCents(item.priceCents) : 'Sem valor';
+                tr.appendChild(tdVal);
+
+                var tdStatus = document.createElement('td');
+                tdStatus.className = 'fin-cell-status';
+                var badge = document.createElement('span');
+                if (item.paymentStatus === 'PAID') {
+                  badge.className = 'status-pill status-CONFIRMED';
+                  badge.textContent = 'Pago' + (item.paymentMethod ? ' • ' + (PAYMENT_METHOD_LABELS[item.paymentMethod] || item.paymentMethod) : '');
+                } else if (item.paymentStatus === 'EXEMPT') {
+                  badge.className = 'status-pill';
+                  badge.textContent = 'Isento';
+                } else if (item.isOverdue) {
+                  badge.className = 'status-pill status-CANCELLED';
+                  badge.textContent = 'Em atraso';
+                } else {
+                  badge.className = 'status-pill status-PENDING';
+                  badge.textContent = 'Pendente';
+                }
+                tdStatus.appendChild(badge);
+                tr.appendChild(tdStatus);
+
+                var tdAct = document.createElement('td');
+                tdAct.className = 'fin-cell-actions';
+                var actWrap = document.createElement('div');
+                actWrap.className = 'item-actions';
+
+                if (item.paymentStatus === 'PENDING') {
+                  var pixBtn = document.createElement('button');
+                  pixBtn.type = 'button';
+                  pixBtn.className = 'btn btn-secondary btn-sm';
+                  pixBtn.textContent = 'Cobrar via Pix';
+                  pixBtn.addEventListener('click', function () {
+                    openPixChargeModal(item).catch(function (e) { showAlert(e.message, 'error'); });
+                  });
+                  actWrap.appendChild(pixBtn);
+
+                  var payBtn = document.createElement('button');
+                  payBtn.type = 'button';
+                  payBtn.className = 'btn btn-primary btn-sm';
+                  payBtn.textContent = 'Marcar como pago';
+                  payBtn.addEventListener('click', function () {
+                    openPayModal(item);
+                  });
+                  actWrap.appendChild(payBtn);
+
+                  var exBtn = document.createElement('button');
+                  exBtn.type = 'button';
+                  exBtn.className = 'btn btn-secondary btn-sm';
+                  exBtn.textContent = 'Isentar';
+                  exBtn.addEventListener('click', function () {
+                    requestExemptSession(item);
+                  });
+                  actWrap.appendChild(exBtn);
+                } else if (item.paymentStatus === 'PAID') {
+                  var recBtn = document.createElement('button');
+                  recBtn.type = 'button';
+                  recBtn.className = 'btn btn-secondary btn-sm';
+                  recBtn.textContent = 'Recibo';
+                  recBtn.addEventListener('click', function () {
+                    openReceiptModal(item);
+                  });
+                  actWrap.appendChild(recBtn);
+                } else {
+                  var noneTxt = document.createElement('span');
+                  noneTxt.className = 'item-meta';
+                  noneTxt.textContent = '—';
+                  actWrap.appendChild(noneTxt);
+                }
+
+                tdAct.appendChild(actWrap);
+                tr.appendChild(tdAct);
+                el.finTbody.appendChild(tr);
+              });
+            },
+            {
+              force: forceRefresh === true,
+              revealEl: el.finScrollWrap,
+              isStale: function () { return reqSeq !== state.financeLoadSeq; },
+              onLoading: function () {
+                if (el.finEmpty) el.finEmpty.classList.add('hidden');
+                if (el.finScrollWrap) {
+                  el.finScrollWrap.classList.remove('hidden');
+                  el.finScrollWrap.classList.add('is-loading');
+                }
+                setMetricCardsLoading([el.finReceived, el.finPending, el.finOverdue], true);
+                renderFinanceTableSkeleton(5);
+              }
+            }
+          );
+        } finally {
+          if (reqSeq === state.financeLoadSeq) {
+            setMetricCardsLoading([el.finReceived, el.finPending, el.finOverdue], false);
+            if (el.finScrollWrap) el.finScrollWrap.classList.remove('is-loading');
+          }
         }
-        el.finEmpty.classList.add('hidden');
-
-        state.financeItems.forEach(function (item) {
-          var tr = document.createElement('tr');
-          tr.style.cursor = 'default';
-
-          var tdPat = document.createElement('td');
-          var patName = document.createElement('div');
-          patName.className = 'privacy-blur';
-          patName.style.fontWeight = '700';
-          patName.textContent = item.patient.name;
-          var patMod = document.createElement('div');
-          patMod.className = 'item-meta';
-          patMod.style.fontSize = '0.76rem';
-          patMod.textContent = (item.modality === 'IN_PERSON' ? 'Presencial' : 'Online') + ' • ' + (STATUS_LABELS[item.status] || item.status);
-          tdPat.appendChild(patName);
-          tdPat.appendChild(patMod);
-          tr.appendChild(tdPat);
-
-          var tdDate = document.createElement('td');
-          tdDate.textContent = formatDateBr(item.dateIso) + ' às ' + formatTimeDisplay(item.time);
-          tdDate.style.whiteSpace = 'nowrap';
-          tr.appendChild(tdDate);
-
-          var tdVal = document.createElement('td');
-          tdVal.className = 'privacy-blur';
-          tdVal.style.fontWeight = '700';
-          tdVal.style.whiteSpace = 'nowrap';
-          tdVal.textContent = item.priceCents !== null && item.priceCents !== undefined ? formatBrlFromCents(item.priceCents) : 'Sem valor';
-          tr.appendChild(tdVal);
-
-          var tdStatus = document.createElement('td');
-          var badge = document.createElement('span');
-          if (item.paymentStatus === 'PAID') {
-            badge.className = 'status-pill status-CONFIRMED';
-            badge.textContent = 'Pago' + (item.paymentMethod ? ' • ' + (PAYMENT_METHOD_LABELS[item.paymentMethod] || item.paymentMethod) : '');
-          } else if (item.paymentStatus === 'EXEMPT') {
-            badge.className = 'status-pill';
-            badge.textContent = 'Isento';
-          } else if (item.isOverdue) {
-            badge.className = 'status-pill status-CANCELLED';
-            badge.textContent = 'Em atraso';
-          } else {
-            badge.className = 'status-pill status-PENDING';
-            badge.textContent = 'Pendente';
-          }
-          tdStatus.appendChild(badge);
-          tr.appendChild(tdStatus);
-
-          var tdAct = document.createElement('td');
-          var actWrap = document.createElement('div');
-          actWrap.className = 'item-actions';
-
-          if (item.paymentStatus === 'PENDING') {
-            var pixBtn = document.createElement('button');
-            pixBtn.type = 'button';
-            pixBtn.className = 'btn btn-secondary btn-sm';
-            pixBtn.textContent = 'Cobrar via Pix';
-            pixBtn.addEventListener('click', function () {
-              openPixChargeModal(item).catch(function (e) { showAlert(e.message, 'error'); });
-            });
-            actWrap.appendChild(pixBtn);
-
-            var payBtn = document.createElement('button');
-            payBtn.type = 'button';
-            payBtn.className = 'btn btn-primary btn-sm';
-            payBtn.textContent = 'Marcar como pago';
-            payBtn.addEventListener('click', function () {
-              openPayModal(item);
-            });
-            actWrap.appendChild(payBtn);
-
-            var exBtn = document.createElement('button');
-            exBtn.type = 'button';
-            exBtn.className = 'btn btn-secondary btn-sm';
-            exBtn.textContent = 'Isentar';
-            exBtn.addEventListener('click', function () {
-              requestExemptSession(item);
-            });
-            actWrap.appendChild(exBtn);
-          } else if (item.paymentStatus === 'PAID') {
-            var recBtn = document.createElement('button');
-            recBtn.type = 'button';
-            recBtn.className = 'btn btn-secondary btn-sm';
-            recBtn.textContent = 'Recibo';
-            recBtn.addEventListener('click', function () {
-              openReceiptModal(item);
-            });
-            actWrap.appendChild(recBtn);
-          } else {
-            var noneTxt = document.createElement('span');
-            noneTxt.className = 'item-meta';
-            noneTxt.textContent = '—';
-            actWrap.appendChild(noneTxt);
-          }
-
-          tdAct.appendChild(actWrap);
-          tr.appendChild(tdAct);
-          el.finTbody.appendChild(tr);
-        });
       }
 
       async function openPixChargeModal(item) {
@@ -9953,53 +16238,159 @@ ${CLAREA_APP_TOKENS}
         el.receiptModal.classList.remove('hidden');
       }
 
-      /* ---------- Navegação de abas ---------- */
-      function switchTab(tabName, skipAutoInit) {
+      /* ---------- Navegação de abas & sub-rotas ---------- */
+      var TAB_TO_PATH = {
+        overview: '/painel',
+        'new-appointment': '/painel/nova-consulta',
+        agenda: '/painel/agenda',
+        requests: '/painel/pedidos',
+        patients: '/painel/pacientes',
+        'patient-form': '/painel/pacientes',
+        finance: '/painel/financeiro',
+        availability: '/painel/horarios',
+        settings: '/painel/configuracoes'
+      };
+
+      var PATH_TO_TAB = {
+        '/painel': 'overview',
+        '/painel/meu-dia': 'overview',
+        '/painel/nova-consulta': 'new-appointment',
+        '/painel/agenda': 'agenda',
+        '/painel/pedidos': 'requests',
+        '/painel/pacientes': 'patients',
+        '/painel/financeiro': 'finance',
+        '/painel/horarios': 'availability',
+        '/painel/configuracoes': 'settings'
+      };
+
+      var TAB_TITLES = {
+        overview: 'Meu Dia · VernaPsi',
+        'new-appointment': 'Nova consulta · VernaPsi',
+        agenda: 'Agenda · VernaPsi',
+        requests: 'Pedidos de agendamento · VernaPsi',
+        patients: 'Pacientes · VernaPsi',
+        'patient-form': 'Ficha do paciente · VernaPsi',
+        finance: 'Financeiro · VernaPsi',
+        availability: 'Horários e Bloqueios · VernaPsi',
+        settings: 'Configurações · VernaPsi'
+      };
+
+      function normalizePathname(pathname) {
+        var clean = String(pathname || '/painel').split('?')[0].split('#')[0];
+        if (clean.length > 1) clean = clean.replace(/\\/+$/, '');
+        return clean || '/painel';
+      }
+
+      function resolveTabFromPathname(pathname) {
+        var norm = normalizePathname(pathname);
+        if (norm === '/login') {
+          var nextParam = new URLSearchParams(window.location.search).get('next');
+          if (nextParam) {
+            var nextNorm = normalizePathname(nextParam);
+            if (PATH_TO_TAB[nextNorm]) return PATH_TO_TAB[nextNorm];
+          }
+          return 'overview';
+        }
+        return PATH_TO_TAB[norm] || 'overview';
+      }
+
+      function isModifiedNavigationEvent(ev) {
+        return Boolean(ev && (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button !== 0));
+      }
+
+      function syncRouteForTab(tabName, historyMode) {
+        var nextTitle = TAB_TITLES[tabName] || 'Meu Dia · VernaPsi';
+        if (document.title !== nextTitle) {
+          document.title = nextTitle;
+        }
+        if (historyMode === 'none' || !window.history || typeof window.history.pushState !== 'function') {
+          return;
+        }
+        var targetPath = TAB_TO_PATH[tabName] || '/painel';
+        var currentPath = normalizePathname(window.location.pathname);
+        if (currentPath === targetPath && !window.location.search) {
+          return;
+        }
+        if (historyMode === 'replace' && typeof window.history.replaceState === 'function') {
+          window.history.replaceState({ tab: tabName }, nextTitle, targetPath);
+        } else if (currentPath !== targetPath) {
+          window.history.pushState({ tab: tabName }, nextTitle, targetPath);
+        }
+      }
+
+      function applyTabVisibilityDom(tabName) {
         state.activeTab = tabName;
         toggleMobileSidebar(false);
         var activeNavTab = tabName === 'patient-form' ? 'patients' : tabName;
-        document.querySelectorAll('.nav-item').forEach(function (btn) {
-          btn.classList.toggle('active', btn.getAttribute('data-tab') === activeNavTab);
+        document.querySelectorAll('.nav-item').forEach(function (linkEl) {
+          linkEl.classList.toggle('active', linkEl.getAttribute('data-tab') === activeNavTab);
         });
         ['overview', 'new-appointment', 'agenda', 'requests', 'patients', 'finance', 'patient-form', 'availability', 'settings'].forEach(function (name) {
           document.getElementById('tab-' + name).classList.toggle('hidden', name !== tabName);
         });
-
-        if (tabName === 'overview') loadOverview().catch(function (e) { showAlert(e.message, 'error'); });
-        if (tabName === 'new-appointment' && !skipAutoInit) openNewAppointmentScreen();
-        if (tabName === 'agenda') loadAgenda().catch(function (e) { showAlert(e.message, 'error'); });
-        if (tabName === 'requests') {
-          el.requestsWaBanner.classList.remove('visible');
-          loadBookingRequests().catch(function (e) { showAlert(e.message, 'error'); });
-        }
-        if (tabName === 'patients') loadPatients().catch(function (e) { showAlert(e.message, 'error'); });
-        if (tabName === 'finance') loadFinance().catch(function (e) { showAlert(e.message, 'error'); });
-        if (tabName === 'availability') loadAvailability().catch(function (e) { showAlert(e.message, 'error'); });
-        if (tabName === 'settings') {
-          loadGoogleCalendarsSettings().catch(function () {});
-          if (state.settingsPane === 'documents') {
-            loadDocumentTemplates().catch(function (e) { showAlert(e.message, 'error'); });
-          }
-        }
       }
 
-      document.querySelectorAll('.nav-item').forEach(function (btn) {
-        btn.addEventListener('click', function () {
+      function loadTabData(tabName, skipAutoInit) {
+        if (tabName === 'overview') return loadOverview();
+        if (tabName === 'new-appointment' && !skipAutoInit) return openNewAppointmentScreen();
+        if (tabName === 'agenda') return loadAgenda();
+        if (tabName === 'requests') {
+          el.requestsWaBanner.classList.remove('visible');
+          return loadBookingRequests();
+        }
+        if (tabName === 'patients') return loadPatients();
+        if (tabName === 'finance') return loadFinance();
+        if (tabName === 'availability') return loadAvailability();
+        if (tabName === 'settings') {
+          var jobs = [loadGoogleCalendarsSettings().catch(function () {})];
+          if (state.settingsPane === 'documents') {
+            jobs.push(loadDocumentTemplates());
+          }
+          if (state.settingsPane === 'evo-templates') {
+            jobs.push(loadEvolutionTemplates());
+          }
+          return Promise.all(jobs);
+        }
+        return Promise.resolve();
+      }
+
+      function switchTab(tabName, skipAutoInit, historyMode) {
+        applyTabVisibilityDom(tabName);
+        syncRouteForTab(tabName, historyMode || 'push');
+
+        Promise.resolve(loadTabData(tabName, skipAutoInit)).catch(function (e) {
+          if (e && e.message) showAlert(e.message, 'error');
+        });
+      }
+
+      document.querySelectorAll('.nav-item').forEach(function (linkEl) {
+        linkEl.addEventListener('click', function (ev) {
+          if (isModifiedNavigationEvent(ev)) return;
+          ev.preventDefault();
           showAlert('');
-          switchTab(btn.getAttribute('data-tab'));
+          switchTab(linkEl.getAttribute('data-tab'), false, 'push');
         });
       });
 
       if (el.brandHomeBtn) {
-        el.brandHomeBtn.addEventListener('click', function () {
+        el.brandHomeBtn.addEventListener('click', function (ev) {
+          if (isModifiedNavigationEvent(ev)) return;
+          ev.preventDefault();
           showAlert('');
-          switchTab('overview');
+          switchTab('overview', false, 'push');
           toggleMobileSidebar(false);
           if (typeof window.scrollTo === 'function') {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }
         });
       }
+
+      window.addEventListener('popstate', function () {
+        if (!state.profile) return;
+        showAlert('');
+        var tabFromUrl = resolveTabFromPathname(window.location.pathname);
+        switchTab(tabFromUrl, false, 'none');
+      });
       el.menuToggleBtn.addEventListener('click', function () { toggleMobileSidebar(true); });
       el.sidebarCloseBtn.addEventListener('click', function () { toggleMobileSidebar(false); });
       el.sidebarBackdrop.addEventListener('click', function () { toggleMobileSidebar(false); });
@@ -10027,14 +16418,27 @@ ${CLAREA_APP_TOKENS}
         }
       });
 
-      el.logoutBtn.addEventListener('click', async function () {
+      async function performLogout() {
+        toggleMobileSidebar(false);
+        clearPanelMemoryCache();
         try {
           var res = await fetch('/auth/logout', { method: 'POST' });
           if (!res.ok) throw new Error('Não foi possível encerrar a sessão.');
-          window.location.href = '/painel';
+          window.location.href = '/login';
         } catch (err) {
           showAlert(err && err.message ? err.message : 'Erro ao sair do painel.', 'error');
         }
+      }
+
+      el.logoutBtn.addEventListener('click', performLogout);
+      if (el.mobileLogoutBtn) {
+        el.mobileLogoutBtn.addEventListener('click', performLogout);
+      }
+
+      document.querySelectorAll('a[href^="/auth/google"]').forEach(function (gLink) {
+        gLink.addEventListener('click', function () {
+          clearPanelMemoryCache();
+        });
       });
 
       el.newApptOpenBtn.addEventListener('click', function () { openNewAppointmentScreen(); });
@@ -10052,15 +16456,739 @@ ${CLAREA_APP_TOKENS}
       el.ovwPendingActionBtn.addEventListener('click', function () { switchTab('requests'); });
       el.ovwSeeAllRequestsBtn.addEventListener('click', function () { switchTab('requests'); });
       el.agendaRequestsBtn.addEventListener('click', function () { switchTab('requests'); });
-      el.ovwRefreshBtn.addEventListener('click', function () { loadOverview().catch(function (e) { showAlert(e.message, 'error'); }); });
-      el.refreshApptsBtn.addEventListener('click', function () { loadAgenda().catch(function (e) { showAlert(e.message, 'error'); }); });
-      el.refreshRequestsBtn.addEventListener('click', function () { loadBookingRequests().catch(function (e) { showAlert(e.message, 'error'); }); });
+      if (el.ovwFocusToggleBtn) {
+        el.ovwFocusToggleBtn.addEventListener('click', function () {
+          applyOverviewFocusMode(!state.focusMode);
+        });
+      }
+      if (el.ovwFocusEmptyNewBtn) {
+        el.ovwFocusEmptyNewBtn.addEventListener('click', function () {
+          openNewAppointmentScreen({ date: (state.myDayData && state.myDayData.todayDateIso) || getLocalTodayIso() });
+        });
+      }
+      el.ovwRefreshBtn.addEventListener('click', function () { loadOverview(true).catch(function (e) { showAlert(e.message, 'error'); }); });
+      el.refreshApptsBtn.addEventListener('click', function () { loadAgenda(true).catch(function (e) { showAlert(e.message, 'error'); }); });
+      el.refreshRequestsBtn.addEventListener('click', function () { loadBookingRequests(true).catch(function (e) { showAlert(e.message, 'error'); }); });
+
+      /* ---------- Modais Stage 2: Tarefas, Reagendamento, Bloqueio de Período, Lista de Espera ---------- */
+      var agendaItemOnSaveRefresh = null;
+
+      function updateAgendaItemTimesVisibility() {
+        if (!el.aiTimesRow || !el.aiAllDay) return;
+        el.aiTimesRow.classList.toggle('hidden', el.aiAllDay.checked);
+      }
+
+      function openAgendaItemModal(item, prefill, onSaved) {
+        if (!el.agendaItemModal) return;
+        agendaItemOnSaveRefresh = typeof onSaved === 'function' ? onSaved : loadAgenda;
+        showBoxError(el.aiError, '');
+        populateAgendaPatientSelects(undefined, item ? (item.patientId || '') : ((prefill && prefill.patientId) || ''));
+        if (state.patients.length === 0) {
+          apiFetch('/api/panel/patients')
+            .then(function (d) {
+              state.patients = d.patients || [];
+              populateAgendaPatientSelects(undefined, item ? (item.patientId || '') : ((prefill && prefill.patientId) || ''));
+            })
+            .catch(function () {});
+        }
+
+        if (item) {
+          state.editingAgendaItemId = item.id;
+          el.aiModalTitle.textContent = 'Editar tarefa ou compromisso';
+          el.aiTitle.value = item.title || '';
+          el.aiCategory.value = item.category || 'PERSONAL';
+          setDateIso(el.aiDate, item.dateIso || getLocalTodayIso(), false);
+          el.aiAllDay.checked = Boolean(item.allDay);
+          setTimeInputValue(el.aiStart, item.startTime || '09:00');
+          setTimeInputValue(el.aiEnd, item.endTime || '10:00');
+          el.aiBlocksAvailability.checked = Boolean(item.blocksAvailability);
+          el.aiPatient.value = item.patientId || '';
+          el.aiNotes.value = item.notes || '';
+          el.aiToggleCompleteBtn.classList.remove('hidden');
+          el.aiToggleCompleteBtn.textContent = item.completed ? 'Reabrir' : 'Concluir';
+          el.aiDeleteBtn.classList.remove('hidden');
+        } else {
+          state.editingAgendaItemId = null;
+          el.aiModalTitle.textContent = 'Nova tarefa ou compromisso';
+          el.aiTitle.value = (prefill && prefill.title) || '';
+          el.aiCategory.value = (prefill && prefill.category) || 'PERSONAL';
+          setDateIso(el.aiDate, (prefill && prefill.dateIso) || state.agendaCursorIso || getLocalTodayIso(), false);
+          el.aiAllDay.checked = Boolean(prefill && prefill.allDay);
+          var defStart = (prefill && prefill.startTime) || '09:00';
+          var sm = toMins(defStart);
+          var defEnd = (prefill && prefill.endTime) || (sm !== null ? minsToTime(Math.min(23 * 60 + 55, sm + 60)) : '10:00');
+          setTimeInputValue(el.aiStart, defStart);
+          setTimeInputValue(el.aiEnd, defEnd);
+          el.aiBlocksAvailability.checked = Boolean(prefill && prefill.blocksAvailability);
+          el.aiPatient.value = (prefill && prefill.patientId) || '';
+          el.aiNotes.value = '';
+          el.aiToggleCompleteBtn.classList.add('hidden');
+          el.aiDeleteBtn.classList.add('hidden');
+        }
+        updateAgendaItemTimesVisibility();
+        updateTimeInputPlaceholders();
+        el.agendaItemModal.classList.remove('hidden');
+        el.aiTitle.focus();
+      }
+
+      function openRescheduleModal(appt, onSaved, prefill) {
+        if (!el.rescheduleModal || !appt) return;
+        state.rescheduleAppt = appt;
+        state.rescheduleOnRefresh = typeof onSaved === 'function' ? onSaved : loadAgenda;
+        showBoxError(el.rsError, '');
+
+        el.rsSummary.textContent = '';
+        var sTitle = document.createElement('strong');
+        sTitle.className = 'privacy-blur';
+        sTitle.textContent = (appt.patient && appt.patient.name) || 'Paciente';
+        var sSub = document.createElement('div');
+        sSub.className = 'item-meta';
+        sSub.style.marginTop = '2px';
+        sSub.textContent = 'Atual: ' + formatDateBr(appt.dateIso) + ' · ' + formatTimeRangeDisplay(appt.time, appt.endTime, ' – ');
+        el.rsSummary.appendChild(sTitle);
+        el.rsSummary.appendChild(sSub);
+
+        setDateIso(el.rsDate, (prefill && prefill.date) || appt.dateIso || getLocalTodayIso(), false);
+        setTimeInputValue(el.rsStart, (prefill && prefill.time) || appt.time || '09:00');
+        setTimeInputValue(el.rsEnd, (prefill && prefill.endTime) || appt.endTime || '09:50');
+        if (el.rsScopeSingle) el.rsScopeSingle.checked = true;
+        if (el.rsScopeWrap) {
+          el.rsScopeWrap.classList.toggle('hidden', !appt.recurrenceGroupId);
+        }
+        updateTimeInputPlaceholders();
+        el.rescheduleModal.classList.remove('hidden');
+      }
+
+      function resetBlockRangeConfirmation() {
+        state.blockRangePendingConfirm = false;
+        if (el.brImpactBox) el.brImpactBox.classList.add('hidden');
+        if (el.brImpactList) el.brImpactList.textContent = '';
+        if (el.brSubmitBtn) el.brSubmitBtn.textContent = 'Bloquear período';
+      }
+
+      function openBlockRangeModal() {
+        if (!el.blockRangeModal) return;
+        showBoxError(el.brError, '');
+        var baseIso = state.monthSelectedDateIso || state.agendaCursorIso || getLocalTodayIso();
+        setDateIso(el.brStartDate, baseIso, false);
+        setDateIso(el.brEndDate, baseIso, false);
+        el.brReason.value = '';
+        resetBlockRangeConfirmation();
+        el.blockRangeModal.classList.remove('hidden');
+      }
+
+      async function openWaitlistModal(forceRefresh) {
+        if (!el.waitlistModal || !el.wlBody) return;
+        el.waitlistModal.classList.remove('hidden');
+        try {
+          await swrFetch(
+            '/api/panel/waiting-list',
+            function (res) {
+              var patients = (res && res.patients) || [];
+              if (el.agendaWaitlistBadge) el.agendaWaitlistBadge.textContent = String(patients.length);
+              el.wlBody.textContent = '';
+              if (patients.length === 0) {
+                el.wlBody.appendChild(
+                  createEmptyState(
+                    'Nenhum paciente ativo está marcado na lista de espera.',
+                    'Marque um paciente na ficha dele para facilitar encaixes quando surgir um horário.',
+                    null,
+                    null,
+                    'users'
+                  )
+                );
+                return;
+              }
+              patients.forEach(function (pat) {
+                var row = document.createElement('div');
+                row.className = 'waiting-list-item';
+
+                var main = document.createElement('div');
+                main.className = 'waiting-list-item-main';
+                var nm = document.createElement('strong');
+                nm.className = 'privacy-blur';
+                nm.style.fontSize = '0.9rem';
+                nm.textContent = pat.name || 'Paciente';
+                main.appendChild(nm);
+
+                var meta = document.createElement('div');
+                meta.className = 'item-meta';
+                meta.style.fontSize = '0.78rem';
+                var ph = document.createElement('span');
+                ph.className = 'privacy-blur';
+                ph.textContent = formatBrPhone(extractBrPhoneDigits(pat.phone));
+                meta.appendChild(ph);
+                if (pat.waitingListPreference) {
+                  meta.appendChild(document.createTextNode(' · ' + pat.waitingListPreference));
+                }
+                main.appendChild(meta);
+
+                var actions = document.createElement('div');
+                actions.className = 'item-actions';
+                if (pat.whatsappUrl) {
+                  var wa = document.createElement('a');
+                  wa.className = 'btn btn-secondary btn-sm';
+                  wa.href = pat.whatsappUrl;
+                  wa.target = '_blank';
+                  wa.rel = 'noopener noreferrer';
+                  wa.textContent = 'WhatsApp';
+                  actions.appendChild(wa);
+                }
+                var agBtn = document.createElement('button');
+                agBtn.type = 'button';
+                agBtn.className = 'btn btn-primary btn-sm';
+                agBtn.textContent = 'Agendar';
+                agBtn.addEventListener('click', function () {
+                  el.waitlistModal.classList.add('hidden');
+                  var fullPat = (state.patients || []).find(function (p) { return p.id === pat.id; }) || pat;
+                  openNewAppointmentScreen({
+                    date: state.monthSelectedDateIso || state.agendaCursorIso || getLocalTodayIso(),
+                    modality: pat.preferredModality || undefined,
+                    patient: fullPat
+                  });
+                });
+                actions.appendChild(agBtn);
+
+                row.appendChild(main);
+                row.appendChild(actions);
+                el.wlBody.appendChild(row);
+              });
+            },
+            {
+              force: forceRefresh === true,
+              onLoading: function () {
+                renderCardListSkeleton(el.wlBody, 3);
+              }
+            }
+          );
+        } catch (err) {
+          el.wlBody.textContent = '';
+          var errBox = document.createElement('div');
+          errBox.className = 'empty';
+          errBox.textContent = (err && err.message) || 'Não foi possível carregar a lista de espera.';
+          el.wlBody.appendChild(errBox);
+        }
+      }
 
       /* ---------- Agenda Views & Nav ---------- */
+      if (el.viewYearBtn) el.viewYearBtn.addEventListener('click', function () { state.agendaView = 'year'; loadAgenda().catch(function (e) { showAlert(e.message, 'error'); }); });
       el.viewMonthBtn.addEventListener('click', function () { state.agendaView = 'month'; loadAgenda().catch(function (e) { showAlert(e.message, 'error'); }); });
       el.viewWeekBtn.addEventListener('click', function () { state.agendaView = 'week'; loadAgenda().catch(function (e) { showAlert(e.message, 'error'); }); });
       el.viewDayBtn.addEventListener('click', function () { state.agendaView = 'day'; loadAgenda().catch(function (e) { showAlert(e.message, 'error'); }); });
       el.viewListBtn.addEventListener('click', function () { state.agendaView = 'list'; loadAgenda().catch(function (e) { showAlert(e.message, 'error'); }); });
+
+      if (el.agendaTypeAll) el.agendaTypeAll.addEventListener('click', function () { state.agendaTypeFilter = 'all'; loadAgenda().catch(function (e) { showAlert(e.message, 'error'); }); });
+      if (el.agendaTypeSessions) el.agendaTypeSessions.addEventListener('click', function () { state.agendaTypeFilter = 'sessions'; loadAgenda().catch(function (e) { showAlert(e.message, 'error'); }); });
+      if (el.agendaTypeTasks) el.agendaTypeTasks.addEventListener('click', function () { state.agendaTypeFilter = 'tasks'; loadAgenda().catch(function (e) { showAlert(e.message, 'error'); }); });
+
+      if (el.agendaMobileMoreBtn && el.tabAgenda) {
+        el.agendaMobileMoreBtn.addEventListener('click', function () {
+          var expanded = el.tabAgenda.classList.toggle('is-mobile-expanded');
+          el.agendaMobileMoreBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        });
+      }
+
+      if (el.agendaFiltersBtn && el.agendaFiltersPopover) {
+        el.agendaFiltersBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          if (el.agendaNewMenu) el.agendaNewMenu.classList.add('hidden');
+          var opening = el.agendaFiltersPopover.classList.contains('hidden');
+          el.agendaFiltersPopover.classList.toggle('hidden', !opening);
+          el.agendaFiltersBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+        });
+        el.agendaFiltersPopover.addEventListener('click', function (ev) { ev.stopPropagation(); });
+      }
+      if (el.afApplyBtn) {
+        el.afApplyBtn.addEventListener('click', function () {
+          state.agendaFilters = {
+            patientId: el.afPatient ? el.afPatient.value : '',
+            modality: el.afModality ? el.afModality.value : '',
+            pendingPayment: el.afPayPending ? Boolean(el.afPayPending.checked) : false,
+            missingEvolution: el.afNoEvolution ? Boolean(el.afNoEvolution.checked) : false
+          };
+          if (el.agendaFiltersPopover) el.agendaFiltersPopover.classList.add('hidden');
+          if (el.agendaFiltersBtn) el.agendaFiltersBtn.setAttribute('aria-expanded', 'false');
+          loadAgenda().catch(function (e) { showAlert(e.message, 'error'); });
+        });
+      }
+      if (el.afClearBtn) {
+        el.afClearBtn.addEventListener('click', function () {
+          state.agendaFilters = { patientId: '', modality: '', pendingPayment: false, missingEvolution: false };
+          if (el.afPatient) el.afPatient.value = '';
+          if (el.afModality) el.afModality.value = '';
+          if (el.afPayPending) el.afPayPending.checked = false;
+          if (el.afNoEvolution) el.afNoEvolution.checked = false;
+          if (el.agendaFiltersPopover) el.agendaFiltersPopover.classList.add('hidden');
+          if (el.agendaFiltersBtn) el.agendaFiltersBtn.setAttribute('aria-expanded', 'false');
+          loadAgenda().catch(function (e) { showAlert(e.message, 'error'); });
+        });
+      }
+
+      if (el.agendaNewBtn && el.agendaNewMenu) {
+        el.agendaNewBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          if (el.agendaFiltersPopover) el.agendaFiltersPopover.classList.add('hidden');
+          var opening = el.agendaNewMenu.classList.contains('hidden');
+          el.agendaNewMenu.classList.toggle('hidden', !opening);
+          el.agendaNewBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+        });
+      }
+      if (el.agendaNewSessionBtn) {
+        el.agendaNewSessionBtn.addEventListener('click', function () {
+          if (el.agendaNewMenu) el.agendaNewMenu.classList.add('hidden');
+          openNewAppointmentScreen({ date: state.monthSelectedDateIso || state.agendaCursorIso || getLocalTodayIso() });
+        });
+      }
+      if (el.agendaNewTaskBtn) {
+        el.agendaNewTaskBtn.addEventListener('click', function () {
+          if (el.agendaNewMenu) el.agendaNewMenu.classList.add('hidden');
+          openAgendaItemModal(null, { dateIso: state.monthSelectedDateIso || state.agendaCursorIso || getLocalTodayIso() }, loadAgenda);
+        });
+      }
+      if (el.agendaWaitlistBtn) {
+        el.agendaWaitlistBtn.addEventListener('click', function () {
+          openWaitlistModal();
+        });
+      }
+      if (el.agendaBlockRangeBtn) {
+        el.agendaBlockRangeBtn.addEventListener('click', function () {
+          openBlockRangeModal();
+        });
+      }
+      if (el.monthSelectedNewTaskBtn) {
+        el.monthSelectedNewTaskBtn.addEventListener('click', function () {
+          openAgendaItemModal(null, { dateIso: state.monthSelectedDateIso || state.agendaCursorIso || getLocalTodayIso() }, loadAgenda);
+        });
+      }
+
+      if (el.sqSessionBtn) {
+        el.sqSessionBtn.addEventListener('click', function () {
+          var tgt = state.slotQuickTarget;
+          closeSlotQuickMenu();
+          if (tgt) openNewAppointmentScreen({ date: tgt.dateIso, time: tgt.time, endTime: tgt.endTime || undefined });
+        });
+      }
+      if (el.sqTaskBtn) {
+        el.sqTaskBtn.addEventListener('click', function () {
+          var tgt = state.slotQuickTarget;
+          closeSlotQuickMenu();
+          if (tgt) openAgendaItemModal(null, { dateIso: tgt.dateIso, startTime: tgt.time, endTime: tgt.endTime || undefined }, loadAgenda);
+        });
+      }
+      if (el.sqBlockBtn) {
+        el.sqBlockBtn.addEventListener('click', function () {
+          var tgt = state.slotQuickTarget;
+          closeSlotQuickMenu();
+          if (tgt) openBlockCreateModal(tgt.dateIso, tgt.time, tgt.endTime || undefined);
+        });
+      }
+      if (el.sqCancelBtn) {
+        el.sqCancelBtn.addEventListener('click', function () {
+          closeSlotQuickMenu();
+        });
+      }
+
+      document.addEventListener('click', function (ev) {
+        if (el.agendaNewMenu && !el.agendaNewMenu.classList.contains('hidden') && !el.agendaNewMenu.contains(ev.target)) {
+          el.agendaNewMenu.classList.add('hidden');
+          if (el.agendaNewBtn) el.agendaNewBtn.setAttribute('aria-expanded', 'false');
+        }
+        if (el.agendaFiltersPopover && !el.agendaFiltersPopover.classList.contains('hidden') && !el.agendaFiltersPopover.contains(ev.target)) {
+          el.agendaFiltersPopover.classList.add('hidden');
+          if (el.agendaFiltersBtn) el.agendaFiltersBtn.setAttribute('aria-expanded', 'false');
+        }
+        if (
+          el.slotQuickMenu &&
+          !el.slotQuickMenu.classList.contains('hidden') &&
+          !el.slotQuickMenu.contains(ev.target) &&
+          Date.now() >= state.suppressNextTimelineClickUntil
+        ) {
+          closeSlotQuickMenu();
+        }
+      });
+
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Escape') return;
+        closeSlotQuickMenu();
+        if (el.agendaNewMenu) el.agendaNewMenu.classList.add('hidden');
+        if (el.agendaFiltersPopover) el.agendaFiltersPopover.classList.add('hidden');
+        [el.agendaItemModal, el.rescheduleModal, el.blockRangeModal, el.blockEditModal, el.waitlistModal].forEach(function (m) {
+          if (m && !m.classList.contains('hidden')) m.classList.add('hidden');
+        });
+      });
+
+      /* ---------- Listeners Modal Bloqueio ---------- */
+      if (el.beAllDay) {
+        el.beAllDay.addEventListener('change', updateBlockEditTimeVisibility);
+      }
+      if (el.beStart) attachFlexibleTimeInput(el.beStart, el.beStartAmPm);
+      if (el.beEnd) attachFlexibleTimeInput(el.beEnd, el.beEndAmPm);
+      if (el.beClose) el.beClose.addEventListener('click', function () { el.blockEditModal.classList.add('hidden'); });
+      if (el.beCancelBtn) el.beCancelBtn.addEventListener('click', function () { el.blockEditModal.classList.add('hidden'); });
+      if (el.blockEditModal) {
+        el.blockEditModal.addEventListener('click', function (ev) {
+          if (ev.target === el.blockEditModal) el.blockEditModal.classList.add('hidden');
+        });
+      }
+      if (el.beFitBtn) {
+        el.beFitBtn.addEventListener('click', function () {
+          var ov = state.editingBlockOverride;
+          if (!ov) return;
+          var ovDate = String(ov.date || '').slice(0, 10);
+          el.blockEditModal.classList.add('hidden');
+          openNewAppointmentScreen({
+            date: ovDate,
+            time: ov.startTime || '09:00',
+            endTime: ov.endTime || ''
+          });
+          switchTab('new-appointment', true);
+        });
+      }
+      if (el.beDeleteBtn) {
+        el.beDeleteBtn.addEventListener('click', async function () {
+          var ov = state.editingBlockOverride;
+          if (!ov || !ov.id) return;
+          el.beDeleteBtn.disabled = true;
+          showBoxError(el.beError, '');
+          try {
+            await apiFetch('/api/panel/availability/overrides/' + encodeURIComponent(ov.id), {
+              method: 'DELETE'
+            });
+            el.blockEditModal.classList.add('hidden');
+            state.editingBlockOverride = null;
+            showAlert('Bloqueio removido.', 'ok');
+            await loadAgenda(true);
+          } catch (err) {
+            showBoxError(el.beError, (err && err.message) || 'Erro ao remover bloqueio.');
+          } finally {
+            el.beDeleteBtn.disabled = false;
+          }
+        });
+      }
+      if (el.beForm) {
+        el.beForm.addEventListener('submit', async function (ev) {
+          ev.preventDefault();
+          var ov = state.editingBlockOverride;
+          showBoxError(el.beError, '');
+          var dateIso = getDateIso(el.beDate);
+          if (!dateIso) {
+            showBoxError(el.beError, 'Informe uma data válida no formato dd/mm/aaaa.');
+            return;
+          }
+          var isAllDay = Boolean(el.beAllDay && el.beAllDay.checked);
+          var payload = {
+            date: dateIso,
+            startTime: null,
+            endTime: null,
+            reason: el.beReason ? (el.beReason.value.trim() || null) : null
+          };
+          if (!isAllDay) {
+            var sTime = getTimeInput24h(el.beStart);
+            var eTime = getTimeInput24h(el.beEnd);
+            var sMin = toMins(sTime);
+            var eMin = toMins(eTime);
+            if (sMin === null || eMin === null || eMin <= sMin) {
+              showBoxError(el.beError, 'O horário de término deve ser maior que o de início.');
+              return;
+            }
+            payload.startTime = sTime;
+            payload.endTime = eTime;
+          }
+          el.beSaveBtn.disabled = true;
+          try {
+            if (ov && ov.id) {
+              await apiFetch('/api/panel/availability/overrides/' + encodeURIComponent(ov.id), {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+              });
+              showAlert('Bloqueio atualizado.', 'ok');
+            } else {
+              await apiFetch('/api/panel/availability/overrides', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  date: payload.date,
+                  type: 'BLOCK',
+                  startTime: payload.startTime,
+                  endTime: payload.endTime,
+                  reason: payload.reason
+                })
+              });
+              showAlert('Bloqueio criado.', 'ok');
+            }
+            el.blockEditModal.classList.add('hidden');
+            state.editingBlockOverride = null;
+            await loadAgenda(true);
+          } catch (err) {
+            showBoxError(el.beError, (err && err.message) || 'Erro ao salvar bloqueio.');
+          } finally {
+            el.beSaveBtn.disabled = false;
+          }
+        });
+      }
+
+      /* ---------- Listeners Modais Stage 2 ---------- */
+      if (el.aiAllDay) {
+        el.aiAllDay.addEventListener('change', updateAgendaItemTimesVisibility);
+      }
+      if (el.aiStart) attachFlexibleTimeInput(el.aiStart, el.aiStartAmPm);
+      if (el.aiEnd) attachFlexibleTimeInput(el.aiEnd, el.aiEndAmPm);
+      if (el.aiClose) el.aiClose.addEventListener('click', function () { el.agendaItemModal.classList.add('hidden'); });
+      if (el.aiCancelBtn) el.aiCancelBtn.addEventListener('click', function () { el.agendaItemModal.classList.add('hidden'); });
+      if (el.agendaItemModal) {
+        el.agendaItemModal.addEventListener('click', function (ev) {
+          if (ev.target === el.agendaItemModal) el.agendaItemModal.classList.add('hidden');
+        });
+      }
+      if (el.aiForm) {
+        el.aiForm.addEventListener('submit', async function (ev) {
+          ev.preventDefault();
+          showBoxError(el.aiError, '');
+          var dateIso = getDateIso(el.aiDate);
+          if (!dateIso) {
+            showBoxError(el.aiError, 'Informe uma data válida no formato dd/mm/aaaa.');
+            return;
+          }
+          var payload = {
+            title: el.aiTitle.value.trim(),
+            category: el.aiCategory.value,
+            date: dateIso,
+            allDay: Boolean(el.aiAllDay.checked),
+            blocksAvailability: Boolean(el.aiBlocksAvailability.checked),
+            patientId: el.aiPatient.value || null,
+            notes: el.aiNotes.value.trim() || null
+          };
+          if (!payload.allDay) {
+            var sTime = getTimeInput24h(el.aiStart);
+            var eTime = getTimeInput24h(el.aiEnd);
+            var sMin = toMins(sTime);
+            var eMin = toMins(eTime);
+            if (sMin === null || eMin === null || eMin <= sMin) {
+              showBoxError(el.aiError, 'O horário de término deve ser maior que o de início.');
+              return;
+            }
+            payload.startTime = sTime;
+            payload.endTime = eTime;
+          }
+          el.aiSaveBtn.disabled = true;
+          try {
+            if (state.editingAgendaItemId) {
+              await apiFetch('/api/panel/agenda-items/' + encodeURIComponent(state.editingAgendaItemId), {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+              });
+              showAlert('Tarefa ou compromisso atualizado.', 'ok');
+            } else {
+              await apiFetch('/api/panel/agenda-items', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+              });
+              showAlert('Tarefa ou compromisso criado.', 'ok');
+            }
+            el.agendaItemModal.classList.add('hidden');
+            if (typeof agendaItemOnSaveRefresh === 'function') await agendaItemOnSaveRefresh();
+          } catch (err) {
+            showBoxError(el.aiError, (err && err.message) || 'Erro ao salvar item.');
+          } finally {
+            el.aiSaveBtn.disabled = false;
+          }
+        });
+      }
+      if (el.aiToggleCompleteBtn) {
+        el.aiToggleCompleteBtn.addEventListener('click', async function () {
+          if (!state.editingAgendaItemId) return;
+          el.aiToggleCompleteBtn.disabled = true;
+          try {
+            await apiFetch('/api/panel/agenda-items/' + encodeURIComponent(state.editingAgendaItemId) + '/toggle', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({})
+            });
+            el.agendaItemModal.classList.add('hidden');
+            if (typeof agendaItemOnSaveRefresh === 'function') await agendaItemOnSaveRefresh();
+          } catch (err) {
+            showBoxError(el.aiError, (err && err.message) || 'Erro ao atualizar conclusão.');
+          } finally {
+            el.aiToggleCompleteBtn.disabled = false;
+          }
+        });
+      }
+      if (el.aiDeleteBtn) {
+        el.aiDeleteBtn.addEventListener('click', async function () {
+          if (!state.editingAgendaItemId) return;
+          el.aiDeleteBtn.disabled = true;
+          try {
+            await apiFetch('/api/panel/agenda-items/' + encodeURIComponent(state.editingAgendaItemId), {
+              method: 'DELETE'
+            });
+            el.agendaItemModal.classList.add('hidden');
+            showAlert('Item removido da agenda.', 'ok');
+            if (typeof agendaItemOnSaveRefresh === 'function') await agendaItemOnSaveRefresh();
+          } catch (err) {
+            showBoxError(el.aiError, (err && err.message) || 'Erro ao excluir item.');
+          } finally {
+            el.aiDeleteBtn.disabled = false;
+          }
+        });
+      }
+
+      if (el.rsStart) {
+        attachFlexibleTimeInput(el.rsStart, el.rsStartAmPm, function (smStr) {
+          var sm = toMins(smStr);
+          var dur = (state.rescheduleAppt && state.rescheduleAppt.durationMinutes) || (state.profile && state.profile.sessionDurationMinutes) || 50;
+          if (sm !== null) setTimeInputValue(el.rsEnd, minsToTime(Math.min(23 * 60 + 55, sm + dur)));
+        });
+      }
+      if (el.rsEnd) attachFlexibleTimeInput(el.rsEnd, el.rsEndAmPm);
+      if (el.rsClose) el.rsClose.addEventListener('click', function () { el.rescheduleModal.classList.add('hidden'); });
+      if (el.rsCancelBtn) el.rsCancelBtn.addEventListener('click', function () { el.rescheduleModal.classList.add('hidden'); });
+      if (el.rescheduleModal) {
+        el.rescheduleModal.addEventListener('click', function (ev) {
+          if (ev.target === el.rescheduleModal) el.rescheduleModal.classList.add('hidden');
+        });
+      }
+      if (el.rsForm) {
+        el.rsForm.addEventListener('submit', async function (ev) {
+          ev.preventDefault();
+          var appt = state.rescheduleAppt;
+          if (!appt) return;
+          showBoxError(el.rsError, '');
+          var dateIso = getDateIso(el.rsDate);
+          if (!dateIso) {
+            showBoxError(el.rsError, 'Informe uma nova data válida no formato dd/mm/aaaa.');
+            return;
+          }
+          var sTime = getTimeInput24h(el.rsStart);
+          var eTime = getTimeInput24h(el.rsEnd);
+          var sMin = toMins(sTime);
+          var eMin = toMins(eTime);
+          if (sMin === null || eMin === null || eMin <= sMin) {
+            showBoxError(el.rsError, 'O horário final deve ser maior que o inicial.');
+            return;
+          }
+          var scopeVal = (appt.recurrenceGroupId && el.rsScopeFuture && el.rsScopeFuture.checked) ? 'FUTURE' : 'SINGLE';
+          el.rsSaveBtn.disabled = true;
+          try {
+            var res = await apiFetch('/api/panel/appointments/' + encodeURIComponent(appt.id) + '/reschedule', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                date: dateIso,
+                time: sTime,
+                endTime: eTime,
+                durationMinutes: eMin - sMin,
+                scope: scopeVal
+              })
+            });
+            el.rescheduleModal.classList.add('hidden');
+            el.apptDetailModal.classList.add('hidden');
+            if (res && Array.isArray(res.conflicts) && res.conflicts.length > 0) {
+              showAgendaConflictsBanner(res.conflicts, 'Reagendamento recorrente');
+            } else {
+              hideAgendaConflictsBanner();
+            }
+            var updCount = Number((res && res.updatedCount) || 1);
+            showAlert(
+              scopeVal === 'FUTURE'
+                ? (updCount === 1 ? '1 sessão reagendada.' : updCount + ' sessões reagendadas.')
+                : 'Consulta reagendada com sucesso.',
+              'ok'
+            );
+            state.agendaCursorIso = dateIso;
+            if (typeof state.rescheduleOnRefresh === 'function') {
+              await state.rescheduleOnRefresh();
+            } else {
+              await loadAgenda();
+            }
+          } catch (err) {
+            showBoxError(el.rsError, (err && err.message) || 'Não foi possível reagendar.');
+          } finally {
+            el.rsSaveBtn.disabled = false;
+          }
+        });
+      }
+
+      if (el.brClose) el.brClose.addEventListener('click', function () { el.blockRangeModal.classList.add('hidden'); });
+      if (el.brCancelBtn) el.brCancelBtn.addEventListener('click', function () { el.blockRangeModal.classList.add('hidden'); });
+      if (el.blockRangeModal) {
+        el.blockRangeModal.addEventListener('click', function (ev) {
+          if (ev.target === el.blockRangeModal) el.blockRangeModal.classList.add('hidden');
+        });
+      }
+      if (el.brStartDate) el.brStartDate.addEventListener('change', resetBlockRangeConfirmation);
+      if (el.brEndDate) el.brEndDate.addEventListener('change', resetBlockRangeConfirmation);
+      document.querySelectorAll('[data-br-reason]').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          if (el.brReason) el.brReason.value = chip.getAttribute('data-br-reason') || '';
+        });
+      });
+      if (el.brForm) {
+        el.brForm.addEventListener('submit', async function (ev) {
+          ev.preventDefault();
+          showBoxError(el.brError, '');
+          var startIso = getDateIso(el.brStartDate);
+          var endIso = getDateIso(el.brEndDate);
+          if (!startIso || !endIso) {
+            showBoxError(el.brError, 'Informe datas válidas no formato dd/mm/aaaa.');
+            return;
+          }
+          el.brSubmitBtn.disabled = true;
+          try {
+            var res = await apiFetch('/api/panel/availability/block-range', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                startDate: startIso,
+                endDate: endIso,
+                reason: el.brReason.value.trim() || null,
+                confirmWithAppointments: Boolean(state.blockRangePendingConfirm)
+              })
+            });
+            if (res && res.requiresConfirmation) {
+              state.blockRangePendingConfirm = true;
+              el.brImpactList.textContent = '';
+              (res.impactedAppointments || []).forEach(function (ap) {
+                var item = document.createElement('div');
+                item.className = 'impact-item';
+                var left = document.createElement('span');
+                left.className = 'privacy-blur';
+                left.textContent = (ap.patient && ap.patient.name) || 'Paciente';
+                var right = document.createElement('span');
+                right.className = 'item-meta';
+                right.textContent = formatDateBr(ap.dateIso) + ' · ' + formatTimeDisplay(ap.time);
+                item.appendChild(left);
+                item.appendChild(right);
+                el.brImpactList.appendChild(item);
+              });
+              el.brImpactBox.classList.remove('hidden');
+              el.brSubmitBtn.textContent = 'Confirmar bloqueio mesmo assim';
+              return;
+            }
+            el.blockRangeModal.classList.add('hidden');
+            resetBlockRangeConfirmation();
+            var daysCount = Number((res && res.blockedDaysCount) || 0);
+            showAlert(
+              daysCount === 1 ? '1 dia bloqueado no agendamento.' : daysCount + ' dias bloqueados no agendamento.',
+              'ok'
+            );
+            await loadAgenda();
+          } catch (err) {
+            showBoxError(el.brError, (err && err.message) || 'Não foi possível bloquear o período.');
+          } finally {
+            el.brSubmitBtn.disabled = false;
+          }
+        });
+      }
+
+      if (el.wlClose) el.wlClose.addEventListener('click', function () { el.waitlistModal.classList.add('hidden'); });
+      if (el.waitlistModal) {
+        el.waitlistModal.addEventListener('click', function (ev) {
+          if (ev.target === el.waitlistModal) el.waitlistModal.classList.add('hidden');
+        });
+      }
 
       el.calTodayBtn.addEventListener('click', function () {
         var today = getLocalTodayIso();
@@ -10071,7 +17199,10 @@ ${CLAREA_APP_TOKENS}
         loadAgenda().catch(function (e) { showAlert(e.message, 'error'); });
       });
       el.calPrevBtn.addEventListener('click', function () {
-        if (state.agendaView === 'month') {
+        if (state.agendaView === 'year') {
+          var prevY = (Number(state.agendaCursorIso.slice(0, 4)) || new Date().getFullYear()) - 1;
+          state.agendaCursorIso = String(prevY) + '-01-01';
+        } else if (state.agendaView === 'month') {
           state.agendaCursorIso = addMonthsIso(state.agendaCursorIso.slice(0, 7), -1) + '-01';
           state.monthSelectedDateIso = state.agendaCursorIso;
         } else if (state.agendaView === 'week') {
@@ -10082,7 +17213,10 @@ ${CLAREA_APP_TOKENS}
         loadAgenda().catch(function (e) { showAlert(e.message, 'error'); });
       });
       el.calNextBtn.addEventListener('click', function () {
-        if (state.agendaView === 'month') {
+        if (state.agendaView === 'year') {
+          var nextY = (Number(state.agendaCursorIso.slice(0, 4)) || new Date().getFullYear()) + 1;
+          state.agendaCursorIso = String(nextY) + '-01-01';
+        } else if (state.agendaView === 'month') {
           state.agendaCursorIso = addMonthsIso(state.agendaCursorIso.slice(0, 7), 1) + '-01';
           state.monthSelectedDateIso = state.agendaCursorIso;
         } else if (state.agendaView === 'week') {
@@ -10251,7 +17385,13 @@ ${CLAREA_APP_TOKENS}
             if (skippedHol > 0) msgParts.push(skippedHol + (skippedHol === 1 ? ' feriado bloqueado ignorado' : ' feriados bloqueados ignorados'));
             if (skippedConf > 0) msgParts.push(skippedConf + (skippedConf === 1 ? ' conflito ignorado' : ' conflitos ignorados'));
             showAlert(msgParts.join(' • ') + '.', 'ok');
+            if (createRes && Array.isArray(createRes.conflicts) && createRes.conflicts.length > 0) {
+              showAgendaConflictsBanner(createRes.conflicts, 'Agendamento recorrente');
+            } else {
+              hideAgendaConflictsBanner();
+            }
           } else {
+            hideAgendaConflictsBanner();
             showAlert('Consulta agendada com sucesso.', 'ok');
           }
           switchTab('agenda');
@@ -10322,7 +17462,7 @@ ${CLAREA_APP_TOKENS}
           var dlUrl = URL.createObjectURL(blob);
           var a = document.createElement('a');
           a.href = dlUrl;
-          a.download = 'dados-paciente-' + safeSlug + '-' + datePart + '.json';
+          a.download = 'vernapsi-dados-paciente-' + safeSlug + '-' + datePart + '.json';
           document.body.appendChild(a);
           a.click();
           document.body.removeChild(a);
@@ -10457,6 +17597,12 @@ ${CLAREA_APP_TOKENS}
           showBoxError(el.pfError, 'CPF do responsável deve conter 11 dígitos.');
           return;
         }
+        var finRespCpfDigits = el.pfFinRespCpf ? el.pfFinRespCpf.value.replace(/\\D/g, '') : '';
+        if (finRespCpfDigits && finRespCpfDigits.length !== 11) {
+          switchPatientProfilePane('guardian');
+          showBoxError(el.pfError, 'CPF do responsável financeiro deve conter 11 dígitos.');
+          return;
+        }
 
         var payload = {
           name: trimmedName,
@@ -10483,6 +17629,7 @@ ${CLAREA_APP_TOKENS}
           guardianRelationship: el.pfGuardianRel.value.trim() || null,
           guardianPhone: guardianPhoneDigits || null,
           guardianCpf: guardianCpfDigits || null,
+          financialResponsibleCpf: finRespCpfDigits || null,
           preferredModality: el.pfMod.value || null,
           billingPlan: el.pfPlan.value,
           customSessionPriceCents: parseBrlInputToCents(el.pfCustomPrice.value),
@@ -10538,7 +17685,7 @@ ${CLAREA_APP_TOKENS}
         loadFinance().catch(function (e) { showAlert(e.message, 'error'); });
       });
       el.refreshFinanceBtn.addEventListener('click', function () {
-        loadFinance().catch(function (e) { showAlert(e.message, 'error'); });
+        loadFinance(true).catch(function (e) { showAlert(e.message, 'error'); });
       });
 
       el.pxClose.addEventListener('click', function () { el.pixChargeModal.classList.add('hidden'); });
@@ -10732,7 +17879,7 @@ ${CLAREA_APP_TOKENS}
       }
       if (el.holidaysRefreshBtn) {
         el.holidaysRefreshBtn.addEventListener('click', function () {
-          loadHolidays().catch(function (e) { showAlert(e.message, 'error'); });
+          loadHolidays(true).catch(function (e) { showAlert(e.message, 'error'); });
         });
       }
 
@@ -10746,6 +17893,9 @@ ${CLAREA_APP_TOKENS}
           }
           if (pane === 'documents') {
             loadDocumentTemplates().catch(function (e) { showAlert(e.message, 'error'); });
+          }
+          if (pane === 'evo-templates') {
+            loadEvolutionTemplates().catch(function (e) { showAlert(e.message, 'error'); });
           }
         });
       });
@@ -10980,7 +18130,7 @@ ${CLAREA_APP_TOKENS}
       });
 
       el.cfgGcalRefreshBtn.addEventListener('click', function () {
-        loadGoogleCalendarsSettings();
+        loadGoogleCalendarsSettings(true);
       });
 
       document.querySelectorAll('.color-swatch').forEach(function (swatchBtn) {
@@ -11323,6 +18473,7 @@ ${CLAREA_APP_TOKENS}
               pixKey: el.cfgPixKey.value.trim() || null,
               pixRecipientName: el.cfgPixName.value.trim() || null,
               pixRecipientCity: el.cfgPixCity.value.trim() || null,
+              chargeNoShowByDefault: el.cfgChargeNoShow ? Boolean(el.cfgChargeNoShow.checked) : false,
               autoCreateGoogleMeet: el.cfgMeet.checked,
               googleCalendarId: state.profile && state.profile.googleCalendarConnected ? (el.cfgGcalId.value || 'primary') : undefined,
               googleCalendarReminders: state.profile && state.profile.googleCalendarConnected
@@ -11376,6 +18527,11 @@ ${CLAREA_APP_TOKENS}
         if (el.privacyToggleLabel) {
           el.privacyToggleLabel.textContent = active ? 'Privacidade ativa' : 'Privacidade';
         }
+        if (el.mobilePrivacyToggleBtn) {
+          el.mobilePrivacyToggleBtn.classList.toggle('is-active', active);
+          el.mobilePrivacyToggleBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          el.mobilePrivacyToggleBtn.textContent = active ? 'Privacidade ativa' : 'Privacidade';
+        }
         if (persist) {
           try {
             window.localStorage.setItem(PRIVACY_MODE_STORAGE_KEY, active ? '1' : '0');
@@ -11390,11 +18546,828 @@ ${CLAREA_APP_TOKENS}
           applyPrivacyMode(!state.privacyMode, true);
         });
       }
+      if (el.mobilePrivacyToggleBtn) {
+        el.mobilePrivacyToggleBtn.addEventListener('click', function () {
+          applyPrivacyMode(!state.privacyMode, true);
+        });
+      }
+
+      /* ---------- Rotina Clínica, Pacotes, Receita Saúde & PWA ---------- */
+      var EVO_CATEGORY_LABELS = {
+        LIVRE: 'Livre',
+        SOAP: 'SOAP',
+        TCC: 'TCC',
+        CUSTOM: 'Personalizado'
+      };
+
+      function populateEvolutionTemplateSelect(selectEl) {
+        if (!selectEl) return;
+        selectEl.textContent = '';
+        var baseOpt = document.createElement('option');
+        baseOpt.value = '';
+        baseOpt.textContent = 'Aplicar modelo...';
+        selectEl.appendChild(baseOpt);
+        (state.evolutionTemplates || []).forEach(function (tpl) {
+          var opt = document.createElement('option');
+          opt.value = tpl.id;
+          opt.textContent = tpl.title;
+          selectEl.appendChild(opt);
+        });
+      }
+
+      async function loadEvolutionTemplates(forceReload) {
+        await swrFetch(
+          '/api/panel/evolution-templates',
+          function (data) {
+            state.evolutionTemplates = (data && data.templates) || [];
+            state.evolutionTemplatesLoaded = true;
+            populateEvolutionTemplateSelect(el.recEvoTemplate);
+            populateEvolutionTemplateSelect(el.mydayEvoTemplate);
+            renderEvolutionTemplatesList();
+          },
+          {
+            force: Boolean(forceReload),
+            onLoading: function () {
+              if (el.evoTplList) renderCardListSkeleton(el.evoTplList, 3);
+            }
+          }
+        );
+      }
+
+      function renderEvolutionTemplatesList() {
+        if (!el.evoTplList) return;
+        el.evoTplList.textContent = '';
+        if (!state.evolutionTemplates || state.evolutionTemplates.length === 0) {
+          el.evoTplList.appendChild(
+            createEmptyState(
+              'Nenhum modelo de evolução cadastrado.',
+              'Crie estruturas prontas para agilizar seus registros após as sessões.'
+            )
+          );
+          return;
+        }
+        state.evolutionTemplates.forEach(function (tpl) {
+          var card = document.createElement('div');
+          card.className = 'item-card';
+
+          var main = document.createElement('div');
+          main.className = 'item-main';
+          var title = document.createElement('div');
+          title.className = 'item-title';
+          var tSpan = document.createElement('span');
+          tSpan.textContent = tpl.title;
+          title.appendChild(tSpan);
+
+          var catBadge = document.createElement('span');
+          catBadge.className = 'badge badge-info';
+          catBadge.textContent = EVO_CATEGORY_LABELS[tpl.category] || tpl.category;
+          title.appendChild(catBadge);
+
+          if (tpl.isDefault) {
+            var defBadge = document.createElement('span');
+            defBadge.className = 'badge';
+            defBadge.textContent = 'Padrão';
+            title.appendChild(defBadge);
+          }
+
+          var meta = document.createElement('div');
+          meta.className = 'item-meta';
+          meta.textContent = (tpl.body || '').replace(/\\s+/g, ' ').slice(0, 120) + ((tpl.body || '').length > 120 ? '...' : '');
+          main.appendChild(title);
+          main.appendChild(meta);
+
+          var actions = document.createElement('div');
+          actions.className = 'item-actions';
+
+          var editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'btn btn-secondary btn-sm';
+          editBtn.textContent = 'Editar';
+          editBtn.addEventListener('click', function () {
+            openEvoTemplateEditor(tpl, false);
+          });
+
+          var delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn btn-danger btn-sm';
+          delBtn.textContent = 'Excluir';
+          delBtn.addEventListener('click', function () {
+            requestDeleteEvoTemplate(tpl);
+          });
+
+          actions.appendChild(editBtn);
+          actions.appendChild(delBtn);
+          card.appendChild(main);
+          card.appendChild(actions);
+          el.evoTplList.appendChild(card);
+        });
+      }
+
+      function openEvoTemplateEditor(tpl, asDuplicate) {
+        if (!el.evoTplModal) return;
+        showBoxError(el.etplError, '');
+        if (tpl && !asDuplicate) {
+          state.editingEvoTemplateId = tpl.id;
+          el.etplModalTitle.textContent = 'Editar modelo de evolução';
+          el.etplTitle.value = tpl.title || '';
+          el.etplCategory.value = tpl.category || 'CUSTOM';
+          el.etplBody.value = tpl.body || '';
+        } else {
+          state.editingEvoTemplateId = null;
+          el.etplModalTitle.textContent = 'Novo modelo de evolução';
+          el.etplTitle.value = '';
+          el.etplCategory.value = 'CUSTOM';
+          el.etplBody.value = '';
+        }
+        el.evoTplModal.classList.remove('hidden');
+        el.etplTitle.focus();
+      }
+
+      function requestDeleteEvoTemplate(tpl) {
+        openConfirmModal({
+          title: 'Excluir modelo de evolução?',
+          patientName: tpl.title,
+          dateTimeLabel: EVO_CATEGORY_LABELS[tpl.category] || tpl.category,
+          description: 'As evoluções já registradas em prontuários não serão alteradas.',
+          confirmText: 'Excluir modelo',
+          confirmBtnClass: 'btn-danger-solid',
+          showReason: false,
+          onConfirm: async function () {
+            await apiFetch('/api/panel/evolution-templates/' + encodeURIComponent(tpl.id), {
+              method: 'DELETE'
+            });
+            showAlert('Modelo de evolução removido.', 'ok');
+            await loadEvolutionTemplates(true);
+          }
+        });
+      }
+
+      function applyEvolutionTemplateToField(selectEl, textareaEl) {
+        if (!selectEl || !textareaEl) return;
+        var tplId = selectEl.value;
+        if (!tplId) return;
+        var tpl = (state.evolutionTemplates || []).find(function (t) { return t.id === tplId; });
+        if (!tpl) {
+          selectEl.value = '';
+          return;
+        }
+        if (textareaEl.value.trim().length > 0) {
+          openConfirmModal({
+            title: 'Sobrescrever texto atual?',
+            patientName: tpl.title,
+            dateTimeLabel: EVO_CATEGORY_LABELS[tpl.category] || tpl.category,
+            description: 'Já existe texto digitado no registro. Deseja substituir pelo modelo selecionado?',
+            confirmText: 'Aplicar modelo',
+            confirmBtnClass: 'btn-primary',
+            showReason: false,
+            onConfirm: async function () {
+              textareaEl.value = tpl.body || '';
+              selectEl.value = '';
+              textareaEl.focus();
+            }
+          });
+          selectEl.value = '';
+          return;
+        }
+        textareaEl.value = tpl.body || '';
+        selectEl.value = '';
+        textareaEl.focus();
+      }
+
+      if (el.recEvoTemplate) {
+        el.recEvoTemplate.addEventListener('change', function () {
+          applyEvolutionTemplateToField(el.recEvoTemplate, el.recEvoContent);
+        });
+      }
+      if (el.mydayEvoTemplate) {
+        el.mydayEvoTemplate.addEventListener('change', function () {
+          applyEvolutionTemplateToField(el.mydayEvoTemplate, el.mydayEvoContent);
+        });
+      }
+      if (el.evoTplNewBtn) {
+        el.evoTplNewBtn.addEventListener('click', function () {
+          openEvoTemplateEditor(null, false);
+        });
+      }
+      if (el.etplClose) {
+        el.etplClose.addEventListener('click', function () { el.evoTplModal.classList.add('hidden'); });
+      }
+      if (el.etplCancelBtn) {
+        el.etplCancelBtn.addEventListener('click', function () { el.evoTplModal.classList.add('hidden'); });
+      }
+      if (el.etplSaveBtn) {
+        el.etplSaveBtn.addEventListener('click', async function () {
+          showBoxError(el.etplError, '');
+          var title = el.etplTitle.value.trim();
+          var body = el.etplBody.value.trim();
+          if (title.length < 2) {
+            showBoxError(el.etplError, 'Informe o título com pelo menos 2 caracteres.');
+            el.etplTitle.focus();
+            return;
+          }
+          if (!body) {
+            showBoxError(el.etplError, 'Informe a estrutura do modelo.');
+            el.etplBody.focus();
+            return;
+          }
+          el.etplSaveBtn.disabled = true;
+          try {
+            var payload = {
+              title: title,
+              category: el.etplCategory.value,
+              body: body
+            };
+            if (state.editingEvoTemplateId) {
+              await apiFetch('/api/panel/evolution-templates/' + encodeURIComponent(state.editingEvoTemplateId), {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+              });
+              showAlert('Modelo de evolução atualizado.', 'ok');
+            } else {
+              await apiFetch('/api/panel/evolution-templates', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+              });
+              showAlert('Modelo de evolução criado.', 'ok');
+            }
+            el.evoTplModal.classList.add('hidden');
+            state.editingEvoTemplateId = null;
+            await loadEvolutionTemplates(true);
+          } catch (err) {
+            showBoxError(el.etplError, err.message);
+          } finally {
+            el.etplSaveBtn.disabled = false;
+          }
+        });
+      }
+
+      /* ---------- Link de Anamnese (/anamnese/:token) ---------- */
+      if (el.pfIntakeLinkBtn) {
+        el.pfIntakeLinkBtn.addEventListener('click', async function () {
+          if (!state.currentPatientId) return;
+          el.pfIntakeLinkBtn.disabled = true;
+          try {
+            var res = await apiFetch('/api/panel/patients/' + encodeURIComponent(state.currentPatientId) + '/intake-link', {
+              method: 'POST'
+            });
+            showBoxError(el.ilError, '');
+            el.ilUrl.value = res.url || (window.location.origin + res.path);
+            el.ilExpires.textContent = res.expiresAt
+              ? 'Expira em ' + formatDateBr(String(res.expiresAt).slice(0, 10)) + ' (uso único).'
+              : 'Expira em 7 dias (uso único).';
+            if (res.whatsappUrl) {
+              el.ilWaBtn.href = res.whatsappUrl;
+              el.ilWaBtn.classList.remove('hidden');
+            } else {
+              el.ilWaBtn.classList.add('hidden');
+            }
+            el.intakeLinkModal.classList.remove('hidden');
+          } catch (err) {
+            showAlert(err.message, 'error');
+          } finally {
+            el.pfIntakeLinkBtn.disabled = false;
+          }
+        });
+      }
+      if (el.ilClose) {
+        el.ilClose.addEventListener('click', function () { el.intakeLinkModal.classList.add('hidden'); });
+      }
+      if (el.ilCopyBtn) {
+        el.ilCopyBtn.addEventListener('click', async function () {
+          if (!el.ilUrl.value) return;
+          try {
+            await navigator.clipboard.writeText(el.ilUrl.value);
+            flashButtonCopied(el.ilCopyBtn, 'Link copiado!', 'Copiar link');
+          } catch {
+            showBoxError(el.ilError, 'Copie manualmente o link acima.');
+          }
+        });
+      }
+
+      /* ---------- Pacotes de Sessões por Paciente ---------- */
+      function renderPatientPackages() {
+        if (!el.pfPkgList) return;
+        el.pfPkgList.textContent = '';
+        var list = state.currentPatientPackages || [];
+        if (list.length === 0) {
+          var none = document.createElement('p');
+          none.className = 'item-meta';
+          none.style.margin = '0';
+          none.textContent = 'Nenhum pacote cadastrado para este paciente.';
+          el.pfPkgList.appendChild(none);
+          return;
+        }
+        list.forEach(function (pkg) {
+          var card = document.createElement('div');
+          card.className = 'pkg-card';
+
+          var left = document.createElement('div');
+          var titleRow = document.createElement('div');
+          titleRow.style.display = 'flex';
+          titleRow.style.alignItems = 'center';
+          titleRow.style.gap = '8px';
+          titleRow.style.flexWrap = 'wrap';
+
+          var nameEl = document.createElement('strong');
+          nameEl.textContent = pkg.name;
+          titleRow.appendChild(nameEl);
+
+          var prog = document.createElement('span');
+          prog.className = 'pkg-progress';
+          prog.textContent = pkg.progressLabel || (pkg.usedSessions + '/' + pkg.totalSessions);
+          titleRow.appendChild(prog);
+
+          var paySt = document.createElement('span');
+          paySt.className = pkg.paymentStatus === 'PAID' ? 'status-pill status-CONFIRMED' : 'status-pill status-PENDING';
+          paySt.textContent = pkg.paymentStatus === 'PAID' ? 'Pago' : 'Pendente';
+          titleRow.appendChild(paySt);
+
+          var meta = document.createElement('div');
+          meta.className = 'item-meta privacy-blur';
+          meta.style.fontSize = '0.8rem';
+          meta.textContent = (pkg.totalPriceFormatted || formatBrlFromCents(pkg.totalPriceCents || 0)) +
+            ' • ' + (pkg.remainingSessions || 0) + ' restante(s)';
+          left.appendChild(titleRow);
+          left.appendChild(meta);
+
+          if (pkg.lowBalanceWarning) {
+            var warn = document.createElement('div');
+            warn.style.fontSize = '0.78rem';
+            warn.style.color = '#92400e';
+            warn.style.fontWeight = '600';
+            warn.textContent = pkg.lowBalanceWarning;
+            left.appendChild(warn);
+          }
+
+          var actions = document.createElement('div');
+          actions.className = 'item-actions';
+
+          if (pkg.paymentStatus !== 'PAID') {
+            var markPaidBtn = document.createElement('button');
+            markPaidBtn.type = 'button';
+            markPaidBtn.className = 'btn btn-secondary btn-sm';
+            markPaidBtn.textContent = 'Marcar pago';
+            markPaidBtn.addEventListener('click', async function () {
+              await apiFetch('/api/panel/packages/' + encodeURIComponent(pkg.id), {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ paymentStatus: 'PAID', paymentMethod: 'PIX' })
+              });
+              showAlert('Pacote marcado como pago.', 'ok');
+              await refreshCurrentPatientPackages();
+            });
+            actions.appendChild(markPaidBtn);
+          }
+
+          var rmPkgBtn = document.createElement('button');
+          rmPkgBtn.type = 'button';
+          rmPkgBtn.className = 'btn btn-danger btn-sm';
+          rmPkgBtn.textContent = 'Remover';
+          rmPkgBtn.addEventListener('click', function () {
+            openConfirmModal({
+              title: 'Remover pacote de sessões?',
+              patientName: pkg.name,
+              dateTimeLabel: pkg.progressLabel || '',
+              description: 'As sessões já realizadas continuam no histórico.',
+              confirmText: 'Remover pacote',
+              confirmBtnClass: 'btn-danger-solid',
+              showReason: false,
+              onConfirm: async function () {
+                await apiFetch('/api/panel/packages/' + encodeURIComponent(pkg.id), {
+                  method: 'DELETE'
+                });
+                showAlert('Pacote removido.', 'ok');
+                await refreshCurrentPatientPackages();
+              }
+            });
+          });
+          actions.appendChild(rmPkgBtn);
+
+          card.appendChild(left);
+          card.appendChild(actions);
+          el.pfPkgList.appendChild(card);
+        });
+      }
+
+      async function refreshCurrentPatientPackages() {
+        if (!state.currentPatientId) return;
+        var res = await apiFetch('/api/panel/patients/' + encodeURIComponent(state.currentPatientId) + '/packages');
+        state.currentPatientPackages = (res && res.packages) || [];
+        renderPatientPackages();
+      }
+
+      if (el.pfPkgAddBtn) {
+        el.pfPkgAddBtn.addEventListener('click', async function () {
+          if (!state.currentPatientId) return;
+          showBoxError(el.pfPkgError, '');
+          var sessionsNum = Number(el.pfPkgSessions.value);
+          var priceCents = parseBrlInputToCents(el.pfPkgPrice.value);
+          if (!Number.isInteger(sessionsNum) || sessionsNum < 1 || sessionsNum > 200) {
+            showBoxError(el.pfPkgError, 'Informe entre 1 e 200 sessões no pacote.');
+            return;
+          }
+          if (priceCents === null || priceCents < 0) {
+            showBoxError(el.pfPkgError, 'Informe o valor total do pacote.');
+            return;
+          }
+          el.pfPkgAddBtn.disabled = true;
+          try {
+            await apiFetch('/api/panel/patients/' + encodeURIComponent(state.currentPatientId) + '/packages', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                name: el.pfPkgName.value.trim() || undefined,
+                totalSessions: sessionsNum,
+                totalPriceCents: priceCents,
+                paymentStatus: el.pfPkgPaid && el.pfPkgPaid.checked ? 'PAID' : 'PENDING',
+                paymentMethod: el.pfPkgPaid && el.pfPkgPaid.checked ? 'PIX' : null
+              })
+            });
+            el.pfPkgName.value = '';
+            el.pfPkgPrice.value = '';
+            if (el.pfPkgPaid) el.pfPkgPaid.checked = false;
+            showAlert('Pacote adicionado ao paciente.', 'ok');
+            await refreshCurrentPatientPackages();
+          } catch (err) {
+            showBoxError(el.pfPkgError, err.message);
+          } finally {
+            el.pfPkgAddBtn.disabled = false;
+          }
+        });
+      }
+
+      /* ---------- Fechamento Mensal & Receita Saúde ---------- */
+      async function openMonthlyClosingModal(preselectedPatientId) {
+        if (!el.monthlyClosingModal) return;
+        showBoxError(el.mcError, '');
+        el.mcSuccess.className = 'alert alert-ok';
+        el.mcSuccess.textContent = '';
+        el.mcResult.classList.add('hidden');
+        state.closingAppointmentIds = [];
+        var baseYm = state.financeMonth || getLocalTodayIso().slice(0, 7);
+        var ymParts = baseYm.split('-');
+        var nowYear = new Date().getFullYear();
+        var baseYear = parseInt(ymParts[0], 10) || nowYear;
+        var baseMonth = ymParts[1] && ymParts[1].length === 2 ? ymParts[1] : '01';
+        if (el.mcYearSelect) {
+          var minYear = Math.min(nowYear, baseYear) - 2;
+          var maxYear = Math.max(nowYear, baseYear) + 1;
+          el.mcYearSelect.textContent = '';
+          for (var y = maxYear; y >= minYear; y -= 1) {
+            var yOpt = document.createElement('option');
+            yOpt.value = String(y);
+            yOpt.textContent = String(y);
+            el.mcYearSelect.appendChild(yOpt);
+          }
+          el.mcYearSelect.value = String(baseYear);
+        }
+        if (el.mcMonthSelect) {
+          el.mcMonthSelect.value = baseMonth;
+        }
+        if (el.mcIncludeNoshow && state.profile) {
+          el.mcIncludeNoshow.checked = Boolean(state.profile.chargeNoShowByDefault);
+        }
+
+        if (!state.patients || state.patients.length === 0) {
+          try {
+            var patRes = await apiFetch('/api/panel/patients');
+            state.patients = (patRes && patRes.patients) || [];
+          } catch {
+            // ignore
+          }
+        }
+        el.mcPatient.textContent = '';
+        var blankOpt = document.createElement('option');
+        blankOpt.value = '';
+        blankOpt.textContent = 'Selecione o paciente...';
+        el.mcPatient.appendChild(blankOpt);
+        (state.patients || []).forEach(function (pat) {
+          var opt = document.createElement('option');
+          opt.value = pat.id;
+          opt.textContent = pat.name;
+          el.mcPatient.appendChild(opt);
+        });
+        if (preselectedPatientId) {
+          el.mcPatient.value = preselectedPatientId;
+        }
+        el.monthlyClosingModal.classList.remove('hidden');
+      }
+
+      if (el.finClosingBtn) {
+        el.finClosingBtn.addEventListener('click', function () {
+          openMonthlyClosingModal(null);
+        });
+      }
+      if (el.pfClosingBtn) {
+        el.pfClosingBtn.addEventListener('click', function () {
+          openMonthlyClosingModal(state.currentPatientId);
+        });
+      }
+      if (el.mcClose) {
+        el.mcClose.addEventListener('click', function () { el.monthlyClosingModal.classList.add('hidden'); });
+      }
+      if (el.mcGenerateBtn) {
+        el.mcGenerateBtn.addEventListener('click', async function () {
+          showBoxError(el.mcError, '');
+          el.mcSuccess.className = 'alert alert-ok';
+          el.mcSuccess.textContent = '';
+          var pid = el.mcPatient.value;
+          var month = (el.mcYearSelect && el.mcMonthSelect && el.mcYearSelect.value && el.mcMonthSelect.value)
+            ? (el.mcYearSelect.value + '-' + el.mcMonthSelect.value)
+            : '';
+          if (!pid) {
+            showBoxError(el.mcError, 'Selecione o paciente.');
+            return;
+          }
+          if (!month) {
+            showBoxError(el.mcError, 'Selecione o mês de competência.');
+            return;
+          }
+          el.mcGenerateBtn.disabled = true;
+          try {
+            var res = await apiFetch('/api/panel/finance/monthly-closing', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                patientId: pid,
+                month: month,
+                includeNoShow: Boolean(el.mcIncludeNoshow && el.mcIncludeNoshow.checked)
+              })
+            });
+            state.closingAppointmentIds = res.appointmentIds || [];
+            el.mcSummary.textContent = '';
+            var line1 = document.createElement('strong');
+            line1.className = 'privacy-blur';
+            line1.textContent = (res.patient && res.patient.name) + ' — ' + res.totalFormatted;
+            var line2 = document.createElement('div');
+            line2.className = 'item-meta';
+            line2.style.marginTop = '4px';
+            line2.textContent = res.totalSessions + ' atendimento(s) em ' + res.periodLabel;
+            el.mcSummary.appendChild(line1);
+            el.mcSummary.appendChild(line2);
+            el.mcQrImg.src = res.qrCodeDataUrl;
+            el.mcBrcode.value = res.brCode;
+            if (res.patient && res.patient.whatsappUrl) {
+              el.mcWaBtn.href = res.patient.whatsappUrl;
+              el.mcWaBtn.classList.remove('hidden');
+            } else {
+              el.mcWaBtn.classList.add('hidden');
+            }
+            el.mcResult.classList.remove('hidden');
+          } catch (err) {
+            showBoxError(el.mcError, err.message);
+          } finally {
+            el.mcGenerateBtn.disabled = false;
+          }
+        });
+      }
+      if (el.mcCopyBtn) {
+        el.mcCopyBtn.addEventListener('click', async function () {
+          if (!el.mcBrcode.value) return;
+          try {
+            await navigator.clipboard.writeText(el.mcBrcode.value);
+            flashButtonCopied(el.mcCopyBtn, 'Código Pix copiado!', 'Copiar código Pix');
+          } catch {
+            showBoxError(el.mcError, 'Copie manualmente o código Pix acima.');
+          }
+        });
+      }
+      if (el.mcPayAllBtn) {
+        el.mcPayAllBtn.addEventListener('click', async function () {
+          if (!state.closingAppointmentIds || state.closingAppointmentIds.length === 0) return;
+          el.mcPayAllBtn.disabled = true;
+          try {
+            var res = await apiFetch('/api/panel/finance/monthly-closing/pay', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                appointmentIds: state.closingAppointmentIds,
+                paymentMethod: 'PIX'
+              })
+            });
+            el.mcSuccess.textContent = (res.paidCount || state.closingAppointmentIds.length) + ' atendimento(s) marcados como pagos.';
+            el.mcSuccess.className = 'alert alert-ok visible';
+            await loadFinance(true);
+            if (state.currentPatientId) {
+              await openPatientProfile(state.currentPatientId, state.pfPane);
+            }
+          } catch (err) {
+            showBoxError(el.mcError, err.message);
+          } finally {
+            el.mcPayAllBtn.disabled = false;
+          }
+        });
+      }
+
+      function triggerReceitaSaudeDownload(format) {
+        var month = state.financeMonth || getLocalTodayIso().slice(0, 7);
+        var url = '/api/panel/finance/receita-saude?month=' + encodeURIComponent(month) + '&format=' + encodeURIComponent(format);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'receita-saude-' + month + '.' + format;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+      if (el.finReceitaCsvBtn) {
+        el.finReceitaCsvBtn.addEventListener('click', function () {
+          triggerReceitaSaudeDownload('csv');
+        });
+      }
+      if (el.finReceitaPdfBtn) {
+        el.finReceitaPdfBtn.addEventListener('click', function () {
+          triggerReceitaSaudeDownload('pdf');
+        });
+      }
+
+      /* ---------- Foco Clínico na Tela Inicial ---------- */
+      function renderMyDayFocusAppt(appt) {
+        if (!el.mydayFocusEmpty || !el.mydayFocusBody) return;
+        if (el.mydayFocusSkeleton) el.mydayFocusSkeleton.classList.add('hidden');
+        if (!appt) {
+          el.mydayFocusEmpty.classList.remove('hidden');
+          if (el.mydayActiveWrap) el.mydayActiveWrap.classList.add('hidden');
+          el.mydayFocusBody.classList.add('hidden');
+          state.myDaySelectedApptId = null;
+          return;
+        }
+        state.myDaySelectedApptId = appt.id;
+        el.mydayFocusEmpty.classList.add('hidden');
+        if (el.mydayActiveWrap) el.mydayActiveWrap.classList.remove('hidden');
+        el.mydayFocusBody.classList.remove('hidden');
+
+        if (el.ovwFocusEyebrow) {
+          if (appt.isCurrent) {
+            el.ovwFocusEyebrow.textContent = 'Sessão em andamento';
+          } else if (appt.isUpcoming) {
+            el.ovwFocusEyebrow.textContent = 'Próxima sessão';
+          } else if (appt.status === 'COMPLETED' && !appt.hasEvolution) {
+            el.ovwFocusEyebrow.textContent = 'Evolução pendente';
+          } else {
+            el.ovwFocusEyebrow.textContent = 'Sessão selecionada';
+          }
+        }
+
+        el.mydayPatientName.textContent = (appt.patient && appt.patient.name) || 'Paciente';
+        if (appt.activePackage) {
+          el.mydayPkgBadge.textContent = 'Pacote ' + appt.activePackage.usedSessions + '/' + appt.activePackage.totalSessions;
+          el.mydayPkgBadge.classList.remove('hidden');
+        } else {
+          el.mydayPkgBadge.classList.add('hidden');
+        }
+
+        el.mydaySessionMeta.textContent = '';
+        el.mydaySessionMeta.appendChild(document.createTextNode(
+          formatTimeRangeDisplay(appt.time, appt.endTime, ' – ') +
+          ' • ' + (appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online')
+        ));
+        if (appt.priceCents !== null && appt.priceCents !== undefined) {
+          el.mydaySessionMeta.appendChild(document.createTextNode(' • '));
+          var priceSpan = document.createElement('span');
+          priceSpan.className = 'privacy-blur';
+          priceSpan.textContent = formatBrlFromCents(appt.priceCents);
+          el.mydaySessionMeta.appendChild(priceSpan);
+        }
+
+        el.mydayStatusPill.className = 'status-pill status-' + appt.status;
+        el.mydayStatusPill.textContent = STATUS_LABELS[appt.status] || appt.status;
+        el.mydayFinStatus.textContent = PAYMENT_STATUS_LABELS[appt.paymentStatus] || 'Pendente';
+
+        if (appt.modality === 'ONLINE' && appt.meetingUrl) {
+          el.mydayMeetBtn.href = appt.meetingUrl;
+          el.mydayMeetBtn.classList.remove('hidden');
+        } else {
+          el.mydayMeetBtn.classList.add('hidden');
+        }
+        if (appt.patient && appt.patient.whatsappUrl) {
+          el.mydayWaBtn.href = appt.patient.whatsappUrl;
+          el.mydayWaBtn.classList.remove('hidden');
+        } else {
+          el.mydayWaBtn.classList.add('hidden');
+        }
+
+        el.mydayDoneBtn.disabled = appt.status === 'COMPLETED';
+        el.mydayNoshowBtn.disabled = appt.status === 'NO_SHOW';
+
+        if (appt.lastEvolution && appt.lastEvolution.excerpt) {
+          el.mydayLastEvoTitle.textContent = 'Última evolução (' + formatDateBr(appt.lastEvolution.sessionDate) + ')';
+          el.mydayLastEvoBody.textContent = appt.lastEvolution.excerpt;
+          el.mydayLastEvoBox.classList.remove('hidden');
+        } else {
+          el.mydayLastEvoBox.classList.add('hidden');
+        }
+
+        el.mydayEvoMsg.className = 'alert';
+        el.mydayEvoMsg.textContent = '';
+        el.mydayEvoTitle.value = 'Sessão de ' + formatDateBr(appt.dateIso);
+        el.mydayEvoContent.value = '';
+        if (el.mydayEvoTemplate) el.mydayEvoTemplate.value = '';
+      }
+
+      function getSelectedMyDayAppt() {
+        var queue = (state.myDayData && (state.myDayData.queue || state.myDayData.todayAppointments)) || [];
+        return queue.find(function (q) { return q.id === state.myDaySelectedApptId; }) || null;
+      }
+
+      if (el.mydayDoneBtn) {
+        el.mydayDoneBtn.addEventListener('click', function () {
+          var appt = getSelectedMyDayAppt();
+          if (appt) requestStatusChange(appt, 'COMPLETED', function () { return loadOverview(true); });
+        });
+      }
+      if (el.mydayNoshowBtn) {
+        el.mydayNoshowBtn.addEventListener('click', function () {
+          var appt = getSelectedMyDayAppt();
+          if (appt) requestStatusChange(appt, 'NO_SHOW', function () { return loadOverview(true); });
+        });
+      }
+      if (el.mydayOpenRecordBtn) {
+        el.mydayOpenRecordBtn.addEventListener('click', function () {
+          var appt = getSelectedMyDayAppt();
+          if (appt && appt.patient && appt.patient.id) {
+            openPatientProfile(appt.patient.id, 'records').catch(function (e) { showAlert(e.message, 'error'); });
+          }
+        });
+      }
+      if (el.mydayEvoSaveBtn) {
+        el.mydayEvoSaveBtn.addEventListener('click', async function () {
+          var appt = getSelectedMyDayAppt();
+          if (!appt || !appt.patient || !appt.patient.id) return;
+          var content = el.mydayEvoContent.value.trim();
+          if (!content) {
+            el.mydayEvoMsg.className = 'alert alert-error visible';
+            el.mydayEvoMsg.textContent = 'Escreva o registro da evolução antes de salvar.';
+            el.mydayEvoContent.focus();
+            return;
+          }
+          el.mydayEvoSaveBtn.disabled = true;
+          try {
+            await apiFetch('/api/panel/patients/' + encodeURIComponent(appt.patient.id) + '/evolutions', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                sessionDate: appt.dateIso,
+                appointmentId: appt.id,
+                title: el.mydayEvoTitle.value.trim() || null,
+                content: content
+              })
+            });
+            el.mydayEvoMsg.className = 'alert alert-ok visible';
+            el.mydayEvoMsg.textContent = 'Evolução salva no prontuário com sigilo.';
+            el.mydayEvoContent.value = '';
+            await loadOverview(true);
+          } catch (err) {
+            el.mydayEvoMsg.className = 'alert alert-error visible';
+            el.mydayEvoMsg.textContent = err.message;
+          } finally {
+            el.mydayEvoSaveBtn.disabled = false;
+          }
+        });
+      }
 
       async function init() {
         applyPrivacyMode(loadPrivacyMode(), false);
         state.agendaCursorIso = getLocalTodayIso();
-        state.weekStartIso = getMondayIsoFromIso(state.agendaCursorIso);
+        state.weekStartIso = getSundayIsoFromIso(state.agendaCursorIso);
+        ensureNowTimeLineInterval();
+
+        if (el.loginView && !el.loginView.classList.contains('hidden')) {
+          showLogin();
+          return;
+        }
+
+        var initialTab = resolveTabFromPathname(window.location.pathname);
+        applyTabVisibilityDom(initialTab);
+
+        if (el.appView && !el.appView.classList.contains('hidden')) {
+          syncRouteForTab(initialTab, 'replace');
+          if (initialTab !== 'overview') {
+            apiFetch('/api/panel/booking-requests?status=PENDING').then(function (data) {
+              updatePendingBadges((data && data.requests ? data.requests.length : 0) || 0);
+            }).catch(function () {});
+          }
+          var settled = await Promise.allSettled([
+            apiFetch('/api/panel/me'),
+            loadTabData(initialTab, false)
+          ]);
+          var profRes = settled[0];
+          var tabRes = settled[1];
+          if (profRes.status === 'fulfilled') {
+            state.profile = profRes.value;
+            renderProfileHeader();
+          } else {
+            showLogin();
+            return;
+          }
+          if (tabRes.status === 'rejected') {
+            var tabErr = tabRes.reason;
+            showAlert(tabErr && tabErr.message ? tabErr.message : 'Erro ao carregar visão geral do painel.', 'error');
+          }
+          return;
+        }
+
         try {
           var profile = await apiFetch('/api/panel/me');
           state.profile = profile;
@@ -11407,13 +19380,22 @@ ${CLAREA_APP_TOKENS}
         }
 
         try {
-          await loadOverview();
+          syncRouteForTab(initialTab, 'replace');
+          if (initialTab !== 'overview') {
+            apiFetch('/api/panel/booking-requests?status=PENDING').then(function (data) {
+              updatePendingBadges((data && data.requests ? data.requests.length : 0) || 0);
+            }).catch(function () {});
+          }
+          await loadTabData(initialTab, false);
         } catch (err) {
           showAlert(err && err.message ? err.message : 'Erro ao carregar visão geral do painel.', 'error');
         }
       }
 
       init();
+      if ('serviceWorker' in navigator && typeof navigator.serviceWorker.register === 'function') {
+        navigator.serviceWorker.register('/sw.js').catch(function () {});
+      }
     })();
   </script>
 </body>

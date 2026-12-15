@@ -1,4 +1,4 @@
-import { CLAREA_APP_HEAD_ASSETS, CLAREA_APP_TOKENS } from '../legal/brand-theme';
+import { VERNAPSI_APP_HEAD_ASSETS, VERNAPSI_APP_TOKENS } from '../legal/brand-theme';
 
 function escapeHtml(value: string): string {
   return value
@@ -16,10 +16,10 @@ export function renderPublicBookingPage(options: {
 }): string {
   const safeName = options.professionalName
     ? escapeHtml(options.professionalName)
-    : 'Clarea Psicologia';
+    : 'VernaPsi';
   const pageTitle = options.notFound
-    ? 'Agenda não encontrada — Clarea'
-    : `Agendar consulta — ${safeName} | Clarea`;
+    ? 'Agenda não encontrada — VernaPsi'
+    : `Agendar consulta — ${safeName} | VernaPsi`;
   const serializedSlug = JSON.stringify(options.slug).replace(/</g, '\\u003c');
 
   if (options.notFound) {
@@ -29,8 +29,28 @@ export function renderPublicBookingPage(options: {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${pageTitle}</title>
-  ${CLAREA_APP_HEAD_ASSETS}
+  ${VERNAPSI_APP_HEAD_ASSETS}
   <style>
+    @view-transition {
+      navigation: auto;
+    }
+
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation-duration: 200ms;
+      animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      @view-transition {
+        navigation: none;
+      }
+      ::view-transition-old(root),
+      ::view-transition-new(root) {
+        animation: none !important;
+      }
+    }
+
     * { box-sizing: border-box; }
     body {
       margin: 0;
@@ -55,11 +75,11 @@ export function renderPublicBookingPage(options: {
     }
     .not-found-logo {
       display: block;
-      height: 48px;
+      height: 74px;
       width: auto;
-      margin: 0 auto 14px;
+      max-width: 100%;
+      margin: 0 auto 12px;
       object-fit: contain;
-      mix-blend-mode: multiply;
     }
     h1 { margin: 0 0 10px; font-size: 1.35rem; }
     p { margin: 0; color: #485b51; line-height: 1.5; }
@@ -67,7 +87,7 @@ export function renderPublicBookingPage(options: {
 </head>
 <body>
   <main class="card">
-    <img class="not-found-logo" src="/clarea.png" alt="Clarea" />
+    <img class="not-found-logo" src="/vernapsilogo2.png?v=2" width="132" height="74" decoding="async" alt="VernaPsi" />
     <h1>Agenda não encontrada</h1>
     <p>O link informado não corresponde a um profissional ativo no momento. Verifique o endereço com o consultório.</p>
   </main>
@@ -81,10 +101,20 @@ export function renderPublicBookingPage(options: {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${pageTitle}</title>
-  ${CLAREA_APP_HEAD_ASSETS}
+  ${VERNAPSI_APP_HEAD_ASSETS}
   <style>
+    @view-transition {
+      navigation: auto;
+    }
+
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation-duration: 200ms;
+      animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
     :root {
-${CLAREA_APP_TOKENS}
+${VERNAPSI_APP_TOKENS}
       --whatsapp: #15803d;
       --whatsapp-hover: #166534;
       --danger-bg: #fef2f2;
@@ -93,6 +123,16 @@ ${CLAREA_APP_TOKENS}
     }
 
     * { box-sizing: border-box; }
+
+    html {
+      scrollbar-gutter: stable;
+      overflow-x: clip;
+    }
+
+    ::selection {
+      background: #dcebe3;
+      color: var(--primary-hover);
+    }
 
     body {
       margin: 0;
@@ -116,20 +156,48 @@ ${CLAREA_APP_TOKENS}
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 16px;
-      box-shadow: 0 1px 3px rgba(17, 36, 29, 0.05);
+      box-shadow: var(--shadow-sm);
       overflow: hidden;
     }
 
     .header {
-      padding: 24px 22px 18px;
+      padding: 20px 22px 18px;
       border-bottom: 1px solid var(--border);
       background: var(--surface);
+    }
+
+    .booking-header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .booking-header-top .badge {
+      margin-bottom: 0;
+    }
+
+    .booking-header-brand {
+      display: inline-flex;
+      align-items: center;
+      text-decoration: none;
+      flex-shrink: 0;
+    }
+
+    .booking-header-logo {
+      display: block;
+      height: 38px;
+      width: auto;
+      aspect-ratio: 16 / 9;
+      object-fit: contain;
     }
 
     .prof-row {
       display: flex;
       align-items: center;
       gap: 14px;
+      min-height: 62px;
     }
 
     .prof-row > div {
@@ -139,10 +207,17 @@ ${CLAREA_APP_TOKENS}
     .prof-avatar {
       width: 58px;
       height: 58px;
+      aspect-ratio: 1 / 1;
       border-radius: 999px;
       object-fit: cover;
       border: 2px solid var(--primary-soft);
       flex-shrink: 0;
+      background: var(--surface-muted);
+    }
+
+    .prof-avatar.prof-avatar-brand {
+      object-fit: contain;
+      padding: 8px;
     }
 
     .prof-crp {
@@ -150,6 +225,11 @@ ${CLAREA_APP_TOKENS}
       color: var(--primary);
       font-size: 0.85rem;
       font-weight: 600;
+      min-height: 1.35em;
+    }
+
+    .prof-crp.is-empty {
+      visibility: hidden;
     }
 
     .badge {
@@ -210,6 +290,7 @@ ${CLAREA_APP_TOKENS}
 
     .content {
       padding: 22px;
+      min-height: 360px;
     }
 
     .section-title {
@@ -298,8 +379,10 @@ ${CLAREA_APP_TOKENS}
       min-width: 0;
       font-size: 0.92rem;
       font-weight: 500;
+      font-variant-numeric: tabular-nums;
       color: #b0bdb7;
       cursor: default;
+      transition: background-color 160ms var(--ease-ui), border-color 160ms var(--ease-ui), color 160ms var(--ease-ui);
     }
 
     .cal-day.available {
@@ -325,10 +408,61 @@ ${CLAREA_APP_TOKENS}
       grid-template-columns: repeat(3, 1fr);
       gap: 10px;
       margin-bottom: 18px;
+      min-height: 112px;
+      align-content: start;
+    }
+
+    @keyframes bookingShimmer {
+      0% { background-position: 100% 0; }
+      100% { background-position: -100% 0; }
+    }
+
+    .bk-shimmer {
+      background: linear-gradient(90deg, var(--skeleton-base) 25%, var(--skeleton-highlight) 50%, var(--skeleton-base) 75%);
+      background-size: 220% 100%;
+      animation: bookingShimmer 1.5s ease-in-out infinite;
+    }
+
+    .bk-cal-skeleton {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 364px;
+    }
+
+    .bk-cal-sk-bar {
+      height: 20px;
+      border-radius: 8px;
+      width: 55%;
+    }
+
+    .bk-cal-sk-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .bk-cal-sk-cell {
+      height: 44px;
+      border-radius: 10px;
+    }
+
+    .bk-slots-skeleton {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+      min-height: 112px;
+    }
+
+    .bk-slot-sk-pill {
+      height: 46px;
+      border-radius: 12px;
     }
 
     @media (max-width: 400px) {
-      .slots-grid {
+      .slots-grid,
+      .bk-slots-skeleton {
         grid-template-columns: repeat(2, 1fr);
       }
     }
@@ -342,8 +476,9 @@ ${CLAREA_APP_TOKENS}
       padding: 12px 10px;
       font-size: 0.96rem;
       font-weight: 600;
+      font-variant-numeric: tabular-nums;
       cursor: pointer;
-      transition: all 0.12s ease;
+      transition: background-color 160ms var(--ease-ui), border-color 160ms var(--ease-ui), color 160ms var(--ease-ui), box-shadow 160ms var(--ease-ui);
     }
 
     .slot-btn:hover {
@@ -405,10 +540,18 @@ ${CLAREA_APP_TOKENS}
       font-size: 1rem;
       color: var(--text);
       background: var(--surface);
+      caret-color: var(--primary);
+      transition: border-color 160ms var(--ease-ui), box-shadow 160ms var(--ease-ui);
     }
 
-    .field input:focus {
-      outline: 2px solid rgba(19, 74, 49, 0.25);
+    .field input:focus,
+    .field input:focus-visible,
+    .btn:focus-visible,
+    .icon-btn:focus-visible,
+    .cal-day:focus-visible,
+    .slot-btn:focus-visible {
+      outline: none;
+      box-shadow: var(--ring-focus);
       border-color: var(--primary);
     }
 
@@ -503,14 +646,16 @@ ${CLAREA_APP_TOKENS}
       text-decoration: none;
       border: 1px solid transparent;
       cursor: pointer;
+      transition: background-color 160ms var(--ease-ui), border-color 160ms var(--ease-ui), color 160ms var(--ease-ui), box-shadow 160ms var(--ease-ui);
     }
 
     .btn-primary {
       background: var(--primary);
       color: #ffffff;
+      box-shadow: 0 1px 2px rgba(12, 51, 33, 0.18);
     }
 
-    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:hover { background: var(--primary-hover); box-shadow: 0 2px 6px rgba(12, 51, 33, 0.22); }
     .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
 
     .btn-whatsapp {
@@ -587,6 +732,14 @@ ${CLAREA_APP_TOKENS}
     .hidden { display: none !important; }
     .loading { color: var(--muted); font-size: 0.94rem; padding: 18px 0; text-align: center; }
 
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
     .footer-note {
       text-align: center;
       margin-top: 16px;
@@ -602,8 +755,13 @@ ${CLAREA_APP_TOKENS}
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 7px;
       margin-bottom: 2px;
-      opacity: 0.9;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 0.86rem;
+      opacity: 0.92;
       transition: opacity 150ms ease;
     }
 
@@ -613,10 +771,9 @@ ${CLAREA_APP_TOKENS}
 
     .footer-brand-logo {
       display: block;
-      height: 30px;
-      width: auto;
+      height: 22px;
+      width: 22px;
       object-fit: contain;
-      mix-blend-mode: multiply;
     }
 
     .footer-links {
@@ -656,7 +813,8 @@ ${CLAREA_APP_TOKENS}
       .btn {
         min-height: 48px;
       }
-      .link-btn {
+      .link-btn,
+      .footer-links a {
         min-height: 44px;
         display: inline-flex;
         align-items: center;
@@ -664,8 +822,11 @@ ${CLAREA_APP_TOKENS}
     }
 
     @media (max-width: 480px) {
+      .booking-header-logo {
+        height: 32px;
+      }
       .container {
-        padding: 12px 10px 30px;
+        padding: 14px 12px 32px;
       }
       .header {
         padding: 18px 16px 14px;
@@ -721,11 +882,23 @@ ${CLAREA_APP_TOKENS}
       }
     }
 
+    .booking-reveal {
+      animation: bookingFadeSlide 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .booking-delay-1 { animation-delay: 45ms; }
+    .booking-delay-2 { animation-delay: 95ms; }
+    .booking-delay-3 { animation-delay: 145ms; }
+
     section[id^="step-"]:not(.hidden),
     #closed-state:not(.hidden),
     .alert.visible,
     .hint-text:not(.hidden) {
-      animation: bookingFadeSlide 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      animation: bookingFadeSlide 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .slots-grid.slots-reveal {
+      animation: bookingFadeSlide 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
     .step-pill,
@@ -795,10 +968,18 @@ ${CLAREA_APP_TOKENS}
     }
 
     @media (prefers-reduced-motion: reduce) {
+      @view-transition {
+        navigation: none;
+      }
+      ::view-transition-old(root),
+      ::view-transition-new(root) {
+        animation: none !important;
+      }
       *,
       *::before,
       *::after {
         animation-duration: 0.01ms !important;
+        animation-delay: 0ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
@@ -808,34 +989,52 @@ ${CLAREA_APP_TOKENS}
       .cal-day.available:active {
         transform: none !important;
       }
+      .bk-shimmer {
+        animation: none !important;
+        background: var(--skeleton-base) !important;
+      }
     }
   </style>
 </head>
 <body>
   <main class="container">
-    <div class="card">
-      <header class="header">
-        <span class="badge">Agendamento Online</span>
+    <div class="card booking-reveal">
+      <header class="header booking-reveal booking-delay-1">
+        <div class="booking-header-top">
+          <span class="badge">Agendamento Online</span>
+          <a class="booking-header-brand" href="/" aria-label="VernaPsi">
+            <img class="booking-header-logo" src="/vernapsilogo2.png?v=2" width="68" height="38" decoding="async" alt="VernaPsi" />
+          </a>
+        </div>
         <div class="prof-row">
-          <img id="prof-avatar" class="prof-avatar hidden" alt="Foto do profissional" referrerpolicy="no-referrer" />
+          <img id="prof-avatar" class="prof-avatar prof-avatar-brand" src="/vernapsiicon.png?v=2" width="58" height="58" decoding="async" alt="Foto do profissional" referrerpolicy="no-referrer" />
           <div>
             <h1 id="prof-name">${safeName}</h1>
-            <p id="prof-crp" class="prof-crp hidden"></p>
+            <p id="prof-crp" class="prof-crp is-empty"></p>
             <p id="prof-meta" class="meta">Carregando disponibilidade...</p>
           </div>
         </div>
       </header>
 
-      <nav class="steps" aria-label="Etapas do agendamento">
+      <nav class="steps booking-reveal booking-delay-2" aria-label="Etapas do agendamento">
         <div id="pill-1" class="step-pill active">1. Data</div>
         <div id="pill-2" class="step-pill">2. Horário</div>
         <div id="pill-3" class="step-pill">3. Seus dados</div>
       </nav>
 
-      <div class="content">
+      <div class="content booking-reveal booking-delay-3">
         <div id="error-box" class="alert" role="alert"></div>
 
-        <div id="loading-state" class="loading">Carregando horários disponíveis...</div>
+        <div id="loading-state" class="bk-cal-skeleton" aria-busy="true" aria-label="Carregando horários disponíveis...">
+          <div class="bk-cal-sk-bar bk-shimmer"></div>
+          <div class="bk-cal-sk-grid">
+            <div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div>
+            <div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div>
+            <div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div>
+            <div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div>
+            <div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div><div class="bk-cal-sk-cell bk-shimmer"></div>
+          </div>
+        </div>
 
         <section id="closed-state" class="hidden">
           <h2 class="section-title">Agenda temporariamente fechada</h2>
@@ -863,7 +1062,14 @@ ${CLAREA_APP_TOKENS}
           </div>
           <h2 class="section-title">Escolha um horário</h2>
           <p class="section-sub">Horários no fuso de Brasília.</p>
-          <div id="slots-loading" class="loading hidden">Buscando horários livres...</div>
+          <div id="slots-loading" class="bk-slots-skeleton hidden" aria-busy="true" aria-label="Buscando horários livres...">
+            <div class="bk-slot-sk-pill bk-shimmer"></div>
+            <div class="bk-slot-sk-pill bk-shimmer"></div>
+            <div class="bk-slot-sk-pill bk-shimmer"></div>
+            <div class="bk-slot-sk-pill bk-shimmer"></div>
+            <div class="bk-slot-sk-pill bk-shimmer"></div>
+            <div class="bk-slot-sk-pill bk-shimmer"></div>
+          </div>
           <div id="slots-empty" class="section-sub hidden">Nenhum horário livre para esta data. Escolha outro dia.</div>
           <div id="slots-grid" class="slots-grid"></div>
         </section>
@@ -986,8 +1192,9 @@ ${CLAREA_APP_TOKENS}
       </div>
     </div>
     <footer class="footer-note">
-      <a class="footer-brand" href="/" aria-label="Clarea — Agendamento e gestão psicológica">
-        <img class="footer-brand-logo" src="/clarea.png" alt="Clarea" />
+      <a class="footer-brand" href="/" aria-label="VernaPsi — Agendamento e gestão psicológica">
+        <img class="footer-brand-logo" src="/vernapsiicon.png?v=2" width="22" height="22" decoding="async" alt="VernaPsi" />
+        <span>VernaPsi</span>
       </a>
       <div>Privacidade protegida conforme a LGPD &bull; Horário de Brasília</div>
       <div class="footer-links" aria-label="Documentos legais">
@@ -1193,8 +1400,15 @@ ${CLAREA_APP_TOKENS}
 
         showStep(2);
         el.slotsGrid.textContent = '';
+        el.slotsGrid.classList.remove('hidden');
         el.slotsEmpty.classList.add('hidden');
-        el.slotsLoading.classList.remove('hidden');
+        el.slotsLoading.classList.add('hidden');
+
+        let slotsTimer = setTimeout(function () {
+          slotsTimer = null;
+          el.slotsGrid.classList.add('hidden');
+          el.slotsLoading.classList.remove('hidden');
+        }, 140);
 
         try {
           const res = await fetch(
@@ -1205,13 +1419,21 @@ ${CLAREA_APP_TOKENS}
             throw new Error(data.error || 'Erro ao carregar horários.');
           }
 
+          if (slotsTimer) {
+            clearTimeout(slotsTimer);
+            slotsTimer = null;
+          }
           el.slotsLoading.classList.add('hidden');
           const slots = data.slots || [];
           if (slots.length === 0) {
+            el.slotsGrid.classList.add('hidden');
             el.slotsEmpty.classList.remove('hidden');
             return 0;
           }
 
+          el.slotsGrid.classList.remove('hidden', 'slots-reveal');
+          void el.slotsGrid.offsetWidth;
+          el.slotsGrid.classList.add('slots-reveal');
           slots.forEach(function (slot) {
             const btn = document.createElement('button');
             btn.type = 'button';
@@ -1228,9 +1450,19 @@ ${CLAREA_APP_TOKENS}
           });
           return slots.length;
         } catch (err) {
+          if (slotsTimer) {
+            clearTimeout(slotsTimer);
+            slotsTimer = null;
+          }
           el.slotsLoading.classList.add('hidden');
+          el.slotsGrid.classList.add('hidden');
           showError(err && err.message ? err.message : 'Não foi possível carregar os horários.');
           return null;
+        } finally {
+          if (slotsTimer) {
+            clearTimeout(slotsTimer);
+            slotsTimer = null;
+          }
         }
       }
 
@@ -1255,18 +1487,22 @@ ${CLAREA_APP_TOKENS}
           if (data.avatarUrl) {
             el.profAvatar.src = data.avatarUrl;
             el.profAvatar.alt = data.name;
-            el.profAvatar.classList.remove('hidden');
+            el.profAvatar.classList.remove('prof-avatar-brand');
             el.profAvatar.onerror = function () {
-              el.profAvatar.classList.add('hidden');
+              el.profAvatar.onerror = null;
+              el.profAvatar.src = '/vernapsiicon.png?v=2';
+              el.profAvatar.classList.add('prof-avatar-brand');
             };
           } else {
-            el.profAvatar.classList.add('hidden');
+            el.profAvatar.src = '/vernapsiicon.png?v=2';
+            el.profAvatar.classList.add('prof-avatar-brand');
           }
           if (data.crp) {
             el.profCrp.textContent = 'CRP: ' + data.crp;
-            el.profCrp.classList.remove('hidden');
+            el.profCrp.classList.remove('is-empty');
           } else {
-            el.profCrp.classList.add('hidden');
+            el.profCrp.textContent = '';
+            el.profCrp.classList.add('is-empty');
           }
           el.profMeta.textContent = 'Sessão de ' + data.sessionDurationMinutes + ' min • ' + formatTimezoneLabel(data.timezone);
 

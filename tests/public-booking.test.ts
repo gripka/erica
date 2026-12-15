@@ -361,6 +361,14 @@ describe('Public booking API & web page', () => {
     expect(okHtml.body).toContain('Adicionar ao Google Calendar');
     expect(okHtml.body).toContain('/\\D/g');
     expect(okHtml.body).not.toContain('.replace(/D/g');
+    expect(okHtml.body).toContain('@view-transition');
+    expect(okHtml.body).toContain('rel="preload" as="style"');
+    expect(okHtml.body).not.toContain('vt-active');
+    expect(okHtml.body).not.toContain('startViewTransition');
+    expect(okHtml.body).toContain('transform: translateY(4px);');
+    expect(okHtml.body).toContain('animation: bookingFadeSlide 200ms cubic-bezier(0.22, 1, 0.36, 1) both;');
+    expect(okHtml.body).toContain('slots-reveal');
+    expect((okHtml.body.match(/class="bk-cal-sk-cell bk-shimmer"/g) ?? []).length).toBe(35);
 
     const notFoundHtml = await app.inject({
       method: 'GET',

@@ -1,6 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AppEnv } from '../../config/env';
+import { sanitizePanelReturnPath } from '../../config/public-url';
 import {
   isSecureCookieRequest,
   parseCookies,
@@ -14,6 +15,10 @@ import {
   SESSION_TTL_SECONDS,
   STATE_TTL_SECONDS,
 } from './auth.service';
+
+const startLoginQuerySchema = z.object({
+  next: z.string().optional(),
+});
 
 const callbackQuerySchema = z.object({
   code: z.string().min(1).optional(),
@@ -31,10 +36,15 @@ export async function registerAuthRoutes(
   app.get('/auth/google', async (request, reply) => {
     const secure = isSecureCookieRequest(deps.env, request);
     if (!deps.authService.isOAuthConfigured()) {
-      return reply.redirect('/painel?error=oauth_not_configured');
+      return reply.redirect('/login?error=oauth_not_configured');
     }
 
-    const { authUrl, stateCookieValue } = deps.authService.startGoogleLogin();
+    const query = startLoginQuerySchema.safeParse(request.query);
+    const safeReturnTo = query.success
+      ? sanitizePanelReturnPath(query.data.next)
+      : '/painel';
+
+    const { authUrl, stateCookieValue } = deps.authService.startGoogleLogin(safeReturnTo);
     const stateCookie = serializeCookie(
       OAUTH_STATE_COOKIE_NAME,
       stateCookieValue,
@@ -83,7 +93,7 @@ export async function registerAuthRoutes(
     const stateCookieValue = cookies[OAUTH_STATE_COOKIE_NAME];
 
     try {
-      const { sessionToken } = await deps.authService.handleGoogleCallback({
+      const { sessionToken, returnTo } = await deps.authService.handleGoogleCallback({
         code: query.data.code,
         state: query.data.state,
         stateCookieValue,
@@ -99,7 +109,7 @@ export async function registerAuthRoutes(
 
       return reply
         .header('set-cookie', [clearStateCookie, sessionCookie])
-        .redirect('/painel');
+        .redirect(returnTo);
     } catch (error) {
       if (error instanceof AuthError) {
         request.log.warn({ statusCode: error.statusCode }, 'Falha na autenticação Google OAuth');

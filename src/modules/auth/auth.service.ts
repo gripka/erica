@@ -1,6 +1,10 @@
 import { CalendarProviderType, PrismaClient, Professional } from '@prisma/client';
 import { AppEnv } from '../../config/env';
 import {
+  resolveGoogleRedirectUri,
+  sanitizePanelReturnPath,
+} from '../../config/public-url';
+import {
   encryptSecret,
   generateRandomState,
   signToken,
@@ -57,7 +61,7 @@ export class AuthService {
       this.oauthClient = new GoogleApisOAuthClient({
         clientId: env.GOOGLE_OAUTH_CLIENT_ID,
         clientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET,
-        redirectUri: `${env.APP_BASE_URL}/auth/google/callback`,
+        redirectUri: resolveGoogleRedirectUri(env),
       });
     } else {
       this.oauthClient = null;
@@ -86,15 +90,17 @@ export class AuthService {
     return this.env.TOKEN_ENCRYPTION_KEY;
   }
 
-  startGoogleLogin(): { authUrl: string; stateCookieValue: string } {
+  startGoogleLogin(returnTo?: string): { authUrl: string; stateCookieValue: string } {
     if (!this.oauthClient || !this.env.SESSION_SECRET || !this.env.TOKEN_ENCRYPTION_KEY) {
       throw new AuthError('Login com Google não configurado neste servidor.', 503);
     }
 
     const state = generateRandomState();
+    const safeReturnTo = sanitizePanelReturnPath(returnTo);
     const stateCookieValue = signToken(
       {
         state,
+        returnTo: safeReturnTo,
         exp: Date.now() + STATE_TTL_SECONDS * 1000,
       },
       this.getSessionSecret(),
@@ -128,7 +134,7 @@ export class AuthService {
     code: string;
     state: string;
     stateCookieValue?: string;
-  }): Promise<{ professional: Professional; sessionToken: string }> {
+  }): Promise<{ professional: Professional; sessionToken: string; returnTo: string }> {
     if (!this.oauthClient || !this.env.SESSION_SECRET || !this.env.TOKEN_ENCRYPTION_KEY) {
       throw new AuthError('Login com Google não configurado neste servidor.', 503);
     }
@@ -140,13 +146,14 @@ export class AuthService {
       throw new AuthError('Estado OAuth ausente. Tente entrar novamente.', 400);
     }
 
-    const verifiedState = verifySignedToken<{ state?: string }>(
+    const verifiedState = verifySignedToken<{ state?: string; returnTo?: string }>(
       params.stateCookieValue,
       sessionSecret,
     );
     if (!verifiedState || verifiedState.state !== params.state) {
       throw new AuthError('Validação anti-CSRF (state) inválida ou expirada.', 400);
     }
+    const returnTo = sanitizePanelReturnPath(verifiedState.returnTo);
 
     const exchange = await this.oauthClient.exchangeCode(params.code);
     const normalizedEmail = exchange.user.email.trim().toLowerCase();
@@ -236,7 +243,7 @@ export class AuthService {
       sessionSecret,
     );
 
-    return { professional, sessionToken };
+    return { professional, sessionToken, returnTo };
   }
 
   async getAuthenticatedProfessional(

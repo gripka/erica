@@ -60,8 +60,8 @@ function makeProfessional(): Professional {
   };
 }
 
-describe('Public Brand Pages (/, /clarea.png, /privacidade, /termos) & Links', () => {
-  it('serves GET /clarea.png with image/png, Cache-Control, ETag, and 304 support', async () => {
+describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernapsilogo.png, /privacidade, /termos) & Links', () => {
+  it('serves GET /vernapsilogo2.png, /vernapsiicon.png, and /vernapsilogo.png with image/png, Cache-Control, ETag, and 304 support', async () => {
     const prisma = {
       professional: {
         findFirst: vi.fn().mockResolvedValue(null),
@@ -70,30 +70,32 @@ describe('Public Brand Pages (/, /clarea.png, /privacidade, /termos) & Links', (
     } as unknown as PrismaClient;
 
     const app = await buildApp({ env: makeEnv(), prisma });
-    const res = await app.inject({ method: 'GET', url: '/clarea.png' });
+    for (const assetUrl of ['/vernapsilogo2.png', '/vernapsiicon.png', '/vernapsilogo.png']) {
+      const res = await app.inject({ method: 'GET', url: assetUrl });
 
-    expect(res.statusCode).toBe(200);
-    expect(res.headers['content-type']).toContain('image/png');
-    expect(String(res.headers['cache-control'] || '')).toContain('max-age=');
-    const etag = String(res.headers['etag'] || '');
-    expect(etag.length).toBeGreaterThan(4);
+      expect(res.statusCode).toBe(200);
+      expect(res.headers['content-type']).toContain('image/png');
+      expect(String(res.headers['cache-control'] || '')).toContain('max-age=');
+      const etag = String(res.headers['etag'] || '');
+      expect(etag.length).toBeGreaterThan(4);
 
-    const payload = res.rawPayload;
-    expect(payload.length).toBeGreaterThan(1000);
-    expect(payload[0]).toBe(0x89);
-    expect(payload[1]).toBe(0x50);
-    expect(payload[2]).toBe(0x4e);
-    expect(payload[3]).toBe(0x47);
+      const payload = res.rawPayload;
+      expect(payload.length).toBeGreaterThan(1000);
+      expect(payload[0]).toBe(0x89);
+      expect(payload[1]).toBe(0x50);
+      expect(payload[2]).toBe(0x4e);
+      expect(payload[3]).toBe(0x47);
 
-    const cachedRes = await app.inject({
-      method: 'GET',
-      url: '/clarea.png',
-      headers: { 'if-none-match': etag },
-    });
-    expect(cachedRes.statusCode).toBe(304);
+      const cachedRes = await app.inject({
+        method: 'GET',
+        url: assetUrl,
+        headers: { 'if-none-match': etag },
+      });
+      expect(cachedRes.statusCode).toBe(304);
+    }
   });
 
-  it('serves GET / publicly with Clarea editorial identity, real pillars, and legal links', async () => {
+  it('serves GET / publicly with VernaPsi editorial identity, real pillars, and legal links', async () => {
     const prisma = {
       professional: {
         findFirst: vi.fn().mockResolvedValue(null),
@@ -108,9 +110,16 @@ describe('Public Brand Pages (/, /clarea.png, /privacidade, /termos) & Links', (
     expect(res.headers['content-type']).toContain('text/html');
     const html = res.body;
 
-    expect(html).toContain('Clarea');
-    expect(html).toContain('/clarea.png');
-    expect(html).toContain('<link rel="icon" type="image/png" href="/clarea.png" />');
+    expect(html).toContain('VernaPsi');
+    expect(html).not.toContain('Clarea');
+    expect(html).toContain('class="brand-logo-img" src="/vernapsilogo2.png?v=2"');
+    expect(html).toContain('class="footer-logo-img" src="/vernapsiicon.png?v=2"');
+    expect(html).toContain('overflow-x: clip');
+    expect(html).toContain('reveal-stagger');
+    expect(html).toContain('aspect-ratio: 121 / 68');
+    expect(html).toContain('aspect-ratio: 1 / 1');
+    expect(html).toContain('<link rel="icon" type="image/png" href="/vernapsiicon.png?v=2" />');
+    expect(html).toContain('<link rel="apple-touch-icon" href="/vernapsiicon.png?v=2" />');
     expect(html).toContain('Cormorant Garamond');
     expect(html).toContain('Plus Jakarta Sans');
     expect(html).toContain('href="/painel"');
@@ -126,12 +135,20 @@ describe('Public Brand Pages (/, /clarea.png, /privacidade, /termos) & Links', (
     expect(html).not.toContain('professional_id');
     expect(html).not.toContain('Bloqueio automático de feriados nacionais');
     expect(html).toContain('@media (max-width: 768px)');
+    expect(html).toContain('@media (max-width: 640px)');
     expect(html).toContain('@media (max-width: 480px)');
     expect(html).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(html).toContain('padding-inline: 20px');
+    expect(html).toContain('class="site-mobile-subnav"');
+    expect(html).toContain('class="btn-label-mobile">Entrar<');
+    expect(html).toContain('class="btn-label-desktop">Acessar painel<');
+    expect(html).toContain('clamp(');
+    expect(html).toContain('@view-transition');
+    expect(html).toContain('rel="preload" as="style"');
     expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
   });
 
-  it('serves GET /privacidade publicly with Clarea identity, LGPD, encryption, and Google API Limited Use disclosures', async () => {
+  it('serves GET /privacidade publicly with VernaPsi identity, LGPD, encryption, and Google API Limited Use disclosures', async () => {
     const prisma = {
       professional: {
         findFirst: vi.fn().mockResolvedValue(null),
@@ -147,8 +164,15 @@ describe('Public Brand Pages (/, /clarea.png, /privacidade, /termos) & Links', (
     const html = res.body;
 
     expect(html).toContain('Política de Privacidade');
-    expect(html).toContain('Clarea');
-    expect(html).toContain('/clarea.png');
+    expect(html).toContain('VernaPsi');
+    expect(html).not.toContain('Clarea');
+    expect(html).toContain('class="brand-logo-img" src="/vernapsilogo2.png?v=2"');
+    expect(html).toContain('class="footer-logo-img" src="/vernapsiicon.png?v=2"');
+    expect(html).toContain('overflow-x: clip');
+    expect(html).toContain('reveal-stagger');
+    expect(html).toContain('aspect-ratio: 121 / 68');
+    expect(html).toContain('aspect-ratio: 1 / 1');
+    expect(html).toContain('<link rel="icon" type="image/png" href="/vernapsiicon.png?v=2" />');
     expect(html).toContain('Cormorant Garamond');
     expect(html).toContain('Plus Jakarta Sans');
     expect(html).toContain('href="/"');
@@ -165,6 +189,13 @@ describe('Public Brand Pages (/, /clarea.png, /privacidade, /termos) & Links', (
     expect(html).toContain('href="/painel"');
     expect(html).toContain('@media (max-width: 768px)');
     expect(html).toContain('@media (max-width: 480px)');
+    expect(html).toContain('padding-inline: 20px');
+    expect(html).toContain('class="site-mobile-subnav"');
+    expect(html).toContain('<details class="doc-toc-mobile');
+    expect(html).not.toMatch(/<details[^>]*class="[^"]*doc-toc-mobile[^"]*"[^>]*\bopen\b/);
+    expect(html).toContain('Neste documento');
+    expect(html).toContain('@view-transition');
+    expect(html).toContain('rel="preload" as="style"');
     expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
   });
 
@@ -184,8 +215,15 @@ describe('Public Brand Pages (/, /clarea.png, /privacidade, /termos) & Links', (
     const html = res.body;
 
     expect(html).toContain('Termos de Serviço');
-    expect(html).toContain('Clarea');
-    expect(html).toContain('/clarea.png');
+    expect(html).toContain('VernaPsi');
+    expect(html).not.toContain('Clarea');
+    expect(html).toContain('class="brand-logo-img" src="/vernapsilogo2.png?v=2"');
+    expect(html).toContain('class="footer-logo-img" src="/vernapsiicon.png?v=2"');
+    expect(html).toContain('overflow-x: clip');
+    expect(html).toContain('reveal-stagger');
+    expect(html).toContain('aspect-ratio: 121 / 68');
+    expect(html).toContain('aspect-ratio: 1 / 1');
+    expect(html).toContain('<link rel="icon" type="image/png" href="/vernapsiicon.png?v=2" />');
     expect(html).toContain('Cormorant Garamond');
     expect(html).toContain('Plus Jakarta Sans');
     expect(html).toContain('href="/"');
@@ -199,10 +237,16 @@ describe('Public Brand Pages (/, /clarea.png, /privacidade, /termos) & Links', (
     expect(html).toContain('href="/painel"');
     expect(html).toContain('@media (max-width: 768px)');
     expect(html).toContain('@media (max-width: 480px)');
+    expect(html).toContain('padding-inline: 20px');
+    expect(html).toContain('class="site-mobile-subnav"');
+    expect(html).toContain('<details class="doc-toc-mobile');
+    expect(html).not.toMatch(/<details[^>]*class="[^"]*doc-toc-mobile[^"]*"[^>]*\bopen\b/);
+    expect(html).toContain('@view-transition');
+    expect(html).toContain('rel="preload" as="style"');
     expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
   });
 
-  it('includes Clarea favicon/logo, legal links, valid script syntax, and intact DOM IDs on /painel and /agendar/:slug', async () => {
+  it('includes VernaPsi favicon/logo, legal links, valid script syntax, and intact DOM IDs on /painel and /agendar/:slug', async () => {
     const prof = makeProfessional();
     const prisma = {
       professional: {
@@ -215,12 +259,20 @@ describe('Public Brand Pages (/, /clarea.png, /privacidade, /termos) & Links', (
 
     const app = await buildApp({ env: makeEnv(), prisma });
 
-    const panelRes = await app.inject({ method: 'GET', url: '/painel' });
+    const unauthPanel = await app.inject({ method: 'GET', url: '/painel' });
+    expect(unauthPanel.statusCode).toBe(302);
+    expect(unauthPanel.headers.location).toBe('/login');
+
+    const panelRes = await app.inject({ method: 'GET', url: '/login' });
     expect(panelRes.statusCode).toBe(200);
-    expect(panelRes.body).toContain('<link rel="icon" type="image/png" href="/clarea.png" />');
-    expect(panelRes.body).toContain('class="brand-logo"');
-    expect(panelRes.body).toContain('src="/clarea.png"');
-    expect(panelRes.body).toContain('Painel Clarea');
+    expect(panelRes.body).toContain('@view-transition');
+    expect(panelRes.body).toContain('rel="preload" as="style"');
+    expect(panelRes.body).toContain('<link rel="icon" type="image/png" href="/vernapsiicon.png?v=2" />');
+    expect(panelRes.body).toContain('<link rel="apple-touch-icon" href="/vernapsiicon.png?v=2" />');
+    expect(panelRes.body).toContain('class="login-logo" src="/vernapsiicon.png?v=2"');
+    expect(panelRes.body).toContain('class="brand-logo" src="/vernapsilogo2.png?v=2"');
+    expect(panelRes.body).toContain('Painel VernaPsi');
+    expect(panelRes.body).not.toContain('Clarea');
     expect(panelRes.body).not.toContain('Agenda Psico');
     expect(panelRes.body).toContain('#134a31');
     expect(panelRes.body).toContain('#f8f7f3');
@@ -249,10 +301,12 @@ describe('Public Brand Pages (/, /clarea.png, /privacidade, /termos) & Links', (
       url: '/agendar/psicologo-principal',
     });
     expect(bookingRes.statusCode).toBe(200);
-    expect(bookingRes.body).toContain('<link rel="icon" type="image/png" href="/clarea.png" />');
-    expect(bookingRes.body).toContain('class="footer-brand-logo"');
-    expect(bookingRes.body).toContain('src="/clarea.png"');
-    expect(bookingRes.body).toContain('Clarea');
+    expect(bookingRes.body).toContain('<link rel="icon" type="image/png" href="/vernapsiicon.png?v=2" />');
+    expect(bookingRes.body).toContain('<link rel="apple-touch-icon" href="/vernapsiicon.png?v=2" />');
+    expect(bookingRes.body).toContain('class="booking-header-logo" src="/vernapsilogo2.png?v=2"');
+    expect(bookingRes.body).toContain('class="footer-brand-logo" src="/vernapsiicon.png?v=2"');
+    expect(bookingRes.body).toContain('VernaPsi');
+    expect(bookingRes.body).not.toContain('Clarea');
     expect(bookingRes.body).toContain('#134a31');
     expect(bookingRes.body).toContain('#f8f7f3');
     expect(bookingRes.body).toContain('Plus Jakarta Sans');
@@ -260,15 +314,55 @@ describe('Public Brand Pages (/, /clarea.png, /privacidade, /termos) & Links', (
     expect(bookingRes.body).toContain('href="/termos"');
     expect(bookingRes.body).toContain('Política de Privacidade');
     expect(bookingRes.body).toContain('Termos de Serviço');
+    expect(bookingRes.body).toContain('overflow-x: clip');
+    expect(bookingRes.body).toContain('booking-reveal');
+    expect(bookingRes.body).toContain('bookingShimmer');
+    expect(bookingRes.body).toContain('bk-cal-skeleton');
+    expect(bookingRes.body).toContain('bk-slots-skeleton');
+    expect(bookingRes.body).toContain('id="prof-avatar"');
+    expect(bookingRes.body).toContain('width="58" height="58"');
+    expect(bookingRes.body).toContain('min-height: 1.35em');
     expect(bookingRes.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
 
     const notFoundBookingRes = await app.inject({
       method: 'GET',
-      url: '/agendar/inexistente-clarea-test',
+      url: '/agendar/inexistente-vernapsi-test',
     });
     expect(notFoundBookingRes.statusCode).toBe(404);
     expect(notFoundBookingRes.body).toContain('Agenda não encontrada');
-    expect(notFoundBookingRes.body).toContain('/clarea.png');
+    expect(notFoundBookingRes.body).toContain('/vernapsilogo2.png?v=2');
+    expect(notFoundBookingRes.body).not.toContain('Clarea');
     expect(notFoundBookingRes.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+  });
+
+  it('dynamically resolves vernapsi.com.br in /, /privacidade, and /termos when APP_BASE_URL switches without legacy hardcodes', async () => {
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        findUnique: vi.fn().mockResolvedValue(null),
+      },
+    } as unknown as PrismaClient;
+
+    const vernapsiEnv = loadEnv({
+      NODE_ENV: 'test',
+      DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/test',
+      ADMIN_API_KEY: 'test-admin-key-1234',
+      WHATSAPP_PROVIDER: 'disabled',
+      CALENDAR_PROVIDER: 'local',
+      APP_BASE_URL: 'https://vernapsi.com.br',
+      SESSION_SECRET: randomBytes(32).toString('hex'),
+      TOKEN_ENCRYPTION_KEY: randomBytes(32).toString('hex'),
+    });
+
+    const app = await buildApp({ env: vernapsiEnv, prisma });
+
+    for (const routePath of ['/', '/privacidade', '/termos']) {
+      const res = await app.inject({ method: 'GET', url: routePath });
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toContain('vernapsi.com.br');
+      expect(res.body).toContain('privacidade@vernapsi.com.br');
+      expect(res.body).toContain(`href="https://vernapsi.com.br${routePath}"`);
+      expect(res.body).not.toContain('ngtserver');
+    }
   });
 });

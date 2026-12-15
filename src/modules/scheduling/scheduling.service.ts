@@ -165,6 +165,17 @@ export class SchedulingService {
     return provider.getAvailableSlots(professional, dateIso, now);
   }
 
+  async getExternalBusyIntervals(
+    professional: Professional,
+    range: { timeMin: Date; timeMax: Date },
+  ): Promise<Array<{ startsAt: Date; endsAt: Date }>> {
+    const provider = this.getCalendarProvider(professional);
+    if (!provider.getExternalBusyIntervals) {
+      return [];
+    }
+    return provider.getExternalBusyIntervals(professional, range);
+  }
+
   async bookAppointment(params: {
     professional: Professional;
     patientId: string;
@@ -176,6 +187,7 @@ export class SchedulingService {
     initialStatus?: AppointmentStatus;
     notes?: string | null;
     priceCents?: number | null;
+    recurrenceGroupId?: string | null;
     bypassScheduleRules?: boolean;
     lgpdConsentAt?: Date;
   }): Promise<CreatedCalendarEvent> {
@@ -191,8 +203,37 @@ export class SchedulingService {
       initialStatus: params.initialStatus,
       notes: params.notes,
       priceCents: params.priceCents,
+      recurrenceGroupId: params.recurrenceGroupId,
       bypassScheduleRules: params.bypassScheduleRules,
       lgpdConsentAt: params.lgpdConsentAt,
+    });
+  }
+
+  async updateAppointmentEvent(params: {
+    professional: Professional;
+    appointmentId: string;
+    googleEventId?: string | null;
+    patientName: string;
+    patientEmail?: string | null;
+    startsAt: Date;
+    endsAt: Date;
+    modality?: AppointmentModality;
+    notes?: string | null;
+  }): Promise<{ googleEventId: string | null; meetingUrl?: string | null }> {
+    const provider = this.getCalendarProvider(params.professional);
+    if (!provider.updateEvent) {
+      return { googleEventId: params.googleEventId ?? null };
+    }
+    return provider.updateEvent({
+      professionalId: params.professional.id,
+      appointmentId: params.appointmentId,
+      googleEventId: params.googleEventId,
+      patientName: params.patientName,
+      patientEmail: params.patientEmail,
+      startsAt: params.startsAt,
+      endsAt: params.endsAt,
+      modality: params.modality,
+      notes: params.notes,
     });
   }
 

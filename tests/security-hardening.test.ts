@@ -763,8 +763,17 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
     });
     const cookieA = `agenda_session=${signToken({ pid: profA.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
 
-    // Public panel HTML
-    const panelRes = await app.inject({ method: 'GET', url: '/painel' });
+    // Unauthenticated panel redirects 302 to /login
+    const unauthPanelRes = await app.inject({ method: 'GET', url: '/painel' });
+    expect(unauthPanelRes.statusCode).toBe(302);
+    expect(unauthPanelRes.headers.location).toBe('/login');
+
+    // Authenticated panel HTML security headers
+    const panelRes = await app.inject({
+      method: 'GET',
+      url: '/painel',
+      headers: { cookie: cookieA },
+    });
     expect(panelRes.statusCode).toBe(200);
     expect(panelRes.headers['x-content-type-options']).toBe('nosniff');
     expect(panelRes.headers['x-frame-options']).toBe('DENY');

@@ -16,6 +16,12 @@ import {
   parseStrictTimeInput,
   splitTimeForInput,
 } from '../src/lib/time-format';
+import {
+  buildReceitaSaudePdf,
+  RECEITA_SAUDE_DISCLAIMER,
+  RECEITA_SAUDE_DISCLAIMER_LINE_1,
+  RECEITA_SAUDE_DISCLAIMER_LINE_2,
+} from '../src/modules/finance/receita-saude-pdf';
 import { GoogleOAuthClient } from '../src/modules/auth/google-oauth.client';
 import { LocalCalendarProvider } from '../src/providers/calendar/local-calendar.provider';
 import {
@@ -23,6 +29,7 @@ import {
   OAuthGoogleCalendarApi,
   OAuthGoogleCalendarProvider,
 } from '../src/providers/calendar/oauth-google-calendar.provider';
+import { HolidaysService } from '../src/services/holidays.service';
 
 const TEST_ENC_KEY = randomBytes(32).toString('hex');
 const TEST_SESSION_SECRET = randomBytes(32).toString('hex');
@@ -232,6 +239,7 @@ describe('Google OAuth Login & Refresh Token Preservation', () => {
     expect(sessionCookie).toContain('HttpOnly');
     expect(sessionCookie).toContain('Secure');
     expect(sessionCookie).toContain('SameSite=Lax');
+    expect(sessionCookie).not.toMatch(/Domain=/i);
 
     // Second login WITHOUT refreshToken returned by Google: MUST preserve existing refresh token
     returnRefreshToken = undefined;
@@ -246,26 +254,66 @@ describe('Google OAuth Login & Refresh Token Preservation', () => {
     });
     expect(cb2.statusCode).toBe(302);
     expect(savedProfessional?.googleRefreshTokenEnc).toBe(firstRefreshEnc);
+
+    // OAuth flow with ?next=/painel/agenda preserves destination on callback
+    const startWithNext = await app.inject({
+      method: 'GET',
+      url: '/auth/google?next=%2Fpainel%2Fagenda',
+    });
+    expect(startWithNext.statusCode).toBe(302);
+    const stateNext = new URL(startWithNext.headers.location!).searchParams.get('state')!;
+    const stateNextCookie = (startWithNext.headers['set-cookie'] as string).split(';')[0]!;
+    const cbNext = await app.inject({
+      method: 'GET',
+      url: `/auth/google/callback?code=code-next&state=${encodeURIComponent(stateNext)}`,
+      headers: { cookie: stateNextCookie },
+    });
+    expect(cbNext.statusCode).toBe(302);
+    expect(cbNext.headers.location).toBe('/painel/agenda');
+
+    // Open redirect attempt falls back safely to /painel
+    const startUnsafeNext = await app.inject({
+      method: 'GET',
+      url: '/auth/google?next=https://evil.example/steal',
+    });
+    expect(startUnsafeNext.statusCode).toBe(302);
+    const stateUnsafe = new URL(startUnsafeNext.headers.location!).searchParams.get('state')!;
+    const stateUnsafeCookie = (startUnsafeNext.headers['set-cookie'] as string).split(';')[0]!;
+    const cbUnsafe = await app.inject({
+      method: 'GET',
+      url: `/auth/google/callback?code=code-unsafe&state=${encodeURIComponent(stateUnsafe)}`,
+      headers: { cookie: stateUnsafeCookie },
+    });
+    expect(cbUnsafe.statusCode).toBe(302);
+    expect(cbUnsafe.headers.location).toBe('/painel');
   });
 });
 
 describe('OAuthGoogleCalendarProvider', () => {
   it('filters Google FreeBusy slots, inserts Meet event, and preserves local booking if Google fails', async () => {
     const professional = makeProfessional({ autoCreateGoogleMeet: true });
-    const now = DateTime.fromISO('2026-12-13T10:00:00', {
+    let futureMonday = DateTime.now()
+      .setZone('America/Sao_Paulo')
+      .startOf('day')
+      .plus({ days: 7 });
+    while (futureMonday.weekday !== 1) {
+      futureMonday = futureMonday.plus({ days: 1 });
+    }
+    const targetDate = futureMonday.toISODate()!;
+    const now = futureMonday
+      .minus({ days: 1 })
+      .set({ hour: 10, minute: 0, second: 0, millisecond: 0 })
+      .toJSDate();
+    const busyStart = DateTime.fromISO(`${targetDate}T10:00:00`, {
       zone: 'America/Sao_Paulo',
     }).toJSDate();
-    const targetDate = '2026-12-14';
-    const busyStart = DateTime.fromISO('2026-12-14T10:00:00', {
+    const busyEnd = DateTime.fromISO(`${targetDate}T11:00:00`, {
       zone: 'America/Sao_Paulo',
     }).toJSDate();
-    const busyEnd = DateTime.fromISO('2026-12-14T11:00:00', {
+    const bookStart = DateTime.fromISO(`${targetDate}T09:00:00`, {
       zone: 'America/Sao_Paulo',
     }).toJSDate();
-    const bookStart = DateTime.fromISO('2026-12-14T09:00:00', {
-      zone: 'America/Sao_Paulo',
-    }).toJSDate();
-    const bookEnd = DateTime.fromISO('2026-12-14T09:50:00', {
+    const bookEnd = DateTime.fromISO(`${targetDate}T09:50:00`, {
       zone: 'America/Sao_Paulo',
     }).toJSDate();
 
@@ -448,8 +496,12 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     const unauth = await app.inject({ method: 'GET', url: '/api/panel/me' });
     expect(unauth.statusCode).toBe(401);
 
-    // Panel HTML works
-    const panelHtml = await app.inject({ method: 'GET', url: '/painel' });
+    // Unauthenticated /painel redirects to /login; /login renders public login HTML
+    const unauthPanel = await app.inject({ method: 'GET', url: '/painel' });
+    expect(unauthPanel.statusCode).toBe(302);
+    expect(unauthPanel.headers.location).toBe('/login');
+
+    const panelHtml = await app.inject({ method: 'GET', url: '/login' });
     expect(panelHtml.statusCode).toBe(200);
     expect(panelHtml.headers['content-type']).toContain('text/html');
     expect(panelHtml.body).toContain('Entrar com Google');
@@ -720,16 +772,43 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(insertCalls[1]?.location).toBeUndefined();
   });
 
-  it('renders syntactically valid JS and all DOM IDs on GET /painel', async () => {
-    const prisma = {} as unknown as PrismaClient;
-    const app = await buildApp({ env: makeEnv(), prisma });
+  it('renders syntactically valid JS and all DOM IDs on authenticated GET /painel', async () => {
+    const prof = makeProfessional({ id: 'panel-html-prof-1' });
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockImplementation(async ({ where }: { where: { id?: string } }) =>
+          where.id === prof.id ? prof : null,
+        ),
+        findUnique: vi.fn().mockResolvedValue(prof),
+      },
+    } as unknown as PrismaClient;
+    const app = await buildApp({
+      env: makeEnv(),
+      prisma,
+      holidaysService: new HolidaysService({ disableExternalFetch: true }),
+    });
+    const sessionCookie = `agenda_session=${signToken({ pid: prof.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
 
     const res = await app.inject({
       method: 'GET',
       url: '/painel',
+      headers: { cookie: sessionCookie },
     });
     expect(res.statusCode).toBe(200);
     const html = res.body;
+
+    // Immediate App Shell on GET /painel + MPA View Transition + preload font + clean CSS tab transitions (no vt-active double flicker) + parallel init
+    expect(html).toContain('<div id="app-view" class="shell">');
+    expect(html).toContain('<section id="tab-overview">');
+    expect(html).toContain('@view-transition');
+    expect(html).toContain('rel="preload" as="style"');
+    expect(html).not.toContain('vt-active');
+    expect(html).not.toContain('startViewTransition');
+    expect(html).toContain('transform: translateY(4px);');
+    expect(html).toContain('animation: panelFadeSlide 200ms cubic-bezier(0.22, 1, 0.36, 1) both;');
+    expect(html).toContain('Promise.allSettled');
+    expect(html).toContain('loadTabData');
+    expect(html).toContain("if (el.loginView && !el.loginView.classList.contains('hidden'))");
 
     expect(html).not.toContain('.replace(/D/g');
     expect(html).not.toContain('window.confirm');
@@ -742,11 +821,13 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(html).toContain('id="ovw-pending-count"');
     expect(html).toContain('id="ovw-month-received"');
     expect(html).toContain('id="ovw-month-pending"');
-    expect(html).toContain('id="ovw-today-list"');
+    expect(html).toContain('id="myday-queue-list"');
     expect(html).toContain('id="ovw-pending-list"');
     expect(html).toContain('id="ovw-copy-link-btn"');
     expect(html).toContain('id="ovw-new-appt-btn"');
-    expect(html).toContain('Agenda de hoje');
+    expect(html).toContain('Fila do dia');
+    expect(html).toContain('Modo Foco');
+    expect(html).toContain('Anotação rápida pós-sessão');
     expect(html).toContain('Aguardando aprovação');
     expect(html).toContain('Copiar link público');
     expect(html).toContain('id="tab-new-appointment"');
@@ -819,8 +900,11 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(html).not.toContain('<datalist');
     expect(html).not.toContain('id="ov-reason-options"');
     expect(html).toContain('id="brand-home-btn"');
-    expect(html).toContain('class="brand-mark"');
-    expect(html).toContain('class="brand-wordmark"');
+    expect(html).toContain('class="brand-logo" src="/vernapsilogo2.png?v=2"');
+    expect(html).toContain('class="login-logo" src="/vernapsiicon.png?v=2"');
+    expect(html).toContain('src="/vernapsiicon.png?v=2"');
+    expect(html).toContain('Painel VernaPsi');
+    expect(html).not.toContain('Clarea');
     expect(html).toContain('id="nc-start-ampm"');
     expect(html).toContain('id="ov-start-ampm"');
     expect(html).toContain('id="cfg-slug-error"');
@@ -875,6 +959,231 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(html).toContain('.shift-row select');
     expect(html).not.toContain('minmax(90px, 1fr)');
 
+    // Stage 2: Agenda Robusta (Ano, Filtros, + Novo, Tarefas, Reagendamento SINGLE/FUTURE, Bloqueio período, Agora, Evolução pendente, Lembrete WhatsApp)
+    expect(html).toContain('id="view-year-btn"');
+    expect(html).toContain('id="agenda-year-pane"');
+    expect(html).toContain('id="year-grid"');
+    expect(html).toContain('/api/panel/calendar/annual');
+    expect(html).toContain('is-adjacent-year');
+    expect(html).toContain('id="agenda-type-all"');
+    expect(html).toContain('id="agenda-type-sessions"');
+    expect(html).toContain('id="agenda-type-tasks"');
+    expect(html).toContain('id="agenda-filters-btn"');
+    expect(html).toContain('id="agenda-filters-popover"');
+    expect(html).toContain('id="agenda-new-btn"');
+    expect(html).toContain('id="agenda-new-session-btn"');
+    expect(html).toContain('id="agenda-new-task-btn"');
+    expect(html).toContain('id="agenda-waitlist-btn"');
+    expect(html).toContain('id="agenda-block-range-btn"');
+    expect(html).toContain('id="agenda-conflicts-banner"');
+    expect(html).toContain('id="agenda-item-modal"');
+    expect(html).toContain('id="ai-blocks-availability"');
+    expect(html).toContain('/api/panel/agenda-items');
+    expect(html).toContain('id="block-range-modal"');
+    expect(html).toContain('/api/panel/availability/block-range');
+    expect(html).toContain('confirmWithAppointments');
+    expect(html).toContain('id="reschedule-modal"');
+    expect(html).toContain('id="rs-scope-single"');
+    expect(html).toContain('id="rs-scope-future"');
+    expect(html).toContain('/reschedule');
+    expect(html).toContain('now-time-line');
+    expect(html).toContain('week-mobile-list');
+    expect(html).toContain('evo-pending-badge');
+    expect(html).toContain('Sem evolução');
+    expect(html).toContain('Registrar evolução');
+    expect(html).toContain('Lembrete WhatsApp');
+    expect(html).toContain('https://wa.me/');
+
+    // Agenda polish pass: pt-BR 24h forced, Sunday-first week, Lista in segmented control, hierarchy & clean Agenda do dia
+    expect(html).toContain('hour12: false');
+    expect(html).toContain("Intl.DateTimeFormat('pt-BR'");
+    expect(html).toContain('getSundayIsoFromIso');
+    expect(html).toContain('WEEKDAYS_SHORT_SUN');
+    expect(html).toMatch(/id="view-day-btn"[^>]*>Dia<\/button>\s*<button id="view-list-btn"/);
+    expect(html).toContain('id="month-selected-new-btn" class="btn btn-secondary btn-sm"');
+    expect(html).toContain('month-day-empty');
+
+    // List view toolbar alignment + timeline drag/resize/drag-create interactions
+    expect(html).toMatch(/\.agenda-header-controls\s*\{[^}]*margin-left:\s*auto;/);
+    expect(html).toContain('timeline-resize-handle');
+    expect(html).toContain('timeline-drag-ghost');
+    expect(html).toContain('timeline-create-preview');
+    expect(html).toContain('attachTimelineEventInteractions');
+    expect(html).toContain('attachTimelineColumnDragCreate');
+    expect(html).toContain('snapMinutes15');
+    expect(html).toContain("pointerType === 'mouse'");
+
+    // Proportional 60px/hour 24h grid (0..24) + :30 dashed sub-line + Alt 5-min snap + clicked slot rounding
+    expect(html).toMatch(/\.timeline-hour-slot\s*\{[^}]*height:\s*60px;/);
+    expect(html).toMatch(/\.timeline-col\s*\{[^}]*height:\s*1440px;/);
+    expect(html).toMatch(/\.timeline-hour-slot::after\s*\{[^}]*border-top:\s*1px dashed/);
+    expect(html).toContain('function snapMinutes(mins, step)');
+    expect(html).toContain('getSnapStep');
+    expect(html).toContain('ev.altKey');
+    expect(html).toContain('getClickedSlotTime');
+    expect(html).toContain('WEEK_START_HOUR = 0');
+    expect(html).toContain('WEEK_END_HOUR = 24');
+    expect(html).toContain('DAY_START_HOUR = 0');
+    expect(html).toContain('DAY_END_HOUR = 24');
+    expect(html).toContain('WEEK_PX_PER_HOUR = 60');
+    expect(html).toContain('DAY_PX_PER_HOUR = 60');
+    expect(html).toContain('scrollTimelineToSmartPosition');
+    expect(html).toContain('timeline-offhours-band');
+    expect(html).toContain('is-off-day');
+    expect(html).toContain('ensureNowTimeLineInterval');
+    expect(html).toContain('stopNowTimeLineInterval');
+    expect(html).toContain('id="sq-block-btn"');
+    expect(html).toContain('id="sq-cancel-btn"');
+    expect(html).toContain('openBlockCreateModal');
+    expect(html).toContain('/api/panel/availability/overrides');
+
+    // Mobile <= 768px fixes: Week view cascade order, clean 3-row Agenda toolbar, Pacientes gap reset, and top safe-area breathing room
+    expect(html).toContain('env(safe-area-inset-top, 0px)');
+    expect(html).toMatch(/\.patients-search-wrap,[\s\S]*?flex:\s*0 0 auto;/);
+    expect(html).toMatch(/#tab-agenda \.agenda-top-bar\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/);
+    expect(html).toMatch(/#tab-agenda \.view-toggle button\s*\{[^}]*flex:\s*1 1 0;[^}]*white-space:\s*nowrap;/);
+    const weekMobileNoneIdx = html.indexOf('.week-mobile-list {\n      display: none;');
+    const weekMobileFlexIdx = html.lastIndexOf('.week-mobile-list {\n        display: flex;');
+    expect(weekMobileNoneIdx).toBeGreaterThan(-1);
+    expect(weekMobileFlexIdx).toBeGreaterThan(weekMobileNoneIdx);
+
+    // Adaptive timeline card density + VernaPsi assets across mobile/receipt
+    expect(html).toContain('timeline-event-short');
+    expect(html).toContain('timeline-event-medium');
+    expect(html).toContain('timeline-event-long');
+    expect(html).toContain('timeline-ev-short-row');
+    expect(html).toContain('timeline-ev-primary-row');
+    expect(html).toContain('receipt-brand-logo');
+    expect(html).toContain('topbar-mobile-icon');
+
+    // Real sub-routes (pushState/popstate/title), full-size .brand-home-btn, Meu Dia default label, and zero hardcoded legacy domain
+    expect(html).toContain('<title>Meu Dia · VernaPsi</title>');
+    expect(html).toContain('<a class="nav-item active" data-tab="overview" href="/painel">Meu Dia</a>');
+    expect(html).toContain('<h1 id="top-name" class="prof-name">Meu Dia</h1>');
+    expect(html).toContain('<a class="nav-item" data-tab="new-appointment" href="/painel/nova-consulta">');
+    expect(html).toContain('<a class="nav-item" data-tab="agenda" href="/painel/agenda">');
+    expect(html).toContain('<a class="nav-item" data-tab="requests" href="/painel/pedidos">');
+    expect(html).toContain('<a class="nav-item" data-tab="patients" href="/painel/pacientes">');
+    expect(html).toContain('<a class="nav-item" data-tab="finance" href="/painel/financeiro">');
+    expect(html).toContain('<a class="nav-item" data-tab="availability" href="/painel/horarios">');
+    expect(html).toContain('<a class="nav-item" data-tab="settings" href="/painel/configuracoes">');
+    expect(html).toContain('history.pushState');
+
+    // Visible blocks and holidays across all 5 Agenda views
+    expect(html).toContain('repeating-linear-gradient');
+    expect(html).toContain('timeline-block-event');
+    expect(html).toContain('id="block-edit-modal"');
+    expect(html).toContain('is-day-blocked');
+    expect(html).toContain('month-block-chip');
+    expect(html).toContain('list-block-row');
+    expect(html).toContain('agenda-block-allday-chip');
+    expect(html).toContain("window.addEventListener('popstate'");
+    expect(html).toContain('resolveTabFromPathname');
+    expect(html).toContain('document.title');
+    expect(html).toMatch(/\.brand-home-btn\s*\{[^}]*width:\s*100%;[^}]*height:\s*100%;[^}]*padding:\s*0;/);
+    expect(html).not.toContain('agenda.ngtserver.com.br');
+
+    // Scrollbar stability, layout shift prevention, shimmer skeletons, transitions, and LGPD-safe RAM SWR cache
+    expect(html).toContain('scrollbar-gutter: stable;');
+    expect(html).toContain('panelMemoryCache = new Map()');
+    expect(html).toContain('PANEL_CACHE_TTL_MS');
+    expect(html).toContain('stableJsonFingerprint');
+    expect(html).toContain('function swrFetch(');
+    expect(html).toContain('function swrFetchAll(');
+    expect(html).toContain('function clearPanelMemoryCache(');
+    expect(html).toContain('function renderLoadingSkeleton(');
+    expect(html).toContain('function getVisiblePatientCols(');
+    expect(html).not.toContain('calculateAgeFromIso(');
+    expect(html).not.toContain('updateRequestsBadge(');
+    expect(html).toContain('@keyframes skeletonShimmer');
+    expect(html).toContain('.skeleton-shimmer');
+    expect(html).toContain('renderPatientsTableSkeleton');
+    expect(html).toContain('renderFinanceTableSkeleton');
+    expect(html).toContain('renderAgendaSkeleton');
+    expect(html).toContain('setMetricCardsLoading');
+    expect(html).toContain('.empty-state-icon');
+    expect(html).toContain('skeleton-line');
+    expect(html).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(html).toContain('SKELETON_DELAY_MS');
+    expect(html).toContain('SKELETON_MIN_SHOW_MS');
+    expect(html).toContain('triggerContentReveal');
+    expect(html).toContain('contentRevealIn');
+    expect(html).toContain('cubic-bezier(0.22, 1, 0.36, 1)');
+    expect(html).toContain('.table-scroll-wrap.is-loading');
+    expect(html).not.toMatch(/#tab-patients\s+\.table-scroll-wrap,\s*#tab-finance\s+\.table-scroll-wrap\s*\{\s*min-height:\s*260px;/);
+    expect(html).toContain('.sidebar-mobile-controls');
+    expect(html).toContain('id="mobile-privacy-toggle-btn"');
+    expect(html).toContain('id="mobile-logout-btn"');
+    expect(html).toContain('id="mobile-gcal-badge"');
+    expect(html).toContain('class="nc-time-pair"');
+    expect(html).toContain('id="agenda-mobile-more-btn"');
+    expect(html).toContain('pt-cell-main');
+    expect(html).toContain('fin-cell-value');
+    expect(html).toContain('id="top-avatar"');
+    expect(html).toContain('avatar-brand-icon');
+    expect(html).toContain('min-width: 196px');
+    expect(html).toContain('#global-alert.visible');
+    expect(html).toContain('position: fixed');
+    expect(html).toContain('id="px-qr-img" class="pix-qr-img" width="220" height="220"');
+    expect(html).toContain('<link rel="manifest" href="/manifest.json" />');
+    expect(html).toContain('<meta name="theme-color" content="#134a31" />');
+    expect(html).not.toContain('id="tab-my-day"');
+    expect(html).not.toContain('href="/painel/meu-dia"');
+    expect(html).toContain('id="ovw-focus-toggle-btn"');
+    expect(html).toContain('ovw-unified-grid');
+    expect(html).toContain('is-focus-mode');
+    expect(html).toContain('id="ovw-day-card"');
+    expect(html).toContain('id="myday-active-wrap"');
+    expect(html).toContain('myday-queue-strip');
+    expect(html).toContain('id="myday-focus-empty"');
+    expect(html).toContain('id="myday-focus-body"');
+    expect(html).toContain('id="myday-queue-list"');
+    expect(html).not.toContain('Fila vazia hoje');
+    expect(html).toContain('id="ovw-pending-list"');
+    expect(html).toContain('id="ovw-birthdays-list"');
+    expect(html).toContain('id="rec-evo-template"');
+    expect(html).toContain('id="fin-closing-btn"');
+    expect(html).toContain('id="cfg-charge-no-show"');
+
+    // Patient session history responsive wrap, PT-BR Competência modal selects, equal subbar chips, and Receita Saúde disclaimer
+    expect(html).toMatch(/#pf-sessions-list\s+\.appt-row[\s\S]*?flex-wrap:\s*wrap/);
+    expect(html).toContain('modal-card-closing');
+    expect(html).toContain('id="mc-month-select"');
+    expect(html).toContain('id="mc-year-select"');
+    expect(html).toContain('<option value="01">Janeiro</option>');
+    expect(html).toContain('<option value="12">Dezembro</option>');
+    expect(html).not.toContain('id="mc-month"');
+    expect(html).not.toContain('type="month"');
+    expect(html).toMatch(/\.subbar-chip\s*\{[^}]*height:\s*36px;/);
+    expect(html).toContain(RECEITA_SAUDE_DISCLAIMER);
+
+    const samplePdf = buildReceitaSaudePdf({
+      month: '2026-04',
+      monthLabel: 'Abril de 2026',
+      professionalName: 'Dra. Camila Costa',
+      professionalCrp: '06/99999',
+      generatedAtLabel: '15/04/2026',
+      totalCents: 0,
+      totalFormatted: 'R$ 0,00',
+      entries: [],
+    }).toString('latin1');
+    const hexLine1 = Buffer.from(RECEITA_SAUDE_DISCLAIMER_LINE_1, 'latin1').toString('hex');
+    const hexLine2 = Buffer.from(RECEITA_SAUDE_DISCLAIMER_LINE_2, 'latin1').toString('hex');
+    expect(samplePdf).toContain(`<${hexLine1}>`);
+    expect(samplePdf).toContain(`<${hexLine2}>`);
+
+    expect(html).toContain("navigator.serviceWorker.register('/sw.js')");
+    expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+    expect(html).not.toContain('sessionStorage');
+    const localStorageKeys = Array.from(
+      html.matchAll(/localStorage\.(?:getItem|setItem)\(([^,)]+)/g),
+      (m) => m[1]!.trim(),
+    );
+    expect(localStorageKeys.length).toBeGreaterThan(0);
+    for (const keyExpr of localStorageKeys) {
+      expect(['PRIVACY_MODE_STORAGE_KEY', 'PATIENT_COLS_STORAGE_KEY']).toContain(keyExpr);
+    }
+
     const forbiddenPanelStrings = [
       'Bloqueio (BLOCK)',
       'Abertura extra (OPEN)',
@@ -883,7 +1192,6 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
       'Pendentes (aprovação)',
       '1. Quem (Paciente)',
       'Agenda principal (Principal)',
-      'wa.me',
       'Todos os status',
       'Idade (calculada)',
       'realizada (concluída)',
@@ -902,6 +1210,77 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(scripts.length).toBeGreaterThan(0);
     for (const scriptContent of scripts) {
       expect(() => new Function(scriptContent)).not.toThrow();
+
+      // Static call check (strip comments + quoted strings, ensure no undefined direct function calls)
+      let cleanJs = '';
+      for (let i = 0; i < scriptContent.length; i += 1) {
+        const ch = scriptContent[i]!;
+        const nx = scriptContent[i + 1];
+        if (ch === '/' && nx === '/') {
+          while (i < scriptContent.length && scriptContent[i] !== '\n') i += 1;
+          cleanJs += '\n';
+        } else if (ch === '/' && nx === '*') {
+          i += 2;
+          while (
+            i + 1 < scriptContent.length &&
+            !(scriptContent[i] === '*' && scriptContent[i + 1] === '/')
+          ) {
+            i += 1;
+          }
+          i += 1;
+          cleanJs += ' ';
+        } else if (ch === "'" || ch === '"') {
+          cleanJs += ' ';
+          i += 1;
+          while (i < scriptContent.length) {
+            if (scriptContent[i] === '\\') {
+              i += 2;
+              continue;
+            }
+            if (scriptContent[i] === ch) break;
+            i += 1;
+          }
+        } else {
+          cleanJs += ch;
+        }
+      }
+
+      const decls = new Set<string>();
+      for (const m of cleanJs.matchAll(/\bfunction\s+([A-Za-z_$][\w$]*)\s*\(/g)) {
+        decls.add(m[1]!);
+      }
+      for (const m of cleanJs.matchAll(/\b(?:var|let|const)\s+([A-Za-z_$][\w$]*)/g)) {
+        decls.add(m[1]!);
+      }
+      for (const m of cleanJs.matchAll(/\bfunction(?:\s+[A-Za-z_$][\w$]*)?\s*\(([^)]*)\)/g)) {
+        for (const p of m[1]!.split(',')) {
+          const trimmed = p.trim();
+          if (trimmed) decls.add(trimmed);
+        }
+      }
+
+      const allowedGlobals = new Set([
+        'if', 'for', 'while', 'switch', 'catch', 'return', 'typeof', 'function', 'new', 'throw',
+        'delete', 'void', 'Number', 'String', 'Boolean', 'Array', 'Object', 'Date', 'Math',
+        'JSON', 'RegExp', 'Error', 'Map', 'Set', 'Promise', 'URLSearchParams', 'FormData',
+        'FileReader', 'Blob', 'URL', 'Event', 'AbortController', 'Intl', 'encodeURIComponent',
+        'decodeURIComponent', 'parseInt', 'parseFloat', 'isNaN', 'isFinite', 'setTimeout',
+        'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame',
+        'cancelAnimationFrame', 'fetch', 'alert', 'confirm', 'prompt', 'console', 'window',
+        'document', 'navigator', 'history', 'location', 'localStorage',
+      ]);
+
+      const unresolvedCalls: string[] = [];
+      for (const m of cleanJs.matchAll(/(?<![.\w$])([A-Za-z_$][\w$]*)\s*\(/g)) {
+        const name = m[1]!;
+        const start = m.index ?? 0;
+        const prefix = cleanJs.slice(Math.max(0, start - 12), start);
+        if (/\bfunction\s+$/.test(prefix)) continue;
+        if (!decls.has(name) && !allowedGlobals.has(name) && !unresolvedCalls.includes(name)) {
+          unresolvedCalls.push(name);
+        }
+      }
+      expect(unresolvedCalls).toEqual([]);
     }
 
     const idsInHtml = new Set(
@@ -914,6 +1293,114 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     for (const id of referencedIds) {
       expect(idsInHtml.has(id)).toBe(true);
     }
+  });
+
+  it('serves /login and all /painel/* sub-routes with session redirect protection and VernaPsi CORS support', async () => {
+    const prof = makeProfessional({ id: 'prof-subroutes-1' });
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockImplementation(async ({ where }: { where: { id?: string } }) =>
+          where.id === prof.id ? prof : null,
+        ),
+        findUnique: vi.fn().mockResolvedValue(prof),
+      },
+    } as unknown as PrismaClient;
+
+    const app = await buildApp({
+      env: makeEnv({ APP_BASE_URL: 'https://vernapsi.com.br' }),
+      prisma,
+    });
+
+    const loginRes = await app.inject({ method: 'GET', url: '/login' });
+    expect(loginRes.statusCode).toBe(200);
+    expect(loginRes.headers['cache-control']).toBe('no-store');
+    expect(loginRes.body).toContain('Painel VernaPsi');
+    expect(loginRes.body).toContain('<section id="login-view" class="login-wrap">');
+
+    const subroutes = [
+      '/painel/nova-consulta',
+      '/painel/agenda',
+      '/painel/pedidos',
+      '/painel/pacientes',
+      '/painel/financeiro',
+      '/painel/horarios',
+      '/painel/configuracoes',
+    ];
+
+    const legacyMyDayRedirect = await app.inject({ method: 'GET', url: '/painel/meu-dia' });
+    expect(legacyMyDayRedirect.statusCode).toBe(302);
+    expect(legacyMyDayRedirect.headers.location).toBe('/painel');
+
+    for (const routePath of subroutes) {
+      const unauthRes = await app.inject({ method: 'GET', url: routePath });
+      expect(unauthRes.statusCode).toBe(302);
+      expect(unauthRes.headers.location).toBe(`/login?next=${encodeURIComponent(routePath)}`);
+    }
+
+    const sessionToken = signToken(
+      { pid: prof.id, exp: Date.now() + 60_000 },
+      TEST_SESSION_SECRET,
+    );
+    const sessionCookie = `agenda_session=${sessionToken}`;
+
+    const authLoginRedirect = await app.inject({
+      method: 'GET',
+      url: '/login?next=%2Fpainel%2Ffinanceiro',
+      headers: { cookie: sessionCookie },
+    });
+    expect(authLoginRedirect.statusCode).toBe(302);
+    expect(authLoginRedirect.headers.location).toBe('/painel/financeiro');
+
+    const authLegacyRedirect = await app.inject({
+      method: 'GET',
+      url: '/painel/meu-dia',
+      headers: { cookie: sessionCookie },
+    });
+    expect(authLegacyRedirect.statusCode).toBe(302);
+    expect(authLegacyRedirect.headers.location).toBe('/painel');
+
+    for (const routePath of ['/painel', ...subroutes]) {
+      const authRes = await app.inject({
+        method: 'GET',
+        url: routePath,
+        headers: { cookie: sessionCookie },
+      });
+      expect(authRes.statusCode).toBe(200);
+      expect(authRes.headers['cache-control']).toBe('no-store');
+      expect(authRes.body).toContain('resolveTabFromPathname');
+      if (routePath === '/painel/pacientes') {
+        expect(authRes.body).toContain('<div id="app-view" class="shell">');
+        expect(authRes.body).toContain('<a class="nav-item active" data-tab="patients" href="/painel/pacientes">');
+        expect(authRes.body).toContain('<section id="tab-patients" class="panel-card">');
+        expect(authRes.body).toContain('<section id="tab-overview" class="hidden">');
+      }
+    }
+
+    const corsAllowed = await app.inject({
+      method: 'GET',
+      url: '/api/panel/me',
+      headers: {
+        cookie: sessionCookie,
+        origin: 'https://www.vernapsi.com.br',
+      },
+    });
+    expect(corsAllowed.headers['access-control-allow-origin']).toBe('https://www.vernapsi.com.br');
+    expect(corsAllowed.headers['access-control-allow-credentials']).toBe('true');
+
+    const corsPreflight = await app.inject({
+      method: 'OPTIONS',
+      url: '/api/panel/me',
+      headers: { origin: 'https://vernapsi.com.br' },
+    });
+    expect(corsPreflight.statusCode).toBe(204);
+    expect(corsPreflight.headers['access-control-allow-origin']).toBe('https://vernapsi.com.br');
+
+    const corsDisallowed = await app.inject({
+      method: 'GET',
+      url: '/health',
+      headers: { origin: 'https://evil.example' },
+    });
+    expect(corsDisallowed.headers['access-control-allow-origin']).toBeUndefined();
   });
 
   it('persists weekly rules & BLOCK overrides in PUT /api/panel/availability and reflects immediately on public /agendar endpoints (local & OAuth Google)', async () => {
@@ -2075,7 +2562,11 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
       },
     } as unknown as PrismaClient;
 
-    const app = await buildApp({ env: makeEnv(), prisma });
+    const app = await buildApp({
+      env: makeEnv(),
+      prisma,
+      holidaysService: new HolidaysService({ disableExternalFetch: true }),
+    });
     const cookie = `agenda_session=${signToken({ pid: prof.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
 
     // 1. Invalid ZIP returns 400
@@ -2311,7 +2802,11 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
       },
     } as unknown as PrismaClient;
 
-    const app = await buildApp({ env: makeEnv(), prisma });
+    const app = await buildApp({
+      env: makeEnv(),
+      prisma,
+      holidaysService: new HolidaysService({ disableExternalFetch: true }),
+    });
 
     const unauthRes = await app.inject({
       method: 'GET',
@@ -2411,7 +2906,11 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
       },
     } as unknown as PrismaClient;
 
-    const app = await buildApp({ env: makeEnv(), prisma });
+    const app = await buildApp({
+      env: makeEnv(),
+      prisma,
+      holidaysService: new HolidaysService({ disableExternalFetch: true }),
+    });
     const cookieA = `agenda_session=${signToken({ pid: profA.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
     const cookieB = `agenda_session=${signToken({ pid: profB.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
 
@@ -2495,5 +2994,235 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(splitTimeForInput('23:00', '12h')).toEqual({ value: '11:00', meridiem: 'PM' });
     expect(splitTimeForInput('00:15', '12h')).toEqual({ value: '12:15', meridiem: 'AM' });
     expect(splitTimeForInput('23:00', '24h')).toEqual({ value: '23:00', meridiem: 'PM' });
+  });
+
+  it('exposes Agenda blocks in annual/slots-preview/availability and enforces professional_id on override PATCH/DELETE', async () => {
+    const profA = makeProfessional({
+      id: 'prof-block-a',
+      slug: 'dra-block-a',
+      email: 'block-a@vernapsi.test',
+    });
+    const profB = makeProfessional({
+      id: 'prof-block-b',
+      slug: 'dr-block-b',
+      email: 'block-b@vernapsi.test',
+    });
+    const ovIdA1 = '11111111-1111-4111-8111-111111111111';
+    const ovIdA2 = '22222222-2222-4222-8222-222222222222';
+    const overridesStore = [
+      {
+        id: ovIdA1,
+        professionalId: profA.id,
+        date: new Date('2026-10-15T00:00:00.000Z'),
+        type: 'BLOCK' as const,
+        startTime: '12:00',
+        endTime: '13:30',
+        reason: 'Almoço',
+        createdAt: new Date(),
+      },
+      {
+        id: ovIdA2,
+        professionalId: profA.id,
+        date: new Date('2026-10-20T00:00:00.000Z'),
+        type: 'BLOCK' as const,
+        startTime: null,
+        endTime: null,
+        reason: 'Congresso',
+        createdAt: new Date(),
+      },
+    ];
+
+    const prisma = {
+      professional: {
+        findUnique: vi.fn().mockImplementation(async ({ where }: { where: { id: string } }) => {
+          if (where.id === profA.id) return profA;
+          if (where.id === profB.id) return profB;
+          return null;
+        }),
+        findFirst: vi.fn().mockImplementation(async ({ where }: { where: { id?: string; slug?: string } }) => {
+          const all = [profA, profB];
+          if (where.id) return all.find((p) => p.id === where.id) ?? null;
+          if (where.slug) return all.find((p) => p.slug === where.slug) ?? null;
+          return null;
+        }),
+      },
+      availabilityRule: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 'rule-thu',
+            professionalId: profA.id,
+            dayOfWeek: 4,
+            startTime: '08:00',
+            endTime: '18:00',
+            isActive: true,
+          },
+        ]),
+      },
+      availabilityOverride: {
+        findMany: vi.fn().mockImplementation(async ({ where }: { where: { professionalId: string; date?: Date | { gte?: Date; lte?: Date } } }) =>
+          overridesStore.filter((ov) => {
+            if (ov.professionalId !== where.professionalId) return false;
+            if (!where.date) return true;
+            if (where.date instanceof Date) return ov.date.getTime() === where.date.getTime();
+            if (where.date.gte && ov.date.getTime() < where.date.gte.getTime()) return false;
+            if (where.date.lte && ov.date.getTime() > where.date.lte.getTime()) return false;
+            return true;
+          }),
+        ),
+        findFirst: vi.fn().mockImplementation(async ({ where }: { where: { id: string; professionalId: string } }) =>
+          overridesStore.find((ov) => ov.id === where.id && ov.professionalId === where.professionalId) ?? null,
+        ),
+        create: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+          const created = {
+            id: '33333333-3333-4333-8333-333333333333',
+            professionalId: String(data.professionalId),
+            date: data.date as Date,
+            type: (data.type as 'BLOCK' | 'OPEN') ?? 'BLOCK',
+            startTime: (data.startTime as string | null) ?? null,
+            endTime: (data.endTime as string | null) ?? null,
+            reason: (data.reason as string | null) ?? null,
+            createdAt: new Date(),
+          };
+          overridesStore.push(created as (typeof overridesStore)[number]);
+          return created;
+        }),
+        update: vi.fn().mockImplementation(async ({ where, data }: { where: { id: string; professionalId: string }; data: Record<string, unknown> }) => {
+          const idx = overridesStore.findIndex((ov) => ov.id === where.id && ov.professionalId === where.professionalId);
+          if (idx < 0) throw new Error('Not found');
+          overridesStore[idx] = { ...overridesStore[idx]!, ...(data as Partial<typeof overridesStore[number]>) };
+          return overridesStore[idx]!;
+        }),
+        delete: vi.fn().mockImplementation(async ({ where }: { where: { id: string; professionalId: string } }) => {
+          const idx = overridesStore.findIndex((ov) => ov.id === where.id && ov.professionalId === where.professionalId);
+          if (idx < 0) throw new Error('Not found');
+          const [removed] = overridesStore.splice(idx, 1);
+          return removed;
+        }),
+      },
+      appointment: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+      agendaItem: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+      holiday: {
+        findMany: vi.fn().mockResolvedValue([]),
+        upsert: vi.fn().mockResolvedValue(null),
+      },
+      holidayOverride: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+    } as unknown as PrismaClient;
+
+    const app = await buildApp({
+      env: makeEnv(),
+      prisma,
+      holidaysService: new HolidaysService({ disableExternalFetch: true }),
+    });
+    const cookieA = `agenda_session=${signToken({ pid: profA.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+    const cookieB = `agenda_session=${signToken({ pid: profB.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+
+    // 1. Annual summary reports partial & full-day blocks + reasons for Prof A only
+    const annualRes = await app.inject({
+      method: 'GET',
+      url: '/api/panel/calendar/annual?year=2026',
+      headers: { cookie: cookieA },
+    });
+    expect(annualRes.statusCode).toBe(200);
+    const annualJson = annualRes.json();
+    expect(annualJson.days['2026-10-15']).toMatchObject({
+      hasPartialBlock: true,
+      hasFullDayBlock: false,
+      blockReasons: ['Almoço'],
+    });
+    expect(annualJson.days['2026-10-20']).toMatchObject({
+      hasFullDayBlock: true,
+      hasPartialBlock: false,
+      blockReasons: ['Congresso'],
+    });
+
+    // 2. slots-preview returns blockOverrides for the date
+    const slotsRes = await app.inject({
+      method: 'GET',
+      url: '/api/panel/slots-preview?date=2026-10-15',
+      headers: { cookie: cookieA },
+    });
+    expect(slotsRes.statusCode).toBe(200);
+    expect(slotsRes.json().blockOverrides).toEqual([
+      expect.objectContaining({
+        id: ovIdA1,
+        date: '2026-10-15',
+        startTime: '12:00',
+        endTime: '13:30',
+        reason: 'Almoço',
+        isFullDay: false,
+      }),
+    ]);
+
+    // 3. Cross-tenant PATCH / DELETE returns 404
+    const crossPatch = await app.inject({
+      method: 'PATCH',
+      url: `/api/panel/availability/overrides/${ovIdA1}`,
+      headers: { cookie: cookieB },
+      payload: { reason: 'Invasão' },
+    });
+    expect(crossPatch.statusCode).toBe(404);
+
+    const crossDelete = await app.inject({
+      method: 'DELETE',
+      url: `/api/panel/availability/overrides/${ovIdA1}`,
+      headers: { cookie: cookieB },
+    });
+    expect(crossDelete.statusCode).toBe(404);
+
+    // 4. Owner PATCH updates reason/all-day and DELETE removes override
+    const patchRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/panel/availability/overrides/${ovIdA1}`,
+      headers: { cookie: cookieA },
+      payload: { startTime: null, endTime: null, reason: 'Almoço estendido' },
+    });
+    expect(patchRes.statusCode).toBe(200);
+    expect(patchRes.json().override.reason).toBe('Almoço estendido');
+    expect(patchRes.json().override.startTime).toBeNull();
+
+    const delRes = await app.inject({
+      method: 'DELETE',
+      url: `/api/panel/availability/overrides/${ovIdA1}`,
+      headers: { cookie: cookieA },
+    });
+    expect(delRes.statusCode).toBe(200);
+    expect(overridesStore.some((o) => o.id === ovIdA1)).toBe(false);
+
+    // 5. POST /api/panel/availability/overrides creates isolated manual block from timeline drag-to-create
+    const createRes = await app.inject({
+      method: 'POST',
+      url: '/api/panel/availability/overrides',
+      headers: { cookie: cookieA },
+      payload: {
+        date: '2026-10-22',
+        type: 'BLOCK',
+        startTime: '15:00',
+        endTime: '16:30',
+        reason: 'Supervisão',
+      },
+    });
+    expect(createRes.statusCode).toBe(201);
+    expect(createRes.json().override).toMatchObject({
+      date: '2026-10-22',
+      type: 'BLOCK',
+      startTime: '15:00',
+      endTime: '16:30',
+      reason: 'Supervisão',
+    });
+
+    // Verify Prof B cannot see Prof A's newly created block in GET /api/panel/availability
+    const availBRes = await app.inject({
+      method: 'GET',
+      url: '/api/panel/availability?from=2026-10-01&to=2026-10-31',
+      headers: { cookie: cookieB },
+    });
+    expect(availBRes.statusCode).toBe(200);
+    expect(availBRes.json().overrides).toEqual([]);
   });
 });

@@ -576,7 +576,7 @@ describe('Dedicated Google Calendar & Encrypted Session Transcripts', () => {
     } as unknown as PrismaClient;
 
     const app = await buildApp({ env: makeEnv(), prisma });
-    const res = await app.inject({ method: 'GET', url: '/painel' });
+    const res = await app.inject({ method: 'GET', url: '/login' });
     expect(res.statusCode).toBe(200);
     const html = res.body;
 

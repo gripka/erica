@@ -1,0 +1,26 @@
+{
+  "name": "VernaPsi — Gestão Clínica para Psicólogos",
+  "short_name": "VernaPsi",
+  "description": "Agenda, prontuário sigiloso e financeiro para psicólogos.",
+  "lang": "pt-BR",
+  "start_url": "/painel",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#134a31",
+  "background_color": "#f8f7f3",
+  "icons": [
+    {
+      "src": "/vernapsiicon.png?v=2",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/vernapsiicon.png?v=2",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

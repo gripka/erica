@@ -90,8 +90,21 @@ export interface CreateCalendarEventInput {
   initialStatus?: AppointmentStatus;
   notes?: string | null;
   priceCents?: number | null;
+  recurrenceGroupId?: string | null;
   bypassScheduleRules?: boolean;
   lgpdConsentAt?: Date;
+}
+
+export interface UpdateCalendarEventInput {
+  professionalId: string;
+  appointmentId: string;
+  googleEventId?: string | null;
+  patientName: string;
+  patientEmail?: string | null;
+  startsAt: Date;
+  endsAt: Date;
+  modality?: AppointmentModality;
+  notes?: string | null;
 }
 
 export interface CreatedCalendarEvent {
@@ -137,6 +150,15 @@ export interface CalendarProvider {
   syncApprovedEvent?(
     input: SyncApprovedEventInput,
   ): Promise<{ googleEventId: string | null; meetingUrl: string | null }>;
+
+  updateEvent?(
+    input: UpdateCalendarEventInput,
+  ): Promise<{ googleEventId: string | null; meetingUrl?: string | null }>;
+
+  getExternalBusyIntervals?(
+    professional: Professional,
+    range: { timeMin: Date; timeMax: Date },
+  ): Promise<Array<{ startsAt: Date; endsAt: Date }>>;
 
   listCalendars?(professional: Professional): Promise<GoogleCalendarListItem[]>;
 
