@@ -30,6 +30,47 @@ export class GoogleCalendarProvider implements CalendarProvider {
     private readonly holidaysService?: HolidaysService,
   ) {}
 
+  private async loadBlockingAgendaIntervals(
+    professionalId: string,
+    rangeStart: Date,
+    rangeEnd: Date,
+  ): Promise<BusyAppointmentInput[]> {
+    const agendaRepo = (
+      this.prisma as unknown as {
+        agendaItem?: {
+          findMany?: (args: {
+            where: {
+              professionalId: string;
+              blocksAvailability: boolean;
+              endAt: { gt: Date };
+              startAt: { lt: Date };
+            };
+            select: { startAt: true; endAt: true };
+          }) => Promise<Array<{ startAt: Date; endAt: Date }>>;
+        };
+      }
+    ).agendaItem;
+
+    if (typeof agendaRepo?.findMany !== 'function') {
+      return [];
+    }
+
+    const items = await agendaRepo.findMany({
+      where: {
+        professionalId,
+        blocksAvailability: true,
+        endAt: { gt: rangeStart },
+        startAt: { lt: rangeEnd },
+      },
+      select: { startAt: true, endAt: true },
+    });
+
+    return items.map((item) => ({
+      startsAt: item.startAt,
+      endsAt: item.endAt,
+    }));
+  }
+
   async getAvailableDays(
     professional: Professional,
     maxDays = MAX_OFFERED_DAYS,
@@ -51,7 +92,14 @@ export class GoogleCalendarProvider implements CalendarProvider {
     const todayDateOnly = dateOnlyIsoToUtcDate(todayDt.toISODate()!);
     const windowEndDateOnly = dateOnlyIsoToUtcDate(windowEndDt.toISODate()!);
 
-    const [rules, overrides, appointments, busyPeriods, holidayDates] = await Promise.all([
+    const [
+      rules,
+      overrides,
+      appointments,
+      blockingAgendaIntervals,
+      busyPeriods,
+      holidayDates,
+    ] = await Promise.all([
       this.prisma.availabilityRule.findMany({
         where: { professionalId: professional.id, isActive: true },
       }),
@@ -73,12 +121,19 @@ export class GoogleCalendarProvider implements CalendarProvider {
         },
         select: { startsAt: true, endsAt: true },
       }),
-      this.googleClient.queryFreeBusy({
-        calendarId: professional.googleCalendarId,
-        timeMin: now,
-        timeMax: windowEndDt.toJSDate(),
-        timeZone: professional.timezone,
-      }),
+      this.loadBlockingAgendaIntervals(
+        professional.id,
+        now,
+        windowEndDt.toJSDate(),
+      ),
+      this.googleClient
+        .queryFreeBusy({
+          calendarId: professional.googleCalendarId,
+          timeMin: now,
+          timeMax: windowEndDt.toJSDate(),
+          timeZone: professional.timezone,
+        })
+        .catch(() => []),
       this.holidaysService
         ? this.holidaysService.getHolidayDateSetForRange(
             todayDt.toISODate()!,
@@ -87,10 +142,13 @@ export class GoogleCalendarProvider implements CalendarProvider {
         : Promise.resolve(undefined),
     ]);
 
-    const externalBusyIntervals: BusyAppointmentInput[] = busyPeriods.map((b) => ({
-      startsAt: b.start,
-      endsAt: b.end,
-    }));
+    const externalBusyIntervals: BusyAppointmentInput[] = [
+      ...busyPeriods.map((b) => ({
+        startsAt: b.start,
+        endsAt: b.end,
+      })),
+      ...blockingAgendaIntervals,
+    ];
 
     return calculateAvailableDays({
       professional,
@@ -124,7 +182,14 @@ export class GoogleCalendarProvider implements CalendarProvider {
     const dayEndDt = dayStartDt.plus({ days: 1 });
     const targetDateOnly = dateOnlyIsoToUtcDate(dateIso);
 
-    const [rules, overrides, appointments, busyPeriods, holidayDates] = await Promise.all([
+    const [
+      rules,
+      overrides,
+      appointments,
+      blockingAgendaIntervals,
+      busyPeriods,
+      holidayDates,
+    ] = await Promise.all([
       this.prisma.availabilityRule.findMany({
         where: {
           professionalId: professional.id,
@@ -147,21 +212,31 @@ export class GoogleCalendarProvider implements CalendarProvider {
         },
         select: { startsAt: true, endsAt: true },
       }),
-      this.googleClient.queryFreeBusy({
-        calendarId: professional.googleCalendarId,
-        timeMin: dayStartDt.toJSDate(),
-        timeMax: dayEndDt.toJSDate(),
-        timeZone: professional.timezone,
-      }),
+      this.loadBlockingAgendaIntervals(
+        professional.id,
+        dayStartDt.toJSDate(),
+        dayEndDt.toJSDate(),
+      ),
+      this.googleClient
+        .queryFreeBusy({
+          calendarId: professional.googleCalendarId,
+          timeMin: dayStartDt.toJSDate(),
+          timeMax: dayEndDt.toJSDate(),
+          timeZone: professional.timezone,
+        })
+        .catch(() => []),
       this.holidaysService
         ? this.holidaysService.getHolidayDateSetForRange(dateIso, dateIso)
         : Promise.resolve(undefined),
     ]);
 
-    const externalBusyIntervals: BusyAppointmentInput[] = busyPeriods.map((b) => ({
-      startsAt: b.start,
-      endsAt: b.end,
-    }));
+    const externalBusyIntervals: BusyAppointmentInput[] = [
+      ...busyPeriods.map((b) => ({
+        startsAt: b.start,
+        endsAt: b.end,
+      })),
+      ...blockingAgendaIntervals,
+    ];
 
     return calculateSlotsForDate({
       professional,

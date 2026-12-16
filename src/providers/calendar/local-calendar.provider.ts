@@ -8,6 +8,7 @@ import { DateTime } from 'luxon';
 import { MAX_OFFERED_DAYS } from '../../config/constants';
 import { dateOnlyIsoToUtcDate, toDateOnlyIso } from '../../lib/date';
 import {
+  BusyAppointmentInput,
   calculateAvailableDays,
   calculateSlotsForDate,
 } from '../../modules/scheduling/slot-calculator';
@@ -34,6 +35,60 @@ export class LocalCalendarProvider implements CalendarProvider {
     private readonly holidaysService?: HolidaysService,
   ) {}
 
+  private async loadBlockingAgendaIntervals(
+    db: Pick<PrismaClient, 'agendaItem'> | Prisma.TransactionClient,
+    professionalId: string,
+    rangeStart: Date,
+    rangeEnd: Date,
+  ): Promise<BusyAppointmentInput[]> {
+    const agendaRepo = (
+      db as unknown as {
+        agendaItem?: {
+          findMany?: (args: {
+            where: {
+              professionalId: string;
+              blocksAvailability: boolean;
+              endAt: { gt: Date };
+              startAt: { lt: Date };
+            };
+            select: { startAt: true; endAt: true };
+          }) => Promise<Array<{ startAt: Date; endAt: Date }>>;
+        };
+      }
+    ).agendaItem;
+
+    if (typeof agendaRepo?.findMany !== 'function') {
+      return [];
+    }
+
+    const items = await agendaRepo.findMany({
+      where: {
+        professionalId,
+        blocksAvailability: true,
+        endAt: { gt: rangeStart },
+        startAt: { lt: rangeEnd },
+      },
+      select: { startAt: true, endAt: true },
+    });
+
+    return items.map((item) => ({
+      startsAt: item.startAt,
+      endsAt: item.endAt,
+    }));
+  }
+
+  async getExternalBusyIntervals(
+    professional: Professional,
+    range: { timeMin: Date; timeMax: Date },
+  ): Promise<Array<{ startsAt: Date; endsAt: Date }>> {
+    return this.loadBlockingAgendaIntervals(
+      this.prisma,
+      professional.id,
+      range.timeMin,
+      range.timeMax,
+    );
+  }
+
   async getAvailableDays(
     professional: Professional,
     maxDays = MAX_OFFERED_DAYS,
@@ -49,41 +104,49 @@ export class LocalCalendarProvider implements CalendarProvider {
     const todayDateOnly = dateOnlyIsoToUtcDate(todayDt.toISODate()!);
     const windowEndDateOnly = dateOnlyIsoToUtcDate(windowEndDt.toISODate()!);
 
-    const [rules, overrides, appointments, holidayDates] = await Promise.all([
-      this.prisma.availabilityRule.findMany({
-        where: { professionalId: professional.id, isActive: true },
-      }),
-      this.prisma.availabilityOverride.findMany({
-        where: {
-          professionalId: professional.id,
-          date: {
-            gte: todayDateOnly,
-            lte: windowEndDateOnly,
+    const [rules, overrides, appointments, blockingAgendaIntervals, holidayDates] =
+      await Promise.all([
+        this.prisma.availabilityRule.findMany({
+          where: { professionalId: professional.id, isActive: true },
+        }),
+        this.prisma.availabilityOverride.findMany({
+          where: {
+            professionalId: professional.id,
+            date: {
+              gte: todayDateOnly,
+              lte: windowEndDateOnly,
+            },
           },
-        },
-      }),
-      this.prisma.appointment.findMany({
-        where: {
-          professionalId: professional.id,
-          status: { in: ACTIVE_SLOT_STATUSES },
-          endsAt: { gte: now },
-          startsAt: { lte: windowEndDt.toJSDate() },
-        },
-        select: { startsAt: true, endsAt: true },
-      }),
-      this.holidaysService
-        ? this.holidaysService.getHolidayDateSetForRange(
-            todayDt.toISODate()!,
-            windowEndDt.toISODate()!,
-          )
-        : Promise.resolve(undefined),
-    ]);
+        }),
+        this.prisma.appointment.findMany({
+          where: {
+            professionalId: professional.id,
+            status: { in: ACTIVE_SLOT_STATUSES },
+            endsAt: { gte: now },
+            startsAt: { lte: windowEndDt.toJSDate() },
+          },
+          select: { startsAt: true, endsAt: true },
+        }),
+        this.loadBlockingAgendaIntervals(
+          this.prisma,
+          professional.id,
+          now,
+          windowEndDt.toJSDate(),
+        ),
+        this.holidaysService
+          ? this.holidaysService.getHolidayDateSetForRange(
+              todayDt.toISODate()!,
+              windowEndDt.toISODate()!,
+            )
+          : Promise.resolve(undefined),
+      ]);
 
     return calculateAvailableDays({
       professional,
       rules,
       overrides,
       appointments,
+      externalBusyIntervals: blockingAgendaIntervals,
       holidayDates,
       maxDays,
       now,
@@ -106,39 +169,47 @@ export class LocalCalendarProvider implements CalendarProvider {
     const dayEndDt = dayStartDt.plus({ days: 1 });
     const targetDateOnly = dateOnlyIsoToUtcDate(dateIso);
 
-    const [rules, overrides, appointments, holidayDates] = await Promise.all([
-      this.prisma.availabilityRule.findMany({
-        where: {
-          professionalId: professional.id,
-          dayOfWeek: dayStartDt.weekday,
-          isActive: true,
-        },
-      }),
-      this.prisma.availabilityOverride.findMany({
-        where: {
-          professionalId: professional.id,
-          date: targetDateOnly,
-        },
-      }),
-      this.prisma.appointment.findMany({
-        where: {
-          professionalId: professional.id,
-          status: { in: ACTIVE_SLOT_STATUSES },
-          endsAt: { gt: dayStartDt.toJSDate() },
-          startsAt: { lt: dayEndDt.toJSDate() },
-        },
-        select: { startsAt: true, endsAt: true },
-      }),
-      this.holidaysService
-        ? this.holidaysService.getHolidayDateSetForRange(dateIso, dateIso)
-        : Promise.resolve(undefined),
-    ]);
+    const [rules, overrides, appointments, blockingAgendaIntervals, holidayDates] =
+      await Promise.all([
+        this.prisma.availabilityRule.findMany({
+          where: {
+            professionalId: professional.id,
+            dayOfWeek: dayStartDt.weekday,
+            isActive: true,
+          },
+        }),
+        this.prisma.availabilityOverride.findMany({
+          where: {
+            professionalId: professional.id,
+            date: targetDateOnly,
+          },
+        }),
+        this.prisma.appointment.findMany({
+          where: {
+            professionalId: professional.id,
+            status: { in: ACTIVE_SLOT_STATUSES },
+            endsAt: { gt: dayStartDt.toJSDate() },
+            startsAt: { lt: dayEndDt.toJSDate() },
+          },
+          select: { startsAt: true, endsAt: true },
+        }),
+        this.loadBlockingAgendaIntervals(
+          this.prisma,
+          professional.id,
+          dayStartDt.toJSDate(),
+          dayEndDt.toJSDate(),
+        ),
+        this.holidaysService
+          ? this.holidaysService.getHolidayDateSetForRange(dateIso, dateIso)
+          : Promise.resolve(undefined),
+      ]);
 
     return calculateSlotsForDate({
       professional,
       rules,
       overrides,
       appointments,
+      externalBusyIntervals: blockingAgendaIntervals,
       holidayDates,
       dateIso,
       now,
@@ -168,7 +239,13 @@ export class LocalCalendarProvider implements CalendarProvider {
           const dayStartDt = dateDt.startOf('day');
           const dayEndDt = dayStartDt.plus({ days: 1 });
 
-          const [rules, overrides, appointments, holidayDates] = await Promise.all([
+          const [
+            rules,
+            overrides,
+            appointments,
+            blockingAgendaIntervals,
+            holidayDates,
+          ] = await Promise.all([
             tx.availabilityRule.findMany({
               where: {
                 professionalId: professional.id,
@@ -191,6 +268,12 @@ export class LocalCalendarProvider implements CalendarProvider {
               },
               select: { startsAt: true, endsAt: true },
             }),
+            this.loadBlockingAgendaIntervals(
+              tx,
+              professional.id,
+              dayStartDt.toJSDate(),
+              dayEndDt.toJSDate(),
+            ),
             this.holidaysService
               ? this.holidaysService.getHolidayDateSetForRange(dateIso, dateIso)
               : Promise.resolve(undefined),
@@ -201,6 +284,7 @@ export class LocalCalendarProvider implements CalendarProvider {
             rules,
             overrides,
             appointments,
+            externalBusyIntervals: blockingAgendaIntervals,
             holidayDates,
             dateIso,
             now: new Date(),
@@ -227,18 +311,32 @@ export class LocalCalendarProvider implements CalendarProvider {
             throw new SlotUnavailableError('Horário final deve ser maior que o inicial.');
           }
 
-          const conflicting = await tx.appointment.findFirst({
-            where: {
-              professionalId: professional.id,
-              status: { in: ACTIVE_SLOT_STATUSES },
-              endsAt: { gt: input.startsAt },
-              startsAt: { lt: input.endsAt },
-            },
-            select: { id: true },
-          });
+          const [conflicting, blockingItems] = await Promise.all([
+            tx.appointment.findFirst({
+              where: {
+                professionalId: professional.id,
+                status: { in: ACTIVE_SLOT_STATUSES },
+                endsAt: { gt: input.startsAt },
+                startsAt: { lt: input.endsAt },
+              },
+              select: { id: true },
+            }),
+            this.loadBlockingAgendaIntervals(
+              tx,
+              professional.id,
+              input.startsAt,
+              input.endsAt,
+            ),
+          ]);
 
           if (conflicting) {
             throw new SlotUnavailableError('Já existe uma consulta confirmada neste horário.');
+          }
+
+          if (blockingItems.length > 0) {
+            throw new SlotUnavailableError(
+              'Existe uma tarefa ou compromisso pessoal bloqueando este horário.',
+            );
           }
         }
 
@@ -251,6 +349,9 @@ export class LocalCalendarProvider implements CalendarProvider {
             status: input.initialStatus ?? AppointmentStatus.CONFIRMED,
             modality: input.modality ?? AppointmentModality.ONLINE,
             ...(input.priceCents !== undefined ? { priceCents: input.priceCents } : {}),
+            ...(input.recurrenceGroupId
+              ? { recurrenceGroupId: input.recurrenceGroupId }
+              : {}),
             ...(input.notes && input.notes.trim().length > 0
               ? { notes: input.notes.trim() }
               : {}),

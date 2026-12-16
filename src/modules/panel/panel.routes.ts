@@ -1,14 +1,31 @@
 import {
+  AgendaItemCategory,
   AppointmentModality,
   AppointmentStatus,
   AvailabilityOverrideType,
 } from '@prisma/client';
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { createRequireProfessionalAuth } from '../auth/auth.middleware';
-import { AuthService } from '../auth/auth.service';
+import { AppEnv } from '../../config/env';
+import {
+  PANEL_SUBROUTES,
+  resolveAllowedOrigins,
+  resolvePublicSiteConfig,
+  sanitizePanelReturnPath,
+} from '../../config/public-url';
+import {
+  isSecureCookieRequest,
+  parseCookies,
+  serializeCookie,
+} from '../../lib/cookies';
+import {
+  createCsrfProtectionHook,
+  createRequireProfessionalAuth,
+} from '../auth/auth.middleware';
+import { AuthError, AuthService, SESSION_COOKIE_NAME } from '../auth/auth.service';
 import { DOCUMENT_CATEGORIES } from '../clinical/document-templates';
-import { renderPanelPage } from './panel.page';
+import { EVOLUTION_TEMPLATE_CATEGORIES } from '../clinical/evolution-templates';
+import { renderPanelPage, PanelInitialTab } from './panel.page';
 import { PanelError, PanelService } from './panel.service';
 
 const timeStringSchema = z
@@ -58,6 +75,7 @@ const updateProfileSchema = z.object({
   pixKeyType: z.enum(['CPF', 'CNPJ', 'EMAIL', 'PHONE', 'RANDOM']).nullable().optional(),
   pixRecipientName: z.string().trim().max(60).nullable().optional(),
   pixRecipientCity: z.string().trim().max(40).nullable().optional(),
+  chargeNoShowByDefault: z.boolean().optional(),
 });
 
 const updateAvailabilitySchema = z.object({
@@ -112,6 +130,14 @@ const createDedicatedGoogleCalendarSchema = z.object({
     .trim()
     .regex(/^#[0-9a-fA-F]{6}$/, 'Selecione uma cor válida.')
     .optional(),
+});
+
+const updateGoogleCalendarColorSchema = z.object({
+  calendarId: z.string().trim().min(1).max(320).optional(),
+  backgroundColor: z
+    .string()
+    .trim()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'Selecione uma cor válida.'),
 });
 
 const updateAppointmentTranscriptSchema = z.object({
@@ -189,6 +215,91 @@ const createRecurringAppointmentsSchema = z
     message: 'Selecione um paciente cadastrado ou informe os dados do novo paciente.',
   });
 
+const rescheduleAppointmentSchema = z.object({
+  date: dateIsoSchema,
+  time: timeStringSchema,
+  endTime: timeStringSchema.optional(),
+  durationMinutes: z.number().int().min(15).max(240).optional(),
+  modality: z.nativeEnum(AppointmentModality).optional(),
+  notes: z.string().trim().max(500).nullable().optional(),
+  scope: z.enum(['SINGLE', 'FUTURE']).optional(),
+});
+
+const blockAvailabilityRangeSchema = z.object({
+  startDate: dateIsoSchema,
+  endDate: dateIsoSchema,
+  reason: z.string().trim().max(120).nullable().optional(),
+  confirmWithAppointments: z.boolean().optional(),
+});
+
+const availabilityQuerySchema = z.object({
+  from: dateIsoSchema.optional(),
+  to: dateIsoSchema.optional(),
+});
+
+const createAvailabilityOverrideSchema = z.object({
+  date: dateIsoSchema,
+  type: z.enum(['BLOCK', 'OPEN']).optional(),
+  startTime: timeStringSchema.nullable().optional(),
+  endTime: timeStringSchema.nullable().optional(),
+  reason: z.string().trim().max(120).nullable().optional(),
+});
+
+const updateAvailabilityOverrideSchema = z.object({
+  date: dateIsoSchema.optional(),
+  startTime: timeStringSchema.nullable().optional(),
+  endTime: timeStringSchema.nullable().optional(),
+  reason: z.string().trim().max(120).nullable().optional(),
+});
+
+const annualCalendarQuerySchema = z.object({
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
+});
+
+const agendaItemsQuerySchema = z.object({
+  from: dateIsoSchema.optional(),
+  to: dateIsoSchema.optional(),
+  category: z.nativeEnum(AgendaItemCategory).optional(),
+  completed: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
+});
+
+const createAgendaItemSchema = z.object({
+  title: z.string().trim().min(1, 'Informe o título.').max(160),
+  category: z.nativeEnum(AgendaItemCategory).optional(),
+  date: dateIsoSchema.optional(),
+  startTime: timeStringSchema.optional(),
+  endTime: timeStringSchema.optional(),
+  startAt: z.string().trim().min(1).max(64).optional(),
+  endAt: z.string().trim().min(1).max(64).optional(),
+  allDay: z.boolean().optional(),
+  blocksAvailability: z.boolean().optional(),
+  completed: z.boolean().optional(),
+  patientId: z.string().uuid().nullable().optional().or(z.literal('')),
+  notes: z.string().trim().max(10_000).nullable().optional(),
+});
+
+const updateAgendaItemSchema = z.object({
+  title: z.string().trim().min(1, 'O título não pode ficar em branco.').max(160).optional(),
+  category: z.nativeEnum(AgendaItemCategory).optional(),
+  date: dateIsoSchema.optional(),
+  startTime: timeStringSchema.optional(),
+  endTime: timeStringSchema.optional(),
+  startAt: z.string().trim().min(1).max(64).optional(),
+  endAt: z.string().trim().min(1).max(64).optional(),
+  allDay: z.boolean().optional(),
+  blocksAvailability: z.boolean().optional(),
+  completed: z.boolean().optional(),
+  patientId: z.string().uuid().nullable().optional().or(z.literal('')),
+  notes: z.string().trim().max(10_000).nullable().optional(),
+});
+
+const toggleAgendaItemSchema = z.object({
+  completed: z.boolean().optional(),
+});
+
 const patientStatusSchema = z.enum(['ACTIVE', 'INACTIVE']);
 const patientGroupSchema = z.enum([
   'ADULT',
@@ -228,6 +339,8 @@ const patientsQuerySchema = z.object({
   status: patientStatusSchema.optional().or(z.literal('')),
   group: patientGroupSchema.optional().or(z.literal('')),
   waitingList: z.enum(['true', 'false']).optional(),
+  page: z.coerce.number().int().min(1).max(10000).optional(),
+  pageSize: z.coerce.number().int().min(1).max(100).optional(),
 });
 
 const uuidIdParamsSchema = z.object({
@@ -265,6 +378,7 @@ const expandedPatientFieldsShape = {
   guardianRelationship: z.string().trim().max(60).nullable().optional(),
   guardianPhone: z.string().trim().max(25).nullable().optional(),
   guardianCpf: z.string().trim().max(20).nullable().optional(),
+  financialResponsibleCpf: z.string().trim().max(20).nullable().optional(),
   waitingList: z.boolean().optional(),
   waitingListPreference: z.string().trim().max(200).nullable().optional(),
 };
@@ -339,27 +453,162 @@ const createPatientDocumentSchema = z.object({
   content: z.string().trim().max(25000).optional(),
 });
 
+const evolutionTemplateCategorySchema = z.enum(EVOLUTION_TEMPLATE_CATEGORIES);
+
+const createEvolutionTemplateSchema = z.object({
+  title: z.string().trim().min(2, 'Informe o título do modelo.').max(140),
+  category: evolutionTemplateCategorySchema.optional(),
+  body: z.string().trim().min(1, 'Informe o texto do modelo.').max(15000),
+});
+
+const updateEvolutionTemplateSchema = z.object({
+  title: z.string().trim().min(2, 'Informe o título do modelo.').max(140).optional(),
+  category: evolutionTemplateCategorySchema.optional(),
+  body: z.string().trim().min(1, 'O texto do modelo não pode ficar vazio.').max(15000).optional(),
+});
+
+const packageParamsSchema = z.object({
+  packageId: z.string().uuid(),
+});
+
+const createPatientPackageSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  totalSessions: z.number().int().min(1).max(200),
+  totalPriceCents: z.number().int().min(0).max(100_000_000),
+  paymentStatus: z.enum(['PENDING', 'PAID']).optional(),
+  paymentMethod: z.enum(['PIX', 'CARD', 'CASH', 'TRANSFER']).nullable().optional(),
+  notes: z.string().trim().max(500).nullable().optional(),
+});
+
+const updatePatientPackageSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  paymentStatus: z.enum(['PENDING', 'PAID', 'EXEMPT']).optional(),
+  paymentMethod: z.enum(['PIX', 'CARD', 'CASH', 'TRANSFER']).nullable().optional(),
+  status: z.enum(['ACTIVE', 'COMPLETED', 'CANCELLED']).optional(),
+  notes: z.string().trim().max(500).nullable().optional(),
+});
+
+const monthlyClosingSchema = z.object({
+  patientId: z.string().uuid(),
+  month: monthIsoSchema.optional(),
+  from: dateIsoSchema.optional(),
+  to: dateIsoSchema.optional(),
+  includeNoShow: z.boolean().optional(),
+});
+
+const payMonthlyClosingSchema = z.object({
+  appointmentIds: z.array(z.string().uuid()).min(1).max(200),
+  paymentMethod: z.enum(['PIX', 'CARD', 'CASH', 'TRANSFER']),
+  paidAt: z.string().trim().max(40).nullable().optional(),
+  paymentNotes: z.string().trim().max(300).nullable().optional(),
+});
+
+const receitaSaudeQuerySchema = z.object({
+  month: monthIsoSchema.optional(),
+  format: z.enum(['json', 'csv', 'pdf']).default('json'),
+});
+
 export async function registerPanelRoutes(
   app: FastifyInstance,
   deps: {
     authService: AuthService;
     panelService: PanelService;
+    env?: Pick<AppEnv, 'APP_BASE_URL' | 'PRIVACY_CONTACT_EMAIL' | 'NODE_ENV'>;
+    allowedOrigins?: Iterable<string>;
   },
 ): Promise<void> {
-  app.get('/painel', async (_request, reply) => {
+  const site = resolvePublicSiteConfig(
+    deps.env?.APP_BASE_URL,
+    deps.env?.PRIVACY_CONTACT_EMAIL,
+  );
+  app.get('/login', async (request, reply) => {
+    const cookies = parseCookies(request.headers.cookie);
+    const professional = await deps.authService.getAuthenticatedProfessional(
+      cookies[SESSION_COOKIE_NAME],
+    );
+    const query = (request.query ?? {}) as { next?: unknown };
+    if (professional) {
+      const target = sanitizePanelReturnPath(
+        typeof query.next === 'string' ? query.next : undefined,
+      );
+      return reply.redirect(target);
+    }
+
     return reply
       .status(200)
       .header('content-type', 'text/html; charset=utf-8')
       .header('cache-control', 'no-store')
-      .send(renderPanelPage());
+      .send(renderPanelPage({ initialView: 'login', site }));
   });
 
+  app.get('/painel', async (request, reply) => {
+    const cookies = parseCookies(request.headers.cookie);
+    const professional = await deps.authService.getAuthenticatedProfessional(
+      cookies[SESSION_COOKIE_NAME],
+    );
+    if (!professional) {
+      return reply.redirect('/login');
+    }
+
+    return reply
+      .status(200)
+      .header('content-type', 'text/html; charset=utf-8')
+      .header('cache-control', 'no-store')
+      .send(renderPanelPage({ initialTab: 'overview', initialView: 'app' }));
+  });
+
+  app.get('/painel/meu-dia', async (_request, reply) => {
+    return reply.redirect('/painel');
+  });
+
+  const subRouteToTab: Record<string, PanelInitialTab> = {
+    '/painel/nova-consulta': 'new-appointment',
+    '/painel/agenda': 'agenda',
+    '/painel/pedidos': 'requests',
+    '/painel/pacientes': 'patients',
+    '/painel/financeiro': 'finance',
+    '/painel/horarios': 'availability',
+    '/painel/configuracoes': 'settings',
+  };
+
+  for (const subRoute of PANEL_SUBROUTES.filter((p) => p !== '/painel')) {
+    app.get(subRoute, async (request, reply) => {
+      const cookies = parseCookies(request.headers.cookie);
+      const professional = await deps.authService.getAuthenticatedProfessional(
+        cookies[SESSION_COOKIE_NAME],
+      );
+      if (!professional) {
+        return reply.redirect('/login?next=' + encodeURIComponent(subRoute));
+      }
+
+      return reply
+        .status(200)
+        .header('content-type', 'text/html; charset=utf-8')
+        .header('cache-control', 'no-store')
+        .send(
+          renderPanelPage({
+            initialTab: subRouteToTab[subRoute] ?? 'overview',
+            initialView: 'app',
+          }),
+        );
+    });
+  }
+
   app.register(async (panelApp) => {
+    const csrfProtect = createCsrfProtectionHook({
+      allowedOrigins:
+        deps.allowedOrigins ?? resolveAllowedOrigins(deps.env?.APP_BASE_URL),
+      requireOriginHeader: deps.env?.NODE_ENV !== 'test',
+    });
     const requireAuth = createRequireProfessionalAuth(deps.authService);
+    panelApp.addHook('preHandler', csrfProtect);
     panelApp.addHook('preHandler', requireAuth);
 
     panelApp.setErrorHandler((error, request, reply) => {
       if (error instanceof PanelError) {
+        return reply.status(error.statusCode).send({ error: error.message });
+      }
+      if (error instanceof AuthError) {
         return reply.status(error.statusCode).send({ error: error.message });
       }
       const safePath = (request.url.split('?')[0] ?? '/api/panel').slice(0, 120);
@@ -452,12 +701,87 @@ export async function registerPanelRoutes(
       },
     );
 
+    panelApp.patch(
+      '/api/panel/google-calendar/color',
+      async (request, reply) => {
+        const body = updateGoogleCalendarColorSchema.safeParse(
+          request.body ?? {},
+        );
+        if (!body.success) {
+          const firstIssue = body.error.issues[0]?.message;
+          return reply.status(400).send({
+            error: firstIssue ?? 'Cor inválida para a agenda.',
+          });
+        }
+        const result = await deps.panelService.updateGoogleCalendarColor(
+          request.professional!.id,
+          body.data,
+        );
+        return reply.status(200).send(result);
+      },
+    );
+
     panelApp.get('/api/panel/availability', async (request, reply) => {
+      const query = availabilityQuerySchema.safeParse(request.query ?? {});
+      if (!query.success) {
+        return reply.status(400).send({ error: 'Parâmetros de período inválidos.' });
+      }
       const availability = await deps.panelService.getAvailability(
         request.professional!.id,
+        query.data,
       );
       return reply.status(200).send(availability);
     });
+
+    panelApp.post('/api/panel/availability/overrides', async (request, reply) => {
+      const body = createAvailabilityOverrideSchema.safeParse(request.body ?? {});
+      if (!body.success) {
+        const firstIssue = body.error.issues[0]?.message;
+        return reply.status(400).send({
+          error: firstIssue ?? 'Dados inválidos para criar bloqueio.',
+        });
+      }
+      const created = await deps.panelService.createAvailabilityOverride(
+        request.professional!.id,
+        body.data,
+      );
+      return reply.status(201).send(created);
+    });
+
+    panelApp.patch(
+      '/api/panel/availability/overrides/:id',
+      async (request, reply) => {
+        const params = uuidIdParamsSchema.safeParse(request.params);
+        const body = updateAvailabilityOverrideSchema.safeParse(request.body ?? {});
+        if (!params.success || !body.success) {
+          const firstIssue = body.success ? undefined : body.error.issues[0]?.message;
+          return reply.status(400).send({
+            error: firstIssue ?? 'Dados inválidos para atualizar bloqueio.',
+          });
+        }
+        const updated = await deps.panelService.updateAvailabilityOverride(
+          request.professional!.id,
+          params.data.id,
+          body.data,
+        );
+        return reply.status(200).send(updated);
+      },
+    );
+
+    panelApp.delete(
+      '/api/panel/availability/overrides/:id',
+      async (request, reply) => {
+        const params = uuidIdParamsSchema.safeParse(request.params);
+        if (!params.success) {
+          return reply.status(400).send({ error: 'ID de bloqueio inválido.' });
+        }
+        const deleted = await deps.panelService.deleteAvailabilityOverride(
+          request.professional!.id,
+          params.data.id,
+        );
+        return reply.status(200).send(deleted);
+      },
+    );
 
     panelApp.put('/api/panel/availability', async (request, reply) => {
       const body = updateAvailabilitySchema.safeParse(request.body);
@@ -474,6 +798,134 @@ export async function registerPanelRoutes(
         body.data,
       );
       return reply.status(200).send(updated);
+    });
+
+    panelApp.post(
+      '/api/panel/availability/block-range',
+      async (request, reply) => {
+        const body = blockAvailabilityRangeSchema.safeParse(request.body ?? {});
+        if (!body.success) {
+          const firstIssue = body.error.issues[0]?.message;
+          return reply.status(400).send({
+            error: firstIssue ?? 'Dados inválidos para bloqueio de período.',
+            details: body.error.flatten().fieldErrors,
+          });
+        }
+        const result = await deps.panelService.blockAvailabilityRange(
+          request.professional!.id,
+          body.data,
+        );
+        return reply.status(200).send(result);
+      },
+    );
+
+    panelApp.get('/api/panel/calendar/annual', async (request, reply) => {
+      const query = annualCalendarQuerySchema.safeParse(request.query);
+      if (!query.success) {
+        return reply.status(400).send({ error: 'Ano inválido.' });
+      }
+      const result = await deps.panelService.getAnnualCalendarSummary(
+        request.professional!.id,
+        query.data.year,
+      );
+      return reply.status(200).send(result);
+    });
+
+    panelApp.get('/api/panel/agenda-items', async (request, reply) => {
+      const query = agendaItemsQuerySchema.safeParse(request.query);
+      if (!query.success) {
+        return reply.status(400).send({
+          error: 'Filtros inválidos para consulta de tarefas e compromissos.',
+        });
+      }
+      const result = await deps.panelService.listAgendaItems(
+        request.professional!.id,
+        query.data,
+      );
+      return reply
+        .status(200)
+        .header('cache-control', 'no-store')
+        .send(result);
+    });
+
+    panelApp.post('/api/panel/agenda-items', async (request, reply) => {
+      const body = createAgendaItemSchema.safeParse(request.body ?? {});
+      if (!body.success) {
+        const firstIssue = body.error.issues[0]?.message;
+        return reply.status(400).send({
+          error: firstIssue ?? 'Dados inválidos para tarefa ou compromisso.',
+          details: body.error.flatten().fieldErrors,
+        });
+      }
+      const created = await deps.panelService.createAgendaItem(
+        request.professional!.id,
+        {
+          ...body.data,
+          patientId: body.data.patientId === '' ? null : body.data.patientId,
+        },
+      );
+      return reply
+        .status(201)
+        .header('cache-control', 'no-store')
+        .send(created);
+    });
+
+    panelApp.patch('/api/panel/agenda-items/:id', async (request, reply) => {
+      const params = uuidIdParamsSchema.safeParse(request.params);
+      const body = updateAgendaItemSchema.safeParse(request.body ?? {});
+      if (!params.success || !body.success) {
+        const firstIssue = body.success
+          ? undefined
+          : body.error.issues[0]?.message;
+        return reply.status(400).send({
+          error: firstIssue ?? 'Parâmetros ou dados inválidos.',
+          details: body.success ? undefined : body.error.flatten().fieldErrors,
+        });
+      }
+      const updated = await deps.panelService.updateAgendaItem(
+        request.professional!.id,
+        params.data.id,
+        {
+          ...body.data,
+          patientId: body.data.patientId === '' ? null : body.data.patientId,
+        },
+      );
+      return reply
+        .status(200)
+        .header('cache-control', 'no-store')
+        .send(updated);
+    });
+
+    panelApp.patch(
+      '/api/panel/agenda-items/:id/toggle',
+      async (request, reply) => {
+        const params = uuidIdParamsSchema.safeParse(request.params);
+        const body = toggleAgendaItemSchema.safeParse(request.body ?? {});
+        if (!params.success || !body.success) {
+          return reply.status(400).send({ error: 'Parâmetros inválidos.' });
+        }
+        const updated = await deps.panelService.toggleAgendaItemCompleted(
+          request.professional!.id,
+          params.data.id,
+          body.data.completed,
+        );
+        return reply
+          .status(200)
+          .header('cache-control', 'no-store')
+          .send(updated);
+      },
+    );
+
+    panelApp.delete('/api/panel/agenda-items/:id', async (request, reply) => {
+      const params = uuidIdParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.status(400).send({ error: 'ID inválido.' });
+      }
+      const deleted = await deps.panelService.deleteAgendaItem(
+        request.professional!.id,
+        params.data.id,
+      );
+      return reply.status(200).send(deleted);
     });
 
     panelApp.get('/api/panel/holidays', async (request, reply) => {
@@ -688,6 +1140,57 @@ export async function registerPanelRoutes(
       },
     );
 
+    const handleReschedule = async (
+      professionalId: string,
+      rawParams: unknown,
+      rawBody: unknown,
+    ) => {
+      const params = appointmentParamsSchema.safeParse(rawParams);
+      const body = rescheduleAppointmentSchema.safeParse(rawBody ?? {});
+      if (!params.success || !body.success) {
+        const firstIssue = body.success
+          ? undefined
+          : body.error.issues[0]?.message;
+        return {
+          status: 400 as const,
+          payload: {
+            error: firstIssue ?? 'Dados inválidos para reagendamento.',
+            details: body.success ? undefined : body.error.flatten().fieldErrors,
+          },
+        };
+      }
+      const result = await deps.panelService.rescheduleAppointment(
+        professionalId,
+        params.data.id,
+        body.data,
+      );
+      return {
+        status: 200 as const,
+        payload: result,
+      };
+    };
+
+    panelApp.patch('/api/panel/appointments/:id', async (request, reply) => {
+      const res = await handleReschedule(
+        request.professional!.id,
+        request.params,
+        request.body,
+      );
+      return reply.status(res.status).send(res.payload);
+    });
+
+    panelApp.patch(
+      '/api/panel/appointments/:id/reschedule',
+      async (request, reply) => {
+        const res = await handleReschedule(
+          request.professional!.id,
+          request.params,
+          request.body,
+        );
+        return reply.status(res.status).send(res.payload);
+      },
+    );
+
     panelApp.post(
       '/api/panel/appointments/:id/approve',
       async (request, reply) => {
@@ -764,6 +1267,8 @@ export async function registerPanelRoutes(
               : query.data.waitingList === 'false'
                 ? false
                 : undefined,
+          page: query.data.page,
+          pageSize: query.data.pageSize,
         },
       );
       return reply.status(200).send(result);
@@ -1131,5 +1636,248 @@ export async function registerPanelRoutes(
         return reply.status(200).send(result);
       },
     );
+
+    panelApp.get('/api/panel/my-day', async (request, reply) => {
+      const result = await deps.panelService.getMyDay(request.professional!.id);
+      return reply.status(200).send(result);
+    });
+
+    panelApp.get('/api/panel/evolution-templates', async (request, reply) => {
+      const result = await deps.panelService.listEvolutionTemplates(
+        request.professional!.id,
+      );
+      return reply.status(200).send(result);
+    });
+
+    panelApp.post('/api/panel/evolution-templates', async (request, reply) => {
+      const body = createEvolutionTemplateSchema.safeParse(request.body ?? {});
+      if (!body.success) {
+        const firstIssue = body.error.issues[0]?.message;
+        return reply.status(400).send({
+          error: firstIssue ?? 'Dados inválidos do modelo de evolução.',
+        });
+      }
+      const result = await deps.panelService.createEvolutionTemplate(
+        request.professional!.id,
+        body.data,
+      );
+      return reply.status(201).send(result);
+    });
+
+    panelApp.patch('/api/panel/evolution-templates/:id', async (request, reply) => {
+      const params = uuidIdParamsSchema.safeParse(request.params);
+      const body = updateEvolutionTemplateSchema.safeParse(request.body ?? {});
+      if (!params.success || !body.success) {
+        const firstIssue = body.success ? undefined : body.error.issues[0]?.message;
+        return reply.status(400).send({
+          error: firstIssue ?? 'Dados inválidos.',
+        });
+      }
+      const result = await deps.panelService.updateEvolutionTemplate(
+        request.professional!.id,
+        params.data.id,
+        body.data,
+      );
+      return reply.status(200).send(result);
+    });
+
+    panelApp.delete('/api/panel/evolution-templates/:id', async (request, reply) => {
+      const params = uuidIdParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.status(400).send({ error: 'ID inválido.' });
+      }
+      const result = await deps.panelService.deleteEvolutionTemplate(
+        request.professional!.id,
+        params.data.id,
+      );
+      return reply.status(200).send(result);
+    });
+
+    panelApp.post('/api/panel/patients/:id/intake-link', async (request, reply) => {
+      const params = uuidIdParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.status(400).send({ error: 'ID de paciente inválido.' });
+      }
+      const result = await deps.panelService.createPatientIntakeLink(
+        request.professional!.id,
+        params.data.id,
+      );
+      return reply.status(201).send(result);
+    });
+
+    panelApp.get('/api/panel/patients/:id/packages', async (request, reply) => {
+      const params = uuidIdParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.status(400).send({ error: 'ID de paciente inválido.' });
+      }
+      const result = await deps.panelService.listPatientPackages(
+        request.professional!.id,
+        params.data.id,
+      );
+      return reply.status(200).send(result);
+    });
+
+    panelApp.post('/api/panel/patients/:id/packages', async (request, reply) => {
+      const params = uuidIdParamsSchema.safeParse(request.params);
+      const body = createPatientPackageSchema.safeParse(request.body ?? {});
+      if (!params.success || !body.success) {
+        const firstIssue = body.success ? undefined : body.error.issues[0]?.message;
+        return reply.status(400).send({
+          error: firstIssue ?? 'Dados inválidos do pacote.',
+        });
+      }
+      const result = await deps.panelService.createPatientPackage(
+        request.professional!.id,
+        params.data.id,
+        body.data,
+      );
+      return reply.status(201).send(result);
+    });
+
+    panelApp.patch('/api/panel/packages/:packageId', async (request, reply) => {
+      const params = packageParamsSchema.safeParse(request.params);
+      const body = updatePatientPackageSchema.safeParse(request.body ?? {});
+      if (!params.success || !body.success) {
+        const firstIssue = body.success ? undefined : body.error.issues[0]?.message;
+        return reply.status(400).send({
+          error: firstIssue ?? 'Dados inválidos.',
+        });
+      }
+      const result = await deps.panelService.updatePatientPackage(
+        request.professional!.id,
+        params.data.packageId,
+        body.data,
+      );
+      return reply.status(200).send(result);
+    });
+
+    panelApp.delete('/api/panel/packages/:packageId', async (request, reply) => {
+      const params = packageParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.status(400).send({ error: 'ID inválido.' });
+      }
+      const result = await deps.panelService.deletePatientPackage(
+        request.professional!.id,
+        params.data.packageId,
+      );
+      return reply.status(200).send(result);
+    });
+
+    panelApp.post('/api/panel/finance/monthly-closing', async (request, reply) => {
+      const body = monthlyClosingSchema.safeParse(request.body ?? {});
+      if (!body.success) {
+        const firstIssue = body.error.issues[0]?.message;
+        return reply.status(400).send({
+          error: firstIssue ?? 'Dados inválidos para fechamento mensal.',
+        });
+      }
+      const result = await deps.panelService.generateMonthlyClosing(
+        request.professional!.id,
+        body.data,
+      );
+      return reply.status(200).send(result);
+    });
+
+    panelApp.post('/api/panel/finance/monthly-closing/pay', async (request, reply) => {
+      const body = payMonthlyClosingSchema.safeParse(request.body ?? {});
+      if (!body.success) {
+        const firstIssue = body.error.issues[0]?.message;
+        return reply.status(400).send({
+          error: firstIssue ?? 'Dados inválidos para baixa do fechamento.',
+        });
+      }
+      const result = await deps.panelService.payMonthlyClosing(
+        request.professional!.id,
+        body.data,
+      );
+      return reply.status(200).send(result);
+    });
+
+    panelApp.get('/api/panel/finance/receita-saude', async (request, reply) => {
+      const query = receitaSaudeQuerySchema.safeParse(request.query);
+      if (!query.success) {
+        return reply.status(400).send({ error: 'Parâmetros inválidos para relatório.' });
+      }
+      const report = await deps.panelService.getReceitaSaudeReport(
+        request.professional!.id,
+        query.data.month,
+      );
+
+      if (query.data.format === 'csv') {
+        const csv = deps.panelService.formatReceitaSaudeCsv(report);
+        return reply
+          .status(200)
+          .header('content-type', 'text/csv; charset=utf-8')
+          .header(
+            'content-disposition',
+            `attachment; filename="receita-saude-${report.month}.csv"`,
+          )
+          .send(csv);
+      }
+
+      if (query.data.format === 'pdf') {
+        const pdfBuffer = deps.panelService.buildReceitaSaudePdfExport(report);
+        return reply
+          .status(200)
+          .header('content-type', 'application/pdf')
+          .header(
+            'content-disposition',
+            `attachment; filename="receita-saude-${report.month}.pdf"`,
+          )
+          .send(pdfBuffer);
+      }
+
+      return reply.status(200).send(report);
+    });
+
+    panelApp.get('/api/panel/sessions', async (request, reply) => {
+      const data = await deps.authService.listActiveSessions(
+        request.professional!.id,
+        request.sessionId ?? null,
+      );
+      return reply.status(200).send(data);
+    });
+
+    panelApp.delete('/api/panel/sessions/others', async (request, reply) => {
+      const result = await deps.authService.revokeOtherSessions(
+        request.professional!.id,
+        request.sessionId ?? null,
+      );
+      return reply.status(200).send(result);
+    });
+
+    panelApp.delete('/api/panel/sessions/:id', async (request, reply) => {
+      const params = appointmentParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.status(400).send({ error: 'Identificador de sessão inválido.' });
+      }
+      const result = await deps.authService.revokeSessionById(
+        request.professional!.id,
+        params.data.id,
+      );
+      const revokedCurrent = Boolean(
+        request.sessionId && request.sessionId === params.data.id,
+      );
+      if (revokedCurrent) {
+        const secure = deps.env
+          ? isSecureCookieRequest(
+              {
+                NODE_ENV: deps.env.NODE_ENV ?? 'production',
+                APP_BASE_URL: deps.env.APP_BASE_URL,
+              },
+              request,
+            )
+          : request.protocol === 'https';
+        const clearSessionCookie = serializeCookie(SESSION_COOKIE_NAME, '', {
+          httpOnly: true,
+          secure,
+          sameSite: 'Lax',
+          path: '/',
+          maxAgeSeconds: 0,
+        });
+        reply.header('set-cookie', clearSessionCookie);
+      }
+      return reply.status(200).send({ ...result, revokedCurrent });
+    });
   });
 }

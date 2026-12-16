@@ -1,5 +1,6 @@
 import { AppointmentModality } from '@prisma/client';
 import { DEFAULT_TIMEZONE } from '../../config/constants';
+import { resolvePublicSiteConfig } from '../../config/public-url';
 import { formatFullDatePtBr, formatTimePtBr } from '../../lib/date';
 import { formatBrlCents } from '../../modules/finance/pix';
 import { EmailLogger, EmailProvider, SendEmailResult } from './email.provider';
@@ -18,6 +19,7 @@ export interface InitialConfirmationEmailInput {
   timezone?: string | null;
   modality: AppointmentModality;
   meetingUrl?: string | null;
+  appBaseUrl?: string;
 }
 
 function escapeHtml(value: string): string {
@@ -55,7 +57,11 @@ function renderEmailDetailRows(rows: EmailDetailRow[]): string {
   </div>`;
 }
 
-function renderEmailShell(title: string, innerHtml: string): string {
+function renderEmailShell(
+  title: string,
+  innerHtml: string,
+  siteHost: string,
+): string {
   return `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -69,6 +75,7 @@ function renderEmailShell(title: string, innerHtml: string): string {
       <td align="center" style="padding:16px 12px;box-sizing:border-box;">
         <div style="max-width:560px;width:100%;margin:0 auto;background:#ffffff;border:1px solid #dce5e0;border-radius:14px;padding:20px;box-sizing:border-box;text-align:left;overflow-wrap:anywhere;word-break:break-word;">
           ${innerHtml}
+          <div style="margin:18px 0 0;padding:12px 0 0;border-top:1px solid #e7eeea;font-size:11px;line-height:1.4;color:#6c7d76;">Enviado via <strong style="color:#134a31;">VernaPsi</strong> &middot; ${escapeHtml(siteHost)}</div>
         </div>
       </td>
     </tr>
@@ -133,6 +140,7 @@ export function buildInitialConfirmationEmailContent(
   const noticeText =
     'Observação: esta é uma confirmação inicial enviada por e-mail enquanto o canal de atendimento pelo WhatsApp não está ativo no sistema.';
 
+  const site = resolvePublicSiteConfig(input.appBaseUrl);
   const subject = `Confirmação inicial da sua consulta — ${input.professionalName}`;
   const text = [
     `Olá, ${patientName}!`,
@@ -144,6 +152,8 @@ export function buildInitialConfirmationEmailContent(
     '',
     `Atenciosamente,`,
     profLine,
+    '',
+    `VernaPsi — ${site.host}`,
   ].join('\n');
 
   const html = renderEmailShell(
@@ -158,6 +168,7 @@ export function buildInitialConfirmationEmailContent(
       Atenciosamente,<br>
       <strong style="color:#16221e;">${escapeHtml(profLine)}</strong>
     </p>`,
+    site.host,
   );
 
   return { subject, text, html };
@@ -176,6 +187,7 @@ export interface PixChargeEmailInput {
   timezone?: string | null;
   amountCents: number;
   brCode: string;
+  appBaseUrl?: string;
 }
 
 export function buildPixChargeEmailContent(
@@ -192,6 +204,7 @@ export function buildPixChargeEmailContent(
     : input.professionalName;
   const amountLabel = formatBrlCents(input.amountCents);
 
+  const site = resolvePublicSiteConfig(input.appBaseUrl);
   const subject = `Cobrança via Pix — consulta com ${input.professionalName} (${amountLabel})`;
   const text = [
     `Olá, ${patientName}!`,
@@ -207,6 +220,8 @@ export function buildPixChargeEmailContent(
     '',
     'Atenciosamente,',
     profLine,
+    '',
+    `VernaPsi — ${site.host}`,
   ].join('\n');
 
   const html = renderEmailShell(
@@ -236,6 +251,7 @@ export function buildPixChargeEmailContent(
       Atenciosamente,<br>
       <strong style="color:#16221e;">${escapeHtml(profLine)}</strong>
     </p>`,
+    site.host,
   );
 
   return { subject, text, html };
@@ -245,11 +261,15 @@ export class AppointmentConfirmationEmailService {
   constructor(
     private readonly emailProvider: EmailProvider,
     private readonly logger?: EmailLogger,
+    private readonly appBaseUrl?: string,
   ) {}
 
   async sendPixCharge(input: PixChargeEmailInput): Promise<SendEmailResult> {
     const recipient = input.patientEmail.trim();
-    const { subject, text, html } = buildPixChargeEmailContent(input);
+    const { subject, text, html } = buildPixChargeEmailContent({
+      ...input,
+      appBaseUrl: input.appBaseUrl ?? this.appBaseUrl,
+    });
     return this.emailProvider.sendEmail({
       to: recipient,
       replyTo: input.professionalEmail?.trim() || undefined,
@@ -270,7 +290,10 @@ export class AppointmentConfirmationEmailService {
       };
     }
 
-    const { subject, text, html } = buildInitialConfirmationEmailContent(input);
+    const { subject, text, html } = buildInitialConfirmationEmailContent({
+      ...input,
+      appBaseUrl: input.appBaseUrl ?? this.appBaseUrl,
+    });
 
     try {
       const result = await this.emailProvider.sendEmail({

@@ -1,8 +1,10 @@
+import { PublicSiteConfig, resolvePublicSiteConfig } from '../../config/public-url';
 import {
-  CLAREA_BASE_CSS,
-  CLAREA_HEAD_ASSETS,
-  renderClareaFooter,
-  renderClareaHeader,
+  VERNAPSI_BASE_CSS,
+  VERNAPSI_HEAD_ASSETS,
+  renderSocialMetaTags,
+  renderVernaPsiFooter,
+  renderVernaPsiHeader,
 } from './brand-theme';
 
 interface TocItem {
@@ -13,10 +15,12 @@ interface TocItem {
 interface LegalDocumentOptions {
   title: string;
   activePage: 'privacy' | 'terms';
+  canonicalPath: string;
   subtitle: string;
   updatedAt: string;
   toc: TocItem[];
   bodyHtml: string;
+  site: PublicSiteConfig;
 }
 
 function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
@@ -29,13 +33,19 @@ function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${options.title} — Clarea Psicologia</title>
-  ${CLAREA_HEAD_ASSETS}
+  <title>${options.title} — VernaPsi</title>
+  <link rel="canonical" href="${options.site.baseUrl}${options.canonicalPath}" />${renderSocialMetaTags({
+    title: `${options.title} — VernaPsi`,
+    description: options.subtitle,
+    path: options.canonicalPath,
+    site: options.site,
+  })}
+  ${VERNAPSI_HEAD_ASSETS}
   <style>
-    ${CLAREA_BASE_CSS}
+    ${VERNAPSI_BASE_CSS}
 
     .doc-hero {
-      padding: 48px 0 32px;
+      padding-block: 48px 32px;
       border-bottom: 1px solid var(--rule);
     }
 
@@ -67,6 +77,7 @@ function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
       letter-spacing: -0.02em;
       margin: 0 0 12px;
       color: var(--ink);
+      overflow-wrap: anywhere;
     }
 
     .doc-subtitle {
@@ -85,8 +96,12 @@ function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
       display: grid;
       grid-template-columns: 230px minmax(0, 1fr);
       gap: 48px;
-      padding: 40px 0 12px;
+      padding-block: 40px 12px;
       align-items: start;
+    }
+
+    .doc-toc-mobile {
+      display: none;
     }
 
     .doc-toc {
@@ -144,8 +159,9 @@ function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
     }
 
     .doc-section p {
-      margin: 0 0 12px;
+      margin: 0 0 14px;
       font-size: 0.96rem;
+      line-height: 1.72;
       color: var(--ink);
     }
 
@@ -154,13 +170,14 @@ function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
     }
 
     .doc-section ul {
-      margin: 8px 0 12px;
+      margin: 8px 0 14px;
       padding-left: 20px;
     }
 
     .doc-section li {
-      margin-bottom: 8px;
+      margin-bottom: 9px;
       font-size: 0.95rem;
+      line-height: 1.65;
       color: var(--ink);
     }
 
@@ -178,6 +195,7 @@ function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
       background: var(--paper-subtle);
       padding: 1px 5px;
       border-radius: 4px;
+      overflow-wrap: anywhere;
     }
 
     .policy-call-out {
@@ -191,24 +209,62 @@ function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
 
     @media (max-width: 768px) {
       .doc-hero {
-        padding: 32px 0 24px;
+        padding-block: 28px 22px;
       }
       .doc-layout {
         grid-template-columns: 1fr;
-        gap: 24px;
-        padding-top: 28px;
+        gap: 20px;
+        padding-block: 22px 12px;
       }
       .doc-toc {
-        position: static;
-        border-right: none;
-        border-bottom: 1px solid var(--rule);
-        padding-right: 0;
-        padding-bottom: 18px;
+        display: none;
+      }
+      .doc-toc-mobile {
+        display: block;
+        background: var(--surface);
+        border: 1px solid var(--rule);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .doc-toc-summary {
+        list-style: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 13px 16px;
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: var(--ink);
+        cursor: pointer;
+        user-select: none;
+        min-height: 46px;
+      }
+      .doc-toc-summary::-webkit-details-marker {
+        display: none;
+      }
+      .doc-toc-chevron {
+        flex-shrink: 0;
+        color: var(--ink-soft);
+        transition: transform 160ms ease;
+      }
+      .doc-toc-mobile[open] .doc-toc-chevron {
+        transform: rotate(180deg);
+      }
+      .doc-toc-mobile-list {
+        display: flex;
+        flex-direction: column;
+        padding: 6px 16px 12px;
+        border-top: 1px solid var(--rule);
       }
       .toc-link {
-        min-height: 36px;
-        display: inline-flex;
+        min-height: 44px;
+        display: flex;
         align-items: center;
+        border-bottom: 1px solid rgba(18, 35, 27, 0.06);
+      }
+      .toc-link:last-child {
+        border-bottom: none;
       }
     }
 
@@ -223,13 +279,13 @@ function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
   </style>
 </head>
 <body>
-  ${renderClareaHeader(options.activePage)}
+  ${renderVernaPsiHeader(options.activePage)}
 
   <main class="main-content">
     <section class="doc-hero">
       <div class="wrap hero-reveal">
         <div class="doc-breadcrumb">
-          <a href="/">Clarea</a>
+          <a href="/">VernaPsi</a>
           <span aria-hidden="true">/</span>
           <span>${options.title}</span>
         </div>
@@ -240,28 +296,42 @@ function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
     </section>
 
     <div class="wrap doc-layout">
-      <aside class="doc-toc" aria-label="Sumário do documento">
+      <details class="doc-toc-mobile reveal-stagger reveal-delay-1">
+        <summary class="doc-toc-summary">
+          <span>Neste documento</span>
+          <svg class="doc-toc-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <nav class="doc-toc-mobile-list" aria-label="Sumário do documento">
+          ${tocLinks}
+        </nav>
+      </details>
+
+      <aside class="doc-toc reveal-stagger reveal-delay-1" aria-label="Sumário do documento">
         <h2 class="doc-toc-title">Neste documento</h2>
         ${tocLinks}
       </aside>
 
-      <article class="doc-article">
+      <article class="doc-article reveal-stagger reveal-delay-2">
         ${options.bodyHtml}
       </article>
     </div>
   </main>
 
-  ${renderClareaFooter()}
+  ${renderVernaPsiFooter(options.site)}
 </body>
 </html>`;
 }
 
-export function renderPrivacyPolicyPage(): string {
+export function renderPrivacyPolicyPage(
+  site: PublicSiteConfig = resolvePublicSiteConfig(),
+): string {
   return renderLegalDocumentLayout({
     title: 'Política de Privacidade',
     activePage: 'privacy',
+    canonicalPath: '/privacidade',
+    site,
     subtitle:
-      'Como a Clarea coleta, protege e trata dados pessoais e informações da integração com o Google Calendar em conformidade com a LGPD.',
+      'Como a VernaPsi coleta, protege e trata dados pessoais e informações da integração com o Google Calendar em conformidade com a LGPD.',
     updatedAt: '08 de dezembro de 2026',
     toc: [
       { id: 'sec-1', label: '1. Identificação da Plataforma' },
@@ -276,12 +346,12 @@ export function renderPrivacyPolicyPage(): string {
     bodyHtml: `
       <section id="sec-1" class="doc-section">
         <h2>1. Identificação da Plataforma</h2>
-        <p>Esta Política de Privacidade aplica-se à plataforma de agendamento e gestão psicológica <strong>Clarea</strong> (<strong>Clarea Psicologia</strong>), disponível em <strong>https://agenda.ngtserver.com.br</strong>, destinada a psicólogos(as) devidamente inscritos no Conselho Regional de Psicologia e aos pacientes que agendam ou acompanham seus atendimentos por meio dos links públicos disponibilizados por cada profissional.</p>
+        <p>Esta Política de Privacidade aplica-se à plataforma de agendamento e gestão psicológica <strong>VernaPsi</strong>, disponível em <strong>${site.baseUrl}</strong>, destinada a psicólogos(as) devidamente inscritos no Conselho Regional de Psicologia e aos pacientes que agendam ou acompanham seus atendimentos por meio dos links públicos disponibilizados por cada profissional.</p>
       </section>
 
       <section id="sec-2" class="doc-section">
         <h2>2. Dados Tratados</h2>
-        <p>A Clarea coleta apenas as informações necessárias para viabilizar o agendamento e a gestão do consultório:</p>
+        <p>A VernaPsi coleta apenas as informações necessárias para viabilizar o agendamento e a gestão do consultório:</p>
         <ul>
           <li><strong>Dados cadastrais do profissional:</strong> nome de exibição, e-mail, identificador e foto da conta Google utilizada no acesso, número de registro profissional (CRP), telefone/WhatsApp, endereço de atendimento, configurações de agenda, dados para cobrança por Pix e autorizações OAuth do Google Calendar.</li>
           <li><strong>Dados de agendamento do paciente:</strong> nome, telefone/WhatsApp, e-mail opcional, data, horário, modalidade da sessão (online ou presencial), registro de consentimento LGPD e informações administrativas da consulta.</li>
@@ -298,7 +368,7 @@ export function renderPrivacyPolicyPage(): string {
           <li>Viabilizar ao profissional a gestão de seus pacientes, cobranças por Pix, recibos e prontuário privativo;</li>
           <li>Enviar comunicações operacionais relacionadas às consultas agendadas.</li>
         </ul>
-        <p><strong>A Clarea não vende, aluga, compartilha nem utiliza dados de profissionais ou pacientes para fins publicitários ou perfilamento comercial.</strong></p>
+        <p><strong>A VernaPsi não vende, aluga, compartilha nem utiliza dados de profissionais ou pacientes para fins publicitários ou perfilamento comercial.</strong></p>
       </section>
 
       <section id="sec-4" class="doc-section">
@@ -310,13 +380,13 @@ export function renderPrivacyPolicyPage(): string {
           <li>Consultar disponibilidade de horários (FreeBusy) e criar, atualizar ou remover eventos de consulta e links do Google Meet na agenda escolhida.</li>
         </ul>
         <div class="policy-call-out">
-          <strong>Conformidade com a Google API Services User Data Policy:</strong> O uso e a transferência para qualquer outro aplicativo das informações recebidas das APIs do Google pela plataforma <strong>Clarea</strong> (<code>agenda.ngtserver.com.br</code>) seguem integralmente a <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>, incluindo os requisitos de <strong>Limited Use</strong>. Os dados obtidos via Google APIs não são vendidos, não são utilizados para publicidade nem para treinamento de modelos de inteligência artificial, e não são compartilhados com terceiros, salvo quando indispensável à operação do serviço, mediante consentimento ou por obrigação legal.
+          <strong>Conformidade com a Google API Services User Data Policy:</strong> O uso e a transferência para qualquer outro aplicativo das informações recebidas das APIs do Google pela plataforma <strong>VernaPsi</strong> (<code>${site.host}</code>) seguem integralmente a <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>, incluindo os requisitos de <strong>Limited Use</strong>. Os dados obtidos via Google APIs não são vendidos, não são utilizados para publicidade nem para treinamento de modelos de inteligência artificial, e não são compartilhados com terceiros, salvo quando indispensável à operação do serviço, mediante consentimento ou por obrigação legal.
         </div>
       </section>
 
       <section id="sec-5" class="doc-section">
         <h2>5. Segurança, Sigilo e Segregação de Dados</h2>
-        <p>A Clarea adota controles técnicos e administrativos compatíveis com a sensibilidade dos dados de saúde:</p>
+        <p>A VernaPsi adota controles técnicos e administrativos compatíveis com a sensibilidade dos dados de saúde:</p>
         <ul>
           <li><strong>Isolamento por conta profissional:</strong> cada profissional acessa exclusivamente seus próprios agendamentos, pacientes, prontuários, documentos e configurações, sem acesso cruzado entre contas.</li>
           <li><strong>Criptografia forte em repouso e em trânsito:</strong> credenciais de acesso às APIs do Google, prontuários, evoluções clínicas, transcrições de sessão e demais registros clínicos sensíveis são armazenados com criptografia autenticada e trafegam sob proteção TLS/HTTPS.</li>
@@ -338,18 +408,22 @@ export function renderPrivacyPolicyPage(): string {
 
       <section id="sec-8" class="doc-section">
         <h2>8. Canal de Contato e Suporte em Privacidade</h2>
-        <p>Para solicitações relacionadas à LGPD, dúvidas sobre esta Política de Privacidade ou suporte técnico, escreva para <a href="mailto:privacidade@ngtserver.com.br">privacidade@ngtserver.com.br</a> ou acesse <a href="https://agenda.ngtserver.com.br">https://agenda.ngtserver.com.br</a>.</p>
+        <p>Para solicitações relacionadas à LGPD, dúvidas sobre esta Política de Privacidade ou suporte técnico, escreva para <a href="mailto:${site.contactEmail}">${site.contactEmail}</a> ou acesse <a href="${site.baseUrl}">${site.baseUrl}</a>.</p>
       </section>
     `,
   });
 }
 
-export function renderTermsOfServicePage(): string {
+export function renderTermsOfServicePage(
+  site: PublicSiteConfig = resolvePublicSiteConfig(),
+): string {
   return renderLegalDocumentLayout({
     title: 'Termos de Serviço',
     activePage: 'terms',
+    canonicalPath: '/termos',
+    site,
     subtitle:
-      'Condições de uso da plataforma de agendamento e gestão psicológica Clarea.',
+      'Condições de uso da plataforma de agendamento e gestão psicológica VernaPsi.',
     updatedAt: '08 de dezembro de 2026',
     toc: [
       { id: 'sec-1', label: '1. Objeto do Serviço' },
@@ -363,12 +437,12 @@ export function renderTermsOfServicePage(): string {
     bodyHtml: `
       <section id="sec-1" class="doc-section">
         <h2>1. Objeto do Serviço</h2>
-        <p>A plataforma <strong>Clarea</strong> (<strong>Clarea Psicologia</strong>), disponível em <strong>https://agenda.ngtserver.com.br</strong>, disponibiliza a profissionais de psicologia ferramentas para publicação de agenda online, recebimento de pedidos de consulta, sincronização com Google Calendar e Google Meet, controle financeiro e registro clínico protegido.</p>
+        <p>A plataforma <strong>VernaPsi</strong>, disponível em <strong>${site.baseUrl}</strong>, disponibiliza a profissionais de psicologia ferramentas para publicação de agenda online, recebimento de pedidos de consulta, sincronização com Google Calendar e Google Meet, controle financeiro e registro clínico protegido.</p>
       </section>
 
       <section id="sec-2" class="doc-section">
         <h2>2. Responsabilidades do Profissional</h2>
-        <p>Ao utilizar a Clarea, o profissional compromete-se a:</p>
+        <p>Ao utilizar a VernaPsi, o profissional compromete-se a:</p>
         <ul>
           <li>Manter seus dados cadastrais e de registro atualizados e zelar pela segurança da conta Google conectada ao painel;</li>
           <li>Atuar em conformidade com o Código de Ética Profissional do Psicólogo e com as resoluções do <strong>Conselho Federal de Psicologia (CFP)</strong>, inclusive a Resolução CFP nº 06/2019 na elaboração e guarda de documentos e prontuários psicológicos;</li>
@@ -394,12 +468,12 @@ export function renderTermsOfServicePage(): string {
 
       <section id="sec-6" class="doc-section">
         <h2>6. Limitações de Responsabilidade</h2>
-        <p>A Clarea fornece suporte administrativo e organizacional ao consultório, não presta atendimento psicológico direto, não substitui o julgamento clínico do profissional e não se responsabiliza por decisões terapêuticas, conteúdo inserido pelos usuários ou instabilidades decorrentes de serviços externos.</p>
+        <p>A VernaPsi fornece suporte administrativo e organizacional ao consultório, não presta atendimento psicológico direto, não substitui o julgamento clínico do profissional e não se responsabiliza por decisões terapêuticas, conteúdo inserido pelos usuários ou instabilidades decorrentes de serviços externos.</p>
       </section>
 
       <section id="sec-7" class="doc-section">
         <h2>7. Alterações dos Termos e Contato</h2>
-        <p>Estes Termos de Serviço podem ser atualizados para acompanhar melhorias da plataforma ou exigências legais, mantendo-se a data da revisão vigente no início da página. Dúvidas podem ser encaminhadas para <a href="mailto:privacidade@ngtserver.com.br">privacidade@ngtserver.com.br</a>.</p>
+        <p>Estes Termos de Serviço podem ser atualizados para acompanhar melhorias da plataforma ou exigências legais, mantendo-se a data da revisão vigente no início da página. Dúvidas podem ser encaminhadas para <a href="mailto:${site.contactEmail}">${site.contactEmail}</a>.</p>
       </section>
     `,
   });

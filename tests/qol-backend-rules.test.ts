@@ -903,7 +903,7 @@ describe('Backend QoL Rules (Buffer, Recurring Holiday Skip, Pre-Session Summary
     } as unknown as PrismaClient;
 
     const app = await buildApp({ env: makeEnv(), prisma });
-    const res = await app.inject({ method: 'GET', url: '/painel' });
+    const res = await app.inject({ method: 'GET', url: '/login' });
     expect(res.statusCode).toBe(200);
     const html = res.body;
 
@@ -933,7 +933,7 @@ describe('Backend QoL Rules (Buffer, Recurring Holiday Skip, Pre-Session Summary
 
     // 5. JS syntax check via new Function & complete DOM ID integrity
     const scripts = Array.from(
-      html.matchAll(/<script>([\s\S]*?)<\/script>/g),
+      html.matchAll(/<script(?:\s+nonce="[^"]+")?>([\s\S]*?)<\/script>/g),
     ).map((m) => m[1]!);
     expect(scripts.length).toBeGreaterThan(0);
     for (const scriptContent of scripts) {

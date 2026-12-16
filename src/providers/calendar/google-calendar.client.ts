@@ -1,4 +1,5 @@
 import { calendar_v3, google } from 'googleapis';
+import { resolveGoogleCalendarForegroundColor } from './calendar.provider';
 
 export interface GoogleBusyInterval {
   start: Date;
@@ -25,6 +26,30 @@ export interface GoogleCalendarClient {
     calendarId: string;
     eventId: string;
   }): Promise<void>;
+
+  updateCalendarColor?(params: {
+    calendarId: string;
+    backgroundColor: string;
+    foregroundColor?: string;
+  }): Promise<{ id: string; summary: string; backgroundColor: string | null }>;
+}
+
+export class GoogleCalendarNotFoundError extends Error {
+  readonly calendarId: string;
+
+  constructor(
+    calendarId: string,
+    message = 'A agenda vinculada não foi encontrada no Google Calendar.',
+  ) {
+    super(message);
+    this.name = 'GoogleCalendarNotFoundError';
+    this.calendarId = calendarId;
+  }
+}
+
+export function isGoogleNotFoundError(error: unknown): boolean {
+  const status = getHttpStatusCode(error);
+  return status === 404 || status === 410;
 }
 
 export interface GoogleServiceAccountConfig {
@@ -85,6 +110,12 @@ export class GoogleApisCalendarClient implements GoogleCalendarClient {
     });
 
     const calendarEntry = response.data.calendars?.[params.calendarId];
+    const hasMissingError = (calendarEntry?.errors ?? []).some(
+      (item) => item?.reason === 'notFound' || item?.reason === 'deleted',
+    );
+    if (hasMissingError && params.calendarId !== 'primary') {
+      throw new GoogleCalendarNotFoundError(params.calendarId);
+    }
     const busyList = calendarEntry?.busy ?? [];
 
     return busyList
@@ -142,6 +173,35 @@ export class GoogleApisCalendarClient implements GoogleCalendarClient {
       const status = getHttpStatusCode(error);
       if (status === 404 || status === 410) {
         return;
+      }
+      throw error;
+    }
+  }
+
+  async updateCalendarColor(params: {
+    calendarId: string;
+    backgroundColor: string;
+    foregroundColor?: string;
+  }): Promise<{ id: string; summary: string; backgroundColor: string | null }> {
+    try {
+      const patched = await this.calendar.calendarList.patch({
+        calendarId: params.calendarId,
+        colorRgbFormat: true,
+        requestBody: {
+          backgroundColor: params.backgroundColor,
+          foregroundColor:
+            params.foregroundColor ??
+            resolveGoogleCalendarForegroundColor(params.backgroundColor),
+        },
+      });
+      return {
+        id: patched.data.id || params.calendarId,
+        summary: patched.data.summary || params.calendarId,
+        backgroundColor: patched.data.backgroundColor ?? params.backgroundColor,
+      };
+    } catch (error) {
+      if (isGoogleNotFoundError(error)) {
+        throw new GoogleCalendarNotFoundError(params.calendarId);
       }
       throw error;
     }

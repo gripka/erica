@@ -270,7 +270,9 @@ describe('Initial Confirmation Email Provider & Service', () => {
     expect(onlineContent.text).toContain('confirmação inicial');
     expect(onlineContent.text).toContain('WhatsApp');
     expect(onlineContent.text).toContain('Atenciosamente');
+    expect(onlineContent.text).toContain('VernaPsi');
     expect(onlineContent.html).toContain('Atenciosamente');
+    expect(onlineContent.html).toContain('VernaPsi');
     for (const forbidden of [
       'Invitation',
       'Updated invitation',
@@ -299,7 +301,9 @@ describe('Initial Confirmation Email Provider & Service', () => {
     expect(pixContent.subject).toContain('Cobrança via Pix');
     expect(pixContent.text).toContain('Horário de Brasília');
     expect(pixContent.text).toContain('Atenciosamente');
+    expect(pixContent.text).toContain('VernaPsi');
     expect(pixContent.html).toContain('Atenciosamente');
+    expect(pixContent.html).toContain('VernaPsi');
     expect(pixContent.text).not.toContain('(' + 'Pix Copia e Cola' + ')');
 
     for (const html of [onlineContent.html, pixContent.html]) {
@@ -326,9 +330,13 @@ describe('Initial Confirmation Email Provider & Service', () => {
       modality: AppointmentModality.IN_PERSON,
       clinicAddress: 'Rua Augusta, 500 - Sala 12',
       meetingUrl: null,
+      appBaseUrl: 'https://vernapsi.com.br',
     });
     expect(inPersonContent.text).toContain('Presencial');
     expect(inPersonContent.text).toContain('Rua Augusta, 500 - Sala 12');
+    expect(inPersonContent.text).toContain('VernaPsi — vernapsi.com.br');
+    expect(inPersonContent.html).toContain('vernapsi.com.br');
+    expect(inPersonContent.html).not.toContain('agenda.ngtserver.com.br');
 
     // Patient without email does not invoke provider
     const sendSpy = vi.fn();

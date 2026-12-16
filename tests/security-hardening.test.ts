@@ -1,5 +1,5 @@
 import { PrismaClient, Professional } from '@prisma/client';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app';
 import { loadEnv } from '../src/config/env';
@@ -12,7 +12,11 @@ import {
   resolveClinicalEncryptionKeys,
   signToken,
 } from '../src/lib/crypto';
+import { runClinicalEncryptionBackfill } from '../scripts/backfill-clinical-encryption';
+import { resolvePublicSiteConfig } from '../src/config/public-url';
+import { MemoryRateLimiter } from '../src/lib/rate-limit';
 import { GoogleOAuthClient } from '../src/modules/auth/google-oauth.client';
+import { renderIntakePage } from '../src/modules/intake/intake.page';
 
 const TEST_TOKEN_KEY = randomBytes(32).toString('hex');
 const TEST_CLINICAL_KEY = randomBytes(32).toString('hex');
@@ -750,6 +754,7 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
         user: {
           sub: profA.googleSub!,
           email: profA.email!,
+          emailVerified: true,
           name: profA.name,
           avatarUrl: null,
         },
@@ -763,8 +768,17 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
     });
     const cookieA = `agenda_session=${signToken({ pid: profA.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
 
-    // Public panel HTML
-    const panelRes = await app.inject({ method: 'GET', url: '/painel' });
+    // Unauthenticated panel redirects 302 to /login
+    const unauthPanelRes = await app.inject({ method: 'GET', url: '/painel' });
+    expect(unauthPanelRes.statusCode).toBe(302);
+    expect(unauthPanelRes.headers.location).toBe('/login');
+
+    // Authenticated panel HTML security headers
+    const panelRes = await app.inject({
+      method: 'GET',
+      url: '/painel',
+      headers: { cookie: cookieA },
+    });
     expect(panelRes.statusCode).toBe(200);
     expect(panelRes.headers['x-content-type-options']).toBe('nosniff');
     expect(panelRes.headers['x-frame-options']).toBe('DENY');
@@ -851,5 +865,820 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
     expect(logoutCookie).toContain('HttpOnly');
     expect(logoutCookie).toContain('SameSite=Lax');
     expect(logoutCookie).toContain('Secure');
+  });
+
+  it('invalidates server-side session record on POST /auth/logout and rejects subsequent reuse', async () => {
+    const prof = makeProfessional({
+      id: '11111111-1111-4111-8111-111111111111',
+      slug: 'dra-sec-rev',
+    });
+    const sessionRows: Array<{
+      id: string;
+      professionalId: string;
+      tokenHash: string;
+      deviceLabel: string;
+      ipMasked: string;
+      createdAt: Date;
+      lastSeenAt: Date;
+      expiresAt: Date;
+      revokedAt: Date | null;
+    }> = [];
+
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockResolvedValue(prof),
+        findUnique: vi.fn().mockResolvedValue(prof),
+        update: vi.fn().mockResolvedValue(prof),
+      },
+      availabilityRule: {
+        count: vi.fn().mockResolvedValue(2),
+      },
+      session: {
+        create: vi.fn().mockImplementation(async ({ data }: { data: (typeof sessionRows)[number] }) => {
+          const row = {
+            ...data,
+            id: '99999999-9999-4999-8999-999999999999',
+            createdAt: new Date(data.lastSeenAt.getTime()),
+            revokedAt: null,
+          };
+          sessionRows.push(row);
+          return row;
+        }),
+        findUnique: vi.fn().mockImplementation(async ({ where }: { where: { tokenHash: string } }) => {
+          const row = sessionRows.find((r) => r.tokenHash === where.tokenHash);
+          return row ? { ...row, professional: prof } : null;
+        }),
+        updateMany: vi.fn().mockImplementation(async ({ where, data }: { where: { tokenHash?: string; revokedAt?: null }; data: { revokedAt?: Date } }) => {
+          let count = 0;
+          for (const row of sessionRows) {
+            if (where.tokenHash && row.tokenHash !== where.tokenHash) continue;
+            if (where.revokedAt === null && row.revokedAt !== null) continue;
+            if (data.revokedAt) row.revokedAt = data.revokedAt;
+            count += 1;
+          }
+          return { count };
+        }),
+      },
+    } as unknown as PrismaClient;
+
+    const fakeGoogleOAuth: GoogleOAuthClient = {
+      generateAuthUrl: (state) => `https://accounts.google.com/o/oauth2/v2/auth?state=${state}`,
+      exchangeCode: async () => ({
+        accessToken: 'ya29.test-access',
+        refreshToken: '1//test-refresh',
+        expiresAt: new Date(Date.now() + 3600_000),
+        user: {
+          sub: prof.googleSub!,
+          email: prof.email!,
+          emailVerified: true,
+          name: prof.name,
+          avatarUrl: null,
+        },
+      }),
+    };
+
+    const app = await buildApp({
+      env: makeEnv(),
+      prisma,
+      googleOAuthClient: fakeGoogleOAuth,
+    });
+
+    const authStart = await app.inject({ method: 'GET', url: '/auth/google' });
+    const stateParam = new URL(authStart.headers.location!).searchParams.get('state')!;
+    const stateCookie = (authStart.headers['set-cookie'] as string).split(';')[0]!;
+    const cbRes = await app.inject({
+      method: 'GET',
+      url: `/auth/google/callback?code=c&state=${encodeURIComponent(stateParam)}`,
+      headers: { cookie: stateCookie },
+    });
+    const sessionPair = (cbRes.headers['set-cookie'] as string[])
+      .find((c) => c.startsWith('agenda_session='))!
+      .split(';')[0]!;
+
+    const beforeLogout = await app.inject({
+      method: 'GET',
+      url: '/api/panel/me',
+      headers: { cookie: sessionPair },
+    });
+    expect(beforeLogout.statusCode).toBe(200);
+
+    await app.inject({
+      method: 'POST',
+      url: '/auth/logout',
+      headers: { cookie: sessionPair },
+    });
+    expect(sessionRows[0]?.revokedAt).not.toBeNull();
+
+    const afterLogout = await app.inject({
+      method: 'GET',
+      url: '/api/panel/me',
+      headers: { cookie: sessionPair },
+    });
+    expect(afterLogout.statusCode).toBe(401);
+  });
+
+  it('enforces anti-CSRF Origin and Sec-Fetch-Site checks on cookie-authenticated mutations while preserving webhooks', async () => {
+    const prof = makeProfessional();
+    const capturedIps: string[] = [];
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockResolvedValue(prof),
+        findUnique: vi.fn().mockResolvedValue(prof),
+      },
+      patient: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+      patientPackage: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+      availabilityRule: {
+        count: vi.fn().mockResolvedValue(1),
+      },
+      session: {
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      },
+    } as unknown as PrismaClient;
+
+    const app = await buildApp({
+      env: makeEnv({
+        NODE_ENV: 'production',
+        APP_BASE_URL: 'https://vernapsi.com.br',
+      }),
+      prisma,
+    });
+    app.addHook('onRequest', async (request) => {
+      if (request.url === '/api/public/probe-ip') {
+        capturedIps.push(request.ip);
+      }
+    });
+    app.get('/api/public/probe-ip', async (request) => ({ ip: request.ip }));
+
+    const cookieA = `agenda_session=${signToken({ pid: prof.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+
+    // Cookie-authenticated mutation without Origin in production -> 403
+    const missingOriginRes = await app.inject({
+      method: 'POST',
+      url: '/api/panel/patients',
+      headers: { cookie: cookieA },
+      payload: { name: 'Teste', phone: '11999990000' },
+    });
+    expect(missingOriginRes.statusCode).toBe(403);
+
+    // Cross-origin Origin header -> 403
+    const evilOriginRes = await app.inject({
+      method: 'POST',
+      url: '/api/panel/patients',
+      headers: {
+        cookie: cookieA,
+        origin: 'https://evil.example',
+        'sec-fetch-site': 'same-origin',
+      },
+      payload: { name: 'Teste', phone: '11999990000' },
+    });
+    expect(evilOriginRes.statusCode).toBe(403);
+
+    // Cross-site Sec-Fetch-Site even with allowed Origin -> 403
+    const crossSiteRes = await app.inject({
+      method: 'POST',
+      url: '/api/panel/patients',
+      headers: {
+        cookie: cookieA,
+        origin: 'https://vernapsi.com.br',
+        'sec-fetch-site': 'cross-site',
+      },
+      payload: { name: 'Teste', phone: '11999990000' },
+    });
+    expect(crossSiteRes.statusCode).toBe(403);
+
+    // Logout with cookie and untrusted Origin -> 403
+    const badLogoutRes = await app.inject({
+      method: 'POST',
+      url: '/auth/logout',
+      headers: {
+        cookie: cookieA,
+        origin: 'https://evil.example',
+      },
+    });
+    expect(badLogoutRes.statusCode).toBe(403);
+
+    // Allowed Origin + Sec-Fetch-Site: same-origin passes CSRF on GET/POST/logout
+    const validLogoutRes = await app.inject({
+      method: 'POST',
+      url: '/auth/logout',
+      headers: {
+        cookie: cookieA,
+        origin: 'https://vernapsi.com.br',
+        'sec-fetch-site': 'same-origin',
+      },
+    });
+    expect(validLogoutRes.statusCode).toBe(200);
+
+    // Cookie-free webhook remains unaffected by browser Origin/CSRF requirements
+    const webhookRes = await app.inject({
+      method: 'POST',
+      url: '/webhooks/whatsapp',
+      payload: { event: 'ping' },
+    });
+    expect(webhookRes.statusCode).not.toBe(403);
+
+    // trustProxy: 1 uses right-most trusted proxy hop, ignoring spoofed left-most X-Forwarded-For entry
+    const ipRes = await app.inject({
+      method: 'GET',
+      url: '/api/public/probe-ip',
+      headers: {
+        'x-forwarded-for': '198.51.100.99, 203.0.113.5',
+      },
+    });
+    expect(ipRes.statusCode).toBe(200);
+    expect(ipRes.json().ip).toBe('203.0.113.5');
+    expect(capturedIps[0]).toBe('203.0.113.5');
+  });
+
+  it('encrypts all sensitive Patient and ClinicalEvolution fields consistently and runs idempotent backfill with key rotation', async () => {
+    const profA = makeProfessional();
+    const patientsDb: Array<Record<string, unknown>> = [];
+    const evolutionsDb: Array<Record<string, unknown>> = [];
+
+    const legacyKeys = resolveClinicalEncryptionKeys(
+      makeEnv({ CLINICAL_DATA_ENCRYPTION_KEY: undefined }),
+    );
+    const rotatedKeys = resolveClinicalEncryptionKeys(makeEnv());
+
+    // Pre-seed a legacy patient with plaintext fields + a legacy evolution encrypted under fallback key
+    patientsDb.push({
+      id: 'pat-legacy',
+      professionalId: profA.id,
+      phone: '5511977776666',
+      name: 'Paciente Legado',
+      socialName: null,
+      status: 'ACTIVE',
+      patientGroup: 'ADULT',
+      secondaryPhone: null,
+      email: 'legado@exemplo.com',
+      cpf: '11122233344',
+      rg: '123456789',
+      gender: null,
+      birthDate: null,
+      tags: [],
+      billingPlan: 'PER_SESSION',
+      customSessionPriceCents: null,
+      sendReminders: true,
+      notes: 'Observação sensível em texto puro legado',
+      preferredModality: null,
+      zipCode: null,
+      street: null,
+      addressNumber: null,
+      addressComplement: null,
+      neighborhood: null,
+      city: null,
+      state: null,
+      guardianName: 'Maria Responsável',
+      guardianRelationship: 'Mãe',
+      guardianPhone: '5511966665555',
+      guardianCpf: '99988877766',
+      financialResponsibleCpf: null,
+      anamnesisNotes: encryptClinicalText('Anamnese antiga', legacyKeys.primaryKey, profA.id),
+      clinicalHistory: null,
+      waitingList: false,
+      waitingListPreference: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      appointments: [],
+    });
+
+    evolutionsDb.push({
+      id: 'evo-legacy',
+      professionalId: profA.id,
+      patientId: 'pat-legacy',
+      appointmentId: null,
+      sessionDate: new Date('2026-04-01T00:00:00Z'),
+      title: 'Título legado em texto puro',
+      content: encryptClinicalText('Conteúdo cifrado com chave antiga', legacyKeys.primaryKey, profA.id),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockResolvedValue(profA),
+        findUnique: vi.fn().mockResolvedValue(profA),
+      },
+      patient: {
+        findMany: vi.fn().mockImplementation(async () => patientsDb),
+        findFirst: vi.fn().mockImplementation(async ({ where }: { where: { id?: string; phone?: string; professionalId: string } }) => {
+          return (
+            patientsDb.find((p) => {
+              if (p.professionalId !== where.professionalId) return false;
+              if (where.id && p.id !== where.id) return false;
+              if (where.phone && p.phone !== where.phone) return false;
+              return true;
+            }) ?? null
+          );
+        }),
+        findUnique: vi.fn().mockImplementation(async ({ where }: { where: { professionalId_phone?: { professionalId: string; phone: string }; id?: string } }) => {
+          return (
+            patientsDb.find((p) => {
+              if (where.id && p.id !== where.id) return false;
+              if (
+                where.professionalId_phone &&
+                (p.professionalId !== where.professionalId_phone.professionalId ||
+                  p.phone !== where.professionalId_phone.phone)
+              ) {
+                return false;
+              }
+              return true;
+            }) ?? null
+          );
+        }),
+        create: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+          const row = {
+            id: randomUUID(),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            appointments: [],
+            ...data,
+          };
+          patientsDb.push(row);
+          return row;
+        }),
+        update: vi.fn().mockImplementation(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+          const idx = patientsDb.findIndex((p) => p.id === where.id);
+          const merged = { ...patientsDb[idx], ...data, updatedAt: new Date() };
+          patientsDb[idx] = merged;
+          return merged;
+        }),
+      },
+      patientPackage: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+      clinicalEvolution: {
+        findMany: vi.fn().mockImplementation(async () => evolutionsDb),
+        findFirst: vi.fn().mockImplementation(async ({ where }: { where: { id: string; professionalId: string } }) =>
+          evolutionsDb.find((e) => e.id === where.id && e.professionalId === where.professionalId) ?? null,
+        ),
+        create: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+          const row = {
+            id: randomUUID(),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            ...data,
+          };
+          evolutionsDb.push(row);
+          return row;
+        }),
+        update: vi.fn().mockImplementation(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+          const idx = evolutionsDb.findIndex((e) => e.id === where.id);
+          const merged = { ...evolutionsDb[idx], ...data, updatedAt: new Date() };
+          evolutionsDb[idx] = merged;
+          return merged;
+        }),
+      },
+      issuedDocument: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+      appointment: {
+        findMany: vi.fn().mockResolvedValue([]),
+        findFirst: vi.fn().mockResolvedValue(null),
+      },
+      agendaItem: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+      availabilityRule: {
+        count: vi.fn().mockResolvedValue(1),
+      },
+    } as unknown as PrismaClient;
+
+    const app = await buildApp({ env: makeEnv(), prisma });
+    const cookieA = `agenda_session=${signToken({ pid: profA.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+
+    // 1. Creating a patient encrypts all sensitive fields in storage while returning decrypted values
+    const createRes = await app.inject({
+      method: 'POST',
+      url: '/api/panel/patients',
+      headers: { cookie: cookieA },
+      payload: {
+        name: 'Clara Paciente',
+        phone: '11999990001',
+        cpf: '52998224725',
+        rg: '44556677',
+        notes: 'Nota privada da sessão inicial',
+        guardianName: 'Marcos Tutor',
+        guardianRelationship: 'Pai',
+        guardianPhone: '11988887777',
+        guardianCpf: '12345678909',
+        financialResponsibleCpf: '98765432100',
+      },
+    });
+    expect(createRes.statusCode).toBe(201);
+    const createdPatient = createRes.json().patient;
+    expect(createdPatient.cpf).toBe('52998224725');
+    expect(createdPatient.rg).toBe('44556677');
+    expect(createdPatient.notes).toBe('Nota privada da sessão inicial');
+    expect(createdPatient.guardianName).toBe('Marcos Tutor');
+    expect(createdPatient.guardianCpf).toBe('12345678909');
+
+    const storedCreated = patientsDb.find((p) => p.id === createdPatient.id)!;
+    for (const field of [
+      'cpf',
+      'rg',
+      'notes',
+      'guardianName',
+      'guardianRelationship',
+      'guardianPhone',
+      'guardianCpf',
+      'financialResponsibleCpf',
+    ]) {
+      expect(isEncryptedClinicalText(storedCreated[field] as string)).toBe(true);
+    }
+
+    // 2. Searching listPatients by encrypted CPF digits succeeds
+    const searchCpfRes = await app.inject({
+      method: 'GET',
+      url: '/api/panel/patients?search=529982',
+      headers: { cookie: cookieA },
+    });
+    expect(searchCpfRes.statusCode).toBe(200);
+    expect(searchCpfRes.json().patients.map((p: { id: string }) => p.id)).toContain(
+      createdPatient.id,
+    );
+
+    // 3. Creating evolution encrypts title in storage while returning decrypted title
+    const evoRes = await app.inject({
+      method: 'POST',
+      url: `/api/panel/patients/${createdPatient.id}/evolutions`,
+      headers: { cookie: cookieA },
+      payload: {
+        sessionDate: '2026-04-10',
+        title: 'Sessão sobre ansiedade',
+        content: 'Conteúdo clínico sigiloso.',
+      },
+    });
+    expect(evoRes.statusCode).toBe(201);
+    expect(evoRes.json().evolution.title).toBe('Sessão sobre ansiedade');
+    const storedEvo = evolutionsDb.find((e) => e.id === evoRes.json().evolution.id)!;
+    expect(isEncryptedClinicalText(storedEvo.title as string)).toBe(true);
+
+    // 4. Backfill encrypts legacy plaintext AND rotates fallback-key ciphertexts cleanly, then is idempotent
+    const firstBackfill = await runClinicalEncryptionBackfill(prisma, rotatedKeys);
+    expect(firstBackfill.patientsUpdated).toBe(1);
+    expect(firstBackfill.evolutionsUpdated).toBe(1);
+
+    const legacyPatient = patientsDb[0]!;
+    expect(isEncryptedClinicalText(legacyPatient.cpf as string)).toBe(true);
+    expect(isEncryptedClinicalText(legacyPatient.rg as string)).toBe(true);
+    expect(isEncryptedClinicalText(legacyPatient.notes as string)).toBe(true);
+    expect(isEncryptedClinicalText(legacyPatient.guardianCpf as string)).toBe(true);
+    // Rotated anamnesisNotes can now decrypt with primaryKey alone (no fallbackKeys needed)
+    expect(
+      decryptClinicalText(legacyPatient.anamnesisNotes as string, rotatedKeys.primaryKey, {
+        aad: profA.id,
+      }),
+    ).toBe('Anamnese antiga');
+
+    const secondBackfill = await runClinicalEncryptionBackfill(prisma, rotatedKeys);
+    expect(secondBackfill.patientsUpdated).toBe(0);
+    expect(secondBackfill.evolutionsUpdated).toBe(0);
+  });
+
+  it('caps MemoryRateLimiter buckets and applies rate limiting to Google OAuth and /api/admin routes', async () => {
+    const limiter = new MemoryRateLimiter({
+      windowMs: 60_000,
+      maxRequests: 5,
+      maxEntries: 10,
+    });
+    for (let i = 0; i < 25; i += 1) {
+      limiter.consume(`ip-${i}`);
+    }
+    expect(limiter.size).toBeLessThanOrEqual(10);
+
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockResolvedValue(null),
+      },
+    } as unknown as PrismaClient;
+
+    const fakeGoogleOAuth: GoogleOAuthClient = {
+      generateAuthUrl: (state) => `https://accounts.google.com/o/oauth2/v2/auth?state=${state}`,
+      exchangeCode: async () => {
+        throw new Error('unused');
+      },
+    };
+
+    const app = await buildApp({
+      env: makeEnv(),
+      prisma,
+      googleOAuthClient: fakeGoogleOAuth,
+    });
+
+    // /auth/google allows 20 requests/min then returns 429
+    for (let i = 0; i < 20; i += 1) {
+      const okRes = await app.inject({ method: 'GET', url: '/auth/google' });
+      expect(okRes.statusCode).toBe(302);
+    }
+    const blockedAuth = await app.inject({ method: 'GET', url: '/auth/google' });
+    expect(blockedAuth.statusCode).toBe(429);
+    expect(blockedAuth.headers['retry-after']).toBeDefined();
+
+    // /api/admin/* allows 30 requests/min then returns 429
+    for (let i = 0; i < 30; i += 1) {
+      await app.inject({
+        method: 'GET',
+        url: '/api/admin/professionals/inexistente/schedule',
+        headers: { 'x-api-key': 'wrong-key' },
+      });
+    }
+    const blockedAdmin = await app.inject({
+      method: 'GET',
+      url: '/api/admin/professionals/inexistente/schedule',
+      headers: { 'x-api-key': TEST_ADMIN_KEY },
+    });
+    expect(blockedAdmin.statusCode).toBe(429);
+    expect(blockedAdmin.headers['retry-after']).toBeDefined();
+  });
+
+  it('enforces OAuth PKCE S256 and verified_email=true before linking/signing in', async () => {
+    const prof = makeProfessional();
+    const { createHash } = await import('node:crypto');
+    let capturedChallenge: string | undefined;
+    let capturedChallengeMethod: string | undefined;
+    let capturedVerifier: string | undefined;
+    let returnVerified = true;
+
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockResolvedValue(prof),
+        update: vi.fn().mockResolvedValue(prof),
+      },
+      availabilityRule: {
+        count: vi.fn().mockResolvedValue(2),
+      },
+    } as unknown as PrismaClient;
+
+    const oauthMock: GoogleOAuthClient = {
+      generateAuthUrl: (state, pkce) => {
+        capturedChallenge = pkce?.codeChallenge;
+        capturedChallengeMethod = pkce?.codeChallengeMethod;
+        return `https://accounts.google.com/o/oauth2/v2/auth?state=${encodeURIComponent(state)}&code_challenge=${encodeURIComponent(pkce?.codeChallenge ?? '')}&code_challenge_method=${pkce?.codeChallengeMethod ?? ''}`;
+      },
+      exchangeCode: async (_code, opts) => {
+        capturedVerifier = opts?.codeVerifier;
+        return {
+          accessToken: 'ya29.pkce',
+          refreshToken: '1//pkce',
+          expiresAt: new Date(Date.now() + 3600_000),
+          user: {
+            sub: prof.googleSub!,
+            email: prof.email!,
+            emailVerified: returnVerified,
+            name: prof.name,
+            avatarUrl: null,
+          },
+        };
+      },
+    };
+
+    const app = await buildApp({
+      env: makeEnv(),
+      prisma,
+      googleOAuthClient: oauthMock,
+    });
+
+    // 1. Start login emits PKCE S256 challenge and stores verifier in signed state cookie
+    const startRes = await app.inject({ method: 'GET', url: '/auth/google' });
+    expect(startRes.statusCode).toBe(302);
+    expect(capturedChallengeMethod).toBe('S256');
+    expect(capturedChallenge).toBeTruthy();
+
+    const stateParam = new URL(startRes.headers.location!).searchParams.get('state')!;
+    const stateCookie = (startRes.headers['set-cookie'] as string).split(';')[0]!;
+
+    // 2. Callback validates PKCE verifier and passes S256 check
+    const okCallback = await app.inject({
+      method: 'GET',
+      url: `/auth/google/callback?code=pkce-code&state=${encodeURIComponent(stateParam)}`,
+      headers: { cookie: stateCookie },
+    });
+    expect(okCallback.statusCode).toBe(302);
+    expect(okCallback.headers.location).toBe('/painel');
+    expect(capturedVerifier).toBeTruthy();
+    const expectedChallenge = createHash('sha256')
+      .update(capturedVerifier!)
+      .digest('base64url');
+    expect(expectedChallenge).toBe(capturedChallenge);
+
+    // 3. Reject unverified Google email before linking existing account
+    returnVerified = false;
+    const unverifiedStart = await app.inject({ method: 'GET', url: '/auth/google' });
+    const unverifiedState = new URL(unverifiedStart.headers.location!).searchParams.get('state')!;
+    const unverifiedCookie = (unverifiedStart.headers['set-cookie'] as string).split(';')[0]!;
+    const unverifiedCb = await app.inject({
+      method: 'GET',
+      url: `/auth/google/callback?code=pkce-code&state=${encodeURIComponent(unverifiedState)}`,
+      headers: { cookie: unverifiedCookie },
+    });
+    expect(unverifiedCb.statusCode).toBe(302);
+    expect(unverifiedCb.headers.location).toBe('/painel?error=auth_failed');
+  });
+
+  it('enforces fail-closed WhatsApp webhook checks and emits per-request CSP nonces on all SSR pages', async () => {
+    const prof = makeProfessional({ whatsappInstance: 'inst-1', slug: 'dra-helena' });
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockResolvedValue(prof),
+        findUnique: vi.fn().mockResolvedValue(prof),
+      },
+      availabilityRule: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+      availabilityOverride: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+      appointment: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+      patient: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+    } as unknown as PrismaClient;
+
+    // 1. Fail-closed when WHATSAPP_PROVIDER=disabled
+    const disabledApp = await buildApp({
+      env: makeEnv({ WHATSAPP_PROVIDER: 'disabled', WEBHOOK_SECRET: 'hook-secret-123' }),
+      prisma,
+    });
+    const disabledRes = await disabledApp.inject({
+      method: 'POST',
+      url: '/webhooks/whatsapp',
+      headers: { 'x-webhook-secret': 'hook-secret-123' },
+      payload: { event: 'messages.upsert' },
+    });
+    expect(disabledRes.statusCode).toBe(503);
+
+    // 2. Fail-closed when WEBHOOK_SECRET is absent even if provider=evolution
+    const noSecretApp = await buildApp({
+      env: makeEnv({
+        WHATSAPP_PROVIDER: 'evolution',
+        WEBHOOK_SECRET: undefined,
+        EVOLUTION_API_URL: 'http://localhost:8080',
+        EVOLUTION_API_KEY: 'evo-key',
+      }),
+      prisma,
+    });
+    const noSecretRes = await noSecretApp.inject({
+      method: 'POST',
+      url: '/webhooks/whatsapp',
+      payload: { event: 'messages.upsert' },
+    });
+    expect(noSecretRes.statusCode).toBe(503);
+
+    // 3. Rejects missing/wrong secret (401) and accepts valid secret (200)
+    const enabledApp = await buildApp({
+      env: makeEnv({
+        WHATSAPP_PROVIDER: 'evolution',
+        WEBHOOK_SECRET: 'strong-webhook-secret',
+        EVOLUTION_API_URL: 'http://localhost:8080',
+        EVOLUTION_API_KEY: 'evo-key',
+      }),
+      prisma,
+    });
+    const badSecretRes = await enabledApp.inject({
+      method: 'POST',
+      url: '/webhooks/whatsapp',
+      headers: { 'x-webhook-secret': 'wrong-secret' },
+      payload: { event: 'messages.upsert' },
+    });
+    expect(badSecretRes.statusCode).toBe(401);
+
+    const validSecretRes = await enabledApp.inject({
+      method: 'POST',
+      url: '/webhooks/whatsapp',
+      headers: { 'x-webhook-secret': 'strong-webhook-secret' },
+      payload: { event: 'ping' },
+    });
+    expect(validSecretRes.statusCode).toBe(200);
+
+    // 4. Per-request CSP nonce across SSR pages
+    const cookieA = `agenda_session=${signToken({ pid: prof.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+    const ssrChecks = [
+      { url: '/', headers: {} },
+      { url: '/login', headers: {} },
+      { url: '/painel', headers: { cookie: cookieA } },
+      { url: '/agendar/dra-helena', headers: {} },
+      { url: '/privacidade', headers: {} },
+      { url: '/termos', headers: {} },
+    ];
+
+    const seenNonces = new Set<string>();
+    for (const target of ssrChecks) {
+      const res = await disabledApp.inject({
+        method: 'GET',
+        url: target.url,
+        headers: target.headers,
+      });
+      expect(res.statusCode).toBe(200);
+      const csp = String(res.headers['content-security-policy'] ?? '');
+      expect(csp).toContain("default-src 'self'");
+      expect(csp).toContain("connect-src 'self' https://viacep.com.br");
+      expect(csp).toContain("frame-ancestors 'none'");
+      expect(csp).toContain("object-src 'none'");
+      expect(csp).toContain("base-uri 'self'");
+      const nonceMatch = csp.match(/'nonce-([^']+)'/);
+      expect(nonceMatch?.[1]).toBeTruthy();
+      const nonce = nonceMatch![1]!;
+      expect(seenNonces.has(nonce)).toBe(false);
+      seenNonces.add(nonce);
+
+      const scriptTags = Array.from(res.body.matchAll(/<script\b([^>]*)>/gi));
+      for (const tag of scriptTags) {
+        expect(tag[1]).toContain(`nonce="${nonce}"`);
+      }
+
+      const markupWithoutScripts = res.body.replace(
+        /<script\b[^>]*>[\s\S]*?<\/script>/gi,
+        '',
+      );
+      expect(markupWithoutScripts).not.toMatch(/\son[a-z]+\s*=/i);
+      expect(res.body).not.toMatch(/\b(onclick|onchange|onsubmit|oninput)\s*=/i);
+      expect(res.body).not.toMatch(/javascript\s*:/i);
+    }
+
+    // 5. Audit rendered /anamnese/:token HTML for absence of inline handlers and javascript: URIs
+    const intakeHtml = renderIntakePage({
+      token: 'sample-token',
+      site: resolvePublicSiteConfig('https://vernapsi.com.br'),
+    });
+    const intakeMarkupWithoutScripts = intakeHtml.replace(
+      /<script\b[^>]*>[\s\S]*?<\/script>/gi,
+      '',
+    );
+    expect(intakeMarkupWithoutScripts).not.toMatch(/\son[a-z]+\s*=/i);
+    expect(intakeHtml).not.toMatch(/\b(onclick|onchange|onsubmit|oninput)\s*=/i);
+    expect(intakeHtml).not.toMatch(/javascript\s*:/i);
+  });
+
+  it('paginates GET /api/panel/patients with page, pageSize, and metadata', async () => {
+    const prof = makeProfessional();
+    const patientRows = [1, 2, 3, 4, 5].map((idx) => ({
+      id: `pat-${idx}`,
+      professionalId: prof.id,
+      phone: `551199999000${idx}`,
+      name: `Paciente ${idx}`,
+      socialName: null,
+      status: 'ACTIVE',
+      patientGroup: 'ADULT',
+      secondaryPhone: null,
+      email: `p${idx}@exemplo.com`,
+      cpf: null,
+      rg: null,
+      gender: null,
+      birthDate: null,
+      tags: [],
+      billingPlan: 'PER_SESSION',
+      customSessionPriceCents: null,
+      sendReminders: true,
+      notes: null,
+      preferredModality: null,
+      waitingList: false,
+      waitingListPreference: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      appointments: [],
+    }));
+
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockResolvedValue(prof),
+        findUnique: vi.fn().mockResolvedValue(prof),
+      },
+      patient: {
+        count: vi.fn().mockResolvedValue(patientRows.length),
+        findMany: vi.fn().mockImplementation(async ({ skip = 0, take = 50 }: { skip?: number; take?: number }) =>
+          patientRows.slice(skip, skip + take),
+        ),
+      },
+      patientPackage: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+    } as unknown as PrismaClient;
+
+    const app = await buildApp({ env: makeEnv(), prisma });
+    const cookieA = `agenda_session=${signToken({ pid: prof.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+
+    const page2Res = await app.inject({
+      method: 'GET',
+      url: '/api/panel/patients?page=2&pageSize=2',
+      headers: { cookie: cookieA },
+    });
+    expect(page2Res.statusCode).toBe(200);
+    const body = page2Res.json();
+    expect(body.patients.map((p: { id: string }) => p.id)).toEqual(['pat-3', 'pat-4']);
+    expect(body.pagination).toEqual({
+      page: 2,
+      pageSize: 2,
+      total: 5,
+      totalPages: 3,
+      hasNextPage: true,
+      hasPrevPage: true,
+    });
   });
 });

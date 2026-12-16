@@ -1,33 +1,145 @@
-export const CLAREA_HEAD_ASSETS = `
-  <link rel="icon" type="image/png" href="/clarea.png" />
+import { PublicSiteConfig, resolvePublicSiteConfig } from '../../config/public-url';
+
+export const OG_IMAGE_PATH = '/og-vernapsi.png';
+export const OG_IMAGE_WIDTH = 1200;
+export const OG_IMAGE_HEIGHT = 630;
+export const OG_IMAGE_ALT =
+  'VernaPsi — Agendamento e gestão clínica para psicólogos';
+
+function escapeMetaAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function resolveOgBaseUrl(site?: PublicSiteConfig): string {
+  const base = (site?.baseUrl ?? '').trim().replace(/\/+$/, '');
+  if (!base) {
+    return 'https://vernapsi.com.br';
+  }
+  try {
+    const parsed = new URL(base);
+    const host = parsed.hostname.toLowerCase();
+    if (
+      !host ||
+      host === 'localhost' ||
+      host.endsWith('.local') ||
+      /^\d{1,3}(\.\d{1,3}){3}$/.test(host) ||
+      host.includes(':') ||
+      host.startsWith('[')
+    ) {
+      return 'https://vernapsi.com.br';
+    }
+    return `${parsed.protocol}//${parsed.host}`;
+  } catch {
+    return 'https://vernapsi.com.br';
+  }
+}
+
+export function renderSocialMetaTags(options: {
+  title: string;
+  description: string;
+  path: string;
+  site?: PublicSiteConfig;
+  imageAlt?: string;
+}): string {
+  const baseUrl = resolveOgBaseUrl(options.site);
+  const normalizedPath = options.path.startsWith('/')
+    ? options.path
+    : `/${options.path}`;
+  const fullUrl = `${baseUrl}${normalizedPath}`;
+  const imageUrl = `${baseUrl}${OG_IMAGE_PATH}`;
+  const title = escapeMetaAttr(options.title);
+  const description = escapeMetaAttr(options.description);
+  const imageAlt = escapeMetaAttr(options.imageAlt ?? OG_IMAGE_ALT);
+
+  return `
+  <meta name="description" content="${description}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="VernaPsi" />
+  <meta property="og:locale" content="pt_BR" />
+  <meta property="og:url" content="${escapeMetaAttr(fullUrl)}" />
+  <meta property="og:title" content="${title}" />
+  <meta property="og:description" content="${description}" />
+  <meta property="og:image" content="${escapeMetaAttr(imageUrl)}" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="${OG_IMAGE_WIDTH}" />
+  <meta property="og:image:height" content="${OG_IMAGE_HEIGHT}" />
+  <meta property="og:image:alt" content="${imageAlt}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${title}" />
+  <meta name="twitter:description" content="${description}" />
+  <meta name="twitter:image" content="${escapeMetaAttr(imageUrl)}" />`;
+}
+
+export const VERNAPSI_PWA_HEAD_TAGS = `
+  <meta name="color-scheme" content="light only" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#134a31" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="VernaPsi" />
+`;
+
+export const VERNAPSI_HEAD_ASSETS = `
+  <link rel="icon" type="image/png" href="/vernapsiicon.png?v=2" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />${VERNAPSI_PWA_HEAD_TAGS}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 `;
 
-export const CLAREA_APP_HEAD_ASSETS = `
-  <link rel="icon" type="image/png" href="/clarea.png" />
+export const VERNAPSI_APP_HEAD_ASSETS = `
+  <link rel="icon" type="image/png" href="/vernapsiicon.png?v=2" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />${VERNAPSI_PWA_HEAD_TAGS}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 `;
 
-export const CLAREA_APP_TOKENS = `
+export const VERNAPSI_APP_TOKENS = `
+      color-scheme: light only;
       --bg: #f8f7f3;
       --surface: #ffffff;
       --surface-muted: #f4f2ec;
+      --surface-hover: #f5f7f4;
       --text: #12231b;
       --muted: #485b51;
       --border: #e2e4dc;
+      --border-strong: #d2d7cd;
       --primary: #134a31;
       --primary-hover: #0c3321;
       --primary-soft: #e7f1ec;
       --primary-border: #c4dcd0;
+      --shadow-xs: 0 1px 2px rgba(18, 35, 27, 0.04);
+      --shadow-sm: 0 2px 6px rgba(18, 35, 27, 0.05), 0 1px 2px rgba(18, 35, 27, 0.03);
+      --shadow-md: 0 10px 28px rgba(18, 35, 27, 0.10), 0 2px 6px rgba(18, 35, 27, 0.04);
+      --ring-focus: 0 0 0 3px rgba(19, 74, 49, 0.16);
+      --ease-ui: cubic-bezier(0.2, 0, 0, 1);
+      --skeleton-base: #ecefe9;
+      --skeleton-highlight: #f7f8f5;
       --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 `;
 
-export const CLAREA_BASE_CSS = `
+export const VERNAPSI_BASE_CSS = `
+    @view-transition {
+      navigation: auto;
+    }
+
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation-duration: 200ms;
+      animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
     :root {
+      color-scheme: light only;
       --paper: #f8f7f3;
       --paper-subtle: #f1efe8;
       --surface: #ffffff;
@@ -42,15 +154,21 @@ export const CLAREA_BASE_CSS = `
       --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     }
 
-    *, *::before, *::after { box-sizing: border-box; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
 
     html {
       scroll-behavior: smooth;
+      scrollbar-gutter: stable;
+      overflow-x: clip;
     }
 
     body {
       margin: 0;
       min-height: 100vh;
+      overflow-x: clip;
       background: var(--paper);
       color: var(--ink);
       font-family: var(--font-sans);
@@ -65,16 +183,27 @@ export const CLAREA_BASE_CSS = `
       color: inherit;
     }
 
+    ::selection {
+      background: #dcebe3;
+      color: var(--brand-deep);
+    }
+
+    input,
+    textarea,
+    select {
+      caret-color: var(--brand);
+    }
+
     .wrap {
       width: 100%;
       max-width: 1040px;
-      margin: 0 auto;
-      padding: 0 28px;
+      margin-inline: auto;
+      padding-inline: 28px;
     }
 
     .site-header {
       border-bottom: 1px solid var(--rule);
-      background: rgba(248, 247, 243, 0.94);
+      background: rgba(248, 247, 243, 0.96);
     }
 
     .site-header-inner {
@@ -83,6 +212,7 @@ export const CLAREA_BASE_CSS = `
       justify-content: space-between;
       gap: 20px;
       min-height: 76px;
+      padding-block: 8px;
     }
 
     .brand-link {
@@ -95,11 +225,12 @@ export const CLAREA_BASE_CSS = `
 
     .brand-logo-img {
       display: block;
-      height: 76px;
-      margin: -12px 0;
+      height: 68px;
+      margin: -4px 0;
       width: auto;
+      max-width: 100%;
+      aspect-ratio: 121 / 68;
       object-fit: contain;
-      mix-blend-mode: multiply;
     }
 
     .site-nav {
@@ -141,13 +272,50 @@ export const CLAREA_BASE_CSS = `
       font-weight: 600;
       text-decoration: none;
       border: 1px solid var(--brand);
-      transition: background-color 150ms ease, border-color 150ms ease;
+      transition: background-color 160ms cubic-bezier(0.2, 0, 0, 1), border-color 160ms cubic-bezier(0.2, 0, 0, 1), box-shadow 160ms cubic-bezier(0.2, 0, 0, 1);
       white-space: nowrap;
     }
 
     .btn-panel:hover {
       background: var(--brand-deep);
       border-color: var(--brand-deep);
+      box-shadow: 0 2px 6px rgba(12, 51, 33, 0.18);
+    }
+
+    .btn-label-mobile {
+      display: none;
+    }
+
+    .site-mobile-subnav {
+      display: none;
+      border-top: 1px solid var(--rule);
+      background: rgba(248, 247, 243, 0.96);
+    }
+
+    .site-mobile-subnav-inner {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      overflow-x: auto;
+    }
+
+    .mobile-subnav-link {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--ink-soft);
+      text-decoration: none;
+      padding-block: 9px;
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      border-bottom: 2px solid transparent;
+      white-space: nowrap;
+    }
+
+    .mobile-subnav-link.active {
+      color: var(--brand);
+      border-bottom-color: var(--brand);
+      font-weight: 600;
     }
 
     .btn-outline {
@@ -162,7 +330,7 @@ export const CLAREA_BASE_CSS = `
       font-weight: 600;
       text-decoration: none;
       border: 1px solid var(--rule-strong);
-      transition: background-color 150ms ease, border-color 150ms ease;
+      transition: background-color 160ms cubic-bezier(0.2, 0, 0, 1), border-color 160ms cubic-bezier(0.2, 0, 0, 1);
       white-space: nowrap;
     }
 
@@ -194,15 +362,23 @@ export const CLAREA_BASE_CSS = `
     .footer-brand {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 10px;
       flex-wrap: wrap;
     }
 
     .footer-logo-img {
-      height: 36px;
-      width: auto;
+      height: 28px;
+      width: 28px;
+      aspect-ratio: 1 / 1;
       display: block;
-      mix-blend-mode: multiply;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .footer-brand-name {
+      font-weight: 700;
+      color: var(--ink);
+      font-size: 0.92rem;
     }
 
     .footer-meta {
@@ -231,7 +407,7 @@ export const CLAREA_BASE_CSS = `
     @keyframes editorialReveal {
       from {
         opacity: 0;
-        transform: translateY(8px);
+        transform: translateY(6px);
       }
       to {
         opacity: 1;
@@ -240,25 +416,49 @@ export const CLAREA_BASE_CSS = `
     }
 
     .hero-reveal {
-      animation: editorialReveal 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: editorialReveal 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
-    a:focus-visible,
-    button:focus-visible {
-      outline: 2px solid var(--leaf);
-      outline-offset: 3px;
+    .reveal-stagger {
+      animation: editorialReveal 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .reveal-delay-1 { animation-delay: 45ms; }
+    .reveal-delay-2 { animation-delay: 90ms; }
+    .reveal-delay-3 { animation-delay: 135ms; }
+    .reveal-delay-4 { animation-delay: 180ms; }
+
+    button,
+    .btn-panel,
+    .btn-outline,
+    .nav-text-link,
+    .mobile-subnav-link,
+    summary {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    :focus:not(:focus-visible) {
+      outline: none !important;
+      box-shadow: none !important;
+    }
+
+    :focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(19, 74, 49, 0.30);
     }
 
     @media (max-width: 768px) {
       .wrap {
-        padding: 0 20px;
+        padding-inline: 20px;
       }
       .site-header-inner {
-        min-height: 68px;
+        min-height: 66px;
         gap: 12px;
       }
       .brand-logo-img {
-        height: 44px;
+        height: 48px;
+        margin: 0;
       }
       .site-nav {
         gap: 14px;
@@ -276,23 +476,44 @@ export const CLAREA_BASE_CSS = `
       }
     }
 
-    @media (max-width: 480px) {
+    @media (max-width: 640px) {
       .wrap {
-        padding: 0 16px;
+        padding-inline: 20px;
       }
       .site-header-inner {
-        flex-wrap: wrap;
-        padding: 12px 0;
+        flex-wrap: nowrap;
+        padding-block: 10px;
+        min-height: 58px;
+        gap: 12px;
+      }
+      .brand-logo-img {
+        height: 38px;
+        margin: 0;
       }
       .site-nav {
-        width: 100%;
-        justify-content: space-between;
+        width: auto;
+        justify-content: flex-end;
         gap: 8px;
       }
-      .btn-panel {
-        width: 100%;
-        justify-content: center;
+      .nav-desktop-only,
+      .btn-label-desktop {
+        display: none;
       }
+      .btn-label-mobile {
+        display: inline;
+      }
+      .site-header .btn-panel {
+        width: auto;
+        min-height: 40px;
+        padding: 8px 14px;
+        font-size: 0.86rem;
+      }
+      .site-mobile-subnav {
+        display: block;
+      }
+    }
+
+    @media (max-width: 480px) {
       .site-footer-inner {
         flex-direction: column;
         align-items: flex-start;
@@ -305,45 +526,63 @@ export const CLAREA_BASE_CSS = `
     }
 
     @media (prefers-reduced-motion: reduce) {
+      @view-transition {
+        navigation: none;
+      }
+      ::view-transition-old(root),
+      ::view-transition-new(root) {
+        animation: none !important;
+      }
       html {
         scroll-behavior: auto;
       }
       *, *::before, *::after {
         animation-duration: 0.01ms !important;
+        animation-delay: 0ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
       }
     }
 `;
 
-export function renderClareaHeader(active: 'home' | 'privacy' | 'terms'): string {
+export function renderVernaPsiHeader(active: 'home' | 'privacy' | 'terms'): string {
   return `
   <header class="site-header">
     <div class="wrap site-header-inner">
-      <a class="brand-link" href="/" aria-label="Clarea Psicologia — Página inicial">
-        <img class="brand-logo-img" src="/clarea.png" alt="Clarea Psicologia" />
+      <a class="brand-link" href="/" aria-label="VernaPsi — Página inicial">
+        <img class="brand-logo-img" src="/vernapsilogo2.png?v=2" width="121" height="68" decoding="async" alt="VernaPsi" />
       </a>
       <nav class="site-nav" aria-label="Navegação principal">
-        <a class="nav-text-link${active === 'privacy' ? ' active' : ''}" href="/privacidade">Privacidade</a>
-        <a class="nav-text-link${active === 'terms' ? ' active' : ''}" href="/termos">Termos</a>
-        <a class="btn-panel" href="/painel">Acessar painel</a>
+        <a class="nav-text-link nav-desktop-only${active === 'privacy' ? ' active' : ''}" href="/privacidade">Privacidade</a>
+        <a class="nav-text-link nav-desktop-only${active === 'terms' ? ' active' : ''}" href="/termos">Termos</a>
+        <a class="btn-panel" href="/painel"><span class="btn-label-desktop">Acessar painel</span><span class="btn-label-mobile">Entrar</span></a>
+      </nav>
+    </div>
+    <div class="site-mobile-subnav">
+      <nav class="wrap site-mobile-subnav-inner" aria-label="Páginas institucionais">
+        <a class="mobile-subnav-link${active === 'home' ? ' active' : ''}" href="/">Início</a>
+        <a class="mobile-subnav-link${active === 'privacy' ? ' active' : ''}" href="/privacidade">Privacidade</a>
+        <a class="mobile-subnav-link${active === 'terms' ? ' active' : ''}" href="/termos">Termos</a>
       </nav>
     </div>
   </header>`;
 }
 
-export function renderClareaFooter(): string {
+export function renderVernaPsiFooter(
+  site: PublicSiteConfig = resolvePublicSiteConfig(),
+): string {
   return `
   <footer class="site-footer">
     <div class="wrap site-footer-inner">
       <div class="footer-brand">
-        <img class="footer-logo-img" src="/clarea.png" alt="Clarea Psicologia" />
-        <span class="footer-meta">agenda.ngtserver.com.br</span>
+        <img class="footer-logo-img" src="/vernapsiicon.png?v=2" width="28" height="28" decoding="async" alt="VernaPsi" />
+        <span class="footer-brand-name">VernaPsi</span>
+        <span class="footer-meta">&middot; ${site.host}</span>
       </div>
       <nav class="footer-nav" aria-label="Links institucionais">
         <a href="/privacidade">Política de Privacidade</a>
         <a href="/termos">Termos de Serviço</a>
-        <a href="mailto:privacidade@ngtserver.com.br">privacidade@ngtserver.com.br</a>
+        <a href="mailto:${site.contactEmail}">${site.contactEmail}</a>
       </nav>
     </div>
   </footer>`;

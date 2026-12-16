@@ -23,15 +23,21 @@ export async function registerWebhookRoutes(
   },
 ): Promise<void> {
   app.post('/webhooks/whatsapp', async (request, reply) => {
-    if (deps.env.WEBHOOK_SECRET) {
-      const providedSecret =
-        request.headers['x-webhook-secret'] ?? request.headers['apikey'];
-      if (
-        typeof providedSecret !== 'string' ||
-        !secretsMatch(deps.env.WEBHOOK_SECRET, providedSecret)
-      ) {
-        return reply.status(401).send({ error: 'Unauthorized webhook' });
-      }
+    if (deps.env.WHATSAPP_PROVIDER === 'disabled') {
+      return reply.status(503).send({ error: 'Webhook WhatsApp desativado.' });
+    }
+
+    if (!deps.env.WEBHOOK_SECRET || deps.env.WEBHOOK_SECRET.trim().length === 0) {
+      return reply.status(503).send({ error: 'Webhook não configurado.' });
+    }
+
+    const providedSecret =
+      request.headers['x-webhook-secret'] ?? request.headers['apikey'];
+    if (
+      typeof providedSecret !== 'string' ||
+      !secretsMatch(deps.env.WEBHOOK_SECRET, providedSecret)
+    ) {
+      return reply.status(401).send({ error: 'Unauthorized webhook' });
     }
 
     const incoming = deps.whatsappProvider.parseWebhook(request.body);

@@ -8,6 +8,7 @@ import {
   CreateDedicatedGoogleCalendarInput,
   GoogleCalendarListItem,
   TimeSlot,
+  UpdateGoogleCalendarColorInput,
 } from '../../providers/calendar/calendar.provider';
 
 export interface UpcomingAppointmentSummary {
@@ -90,6 +91,9 @@ export class SchedulingService {
       name: string;
       email?: string | null;
     },
+    options?: {
+      preserveExisting?: boolean;
+    },
   ): Promise<Patient> {
     const phone = normalizePhone(params.phone);
     if (!phone) {
@@ -101,6 +105,58 @@ export class SchedulingService {
       params.email && params.email.trim().length > 0
         ? params.email.trim().toLowerCase()
         : undefined;
+
+    if (options?.preserveExisting) {
+      const existing =
+        typeof this.prisma.patient.findUnique === 'function'
+          ? await this.prisma.patient.findUnique({
+              where: {
+                professionalId_phone: {
+                  professionalId,
+                  phone,
+                },
+              },
+            })
+          : null;
+
+      if (existing) {
+        const patch: { name?: string; email?: string } = {};
+        if (!existing.name?.trim() && trimmedName) {
+          patch.name = trimmedName;
+        }
+        if (!existing.email?.trim() && trimmedEmail !== undefined) {
+          patch.email = trimmedEmail;
+        }
+        if (Object.keys(patch).length === 0) {
+          return existing;
+        }
+        return this.prisma.patient.update({
+          where: {
+            professionalId_phone: {
+              professionalId,
+              phone,
+            },
+          },
+          data: patch,
+        });
+      }
+
+      return this.prisma.patient.upsert({
+        where: {
+          professionalId_phone: {
+            professionalId,
+            phone,
+          },
+        },
+        update: {},
+        create: {
+          professionalId,
+          phone,
+          name: trimmedName,
+          email: trimmedEmail ?? null,
+        },
+      });
+    }
 
     return this.prisma.patient.upsert({
       where: {
@@ -165,6 +221,17 @@ export class SchedulingService {
     return provider.getAvailableSlots(professional, dateIso, now);
   }
 
+  async getExternalBusyIntervals(
+    professional: Professional,
+    range: { timeMin: Date; timeMax: Date },
+  ): Promise<Array<{ startsAt: Date; endsAt: Date }>> {
+    const provider = this.getCalendarProvider(professional);
+    if (!provider.getExternalBusyIntervals) {
+      return [];
+    }
+    return provider.getExternalBusyIntervals(professional, range);
+  }
+
   async bookAppointment(params: {
     professional: Professional;
     patientId: string;
@@ -176,6 +243,7 @@ export class SchedulingService {
     initialStatus?: AppointmentStatus;
     notes?: string | null;
     priceCents?: number | null;
+    recurrenceGroupId?: string | null;
     bypassScheduleRules?: boolean;
     lgpdConsentAt?: Date;
   }): Promise<CreatedCalendarEvent> {
@@ -191,8 +259,37 @@ export class SchedulingService {
       initialStatus: params.initialStatus,
       notes: params.notes,
       priceCents: params.priceCents,
+      recurrenceGroupId: params.recurrenceGroupId,
       bypassScheduleRules: params.bypassScheduleRules,
       lgpdConsentAt: params.lgpdConsentAt,
+    });
+  }
+
+  async updateAppointmentEvent(params: {
+    professional: Professional;
+    appointmentId: string;
+    googleEventId?: string | null;
+    patientName: string;
+    patientEmail?: string | null;
+    startsAt: Date;
+    endsAt: Date;
+    modality?: AppointmentModality;
+    notes?: string | null;
+  }): Promise<{ googleEventId: string | null; meetingUrl?: string | null }> {
+    const provider = this.getCalendarProvider(params.professional);
+    if (!provider.updateEvent) {
+      return { googleEventId: params.googleEventId ?? null };
+    }
+    return provider.updateEvent({
+      professionalId: params.professional.id,
+      appointmentId: params.appointmentId,
+      googleEventId: params.googleEventId,
+      patientName: params.patientName,
+      patientEmail: params.patientEmail,
+      startsAt: params.startsAt,
+      endsAt: params.endsAt,
+      modality: params.modality,
+      notes: params.notes,
     });
   }
 
@@ -241,6 +338,35 @@ export class SchedulingService {
       throw new Error('Criação de agenda dedicada disponível apenas com Google Calendar conectado.');
     }
     return provider.createDedicatedCalendar(professional, input);
+  }
+
+  async updateGoogleCalendarColor(
+    professional: Professional,
+    input: UpdateGoogleCalendarColorInput,
+  ): Promise<GoogleCalendarListItem> {
+    const provider = this.getCalendarProvider(professional);
+    if (!provider.updateCalendarColor) {
+      throw new Error('Alteração de cor disponível apenas com Google Calendar conectado.');
+    }
+    return provider.updateCalendarColor(professional, input);
+  }
+
+  getMissingGoogleCalendarId(professional: Professional): string | null {
+    const provider = this.getCalendarProvider(professional);
+    const missingId = provider.getMissingCalendarId?.(professional.id) ?? null;
+    if (!missingId) return null;
+    const savedId = professional.googleCalendarId?.trim() || 'primary';
+    return savedId !== 'primary' && missingId === savedId ? missingId : null;
+  }
+
+  clearMissingGoogleCalendar(professional: Professional): void {
+    const provider = this.getCalendarProvider(professional);
+    provider.clearMissingCalendar?.(professional.id);
+  }
+
+  markMissingGoogleCalendar(professional: Professional, calendarId: string): void {
+    const provider = this.getCalendarProvider(professional);
+    provider.markMissingCalendar?.(professional.id, calendarId);
   }
 
   async cancelAppointment(

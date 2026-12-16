@@ -1,7 +1,14 @@
 import { PrismaClient, Professional } from '@prisma/client';
 import { DateTime } from 'luxon';
 import { describe, expect, it, vi } from 'vitest';
-import { GoogleCalendarClient } from '../src/providers/calendar/google-calendar.client';
+import {
+  resolveGoogleCalendarForegroundColor,
+} from '../src/providers/calendar/calendar.provider';
+import {
+  GoogleApisCalendarClient,
+  GoogleCalendarClient,
+  GoogleCalendarNotFoundError,
+} from '../src/providers/calendar/google-calendar.client';
 import { GoogleCalendarProvider } from '../src/providers/calendar/google-calendar.provider';
 import {
   LocalCalendarProvider,
@@ -300,5 +307,15 @@ describe('GoogleCalendarProvider', () => {
       calendarId: professional.googleCalendarId,
       eventId: 'gcal-evt-555',
     });
+  });
+
+  it('computes high-contrast foregroundColor for calendar palette and exposes GoogleCalendarNotFoundError', () => {
+    expect(resolveGoogleCalendarForegroundColor('#134a31')).toBe('#ffffff');
+    expect(resolveGoogleCalendarForegroundColor('#2563eb')).toBe('#ffffff');
+    expect(resolveGoogleCalendarForegroundColor('#f3f4f6')).toBe('#111827');
+    const err = new GoogleCalendarNotFoundError('gone@group.calendar.google.com');
+    expect(err.name).toBe('GoogleCalendarNotFoundError');
+    expect(err.calendarId).toBe('gone@group.calendar.google.com');
+    expect(typeof GoogleApisCalendarClient.prototype.updateCalendarColor).toBe('function');
   });
 });

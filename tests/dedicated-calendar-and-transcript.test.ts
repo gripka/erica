@@ -576,7 +576,7 @@ describe('Dedicated Google Calendar & Encrypted Session Transcripts', () => {
     } as unknown as PrismaClient;
 
     const app = await buildApp({ env: makeEnv(), prisma });
-    const res = await app.inject({ method: 'GET', url: '/painel' });
+    const res = await app.inject({ method: 'GET', url: '/login' });
     expect(res.statusCode).toBe(200);
     const html = res.body;
 
@@ -604,7 +604,7 @@ describe('Dedicated Google Calendar & Encrypted Session Transcripts', () => {
     expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
 
     const scripts = Array.from(
-      html.matchAll(/<script>([\s\S]*?)<\/script>/g),
+      html.matchAll(/<script(?:\s+nonce="[^"]+")?>([\s\S]*?)<\/script>/g),
     ).map((m) => m[1]!);
     expect(scripts.length).toBeGreaterThan(0);
     for (const scriptContent of scripts) {
@@ -621,5 +621,286 @@ describe('Dedicated Google Calendar & Encrypted Session Transcripts', () => {
     for (const id of referencedIds) {
       expect(idsInHtml.has(id)).toBe(true);
     }
+  });
+
+  it('updates calendar color via PATCH /api/panel/google-calendar/color with contrast and isolates per professional_id', async () => {
+    const profA = makeProfessional({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      slug: 'prof-a',
+      googleCalendarId: 'cal-a@group.calendar.google.com',
+    });
+    const profB = makeProfessional({
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      slug: 'prof-b',
+      email: 'bruna@exemplo.com',
+      googleSub: 'sub-bruna',
+      googleCalendarId: 'cal-b@group.calendar.google.com',
+    });
+
+    const profMap = new Map<string, Professional>([
+      [profA.id, profA],
+      [profB.id, profB],
+    ]);
+    const colorPatchCalls: Array<{
+      pid: string;
+      calendarId: string;
+      backgroundColor: string;
+      foregroundColor?: string;
+    }> = [];
+
+    const prisma = {
+      professional: {
+        findFirst: vi
+          .fn()
+          .mockImplementation(async ({ where }: { where: { id?: string } }) =>
+            where.id ? (profMap.get(where.id) ?? null) : null,
+          ),
+        findUnique: vi
+          .fn()
+          .mockImplementation(async ({ where }: { where: { id: string } }) =>
+            profMap.get(where.id) ?? null,
+          ),
+      },
+      availabilityRule: { findMany: vi.fn().mockResolvedValue([]) },
+      availabilityOverride: { findMany: vi.fn().mockResolvedValue([]) },
+      appointment: {
+        findMany: vi.fn().mockResolvedValue([]),
+        findFirst: vi.fn().mockResolvedValue(null),
+      },
+    } as unknown as PrismaClient;
+
+    const app = await buildApp({
+      env: makeEnv(),
+      prisma,
+      oauthCalendarApiFactory: async (prof): Promise<OAuthGoogleCalendarApi> => ({
+        queryFreeBusy: vi.fn().mockResolvedValue([]),
+        insertEvent: vi.fn().mockResolvedValue({ eventId: 'evt-1', meetingUrl: null }),
+        deleteEvent: vi.fn().mockResolvedValue(undefined),
+        listCalendars: vi.fn().mockResolvedValue([
+          {
+            id: prof.googleCalendarId!,
+            summary: `Agenda ${prof.slug}`,
+            primary: false,
+            backgroundColor: '#134a31',
+            accessRole: 'owner',
+          },
+        ]),
+        updateCalendarColor: vi.fn().mockImplementation(async (input) => {
+          if (input.calendarId === 'missing@group.calendar.google.com') {
+            const err = Object.assign(new Error('Not Found'), { code: 404 });
+            throw err;
+          }
+          colorPatchCalls.push({
+            pid: prof.id,
+            calendarId: input.calendarId,
+            backgroundColor: input.backgroundColor,
+            foregroundColor: input.foregroundColor,
+          });
+          return {
+            id: input.calendarId,
+            summary: `Agenda ${prof.slug}`,
+            primary: false,
+            backgroundColor: input.backgroundColor,
+            accessRole: 'owner' as const,
+          };
+        }),
+      }),
+    });
+
+    const cookieA = `agenda_session=${signToken({ pid: profA.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+    const cookieB = `agenda_session=${signToken({ pid: profB.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+
+    const invalidRes = await app.inject({
+      method: 'PATCH',
+      url: '/api/panel/google-calendar/color',
+      headers: { cookie: cookieA },
+      payload: { backgroundColor: 'not-a-color' },
+    });
+    expect(invalidRes.statusCode).toBe(400);
+
+    const okRes = await app.inject({
+      method: 'PATCH',
+      url: '/api/panel/google-calendar/color',
+      headers: { cookie: cookieA },
+      payload: { backgroundColor: '#2563eb' },
+    });
+    expect(okRes.statusCode).toBe(200);
+    expect(okRes.json()).toMatchObject({
+      selectedCalendarId: 'cal-a@group.calendar.google.com',
+      calendar: {
+        id: 'cal-a@group.calendar.google.com',
+        backgroundColor: '#2563eb',
+      },
+    });
+    expect(colorPatchCalls).toEqual([
+      {
+        pid: profA.id,
+        calendarId: 'cal-a@group.calendar.google.com',
+        backgroundColor: '#2563eb',
+        foregroundColor: '#ffffff',
+      },
+    ]);
+
+    // 404 from Google Calendar returns clear message and marks calendar missing ONLY for caller tenant
+    const notFoundRes = await app.inject({
+      method: 'PATCH',
+      url: '/api/panel/google-calendar/color',
+      headers: { cookie: cookieB },
+      payload: {
+        calendarId: 'missing@group.calendar.google.com',
+        backgroundColor: '#7c3aed',
+      },
+    });
+    expect(notFoundRes.statusCode).toBe(404);
+    expect(notFoundRes.json().error).toContain('excluída');
+  });
+
+  it('detects deleted Google calendar in GET /api/panel/google-calendars and on 404/410 sync while preserving local bookings', async () => {
+    const profDeleted = makeProfessional({
+      id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      slug: 'prof-deleted',
+      googleCalendarId: 'deleted-cal@group.calendar.google.com',
+    });
+    const profHealthy = makeProfessional({
+      id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      slug: 'prof-healthy',
+      email: 'healthy@exemplo.com',
+      googleSub: 'sub-healthy',
+      googleCalendarId: 'primary',
+    });
+
+    const profMap = new Map<string, Professional>([
+      [profDeleted.id, profDeleted],
+      [profHealthy.id, profHealthy],
+    ]);
+
+    const prisma = {
+      professional: {
+        findFirst: vi
+          .fn()
+          .mockImplementation(async ({ where }: { where: { id?: string } }) =>
+            where.id ? (profMap.get(where.id) ?? null) : null,
+          ),
+        findUnique: vi
+          .fn()
+          .mockImplementation(async ({ where }: { where: { id: string } }) =>
+            profMap.get(where.id) ?? null,
+          ),
+        update: vi
+          .fn()
+          .mockImplementation(
+            async ({ where, data }: { where: { id: string }; data: Partial<Professional> }) => {
+              const cur = profMap.get(where.id)!;
+              const next = { ...cur, ...data };
+              profMap.set(where.id, next);
+              return next;
+            },
+          ),
+      },
+      availabilityRule: { findMany: vi.fn().mockResolvedValue([]) },
+      availabilityOverride: { findMany: vi.fn().mockResolvedValue([]) },
+      appointment: {
+        findMany: vi.fn().mockResolvedValue([]),
+        findFirst: vi.fn().mockResolvedValue(null),
+      },
+    } as unknown as PrismaClient;
+
+    const app = await buildApp({
+      env: makeEnv(),
+      prisma,
+      oauthCalendarApiFactory: async (): Promise<OAuthGoogleCalendarApi> => ({
+        queryFreeBusy: vi.fn().mockResolvedValue([]),
+        insertEvent: vi.fn().mockResolvedValue({ eventId: 'evt-1', meetingUrl: null }),
+        deleteEvent: vi.fn().mockResolvedValue(undefined),
+        listCalendars: vi.fn().mockResolvedValue([
+          {
+            id: 'primary',
+            summary: 'Agenda Principal',
+            primary: true,
+            backgroundColor: '#039be5',
+            accessRole: 'owner',
+          },
+        ]),
+      }),
+    });
+
+    const cookieDeleted = `agenda_session=${signToken({ pid: profDeleted.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+    const cookieHealthy = `agenda_session=${signToken({ pid: profHealthy.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+
+    const resDeleted = await app.inject({
+      method: 'GET',
+      url: '/api/panel/google-calendars',
+      headers: { cookie: cookieDeleted },
+    });
+    expect(resDeleted.statusCode).toBe(200);
+    expect(resDeleted.json()).toMatchObject({
+      connected: true,
+      selectedCalendarId: 'deleted-cal@group.calendar.google.com',
+      selectedCalendarMissing: true,
+      missingCalendarId: 'deleted-cal@group.calendar.google.com',
+      syncPaused: true,
+      calendars: [
+        {
+          id: 'primary',
+          summary: 'Agenda Principal',
+          primary: true,
+        },
+      ],
+    });
+
+    // Tenant isolation: Prof Healthy stays healthy
+    const resHealthy = await app.inject({
+      method: 'GET',
+      url: '/api/panel/google-calendars',
+      headers: { cookie: cookieHealthy },
+    });
+    expect(resHealthy.statusCode).toBe(200);
+    expect(resHealthy.json().selectedCalendarMissing).toBe(false);
+
+    // OAuthGoogleCalendarProvider marks calendar missing on 404 insertEvent without rolling back local appointment
+    const oauthProvider = new OAuthGoogleCalendarProvider(
+      prisma,
+      new LocalCalendarProvider(prisma),
+      async () => ({
+        queryFreeBusy: vi.fn().mockResolvedValue([]),
+        insertEvent: vi.fn().mockRejectedValue(Object.assign(new Error('Not Found'), { code: 404 })),
+        deleteEvent: vi.fn(),
+      }),
+      { warn: vi.fn(), error: vi.fn() },
+    );
+
+    const localCreateSpy = vi
+      .spyOn(LocalCalendarProvider.prototype, 'createEvent')
+      .mockResolvedValue({
+        appointmentId: 'appt-local-kept',
+        googleEventId: null,
+        startsAt: DateTime.fromISO('2026-12-22T10:00:00', {
+          zone: 'America/Sao_Paulo',
+        }).toJSDate(),
+        endsAt: DateTime.fromISO('2026-12-22T10:50:00', {
+          zone: 'America/Sao_Paulo',
+        }).toJSDate(),
+      });
+
+    const created = await oauthProvider.createEvent({
+      professionalId: profDeleted.id,
+      patientId: 'pat-1',
+      patientName: 'Paciente Preservado',
+      startsAt: DateTime.fromISO('2026-12-22T10:00:00', {
+        zone: 'America/Sao_Paulo',
+      }).toJSDate(),
+      endsAt: DateTime.fromISO('2026-12-22T10:50:00', {
+        zone: 'America/Sao_Paulo',
+      }).toJSDate(),
+      bypassScheduleRules: true,
+    });
+    localCreateSpy.mockRestore();
+
+    expect(created.appointmentId).toBe('appt-local-kept');
+    expect(created.googleEventId).toBeNull();
+    expect(oauthProvider.getMissingCalendarId(profDeleted.id)).toBe(
+      'deleted-cal@group.calendar.google.com',
+    );
+    expect(oauthProvider.getMissingCalendarId(profHealthy.id)).toBeNull();
   });
 });

@@ -1,7 +1,9 @@
 import { PrismaClient } from '@prisma/client';
 import Fastify, { FastifyInstance } from 'fastify';
+import { randomBytes } from 'node:crypto';
 import { DEFAULT_TIMEZONE } from './config/constants';
 import { AppEnv } from './config/env';
+import { resolveAllowedOrigins } from './config/public-url';
 import { resolveClinicalEncryptionKeys } from './lib/crypto';
 import { registerAuthRoutes } from './modules/auth/auth.routes';
 import { AuthService } from './modules/auth/auth.service';
@@ -9,6 +11,7 @@ import { GoogleOAuthClient } from './modules/auth/google-oauth.client';
 import { BotService } from './modules/bot/bot.service';
 import { registerDevRoutes } from './modules/dev/dev.routes';
 import { registerHealthRoutes } from './modules/health/health.routes';
+import { registerIntakeRoutes } from './modules/intake/intake.routes';
 import { registerLegalRoutes } from './modules/legal/legal.routes';
 import { registerPanelRoutes } from './modules/panel/panel.routes';
 import { PanelService } from './modules/panel/panel.service';
@@ -41,6 +44,12 @@ export interface AppDependencies {
   holidaysService?: HolidaysService;
 }
 
+declare module 'fastify' {
+  interface FastifyRequest {
+    cspNonce?: string;
+  }
+}
+
 const LOG_REDACT_PATHS = [
   'req.headers.authorization',
   'req.headers.cookie',
@@ -53,6 +62,11 @@ const LOG_REDACT_PATHS = [
   '*.transcript',
   '*.content',
   '*.body',
+  '*.cpf',
+  '*.financialResponsibleCpf',
+  '*.guardianCpf',
+  '*.initialAnamnesis',
+  '*.emergencyContactPhone',
   '*.googleAccessTokenEnc',
   '*.googleRefreshTokenEnc',
   '*.access_token',
@@ -69,10 +83,13 @@ const LOG_REDACT_PATHS = [
 function isSensitiveNoStorePath(url: string): boolean {
   const pathOnly = url.split('?')[0] ?? '';
   return (
+    pathOnly === '/login' ||
     pathOnly === '/painel' ||
     pathOnly.startsWith('/painel/') ||
     pathOnly === '/api/panel' ||
     pathOnly.startsWith('/api/panel/') ||
+    pathOnly.startsWith('/anamnese/') ||
+    pathOnly.startsWith('/api/public/intake/') ||
     pathOnly === '/auth' ||
     pathOnly.startsWith('/auth/') ||
     pathOnly === '/api/admin' ||
@@ -82,7 +99,7 @@ function isSensitiveNoStorePath(url: string): boolean {
 
 export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> {
   const app = Fastify({
-    trustProxy: true,
+    trustProxy: (_address, hop) => hop < 1,
     logger: {
       level: deps.env.NODE_ENV === 'test' ? 'silent' : 'info',
       redact: {
@@ -92,16 +109,77 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     },
   });
 
+  const allowedOrigins = resolveAllowedOrigins(deps.env.APP_BASE_URL);
+
+  app.addHook('onRequest', async (request, reply) => {
+    request.cspNonce = randomBytes(16).toString('base64');
+
+    const originHeader = request.headers.origin;
+    if (
+      request.method === 'OPTIONS' &&
+      typeof originHeader === 'string' &&
+      allowedOrigins.has(originHeader)
+    ) {
+      reply.header('access-control-allow-origin', originHeader);
+      reply.header('access-control-allow-credentials', 'true');
+      reply.header(
+        'access-control-allow-methods',
+        'GET,POST,PUT,PATCH,DELETE,OPTIONS',
+      );
+      reply.header(
+        'access-control-allow-headers',
+        'Content-Type,Authorization,X-API-Key,X-Webhook-Secret',
+      );
+      reply.header('vary', 'Origin');
+      return reply.status(204).send();
+    }
+  });
+
   app.addHook('onSend', async (request, reply, payload) => {
     reply.header('x-content-type-options', 'nosniff');
     reply.header('x-frame-options', 'DENY');
     reply.header('referrer-policy', 'strict-origin-when-cross-origin');
     reply.header('permissions-policy', 'camera=(), microphone=(), geolocation=()');
 
+    const originHeader = request.headers.origin;
+    const isAllowedOrigin =
+      typeof originHeader === 'string' && allowedOrigins.has(originHeader);
+    if (isAllowedOrigin) {
+      reply.header('access-control-allow-origin', originHeader);
+      reply.header('access-control-allow-credentials', 'true');
+    }
+
     if (isSensitiveNoStorePath(request.url)) {
       reply.header('cache-control', 'no-store');
       reply.header('pragma', 'no-cache');
-      reply.header('vary', 'Cookie');
+      reply.header('vary', isAllowedOrigin ? 'Cookie, Origin' : 'Cookie');
+    } else if (isAllowedOrigin) {
+      reply.header('vary', 'Origin');
+    }
+
+    const contentType = String(reply.getHeader('content-type') ?? '').toLowerCase();
+    if (contentType.includes('text/html')) {
+      const nonce = request.cspNonce || randomBytes(16).toString('base64');
+      reply.header(
+        'content-security-policy',
+        [
+          "default-src 'self'",
+          `script-src 'self' 'nonce-${nonce}'`,
+          "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+          "font-src 'self' https://fonts.gstatic.com",
+          "img-src 'self' data: https:",
+          "connect-src 'self' https://viacep.com.br",
+          "frame-ancestors 'none'",
+          "object-src 'none'",
+          "base-uri 'self'",
+        ].join('; '),
+      );
+      if (typeof payload === 'string') {
+        return payload.replace(
+          /<script(?![^>]*\bnonce=)(\s[^>]*)?>/gi,
+          (_match, attrs = '') => `<script nonce="${nonce}"${attrs}>`,
+        );
+      }
     }
 
     return payload;
@@ -147,6 +225,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   const confirmationEmailService = new AppointmentConfirmationEmailService(
     emailProvider,
     app.log,
+    deps.env.APP_BASE_URL,
   );
   const holidaysService =
     deps.holidaysService ??
@@ -182,6 +261,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     confirmationEmailService,
     clinicalCrypto,
     holidaysService,
+    deps.env.APP_BASE_URL,
   );
   const reminderService = new ReminderService(deps.prisma, whatsappProvider, {
     hoursBefore: deps.env.REMINDER_HOURS_BEFORE,
@@ -206,16 +286,26 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   );
 
   await registerHealthRoutes(app, deps.prisma);
-  await registerLegalRoutes(app);
+  await registerLegalRoutes(app, deps.env);
   await registerAuthRoutes(app, {
     env: deps.env,
     authService,
+    allowedOrigins,
   });
   await registerPanelRoutes(app, {
     authService,
     panelService,
+    env: deps.env,
+    allowedOrigins,
   });
-  await registerPublicBookingRoutes(app, { publicBookingService });
+  await registerPublicBookingRoutes(app, {
+    publicBookingService,
+    env: deps.env,
+  });
+  await registerIntakeRoutes(app, {
+    env: deps.env,
+    panelService,
+  });
   await registerWebhookRoutes(app, {
     env: deps.env,
     whatsappProvider,

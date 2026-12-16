@@ -1,24 +1,35 @@
+import { PublicSiteConfig, resolvePublicSiteConfig } from '../../config/public-url';
 import {
-  CLAREA_BASE_CSS,
-  CLAREA_HEAD_ASSETS,
-  renderClareaFooter,
-  renderClareaHeader,
+  VERNAPSI_BASE_CSS,
+  VERNAPSI_HEAD_ASSETS,
+  renderSocialMetaTags,
+  renderVernaPsiFooter,
+  renderVernaPsiHeader,
 } from './brand-theme';
 
-export function renderHomePage(): string {
+export function renderHomePage(
+  site: PublicSiteConfig = resolvePublicSiteConfig(),
+): string {
   return `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Clarea Psicologia — Agendamento, Gestão Clínica e Prontuário</title>
-  <meta name="description" content="Clarea: plataforma de agendamento online, gestão de consultório e prontuário criptografado para profissionais de psicologia." />
-  ${CLAREA_HEAD_ASSETS}
+  <script>(function(){try{if((window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true){window.location.replace('/painel');}}catch(e){}})();</script>
+  <title>VernaPsi — Agendamento, Gestão Clínica e Prontuário</title>
+  <link rel="canonical" href="${site.baseUrl}/" />${renderSocialMetaTags({
+    title: 'VernaPsi — Agendamento, Gestão Clínica e Prontuário',
+    description:
+      'VernaPsi: plataforma de agendamento online, gestão de consultório e prontuário protegido para profissionais de psicologia.',
+    path: '/',
+    site,
+  })}
+  ${VERNAPSI_HEAD_ASSETS}
   <style>
-    ${CLAREA_BASE_CSS}
+    ${VERNAPSI_BASE_CSS}
 
     .hero-band {
-      padding: 68px 0 60px;
+      padding-block: 68px 60px;
       border-bottom: 1px solid var(--rule);
     }
 
@@ -39,7 +50,7 @@ export function renderHomePage(): string {
     .hero-title {
       font-family: var(--font-display);
       font-weight: 600;
-      font-size: clamp(2.35rem, 4.4vw, 3.6rem);
+      font-size: clamp(2.05rem, 6.2vw, 3.6rem);
       line-height: 1.08;
       letter-spacing: -0.02em;
       margin: 0 0 22px;
@@ -48,7 +59,7 @@ export function renderHomePage(): string {
     }
 
     .hero-lead {
-      font-size: 1.05rem;
+      font-size: clamp(0.96rem, 2.5vw, 1.06rem);
       line-height: 1.7;
       color: var(--ink-soft);
       max-width: 54ch;
@@ -59,7 +70,22 @@ export function renderHomePage(): string {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 14px;
+      gap: 14px 20px;
+    }
+
+    .hero-secondary-link {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--brand);
+      text-decoration: underline;
+      text-underline-offset: 4px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .hero-secondary-link:hover {
+      color: var(--brand-deep);
     }
 
     .hero-aside {
@@ -98,7 +124,7 @@ export function renderHomePage(): string {
     }
 
     .pillars-section {
-      padding: 64px 0 16px;
+      padding-block: 64px 16px;
     }
 
     .section-intro {
@@ -111,7 +137,7 @@ export function renderHomePage(): string {
 
     .section-title {
       font-family: var(--font-display);
-      font-size: clamp(1.85rem, 3vw, 2.5rem);
+      font-size: clamp(1.65rem, 4.8vw, 2.5rem);
       font-weight: 600;
       line-height: 1.15;
       margin: 0;
@@ -164,7 +190,7 @@ export function renderHomePage(): string {
     }
 
     .closing-band {
-      padding: 56px 0 8px;
+      padding-block: 56px 8px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -174,7 +200,7 @@ export function renderHomePage(): string {
 
     .closing-copy h2 {
       font-family: var(--font-display);
-      font-size: 1.9rem;
+      font-size: clamp(1.45rem, 3vw, 1.9rem);
       font-weight: 600;
       line-height: 1.2;
       margin: 0 0 6px;
@@ -189,11 +215,11 @@ export function renderHomePage(): string {
 
     @media (max-width: 768px) {
       .hero-band {
-        padding: 40px 0 36px;
+        padding-block: 36px 32px;
       }
       .hero-grid {
         grid-template-columns: 1fr;
-        gap: 32px;
+        gap: 28px;
       }
       .hero-title {
         max-width: none;
@@ -205,7 +231,7 @@ export function renderHomePage(): string {
         padding-top: 24px;
       }
       .pillars-section {
-        padding: 40px 0 8px;
+        padding-block: 36px 8px;
       }
       .section-intro {
         grid-template-columns: 1fr;
@@ -214,27 +240,42 @@ export function renderHomePage(): string {
       }
       .pillars-grid {
         grid-template-columns: 1fr;
+        gap: 14px;
+        border-top: none;
+        border-bottom: none;
       }
       .pillar-cell,
-      .pillar-cell:nth-child(even) {
-        padding: 24px 0;
-        border-left: none;
-      }
-      .pillar-cell + .pillar-cell {
-        border-top: 1px solid var(--rule);
+      .pillar-cell:nth-child(even),
+      .pillar-cell:nth-child(n + 3) {
+        padding: 20px;
+        border: 1px solid var(--rule);
+        border-radius: 10px;
+        background: var(--surface);
       }
       .closing-band {
-        padding: 36px 0 4px;
+        padding-block: 32px 4px;
       }
     }
 
     @media (max-width: 480px) {
+      .hero-band {
+        padding-block: 26px 24px;
+      }
+      .pillars-section {
+        padding-block: 26px 8px;
+      }
+      .pillar-cell,
+      .pillar-cell:nth-child(even),
+      .pillar-cell:nth-child(n + 3) {
+        padding: 18px;
+      }
+      .closing-band {
+        padding-block: 26px 4px;
+      }
       .hero-actions {
-        flex-direction: column;
-        align-items: stretch;
+        gap: 8px 18px;
       }
       .hero-actions .btn-panel,
-      .hero-actions .btn-outline,
       .closing-band .btn-panel {
         width: 100%;
       }
@@ -242,22 +283,22 @@ export function renderHomePage(): string {
   </style>
 </head>
 <body>
-  ${renderClareaHeader('home')}
+  ${renderVernaPsiHeader('home')}
 
   <main class="main-content">
   <section class="hero-band">
-      <div class="wrap hero-grid hero-reveal">
-        <div>
-          <p class="hero-context">Clarea Psicologia — agenda.ngtserver.com.br</p>
+      <div class="wrap hero-grid">
+        <div class="reveal-stagger">
+          <p class="hero-context">VernaPsi — ${site.host}</p>
           <h1 class="hero-title">Agenda, prontuário e financeiro no ritmo do seu consultório.</h1>
           <p class="hero-lead">Receba agendamentos online sem trocas intermináveis de mensagens, mantenha suas sessões sincronizadas com o Google Calendar e o Google Meet e registre prontuários, documentos CFP e pagamentos por Pix em um só lugar.</p>
           <div class="hero-actions">
             <a class="btn-panel" href="/painel">Acessar painel do profissional</a>
-            <a class="btn-outline" href="/privacidade">Política de Privacidade</a>
+            <a class="hero-secondary-link" href="/privacidade">Política de Privacidade</a>
           </div>
         </div>
 
-        <aside class="hero-aside" aria-label="Compromissos da plataforma">
+        <aside class="hero-aside reveal-stagger reveal-delay-1" aria-label="Compromissos da plataforma">
           <h2 class="aside-heading">Feita para a prática clínica</h2>
 
           <div class="aside-item">
@@ -280,28 +321,28 @@ export function renderHomePage(): string {
 
     <section class="pillars-section" aria-labelledby="pillars-heading">
       <div class="wrap">
-        <div class="section-intro">
+        <div class="section-intro reveal-stagger reveal-delay-1">
           <h2 id="pillars-heading" class="section-title">O essencial do consultório em ordem</h2>
           <p class="section-sub">Menos retrabalho administrativo entre as sessões, com clareza para você e para quem agenda.</p>
         </div>
 
         <div class="pillars-grid">
-          <article class="pillar-cell">
+          <article class="pillar-cell reveal-stagger reveal-delay-1">
             <h3 class="pillar-title">Agendamento online, Google Calendar e Meet</h3>
             <p class="pillar-text">Compartilhe seu link próprio para o paciente escolher data, horário e modalidade com autonomia. Os compromissos sincronizam com sua agenda Google, com opção de criar um calendário exclusivo para atendimentos e gerar links do Google Meet automaticamente.</p>
           </article>
 
-          <article class="pillar-cell">
+          <article class="pillar-cell reveal-stagger reveal-delay-2">
             <h3 class="pillar-title">Prontuário protegido e documentos CFP 06/2019</h3>
             <p class="pillar-text">Registre anamnese, histórico clínico, evoluções por sessão e anotações ou transcrições de atendimento em área privativa. Emita declarações, atestados, relatórios e laudos seguindo a Resolução CFP 06/2019, prontos para impressão.</p>
           </article>
 
-          <article class="pillar-cell">
+          <article class="pillar-cell reveal-stagger reveal-delay-3">
             <h3 class="pillar-title">Financeiro simples com Pix e recibos</h3>
             <p class="pillar-text">Acompanhe valores recebidos, pendentes e em atraso mês a mês, personalize o valor da sessão por paciente, gere cobranças Pix com QR Code e emita recibos prontos para enviar ou imprimir.</p>
           </article>
 
-          <article class="pillar-cell">
+          <article class="pillar-cell reveal-stagger reveal-delay-4">
             <h3 class="pillar-title">Privacidade de consultório e respeito aos dados</h3>
             <p class="pillar-text">Ative o Modo Privacidade em um clique para desfocar nomes, telefones e valores quando estiver em atendimento ou com tela compartilhada. As permissões do Google são usadas apenas para gerenciar sua agenda, sem venda de dados ou publicidade.</p>
           </article>
@@ -318,7 +359,7 @@ export function renderHomePage(): string {
     </section>
   </main>
 
-  ${renderClareaFooter()}
+  ${renderVernaPsiFooter(site)}
 </body>
 </html>`;
 }

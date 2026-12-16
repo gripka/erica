@@ -592,7 +592,7 @@ describe('Brazilian National Holidays Blocking, Cache & Per-Professional Release
     } as unknown as PrismaClient;
 
     const app = await buildApp({ env: makeEnv(), prisma });
-    const res = await app.inject({ method: 'GET', url: '/painel' });
+    const res = await app.inject({ method: 'GET', url: '/login' });
     expect(res.statusCode).toBe(200);
     const html = res.body;
 
@@ -640,7 +640,7 @@ describe('Brazilian National Holidays Blocking, Cache & Per-Professional Release
     expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
 
     const scripts = Array.from(
-      html.matchAll(/<script>([\s\S]*?)<\/script>/g),
+      html.matchAll(/<script(?:\s+nonce="[^"]+")?>([\s\S]*?)<\/script>/g),
     ).map((m) => m[1]!);
     expect(scripts.length).toBeGreaterThan(0);
     for (const scriptContent of scripts) {

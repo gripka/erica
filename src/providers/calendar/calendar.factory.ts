@@ -1,5 +1,6 @@
 import { CalendarProviderType, PrismaClient, Professional } from '@prisma/client';
 import { AppEnv } from '../../config/env';
+import { resolveGoogleRedirectUri } from '../../config/public-url';
 import { HolidaysService } from '../../services/holidays.service';
 import { CalendarProvider } from './calendar.provider';
 import {
@@ -72,7 +73,7 @@ export class CalendarProviderFactory {
         prisma,
         clientId: env.GOOGLE_OAUTH_CLIENT_ID,
         clientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET,
-        redirectUri: `${env.APP_BASE_URL}/auth/google/callback`,
+        redirectUri: resolveGoogleRedirectUri(env),
         encryptionKey: env.TOKEN_ENCRYPTION_KEY,
       });
       this.oauthGoogleProvider = new OAuthGoogleCalendarProvider(
