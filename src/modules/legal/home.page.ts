@@ -84,8 +84,10 @@ export function renderHomePage(
       align-items: center;
     }
 
-    .hero-secondary-link:hover {
-      color: var(--brand-deep);
+    @media (hover: hover) and (pointer: fine) {
+      .hero-secondary-link:hover {
+        color: var(--brand-deep);
+      }
     }
 
     .hero-aside {
@@ -321,34 +323,34 @@ export function renderHomePage(
 
     <section class="pillars-section" aria-labelledby="pillars-heading">
       <div class="wrap">
-        <div class="section-intro reveal-stagger reveal-delay-1">
+        <div class="section-intro scroll-reveal">
           <h2 id="pillars-heading" class="section-title">O essencial do consultório em ordem</h2>
           <p class="section-sub">Menos retrabalho administrativo entre as sessões, com clareza para você e para quem agenda.</p>
         </div>
 
         <div class="pillars-grid">
-          <article class="pillar-cell reveal-stagger reveal-delay-1">
+          <article class="pillar-cell scroll-reveal" style="--reveal-delay:0ms;">
             <h3 class="pillar-title">Agendamento online, Google Calendar e Meet</h3>
             <p class="pillar-text">Compartilhe seu link próprio para o paciente escolher data, horário e modalidade com autonomia. Os compromissos sincronizam com sua agenda Google, com opção de criar um calendário exclusivo para atendimentos e gerar links do Google Meet automaticamente.</p>
           </article>
 
-          <article class="pillar-cell reveal-stagger reveal-delay-2">
+          <article class="pillar-cell scroll-reveal" style="--reveal-delay:55ms;">
             <h3 class="pillar-title">Prontuário protegido e documentos CFP 06/2019</h3>
             <p class="pillar-text">Registre anamnese, histórico clínico, evoluções por sessão e anotações ou transcrições de atendimento em área privativa. Emita declarações, atestados, relatórios e laudos seguindo a Resolução CFP 06/2019, prontos para impressão.</p>
           </article>
 
-          <article class="pillar-cell reveal-stagger reveal-delay-3">
+          <article class="pillar-cell scroll-reveal" style="--reveal-delay:110ms;">
             <h3 class="pillar-title">Financeiro simples com Pix e recibos</h3>
             <p class="pillar-text">Acompanhe valores recebidos, pendentes e em atraso mês a mês, personalize o valor da sessão por paciente, gere cobranças Pix com QR Code e emita recibos prontos para enviar ou imprimir.</p>
           </article>
 
-          <article class="pillar-cell reveal-stagger reveal-delay-4">
+          <article class="pillar-cell scroll-reveal" style="--reveal-delay:165ms;">
             <h3 class="pillar-title">Privacidade de consultório e respeito aos dados</h3>
             <p class="pillar-text">Ative o Modo Privacidade em um clique para desfocar nomes, telefones e valores quando estiver em atendimento ou com tela compartilhada. As permissões do Google são usadas apenas para gerenciar sua agenda, sem venda de dados ou publicidade.</p>
           </article>
         </div>
 
-        <div class="closing-band">
+        <div class="closing-band scroll-reveal">
           <div class="closing-copy">
             <h2>Entre no seu painel</h2>
             <p>Acesse com sua conta Google conectada para acompanhar seus horários, pacientes e prontuários.</p>
@@ -360,6 +362,83 @@ export function renderHomePage(
   </main>
 
   ${renderVernaPsiFooter(site)}
+  <script>
+    (function () {
+      var reduceMotion = Boolean(
+        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      );
+
+      // 1. One-shot IntersectionObserver scroll reveal (disabled on prefers-reduced-motion)
+      var revealNodes = Array.prototype.slice.call(document.querySelectorAll('.scroll-reveal'));
+      if (!reduceMotion && 'IntersectionObserver' in window && revealNodes.length > 0) {
+        document.documentElement.classList.add('js-scroll-reveal');
+        var io = new IntersectionObserver(
+          function (entries) {
+            entries.forEach(function (entry) {
+              if (!entry.isIntersecting) return;
+              entry.target.classList.add('is-visible');
+              io.unobserve(entry.target);
+            });
+          },
+          { threshold: 0.12, rootMargin: '0px 0px -28px 0px' }
+        );
+        revealNodes.forEach(function (node) {
+          io.observe(node);
+        });
+      }
+
+      // 2. Smooth mobile navigation toggle
+      var menuBtn = document.getElementById('site-mobile-menu-btn');
+      var subnav = document.getElementById('site-mobile-subnav');
+      if (menuBtn && subnav) {
+        document.documentElement.classList.add('has-mobile-menu-toggle');
+        subnav.classList.add('is-collapsible', 'is-hidden');
+        var closeTimer = null;
+
+        function setMenuOpen(open) {
+          if (closeTimer) {
+            clearTimeout(closeTimer);
+            closeTimer = null;
+          }
+          menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+          menuBtn.setAttribute('aria-label', open ? 'Fechar menu de navegação' : 'Abrir menu de navegação');
+          if (open) {
+            subnav.classList.remove('is-hidden');
+            if (reduceMotion) {
+              subnav.classList.add('is-open');
+              return;
+            }
+            requestAnimationFrame(function () {
+              requestAnimationFrame(function () {
+                subnav.classList.add('is-open');
+              });
+            });
+          } else {
+            subnav.classList.remove('is-open');
+            if (reduceMotion) {
+              subnav.classList.add('is-hidden');
+              return;
+            }
+            closeTimer = setTimeout(function () {
+              subnav.classList.add('is-hidden');
+              closeTimer = null;
+            }, 220);
+          }
+        }
+
+        menuBtn.addEventListener('click', function () {
+          var currentlyOpen = menuBtn.getAttribute('aria-expanded') === 'true';
+          setMenuOpen(!currentlyOpen);
+        });
+        document.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Escape' && menuBtn.getAttribute('aria-expanded') === 'true') {
+            setMenuOpen(false);
+            menuBtn.focus();
+          }
+        });
+      }
+    })();
+  </script>
 </body>
 </html>`;
 }

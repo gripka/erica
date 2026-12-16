@@ -1,0 +1,521 @@
+/* VernaPsi Panel Motion Engine — GPU-only springs, sliding pills, gliding menus & live feedback */
+:root {
+  --vm-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --vm-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --vm-spring-modal: cubic-bezier(0.16, 1, 0.3, 1);
+  --vm-spring-sheet: cubic-bezier(0.16, 1, 0.3, 1);
+  --vm-spring-popover: cubic-bezier(0.16, 1, 0.3, 1);
+  --vm-spring-pill: cubic-bezier(0.16, 1, 0.3, 1);
+  --vm-spring-glide: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --vm-spring-modal: linear(
+      0, 0.012 1.2%, 0.049 2.5%, 0.194 5.6%, 0.562 12.8%,
+      0.779 18.4%, 0.916 24.3%, 0.985 30.8%, 1.012 38%,
+      1.013 46.5%, 1.003 63%, 1
+    );
+    --vm-spring-sheet: linear(
+      0, 0.01 1.1%, 0.042 2.4%, 0.175 5.4%, 0.528 12.5%,
+      0.755 18.2%, 0.903 24.6%, 0.979 31.8%, 1.007 40%,
+      1.006 52%, 1.001 70%, 1
+    );
+    --vm-spring-popover: linear(
+      0, 0.016 1.2%, 0.065 2.6%, 0.24 5.8%, 0.635 13%,
+      0.84 18.8%, 0.955 25%, 1.004 33%, 1.01 44%,
+      1.002 64%, 1
+    );
+    --vm-spring-pill: linear(
+      0, 0.014 1.2%, 0.056 2.5%, 0.215 5.6%, 0.598 12.8%,
+      0.812 18.6%, 0.938 24.8%, 0.996 32%, 1.012 41%,
+      1.003 62%, 1
+    );
+  }
+}
+
+/* Visually hidden accessible label helper */
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+.ad-transcript-label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--muted);
+  margin-bottom: -4px;
+}
+
+/* ---------- 1. Desktop Modals (scale 0.96 -> 1, 220ms in / 150ms out, GPU-only backdrop fade) ---------- */
+.modal-backdrop {
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  transition: opacity 150ms ease-out;
+  will-change: opacity;
+}
+
+.modal-backdrop.is-open {
+  opacity: 1;
+  transition: opacity 220ms ease-out;
+}
+
+.modal-card {
+  opacity: 0;
+  transform: translateY(8px) scale(0.96);
+  transition: opacity 150ms ease-out, transform 150ms ease-out;
+  will-change: transform, opacity;
+}
+
+.modal-backdrop.is-open .modal-card {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity 200ms ease-out, transform 220ms var(--vm-spring-modal);
+}
+
+/* ---------- 2. Anchored Popovers (180ms in / 130ms out, respecting dynamic transform-origin) ---------- */
+.ptbr-cal-popover,
+.cols-popover,
+.agenda-filters-popover,
+.agenda-day-opts-popover,
+.agenda-new-menu,
+.slot-quick-menu,
+.agenda-context-menu {
+  opacity: 0;
+  transform: translateY(-5px) scale(0.96);
+  transition: opacity 130ms ease-out, transform 130ms ease-out;
+  will-change: transform, opacity;
+}
+
+.ptbr-cal-popover.is-flipped,
+.agenda-filters-popover.is-flipped,
+.agenda-day-opts-popover.is-flipped,
+.slot-quick-menu.is-flipped {
+  transform: translateY(5px) scale(0.96);
+}
+
+.ptbr-cal-popover.is-open,
+.cols-popover.is-open,
+.agenda-filters-popover.is-open,
+.agenda-day-opts-popover.is-open,
+.agenda-new-menu.is-open,
+.slot-quick-menu.is-open,
+.agenda-context-menu.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity 160ms ease-out, transform 180ms var(--vm-spring-popover);
+}
+
+/* ---------- 3. Mobile Bottom Sheets, Drawer "Mais" & Mobile Datepicker (translateY 28px -> 0, 240ms in / 170ms out) ---------- */
+@media (max-width: 860px) {
+  .sidebar {
+    transition: transform 170ms ease-out;
+    will-change: transform;
+  }
+  .sidebar.open {
+    transition: transform 240ms var(--vm-spring-sheet);
+  }
+  .sidebar-backdrop {
+    transition: opacity 170ms ease-out;
+  }
+  .sidebar-backdrop.is-open,
+  .sidebar-backdrop.open {
+    transition: opacity 240ms ease-out;
+  }
+}
+
+@media (max-width: 768px) {
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+    transition: opacity 170ms ease-out;
+  }
+  .modal-backdrop.is-open {
+    transition: opacity 240ms ease-out;
+  }
+  .modal-card {
+    max-width: 100%;
+    border-radius: 18px 18px 0 0;
+    border-bottom: none;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    transform: translateY(28px);
+    transition: opacity 170ms ease-out, transform 170ms ease-out;
+  }
+  .modal-backdrop.is-open .modal-card {
+    opacity: 1;
+    transform: translateY(0);
+    transition: opacity 210ms ease-out, transform 240ms var(--vm-spring-sheet);
+  }
+
+  .ptbr-cal-backdrop {
+    transition: opacity 170ms ease-out;
+  }
+  .ptbr-cal-backdrop.is-open {
+    transition: opacity 240ms ease-out;
+  }
+  .ptbr-cal-popover,
+  .ptbr-cal-popover.is-flipped {
+    position: fixed;
+    left: 0 !important;
+    right: 0 !important;
+    top: auto !important;
+    bottom: 0 !important;
+    width: 100%;
+    max-width: 100%;
+    border-radius: 18px 18px 0 0;
+    border-bottom: none;
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    transform: translateY(28px);
+    transform-origin: bottom center !important;
+    transition: opacity 170ms ease-out, transform 170ms ease-out;
+  }
+  .ptbr-cal-popover.is-open {
+    opacity: 1;
+    transform: translateY(0);
+    transition: opacity 200ms ease-out, transform 240ms var(--vm-spring-sheet);
+  }
+  .ptbr-cal-nav-btn,
+  .ptbr-cal-select,
+  .ptbr-cal-day,
+  .ptbr-cal-foot .btn {
+    min-height: 40px;
+  }
+}
+
+/* ---------- 4. Sliding Pill Indicator (Segmented Controls & Sub-tabs) ---------- */
+.vm-segmented {
+  position: relative;
+  isolation: isolate;
+}
+
+.vm-segmented > .vm-pill-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: clip-path 240ms var(--vm-spring-pill), opacity 160ms ease-out;
+  will-change: clip-path, opacity;
+}
+
+.vm-segmented.vm-pill-ready > .vm-pill-indicator {
+  opacity: 1;
+}
+
+.vm-segmented.vm-pill-instant > .vm-pill-indicator {
+  transition: none !important;
+}
+
+.vm-segmented > button,
+.vm-segmented > .vm-seg-btn {
+  position: relative;
+  z-index: 1;
+}
+
+/* Agenda view toggle pill */
+.view-toggle.vm-segmented > .vm-pill-indicator {
+  background: var(--primary);
+}
+
+.view-toggle.vm-segmented.vm-pill-ready button.active {
+  background: transparent;
+  color: #ffffff;
+}
+
+/* Finance status segmented bar */
+.fin-status-tabs {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-muted);
+}
+
+.fin-status-tab-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.83rem;
+  font-weight: 650;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+
+.fin-status-tab-btn.active {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.fin-status-tabs.vm-segmented > .vm-pill-indicator {
+  background: var(--primary);
+}
+
+.fin-status-tabs.vm-segmented.vm-pill-ready .fin-status-tab-btn.active {
+  background: transparent;
+  color: #ffffff;
+}
+
+/* Patient profile & Settings sub-tabs pill */
+.pf-nav.vm-segmented > .vm-pill-indicator {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--primary-border), 0 1px 2px rgba(15, 25, 21, 0.05);
+}
+
+.pf-nav.vm-segmented.vm-pill-ready .pf-nav-btn.active {
+  background: transparent;
+  border-color: transparent;
+  color: var(--primary);
+}
+
+.settings-nav.vm-segmented > .vm-pill-indicator {
+  background: var(--primary-soft);
+  box-shadow: inset 0 0 0 1px var(--primary-border);
+}
+
+.settings-nav.vm-segmented.vm-pill-ready .settings-nav-btn.active {
+  background: transparent;
+  border-color: transparent;
+  color: var(--primary);
+}
+
+/* ---------- 5. Continuous Gliding Highlight for Menus ---------- */
+/* Preserve existing fixed/absolute positioning on floating menus — never override with position: relative */
+.vm-glide-menu {
+  isolation: isolate;
+}
+
+.vm-glide-bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  background: var(--primary-soft);
+  transition: clip-path 170ms var(--vm-spring-glide), opacity 130ms ease-out, background-color 140ms ease;
+  will-change: clip-path, opacity;
+}
+
+.vm-glide-bg.is-active {
+  opacity: 1;
+}
+
+.vm-glide-bg.is-danger {
+  background: #fef2f2;
+}
+
+.vm-glide-menu > *:not(.vm-glide-bg) {
+  position: relative;
+  z-index: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vm-glide-menu.vm-glide-ready .agenda-ctx-item:hover,
+  .vm-glide-menu.vm-glide-ready .agenda-ctx-item.is-danger:hover,
+  .vm-glide-menu.vm-glide-ready .slot-quick-menu-btn:hover,
+  .vm-glide-menu.vm-glide-ready .sq-cancel-btn:hover,
+  .vm-glide-menu.vm-glide-ready > button:hover,
+  .vm-glide-menu.vm-glide-ready > label:hover {
+    background-color: transparent;
+  }
+}
+
+/* ---------- 6. Alerts, Toasts, Banners & Empty States + Animated SVG Checkmark ---------- */
+.alert {
+  display: none;
+  opacity: 0;
+  transform: translateY(-6px) scale(0.985);
+  transition: opacity 160ms ease-out, transform 180ms var(--vm-ease-out);
+}
+
+.alert.visible {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  animation: none;
+}
+
+.alert.is-leaving {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  opacity: 0;
+  transform: translateY(-6px) scale(0.985);
+  pointer-events: none;
+}
+
+.vm-alert-check {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  color: var(--primary);
+}
+
+.vm-alert-check-circle {
+  stroke: currentColor;
+  stroke-width: 1.75;
+  opacity: 0.28;
+}
+
+.vm-alert-check-path {
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 26;
+  stroke-dashoffset: 26;
+  animation: vmCheckDraw 260ms var(--vm-ease-out) 40ms forwards;
+}
+
+@keyframes vmCheckDraw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Smooth animated banners (GCal missing, conflicts, waiting list) */
+.vm-banner {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.99);
+  transition: opacity 160ms ease-out, transform 180ms var(--vm-ease-out);
+  will-change: transform, opacity;
+}
+
+.vm-banner.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* Empty state soft reveal */
+.empty-state:not(.hidden) {
+  animation: vmEmptyReveal 210ms var(--vm-ease-out) both;
+}
+
+@keyframes vmEmptyReveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ---------- 7. Refined Button Loading State (aria-busy="true", stable width, zero jolt) ---------- */
+.btn[aria-busy="true"],
+button[aria-busy="true"] {
+  position: relative;
+  cursor: wait !important;
+  pointer-events: none;
+}
+
+.btn[aria-busy="true"] .vm-btn-spinner,
+button[aria-busy="true"] .vm-btn-spinner {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: vmBtnSpin 620ms linear infinite;
+}
+
+@keyframes vmBtnSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- 8. Agenda Protection & Desktop Mini-Calendar Auto-Hide in Month/Year Views ---------- */
+#agenda-layout[data-agenda-view="month"] .agenda-mini-section,
+#agenda-layout[data-agenda-view="year"] .agenda-mini-section {
+  display: none;
+}
+
+#agenda-layout[data-agenda-view="month"] .agenda-mini-section + .agenda-side-section,
+#agenda-layout[data-agenda-view="year"] .agenda-mini-section + .agenda-side-section {
+  border-top: none;
+  padding-top: 0;
+  margin-top: 0;
+}
+
+#agenda-layout.is-dragging *,
+#agenda-layout[data-agenda-interacting="1"] * {
+  animation-duration: 0ms !important;
+}
+
+/* ---------- 9. Touch / Coarse Pointer Guard (Prevent Sticky :hover on Mobile) ---------- */
+@media (hover: none), (pointer: coarse) {
+  .btn-primary:hover { background: var(--primary); box-shadow: 0 1px 2px rgba(12, 51, 33, 0.18); }
+  .btn-secondary:hover { background: var(--surface); border-color: var(--border); }
+  .btn-whatsapp:hover { background: var(--surface); }
+  .btn-danger:hover { background: transparent; }
+  .btn-danger-solid:hover { background: var(--danger-solid); }
+  .btn-warn-solid:hover { background: var(--warn-solid); }
+  .metric-card:hover { border-color: var(--border); box-shadow: var(--shadow-xs); }
+  .item-card.clickable:hover { border-color: var(--border); }
+  .appt-row.clickable:hover { background: transparent; }
+  .patients-table tbody tr:hover { background: transparent; }
+  .month-cell:hover { border-color: var(--border); background: var(--surface); }
+  .myday-queue-item:hover { border-color: var(--border); background: var(--surface); }
+  .agenda-mini-day:hover:not(.is-selected) { background: transparent; }
+  .ptbr-cal-day:hover:not(:disabled):not(.is-selected) { background: transparent; }
+  .vm-glide-bg { display: none !important; }
+}
+
+/* ---------- 10. Strict prefers-reduced-motion Compliance ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop,
+  .modal-card,
+  .ptbr-cal-backdrop,
+  .ptbr-cal-popover,
+  .cols-popover,
+  .agenda-filters-popover,
+  .agenda-day-opts-popover,
+  .agenda-new-menu,
+  .slot-quick-menu,
+  .agenda-context-menu,
+  .sidebar,
+  .sidebar-backdrop,
+  .vm-segmented > .vm-pill-indicator,
+  .vm-glide-bg,
+  .alert,
+  .vm-banner {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .vm-alert-check-path {
+    stroke-dashoffset: 0 !important;
+    animation: none !important;
+  }
+
+  .empty-state:not(.hidden) {
+    animation: none !important;
+  }
+
+  .btn[aria-busy="true"] .vm-btn-spinner,
+  button[aria-busy="true"] .vm-btn-spinner {
+    animation-duration: 1.6s !important;
+  }
+}

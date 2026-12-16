@@ -584,15 +584,21 @@ describe('Brazilian National Holidays Blocking, Cache & Per-Professional Release
   });
 
   it('renders /painel with holiday color states, holiday name tags/banners, valid inline JS, and matching DOM IDs', async () => {
+    const prof = makeProfessional();
     const prisma = {
       professional: {
-        findFirst: vi.fn().mockResolvedValue(null),
-        findUnique: vi.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(prof),
+        findUnique: vi.fn().mockResolvedValue(prof),
       },
     } as unknown as PrismaClient;
 
     const app = await buildApp({ env: makeEnv(), prisma });
-    const res = await app.inject({ method: 'GET', url: '/login' });
+    const cookie = `agenda_session=${signToken({ pid: prof.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+    const res = await app.inject({
+      method: 'GET',
+      url: '/painel',
+      headers: { cookie },
+    });
     expect(res.statusCode).toBe(200);
     const html = res.body;
 

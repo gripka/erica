@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app';
 import { loadEnv } from '../src/config/env';
+import { signToken } from '../src/lib/crypto';
 
 function makeEnv() {
   return loadEnv({
@@ -160,7 +161,15 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
     expect(html).toContain('clamp(');
     expect(html).toContain('@view-transition');
     expect(html).toContain('rel="preload" as="style"');
+    expect(html).toContain('IntersectionObserver');
+    expect(html).toContain('scroll-reveal');
+    expect(html).toContain('id="site-mobile-menu-btn"');
+    expect(html).toContain('id="site-mobile-subnav"');
+    expect(html).toContain('@media (hover: hover) and (pointer: fine)');
     expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+    const homeScriptMatch = html.match(/<script(?:\s+nonce="[^"]+")?>([\s\S]*?)<\/script>/);
+    expect(homeScriptMatch).not.toBeNull();
+    expect(() => new Function(homeScriptMatch![1])).not.toThrow();
   });
 
   it('serves GET /privacidade publicly with VernaPsi identity, LGPD, encryption, and Google API Limited Use disclosures', async () => {
@@ -211,6 +220,7 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
     expect(html).toContain('Neste documento');
     expect(html).toContain('@view-transition');
     expect(html).toContain('rel="preload" as="style"');
+    expect(html).toContain('@media (hover: hover) and (pointer: fine)');
     expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
   });
 
@@ -258,28 +268,76 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
     expect(html).not.toMatch(/<details[^>]*class="[^"]*doc-toc-mobile[^"]*"[^>]*\bopen\b/);
     expect(html).toContain('@view-transition');
     expect(html).toContain('rel="preload" as="style"');
+    expect(html).toContain('@media (hover: hover) and (pointer: fine)');
     expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
   });
 
-  it('includes VernaPsi favicon/logo, legal links, valid script syntax, and intact DOM IDs on /painel and /agendar/:slug', async () => {
+  it('includes VernaPsi favicon/logo, legal links, valid script syntax, and intact DOM IDs on /login, /painel, and /agendar/:slug', async () => {
     const prof = makeProfessional();
     const prisma = {
       professional: {
-        findFirst: vi.fn().mockImplementation(async ({ where }: { where: { slug?: string } }) => {
-          return where.slug === prof.slug ? prof : null;
-        }),
+        findFirst: vi.fn().mockImplementation(
+          async ({ where }: { where: { slug?: string; id?: string } }) => {
+            if (where.slug) return where.slug === prof.slug ? prof : null;
+            if (where.id) return where.id === prof.id ? prof : null;
+            return null;
+          },
+        ),
         findUnique: vi.fn().mockResolvedValue(prof),
       },
     } as unknown as PrismaClient;
 
-    const app = await buildApp({ env: makeEnv(), prisma });
+    const env = makeEnv();
+    const app = await buildApp({ env, prisma });
 
     const unauthPanel = await app.inject({ method: 'GET', url: '/painel' });
     expect(unauthPanel.statusCode).toBe(302);
     expect(unauthPanel.headers.location).toBe('/login');
 
-    const panelRes = await app.inject({ method: 'GET', url: '/login' });
+    // Dedicated lightweight /login SSR page
+    const loginRes = await app.inject({ method: 'GET', url: '/login' });
+    expect(loginRes.statusCode).toBe(200);
+    expect(loginRes.body.length).toBeLessThan(20_000);
+    expect(loginRes.body).toContain('@view-transition');
+    expect(loginRes.body).toContain('rel="preload" as="style"');
+    expect(loginRes.body).toContain('<link rel="icon" type="image/png" href="/vernapsiicon.png?v=2" />');
+    expect(loginRes.body).toContain('<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />');
+    expect(loginRes.body).toContain('class="login-logo" src="/vernapsilogo2.png?v=2"');
+    expect(loginRes.body).toContain('Acesse seu consultório');
+    expect(loginRes.body).not.toContain('Clarea');
+    expect(loginRes.body).not.toContain('Agenda Psico');
+    expect(loginRes.body).toContain('#134a31');
+    expect(loginRes.body).toContain('#f8f7f3');
+    expect(loginRes.body).toContain('Plus Jakarta Sans');
+    expect(loginRes.body).toContain('href="/"');
+    expect(loginRes.body).toContain('href="/privacidade"');
+    expect(loginRes.body).toContain('href="/termos"');
+    expect(loginRes.body).toContain('Política de Privacidade');
+    expect(loginRes.body).toContain('Termos de Uso');
+    expect(loginRes.body).toContain('@media (hover: hover) and (pointer: fine)');
+    expect(loginRes.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+
+    const loginScriptMatch = loginRes.body.match(
+      /<script(?:\s+nonce="[^"]+")?>([\s\S]*?)<\/script>/,
+    );
+    expect(loginScriptMatch).not.toBeNull();
+    expect(() => new Function(loginScriptMatch![1])).not.toThrow();
+    const loginHtmlIds = new Set(Array.from(loginRes.body.matchAll(/\bid=["']([^"']+)["']/g), (m) => m[1]));
+    const loginReferencedIds = Array.from(
+      loginScriptMatch![1].matchAll(/document\.getElementById\(['"]([^'"]+)['"]\)/g),
+      (m) => m[1],
+    );
+    expect(loginReferencedIds.filter((id) => !loginHtmlIds.has(id))).toEqual([]);
+
+    // Authenticated /painel SSR page
+    const sessionCookie = `agenda_session=${signToken({ pid: prof.id, exp: Date.now() + 60_000 }, env.SESSION_SECRET)}`;
+    const panelRes = await app.inject({
+      method: 'GET',
+      url: '/painel',
+      headers: { cookie: sessionCookie },
+    });
     expect(panelRes.statusCode).toBe(200);
+    expect(loginRes.body.length).toBeLessThan(panelRes.body.length / 10);
     expect(panelRes.body).toContain('@view-transition');
     expect(panelRes.body).toContain('rel="preload" as="style"');
     expect(panelRes.body).toContain('<link rel="icon" type="image/png" href="/vernapsiicon.png?v=2" />');

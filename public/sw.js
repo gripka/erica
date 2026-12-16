@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vernapsi-static-v3';
+const CACHE_NAME = 'vernapsi-static-v5';
 const STATIC_ASSET_ALLOWLIST = [
   '/apple-touch-icon.png?v=3',
   '/pwa-icon-192.png?v=3',
@@ -6,6 +6,8 @@ const STATIC_ASSET_ALLOWLIST = [
   '/pwa-icon-512-maskable.png?v=3',
   '/vernapsilogo2.png?v=2',
   '/vernapsiicon.png?v=2',
+  '/panel-motion.css?v=2',
+  '/panel-motion.js?v=2',
   '/manifest.json',
 ];
 
@@ -26,7 +28,12 @@ function isAllowedStaticAsset(url) {
   ) {
     return false;
   }
-  return /\.(png|ico|webp|svg|woff2?)$/i.test(path) || path === '/manifest.json';
+  return (
+    /\.(png|ico|webp|svg|woff2?)$/i.test(path) ||
+    path === '/manifest.json' ||
+    path === '/panel-motion.css' ||
+    path === '/panel-motion.js'
+  );
 }
 
 self.addEventListener('install', (event) => {

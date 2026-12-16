@@ -362,6 +362,7 @@ ${VERNAPSI_APP_TOKENS}
     .cal-month {
       font-weight: 650;
       font-size: 1rem;
+      font-variant-numeric: tabular-nums;
     }
 
     .icon-btn {
@@ -425,10 +426,6 @@ ${VERNAPSI_APP_TOKENS}
       font-weight: 650;
       cursor: pointer;
       border-color: #cde6de;
-    }
-
-    .cal-day.available:hover {
-      background: #d5ece4;
     }
 
     .cal-day.selected {
@@ -515,12 +512,6 @@ ${VERNAPSI_APP_TOKENS}
       transition: background-color 160ms var(--ease-ui), border-color 160ms var(--ease-ui), color 160ms var(--ease-ui), box-shadow 160ms var(--ease-ui);
     }
 
-    .slot-btn:hover {
-      border-color: var(--primary);
-      background: var(--primary-soft);
-      color: var(--primary);
-    }
-
     .slot-btn.selected {
       background: var(--primary);
       border-color: var(--primary);
@@ -539,6 +530,7 @@ ${VERNAPSI_APP_TOKENS}
       border-radius: 12px;
       margin-bottom: 16px;
       font-size: 0.9rem;
+      font-variant-numeric: tabular-nums;
     }
 
     .link-btn {
@@ -579,7 +571,8 @@ ${VERNAPSI_APP_TOKENS}
     }
 
     .field input:focus-visible {
-      outline: none;
+      outline: 2px solid var(--primary);
+      outline-offset: 1px;
       box-shadow: var(--ring-focus);
       border-color: var(--primary);
     }
@@ -684,23 +677,28 @@ ${VERNAPSI_APP_TOKENS}
       box-shadow: 0 1px 2px rgba(12, 51, 33, 0.18);
     }
 
-    .btn-primary:hover { background: var(--primary-hover); box-shadow: 0 2px 6px rgba(12, 51, 33, 0.22); }
-    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-primary:disabled { opacity: 0.72; cursor: not-allowed; }
+
+    .bk-btn-spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #ffffff;
+      border-radius: 999px;
+      flex-shrink: 0;
+      animation: bkSpin 680ms linear infinite;
+    }
 
     .btn-whatsapp {
       background: var(--whatsapp);
       color: #ffffff;
     }
 
-    .btn-whatsapp:hover { background: var(--whatsapp-hover); }
-
     .btn-secondary {
       background: var(--surface);
       border-color: var(--border);
       color: var(--text);
     }
-
-    .btn-secondary:hover { background: var(--surface-muted); }
 
     .success-icon {
       width: 52px;
@@ -714,6 +712,19 @@ ${VERNAPSI_APP_TOKENS}
       font-size: 1.5rem;
       font-weight: 700;
       margin: 0 auto 14px;
+    }
+
+    .success-icon.is-animated {
+      animation: bkSuccessPop 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .bk-check-path {
+      stroke-dasharray: 32;
+      stroke-dashoffset: 0;
+    }
+
+    .success-icon.is-animated .bk-check-path {
+      animation: bkCheckDraw 340ms cubic-bezier(0.16, 1, 0.3, 1) 70ms both;
     }
 
     .success-icon.pending {
@@ -756,18 +767,10 @@ ${VERNAPSI_APP_TOKENS}
     }
 
     .detail-label { color: var(--muted); }
-    .detail-value { font-weight: 600; text-align: right; }
+    .detail-value { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 
     .hidden { display: none !important; }
     .loading { color: var(--muted); font-size: 0.94rem; padding: 18px 0; text-align: center; }
-
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
-      }
-    }
 
     .footer-note {
       text-align: center;
@@ -794,10 +797,6 @@ ${VERNAPSI_APP_TOKENS}
       transition: opacity 150ms ease;
     }
 
-    .footer-brand:hover {
-      opacity: 1;
-    }
-
     .footer-brand-logo {
       display: block;
       height: 22px;
@@ -817,11 +816,46 @@ ${VERNAPSI_APP_TOKENS}
       color: var(--muted);
       text-decoration: none;
       font-weight: 600;
+      transition: color 150ms ease;
     }
 
-    .footer-links a:hover {
-      color: var(--primary);
-      text-decoration: underline;
+    @media (hover: hover) and (pointer: fine) {
+      .icon-btn:hover:not(:disabled) {
+        background: var(--surface-muted);
+        border-color: var(--border-strong);
+      }
+      .cal-day.available:hover {
+        background: #d5ece4;
+      }
+      .cal-day.available.selected:hover {
+        background: var(--primary-hover);
+      }
+      .slot-btn:hover {
+        border-color: var(--primary);
+        background: var(--primary-soft);
+        color: var(--primary);
+      }
+      .slot-btn.selected:hover {
+        background: var(--primary-hover);
+        color: #ffffff;
+      }
+      .btn-primary:hover:not(:disabled) {
+        background: var(--primary-hover);
+        box-shadow: 0 2px 6px rgba(12, 51, 33, 0.22);
+      }
+      .btn-whatsapp:hover {
+        background: var(--whatsapp-hover);
+      }
+      .btn-secondary:hover {
+        background: var(--surface-muted);
+      }
+      .footer-brand:hover {
+        opacity: 1;
+      }
+      .footer-links a:hover {
+        color: var(--primary);
+        text-decoration: underline;
+      }
     }
 
     @media (max-width: 768px) {
@@ -911,6 +945,47 @@ ${VERNAPSI_APP_TOKENS}
       }
     }
 
+    @keyframes bkMonthFade {
+      0% {
+        opacity: 0;
+        transform: translateY(4px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes bkSpin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    @keyframes bkSuccessPop {
+      0% {
+        opacity: 0;
+        transform: scale(0.92);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    @keyframes bkCheckDraw {
+      0% {
+        stroke-dashoffset: 32;
+      }
+      100% {
+        stroke-dashoffset: 0;
+      }
+    }
+
+    .cal-grid.month-switching {
+      animation: bkMonthFade 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
     .booking-reveal {
       animation: bookingFadeSlide 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
     }
@@ -964,12 +1039,11 @@ ${VERNAPSI_APP_TOKENS}
 
     :focus:not(:focus-visible) {
       outline: none !important;
-      box-shadow: none !important;
     }
 
     :focus-visible {
-      outline: none;
-      box-shadow: 0 0 0 2px rgba(19, 74, 49, 0.28);
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
     }
 
     .modality-opt:has(:focus-visible),
@@ -1042,6 +1116,15 @@ ${VERNAPSI_APP_TOKENS}
       .bk-shimmer {
         animation: none !important;
         background: var(--skeleton-base) !important;
+      }
+      .bk-check-path {
+        stroke-dashoffset: 0 !important;
+        animation: none !important;
+      }
+      .bk-btn-spinner,
+      .cal-grid.month-switching,
+      .success-icon.is-animated {
+        animation: none !important;
       }
     }
   </style>
@@ -1197,7 +1280,7 @@ ${VERNAPSI_APP_TOKENS}
 
         <section id="step-success" class="hidden">
           <div id="success-icon" class="success-icon" aria-hidden="true">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline class="bk-check-path" points="20 6 9 17 4 12"/></svg>
           </div>
           <h2 id="success-title" class="success-title">Horário reservado!</h2>
           <p id="success-sub" class="success-sub">Clique abaixo para enviar sua confirmação pelo WhatsApp ou salvar na sua agenda.</p>
@@ -1430,7 +1513,7 @@ ${VERNAPSI_APP_TOKENS}
         if (activeEl) animateBookingEnter(activeEl);
       }
 
-      function renderCalendar() {
+      function renderCalendar(animateMonthSwitch) {
         const currentMonth = state.months[state.monthIndex];
         if (!currentMonth) return;
 
@@ -1480,6 +1563,12 @@ ${VERNAPSI_APP_TOKENS}
           }
 
           el.calGrid.appendChild(btn);
+        }
+
+        if (animateMonthSwitch && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+          el.calGrid.classList.remove('month-switching');
+          void el.calGrid.offsetWidth;
+          el.calGrid.classList.add('month-switching');
         }
       }
 
@@ -1626,14 +1715,14 @@ ${VERNAPSI_APP_TOKENS}
       el.prevMonth.addEventListener('click', function () {
         if (state.monthIndex > 0) {
           state.monthIndex -= 1;
-          renderCalendar();
+          renderCalendar(true);
         }
       });
 
       el.nextMonth.addEventListener('click', function () {
         if (state.monthIndex < state.months.length - 1) {
           state.monthIndex += 1;
-          renderCalendar();
+          renderCalendar(true);
         }
       });
 
@@ -1672,6 +1761,32 @@ ${VERNAPSI_APP_TOKENS}
         return state.professional && state.professional.requireBookingApproval
           ? 'Enviar pedido de agendamento'
           : 'Confirmar agendamento';
+      }
+
+      function setSubmitButtonLoading(isLoading) {
+        if (isLoading) {
+          var rect = el.submitBtn.getBoundingClientRect ? el.submitBtn.getBoundingClientRect() : null;
+          if (rect && rect.height > 0) {
+            el.submitBtn.style.minHeight = Math.ceil(rect.height) + 'px';
+          }
+          el.submitBtn.disabled = true;
+          el.submitBtn.setAttribute('aria-busy', 'true');
+          el.submitBtn.textContent = '';
+          var spinner = document.createElement('span');
+          spinner.className = 'bk-btn-spinner';
+          spinner.setAttribute('aria-hidden', 'true');
+          var text = document.createElement('span');
+          text.textContent = state.professional && state.professional.requireBookingApproval
+            ? 'Enviando pedido...'
+            : 'Confirmando agendamento...';
+          el.submitBtn.appendChild(spinner);
+          el.submitBtn.appendChild(text);
+        } else {
+          el.submitBtn.disabled = false;
+          el.submitBtn.removeAttribute('aria-busy');
+          el.submitBtn.style.minHeight = '';
+          el.submitBtn.textContent = getSubmitDefaultLabel();
+        }
       }
 
       function updateBookingReview() {
@@ -1793,11 +1908,7 @@ ${VERNAPSI_APP_TOKENS}
         }
 
         state.isSubmitting = true;
-        el.submitBtn.disabled = true;
-        el.submitBtn.setAttribute('aria-busy', 'true');
-        el.submitBtn.textContent = state.professional && state.professional.requireBookingApproval
-          ? 'Enviando pedido...'
-          : 'Confirmando agendamento...';
+        setSubmitButtonLoading(true);
 
         try {
           const payload = {
@@ -1858,11 +1969,15 @@ ${VERNAPSI_APP_TOKENS}
               svg.appendChild(poly);
             } else {
               const poly = document.createElementNS(ns, 'polyline');
+              poly.setAttribute('class', 'bk-check-path');
               poly.setAttribute('points', '20 6 9 17 4 12');
               svg.appendChild(poly);
             }
             el.successIcon.textContent = '';
             el.successIcon.appendChild(svg);
+            el.successIcon.classList.remove('is-animated');
+            void el.successIcon.offsetWidth;
+            el.successIcon.classList.add('is-animated');
           }
           if (requiresApproval) {
             renderSuccessIcon('pending');
@@ -1920,9 +2035,7 @@ ${VERNAPSI_APP_TOKENS}
           showError(fallbackErr);
         } finally {
           state.isSubmitting = false;
-          el.submitBtn.disabled = false;
-          el.submitBtn.removeAttribute('aria-busy');
-          el.submitBtn.textContent = getSubmitDefaultLabel();
+          setSubmitButtonLoading(false);
         }
       });
 

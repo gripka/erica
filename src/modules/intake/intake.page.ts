@@ -104,10 +104,26 @@ ${VERNAPSI_APP_TOKENS}
       font-size: 0.94rem;
       background: #fff;
       color: var(--text);
+      caret-color: var(--primary);
       transition: border-color 150ms ease, box-shadow 150ms ease;
     }
-    .field input:focus, .field textarea:focus {
+    .field input[inputmode="numeric"] {
+      font-variant-numeric: tabular-nums;
+    }
+    :focus:not(:focus-visible) {
       outline: none;
+    }
+    :focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+    .field input:focus, .field textarea:focus {
+      border-color: var(--primary);
+      box-shadow: var(--ring-focus);
+    }
+    .field input:focus-visible, .field textarea:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 1px;
       border-color: var(--primary);
       box-shadow: var(--ring-focus);
     }
@@ -119,6 +135,11 @@ ${VERNAPSI_APP_TOKENS}
       font-size: 0.86rem;
       color: var(--muted);
       cursor: pointer;
+      border-radius: 8px;
+    }
+    .consent-row:has(:focus-visible) {
+      outline: 2px solid var(--primary);
+      outline-offset: 3px;
     }
     .consent-row input {
       margin-top: 3px;
@@ -137,11 +158,45 @@ ${VERNAPSI_APP_TOKENS}
       font: inherit;
       font-size: 0.96rem;
       font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
       cursor: pointer;
-      transition: background 150ms ease;
+      transition: background-color 150ms ease, transform 150ms ease;
     }
-    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
-    .btn-primary:disabled { opacity: 0.65; cursor: not-allowed; }
+    .btn-primary:not(:disabled):active { transform: translateY(1px); }
+    .btn-primary:disabled { opacity: 0.72; cursor: not-allowed; }
+    .intake-btn-spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #ffffff;
+      border-radius: 999px;
+      flex-shrink: 0;
+      animation: intakeSpin 680ms linear infinite;
+    }
+    .intake-success-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+    .intake-check-path {
+      stroke-dasharray: 32;
+      stroke-dashoffset: 0;
+    }
+    .intake-state-enter {
+      animation: intakeFadeSlide 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    .intake-state-enter .intake-check-path {
+      animation: intakeCheckDraw 340ms cubic-bezier(0.16, 1, 0.3, 1) 70ms both;
+    }
     .alert {
       display: none;
       padding: 11px 14px;
@@ -150,7 +205,21 @@ ${VERNAPSI_APP_TOKENS}
       margin-bottom: 14px;
       border: 1px solid transparent;
     }
-    .alert.show { display: block; }
+    .alert.show {
+      display: block;
+      animation: intakeFadeSlide 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    @keyframes intakeFadeSlide {
+      0% { opacity: 0; transform: translateY(10px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes intakeSpin {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes intakeCheckDraw {
+      0% { stroke-dashoffset: 32; }
+      100% { stroke-dashoffset: 0; }
+    }
     .alert-error {
       background: #fef2f2;
       border-color: #fecaca;
@@ -190,11 +259,26 @@ ${VERNAPSI_APP_TOKENS}
     .footer-links a {
       color: var(--muted);
       text-decoration: none;
+      transition: color 150ms ease;
     }
-    .footer-links a:hover { text-decoration: underline; }
+    @media (hover: hover) and (pointer: fine) {
+      .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+      .footer-links a:hover { color: var(--primary); text-decoration: underline; }
+    }
     @media (max-width: 640px) {
       .intake-card { padding: 18px 16px; }
       .grid-2 { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-delay: 0ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+      .btn-primary:not(:disabled):active { transform: none !important; }
+      .intake-check-path { stroke-dashoffset: 0 !important; animation: none !important; }
+      .intake-btn-spinner { animation: none !important; }
     }
   </style>
 </head>
@@ -217,6 +301,9 @@ ${VERNAPSI_APP_TOKENS}
       </div>
 
       <div id="intake-success" class="hidden">
+        <div class="intake-success-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline class="intake-check-path" points="20 6 9 17 4 12"/></svg>
+        </div>
         <h1 class="intake-title">Pré-cadastro enviado com sucesso</h1>
         <p class="intake-sub">Seus dados e sua anamnese inicial foram salvos de forma criptografada e sigilosa na ficha clínica com <strong id="intake-success-prof">seu psicólogo</strong>. Este link já foi encerrado.</p>
       </div>
@@ -361,9 +448,41 @@ ${VERNAPSI_APP_TOKENS}
       return m[3] + '-' + m[2] + '-' + m[1];
     }
 
+    function revealIntakeState(el) {
+      if (!el) return;
+      el.className = 'intake-state-enter';
+    }
+
+    function setSubmitLoading(btn, loading) {
+      if (!btn) return;
+      if (loading) {
+        var rect = btn.getBoundingClientRect ? btn.getBoundingClientRect() : null;
+        if (rect && rect.height > 0) {
+          btn.style.minHeight = Math.ceil(rect.height) + 'px';
+        }
+        btn.disabled = true;
+        btn.setAttribute('aria-busy', 'true');
+        btn.textContent = '';
+        var spinner = document.createElement('span');
+        spinner.className = 'intake-btn-spinner';
+        spinner.setAttribute('aria-hidden', 'true');
+        var label = document.createElement('span');
+        label.textContent = 'Enviando com segurança...';
+        btn.appendChild(spinner);
+        btn.appendChild(label);
+      } else {
+        btn.disabled = false;
+        btn.removeAttribute('aria-busy');
+        btn.style.minHeight = '';
+        btn.textContent = 'Enviar informações com segurança';
+      }
+    }
+
     function showIntakeError(msg) {
       var box = document.getElementById('intake-error');
       box.textContent = msg;
+      box.className = 'alert alert-error';
+      void box.offsetWidth;
       box.className = 'alert alert-error show';
     }
 
@@ -379,7 +498,7 @@ ${VERNAPSI_APP_TOKENS}
           if (!result.ok) {
             document.getElementById('intake-invalid-msg').textContent =
               (result.data && result.data.error) || 'Este link não está mais disponível.';
-            document.getElementById('intake-invalid').className = '';
+            revealIntakeState(document.getElementById('intake-invalid'));
             return;
           }
           var d = result.data;
@@ -387,13 +506,13 @@ ${VERNAPSI_APP_TOKENS}
           document.getElementById('intake-subtitle').textContent =
             'Olá, ' + d.patientFirstName + '. Suas informações serão enviadas diretamente para ' + d.professionalName + crpText + '.';
           document.getElementById('intake-success-prof').textContent = d.professionalName;
-          document.getElementById('intake-form').className = '';
+          revealIntakeState(document.getElementById('intake-form'));
         })
         .catch(function () {
           document.getElementById('intake-loading').className = 'hidden';
           document.getElementById('intake-invalid-msg').textContent =
             'Não foi possível validar o link agora. Tente recarregar a página.';
-          document.getElementById('intake-invalid').className = '';
+          revealIntakeState(document.getElementById('intake-invalid'));
         });
     }
 
@@ -408,16 +527,17 @@ ${VERNAPSI_APP_TOKENS}
       var birthIso = parseBrDateToIso(document.getElementById('in-birth').value);
       if (birthIso === 'INVALID') {
         showIntakeError('Data de nascimento inválida. Use o formato dd/mm/aaaa.');
+        document.getElementById('in-birth').focus();
         return;
       }
       if (!document.getElementById('in-consent').checked) {
         showIntakeError('Marque a confirmação de consentimento LGPD para continuar.');
+        document.getElementById('in-consent').focus();
         return;
       }
 
       var btn = document.getElementById('in-submit-btn');
-      btn.disabled = true;
-      btn.textContent = 'Enviando com segurança...';
+      setSubmitLoading(btn, true);
 
       var payload = {
         cpf: document.getElementById('in-cpf').value || null,
@@ -448,17 +568,15 @@ ${VERNAPSI_APP_TOKENS}
         })
         .then(function (result) {
           if (!result.ok) {
-            btn.disabled = false;
-            btn.textContent = 'Enviar informações com segurança';
+            setSubmitLoading(btn, false);
             showIntakeError((result.data && result.data.error) || 'Não foi possível enviar o pré-cadastro.');
             return;
           }
           document.getElementById('intake-form').className = 'hidden';
-          document.getElementById('intake-success').className = '';
+          revealIntakeState(document.getElementById('intake-success'));
         })
         .catch(function () {
-          btn.disabled = false;
-          btn.textContent = 'Enviar informações com segurança';
+          setSubmitLoading(btn, false);
           showIntakeError('Erro de conexão ao enviar. Tente novamente.');
         });
     });

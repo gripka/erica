@@ -250,10 +250,6 @@ export const VERNAPSI_BASE_CSS = `
       transition: color 150ms ease, border-color 150ms ease;
     }
 
-    .nav-text-link:hover {
-      color: var(--ink);
-    }
-
     .nav-text-link.active {
       color: var(--brand);
       border-bottom-color: var(--brand);
@@ -272,24 +268,59 @@ export const VERNAPSI_BASE_CSS = `
       font-weight: 600;
       text-decoration: none;
       border: 1px solid var(--brand);
-      transition: background-color 160ms cubic-bezier(0.2, 0, 0, 1), border-color 160ms cubic-bezier(0.2, 0, 0, 1), box-shadow 160ms cubic-bezier(0.2, 0, 0, 1);
+      transition: background-color 160ms cubic-bezier(0.2, 0, 0, 1), border-color 160ms cubic-bezier(0.2, 0, 0, 1), box-shadow 160ms cubic-bezier(0.2, 0, 0, 1), transform 90ms ease;
       white-space: nowrap;
     }
 
-    .btn-panel:hover {
-      background: var(--brand-deep);
-      border-color: var(--brand-deep);
-      box-shadow: 0 2px 6px rgba(12, 51, 33, 0.18);
+    .btn-panel:active,
+    .btn-outline:active {
+      transform: scale(0.985);
     }
 
     .btn-label-mobile {
       display: none;
     }
 
+    .mobile-menu-btn {
+      display: none;
+      appearance: none;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border-radius: 8px;
+      border: 1px solid var(--rule-strong);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease, transform 90ms ease;
+    }
+
+    .mobile-menu-btn:active {
+      transform: scale(0.96);
+    }
+
     .site-mobile-subnav {
       display: none;
       border-top: 1px solid var(--rule);
-      background: rgba(248, 247, 243, 0.96);
+      background: rgba(248, 247, 243, 0.98);
+    }
+
+    .site-mobile-subnav.is-collapsible {
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 180ms ease-out, transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: opacity, transform;
+    }
+
+    .site-mobile-subnav.is-collapsible.is-open {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .site-mobile-subnav.is-collapsible.is-hidden {
+      display: none !important;
     }
 
     .site-mobile-subnav-inner {
@@ -330,13 +361,8 @@ export const VERNAPSI_BASE_CSS = `
       font-weight: 600;
       text-decoration: none;
       border: 1px solid var(--rule-strong);
-      transition: background-color 160ms cubic-bezier(0.2, 0, 0, 1), border-color 160ms cubic-bezier(0.2, 0, 0, 1);
+      transition: background-color 160ms cubic-bezier(0.2, 0, 0, 1), border-color 160ms cubic-bezier(0.2, 0, 0, 1), transform 90ms ease;
       white-space: nowrap;
-    }
-
-    .btn-outline:hover {
-      background: var(--paper-subtle);
-      border-color: var(--ink);
     }
 
     .main-content {
@@ -396,12 +422,44 @@ export const VERNAPSI_BASE_CSS = `
       color: var(--ink-soft);
       text-decoration: none;
       font-weight: 500;
+      transition: color 150ms ease;
     }
 
-    .footer-nav a:hover {
-      color: var(--brand);
-      text-decoration: underline;
-      text-underline-offset: 3px;
+    @media (hover: hover) and (pointer: fine) {
+      .nav-text-link:hover {
+        color: var(--ink);
+      }
+      .btn-panel:hover {
+        background: var(--brand-deep);
+        border-color: var(--brand-deep);
+        box-shadow: 0 2px 6px rgba(12, 51, 33, 0.18);
+      }
+      .btn-outline:hover {
+        background: var(--paper-subtle);
+        border-color: var(--ink);
+      }
+      .mobile-menu-btn:hover {
+        background: var(--paper-subtle);
+        border-color: var(--ink);
+      }
+      .footer-nav a:hover {
+        color: var(--brand);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+    }
+
+    .js-scroll-reveal .scroll-reveal {
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 320ms cubic-bezier(0.16, 1, 0.3, 1), transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+      transition-delay: var(--reveal-delay, 0ms);
+      will-change: opacity, transform;
+    }
+
+    .js-scroll-reveal .scroll-reveal.is-visible {
+      opacity: 1;
+      transform: translateY(0);
     }
 
     @keyframes editorialReveal {
@@ -511,6 +569,9 @@ export const VERNAPSI_BASE_CSS = `
       .site-mobile-subnav {
         display: block;
       }
+      .has-mobile-menu-toggle .mobile-menu-btn {
+        display: inline-flex;
+      }
     }
 
     @media (max-width: 480px) {
@@ -542,6 +603,16 @@ export const VERNAPSI_BASE_CSS = `
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
       }
+      .js-scroll-reveal .scroll-reveal {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+      }
+      .btn-panel:active,
+      .btn-outline:active,
+      .mobile-menu-btn:active {
+        transform: none !important;
+      }
     }
 `;
 
@@ -556,9 +627,12 @@ export function renderVernaPsiHeader(active: 'home' | 'privacy' | 'terms'): stri
         <a class="nav-text-link nav-desktop-only${active === 'privacy' ? ' active' : ''}" href="/privacidade">Privacidade</a>
         <a class="nav-text-link nav-desktop-only${active === 'terms' ? ' active' : ''}" href="/termos">Termos</a>
         <a class="btn-panel" href="/painel"><span class="btn-label-desktop">Acessar painel</span><span class="btn-label-mobile">Entrar</span></a>
+        <button id="site-mobile-menu-btn" class="mobile-menu-btn" type="button" aria-expanded="false" aria-controls="site-mobile-subnav" aria-label="Abrir menu de navegação">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
       </nav>
     </div>
-    <div class="site-mobile-subnav">
+    <div id="site-mobile-subnav" class="site-mobile-subnav">
       <nav class="wrap site-mobile-subnav-inner" aria-label="Páginas institucionais">
         <a class="mobile-subnav-link${active === 'home' ? ' active' : ''}" href="/">Início</a>
         <a class="mobile-subnav-link${active === 'privacy' ? ' active' : ''}" href="/privacidade">Privacidade</a>

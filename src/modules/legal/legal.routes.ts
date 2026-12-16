@@ -38,15 +38,17 @@ async function getPublicPngAsset(filename: string): Promise<CachedAsset | null> 
   }
 }
 
-function registerPublicPngRoute(
+function registerPublicStaticAssetRoute(
   app: FastifyInstance,
   routePath: string,
   filename: string,
+  contentType: string,
+  cacheControl = 'public, max-age=86400',
 ): void {
   app.get(routePath, async (request, reply) => {
     const asset = await getPublicPngAsset(filename);
     if (!asset) {
-      return reply.status(404).send({ error: 'Logo não encontrado.' });
+      return reply.status(404).send({ error: 'Recurso estático não encontrado.' });
     }
 
     const ifNoneMatch = request.headers['if-none-match'];
@@ -54,17 +56,25 @@ function registerPublicPngRoute(
       return reply
         .status(304)
         .header('etag', asset.etag)
-        .header('cache-control', 'public, max-age=86400')
+        .header('cache-control', cacheControl)
         .send();
     }
 
     return reply
       .status(200)
-      .header('content-type', 'image/png')
+      .header('content-type', contentType)
       .header('etag', asset.etag)
-      .header('cache-control', 'public, max-age=86400')
+      .header('cache-control', cacheControl)
       .send(asset.buffer);
   });
+}
+
+function registerPublicPngRoute(
+  app: FastifyInstance,
+  routePath: string,
+  filename: string,
+): void {
+  registerPublicStaticAssetRoute(app, routePath, filename, 'image/png', 'public, max-age=86400');
 }
 
 export async function registerLegalRoutes(
@@ -84,6 +94,20 @@ export async function registerLegalRoutes(
   registerPublicPngRoute(app, '/pwa-icon-512-maskable.png', 'pwa-icon-512-maskable.png');
   registerPublicPngRoute(app, '/og-vernapsi.png', 'og-vernapsi.png');
   registerPublicPngRoute(app, '/clarea.png', 'clarea.png');
+  registerPublicStaticAssetRoute(
+    app,
+    '/panel-motion.css',
+    'panel-motion.css',
+    'text/css; charset=utf-8',
+    'public, max-age=86400',
+  );
+  registerPublicStaticAssetRoute(
+    app,
+    '/panel-motion.js',
+    'panel-motion.js',
+    'application/javascript; charset=utf-8',
+    'public, max-age=86400',
+  );
 
   app.get('/manifest.json', async (_request, reply) => {
     try {

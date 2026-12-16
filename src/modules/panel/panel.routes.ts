@@ -25,6 +25,7 @@ import {
 import { AuthError, AuthService, SESSION_COOKIE_NAME } from '../auth/auth.service';
 import { DOCUMENT_CATEGORIES } from '../clinical/document-templates';
 import { EVOLUTION_TEMPLATE_CATEGORIES } from '../clinical/evolution-templates';
+import { renderLoginPage } from '../auth/login.page';
 import { renderPanelPage, PanelInitialTab } from './panel.page';
 import { PanelError, PanelService } from './panel.service';
 
@@ -538,7 +539,7 @@ export async function registerPanelRoutes(
       .status(200)
       .header('content-type', 'text/html; charset=utf-8')
       .header('cache-control', 'no-store')
-      .send(renderPanelPage({ initialView: 'login', site }));
+      .send(renderLoginPage({ site }));
   });
 
   app.get('/painel', async (request, reply) => {

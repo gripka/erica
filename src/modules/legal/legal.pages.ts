@@ -64,9 +64,14 @@ function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
       font-weight: 500;
     }
 
-    .doc-breadcrumb a:hover {
-      text-decoration: underline;
-      text-underline-offset: 2px;
+    @media (hover: hover) and (pointer: fine) {
+      .doc-breadcrumb a:hover {
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+      .toc-link:hover {
+        color: var(--brand);
+      }
     }
 
     .doc-title {
@@ -128,10 +133,6 @@ function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
       text-decoration: none;
       padding: 5px 0;
       transition: color 150ms ease;
-    }
-
-    .toc-link:hover {
-      color: var(--brand);
     }
 
     .doc-article {
@@ -256,6 +257,9 @@ function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
         flex-direction: column;
         padding: 6px 16px 12px;
         border-top: 1px solid var(--rule);
+      }
+      .doc-toc-mobile[open] .doc-toc-mobile-list {
+        animation: editorialReveal 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
       }
       .toc-link {
         min-height: 44px;

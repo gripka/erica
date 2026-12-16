@@ -1602,7 +1602,7 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
       expect(res.body).not.toMatch(/javascript\s*:/i);
     }
 
-    // 5. Audit rendered /anamnese/:token HTML for absence of inline handlers and javascript: URIs
+    // 5. Audit rendered /anamnese/:token HTML for absence of inline handlers, focus-visible ring, motion, and JS integrity
     const intakeHtml = renderIntakePage({
       token: 'sample-token',
       site: resolvePublicSiteConfig('https://vernapsi.com.br'),
@@ -1614,6 +1614,22 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
     expect(intakeMarkupWithoutScripts).not.toMatch(/\son[a-z]+\s*=/i);
     expect(intakeHtml).not.toMatch(/\b(onclick|onchange|onsubmit|oninput)\s*=/i);
     expect(intakeHtml).not.toMatch(/javascript\s*:/i);
+    expect(intakeHtml).toContain(':focus-visible');
+    expect(intakeHtml).toContain('outline: 2px solid var(--primary)');
+    expect(intakeHtml).not.toMatch(/\.field input:focus,\s*\.field textarea:focus\s*\{\s*outline:\s*none/);
+    expect(intakeHtml).toContain('@media (hover: hover) and (pointer: fine)');
+    expect(intakeHtml).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(intakeHtml).toContain('intake-btn-spinner');
+    expect(intakeHtml).toContain('@keyframes intakeCheckDraw');
+    const intakeScriptMatch = intakeHtml.match(/<script(?:\s+nonce="[^"]+")?>([\s\S]*?)<\/script>/);
+    expect(intakeScriptMatch).not.toBeNull();
+    expect(() => new Function(intakeScriptMatch![1])).not.toThrow();
+    const intakeIds = new Set(Array.from(intakeHtml.matchAll(/\bid=["']([^"']+)["']/g), (m) => m[1]));
+    const intakeReferencedIds = Array.from(
+      intakeScriptMatch![1].matchAll(/document\.getElementById\(['"]([^'"]+)['"]\)/g),
+      (m) => m[1],
+    );
+    expect(intakeReferencedIds.filter((id) => !intakeIds.has(id))).toEqual([]);
   });
 
   it('paginates GET /api/panel/patients with page, pageSize, and metadata', async () => {

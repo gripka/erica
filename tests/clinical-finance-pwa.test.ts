@@ -899,7 +899,9 @@ describe('Rotina Clínica, Financeiro BR & PWA (VernaPsi)', () => {
     expect(swRes.statusCode).toBe(200);
     expect(swRes.headers['content-type']).toContain('application/javascript');
     expect(swRes.headers['service-worker-allowed']).toBe('/');
-    expect(swRes.body).toContain("vernapsi-static-v3");
+    expect(swRes.body).toContain("vernapsi-static-v5");
+    expect(swRes.body).toContain("/panel-motion.css?v=2");
+    expect(swRes.body).toContain("/panel-motion.js?v=2");
     expect(swRes.body).toContain("path.startsWith('/api/')");
     expect(swRes.body).toContain("path.startsWith('/painel/')");
     expect(swRes.body).toContain("path.startsWith('/anamnese/')");

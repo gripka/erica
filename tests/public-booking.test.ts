@@ -556,7 +556,14 @@ describe('Public booking API & web page', () => {
       expect(idsInHtml.has(id)).toBe(true);
     }
     expect(html).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(html).toContain('@media (hover: hover) and (pointer: fine)');
     expect(html).toContain('@keyframes bookingFadeSlide');
+    expect(html).toContain('@keyframes bkMonthFade');
+    expect(html).toContain('@keyframes bkCheckDraw');
+    expect(html).toContain('bk-check-path');
+    expect(html).toContain('bk-btn-spinner');
+    expect(html).toContain('aria-busy');
+    expect(html).toContain('month-switching');
     expect(html).toContain('id="booking-review-card"');
     expect(html).toContain('id="rev-prof"');
     expect(html).toContain('id="rev-date"');
