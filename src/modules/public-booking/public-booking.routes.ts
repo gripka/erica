@@ -1,6 +1,8 @@
 import { AppointmentModality } from '@prisma/client';
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { AppEnv } from '../../config/env';
+import { resolvePublicSiteConfig } from '../../config/public-url';
 import { MemoryRateLimiter } from '../../lib/rate-limit';
 import { SlotUnavailableError } from '../../providers/calendar/local-calendar.provider';
 import { renderPublicBookingPage } from './public-booking.page';
@@ -15,10 +17,6 @@ const slugParamsSchema = z.object({
 
 const slotsQuerySchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato esperado YYYY-MM-DD'),
-});
-
-const patientHintQuerySchema = z.object({
-  phone: z.string().trim().min(8).max(30),
 });
 
 const createPublicAppointmentSchema = z.object({
@@ -45,12 +43,21 @@ export async function registerPublicBookingRoutes(
   app: FastifyInstance,
   deps: {
     publicBookingService: PublicBookingService;
-    patientHintRateLimiter?: MemoryRateLimiter;
+    publicBookingRateLimiter?: MemoryRateLimiter;
+    publicReadRateLimiter?: MemoryRateLimiter;
+    env?: Pick<AppEnv, 'APP_BASE_URL' | 'PRIVACY_CONTACT_EMAIL'>;
   },
 ): Promise<void> {
-  const hintLimiter =
-    deps.patientHintRateLimiter ??
-    new MemoryRateLimiter({ windowMs: 60_000, maxRequests: 20 });
+  const site = resolvePublicSiteConfig(
+    deps.env?.APP_BASE_URL,
+    deps.env?.PRIVACY_CONTACT_EMAIL,
+  );
+  const bookingCreateLimiter =
+    deps.publicBookingRateLimiter ??
+    new MemoryRateLimiter({ windowMs: 10 * 60_000, maxRequests: 10 });
+  const publicReadLimiter =
+    deps.publicReadRateLimiter ??
+    new MemoryRateLimiter({ windowMs: 60_000, maxRequests: 60 });
   app.register(async (publicApp) => {
     publicApp.setErrorHandler((error, _request, reply) => {
       if (error instanceof PublicBookingError) {
@@ -66,6 +73,16 @@ export async function registerPublicBookingRoutes(
       const params = slugParamsSchema.safeParse(request.params);
       if (!params.success) {
         return reply.status(400).send({ error: 'Endereço da agenda inválido.' });
+      }
+
+      const rate = publicReadLimiter.consume(`pub-read:${request.ip}:${params.data.slug}`);
+      if (!rate.allowed) {
+        return reply
+          .header('retry-after', String(rate.retryAfterSeconds))
+          .status(429)
+          .send({
+            error: 'Muitas consultas em sequência. Aguarde alguns segundos.',
+          });
       }
 
       const data = await deps.publicBookingService.getPublicProfessional(
@@ -85,27 +102,7 @@ export async function registerPublicBookingRoutes(
           });
         }
 
-        const data = await deps.publicBookingService.getPublicSlots(
-          params.data.slug,
-          query.data.date,
-        );
-        return reply.status(200).send(data);
-      },
-    );
-
-    publicApp.get(
-      '/api/public/professionals/:slug/patient-hint',
-      async (request, reply) => {
-        const params = slugParamsSchema.safeParse(request.params);
-        const query = patientHintQuerySchema.safeParse(request.query);
-        if (!params.success || !query.success) {
-          return reply.status(400).send({
-            error: 'Parâmetros inválidos. Informe ?phone=...',
-          });
-        }
-
-        const rateKey = `${request.ip}:${params.data.slug}`;
-        const rate = hintLimiter.consume(rateKey);
+        const rate = publicReadLimiter.consume(`pub-read:${request.ip}:${params.data.slug}`);
         if (!rate.allowed) {
           return reply
             .header('retry-after', String(rate.retryAfterSeconds))
@@ -115,9 +112,9 @@ export async function registerPublicBookingRoutes(
             });
         }
 
-        const data = await deps.publicBookingService.getPatientHint(
+        const data = await deps.publicBookingService.getPublicSlots(
           params.data.slug,
-          query.data.phone,
+          query.data.date,
         );
         return reply.status(200).send(data);
       },
@@ -136,6 +133,18 @@ export async function registerPublicBookingRoutes(
             error: firstIssue ?? 'Dados inválidos para agendamento.',
             details: body.success ? undefined : body.error.flatten().fieldErrors,
           });
+        }
+
+        const rate = bookingCreateLimiter.consume(
+          `pub-book:${request.ip}:${params.data.slug}`,
+        );
+        if (!rate.allowed) {
+          return reply
+            .header('retry-after', String(rate.retryAfterSeconds))
+            .status(429)
+            .send({
+              error: 'Muitas tentativas de agendamento em sequência. Aguarde alguns minutos.',
+            });
         }
 
         const result = await deps.publicBookingService.createPublicAppointment(
@@ -162,7 +171,7 @@ export async function registerPublicBookingRoutes(
           .status(404)
           .header('content-type', 'text/html; charset=utf-8')
           .header('cache-control', 'no-store')
-          .send(renderPublicBookingPage({ slug: '', notFound: true }));
+          .send(renderPublicBookingPage({ slug: '', notFound: true, site }));
       }
 
       try {
@@ -178,6 +187,7 @@ export async function registerPublicBookingRoutes(
             renderPublicBookingPage({
               slug: professional.slug,
               professionalName: professional.name,
+              site,
             }),
           );
       } catch (error) {
@@ -190,6 +200,7 @@ export async function registerPublicBookingRoutes(
               renderPublicBookingPage({
                 slug: params.data.slug,
                 notFound: true,
+                site,
               }),
             );
         }

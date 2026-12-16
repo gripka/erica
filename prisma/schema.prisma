@@ -100,6 +100,7 @@ model Professional {
   patientPackages       PatientPackage[]
   documentTemplates     DocumentTemplate[]
   issuedDocuments       IssuedDocument[]
+  sessions              Session[]
 
   @@map("professionals")
 }
@@ -385,4 +386,22 @@ model PatientPackage {
 
   @@index([professionalId, patientId, status])
   @@map("patient_packages")
+}
+
+model Session {
+  id             String    @id @default(uuid()) @db.Uuid
+  professionalId String    @map("professional_id") @db.Uuid
+  tokenHash      String    @unique @map("token_hash") @db.VarChar(64)
+  deviceLabel    String    @map("device_label") @db.VarChar(120)
+  ipMasked       String    @map("ip_masked") @db.VarChar(64)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt     DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+
+  @@index([professionalId])
+  @@index([professionalId, revokedAt, expiresAt])
+  @@map("sessions")
 }

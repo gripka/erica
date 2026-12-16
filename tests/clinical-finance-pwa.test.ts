@@ -890,12 +890,16 @@ describe('Rotina Clínica, Financeiro BR & PWA (VernaPsi)', () => {
     expect(manifest.short_name).toBe('VernaPsi');
     expect(manifest.display).toBe('standalone');
     expect(manifest.start_url).toBe('/painel');
-    expect(manifest.icons.some((i: any) => String(i.src).includes('vernapsiicon.png'))).toBe(true);
+    expect(manifest.background_color).toBe('#ffffff');
+    expect(manifest.icons.some((i: any) => String(i.src).includes('pwa-icon-192.png'))).toBe(true);
+    expect(manifest.icons.some((i: any) => String(i.src).includes('pwa-icon-512.png'))).toBe(true);
+    expect(manifest.icons.some((i: any) => String(i.src).includes('pwa-icon-512-maskable.png') && i.purpose === 'maskable')).toBe(true);
 
     const swRes = await app.inject({ method: 'GET', url: '/sw.js' });
     expect(swRes.statusCode).toBe(200);
     expect(swRes.headers['content-type']).toContain('application/javascript');
     expect(swRes.headers['service-worker-allowed']).toBe('/');
+    expect(swRes.body).toContain("vernapsi-static-v3");
     expect(swRes.body).toContain("path.startsWith('/api/')");
     expect(swRes.body).toContain("path.startsWith('/painel/')");
     expect(swRes.body).toContain("path.startsWith('/anamnese/')");

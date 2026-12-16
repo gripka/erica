@@ -7,7 +7,6 @@ import {
   toDateOnlyIso,
 } from '../../lib/date';
 import {
-  maskEmail,
   normalizePhone,
   parseValidBrazilianPhone,
 } from '../../lib/phone';
@@ -228,45 +227,6 @@ export class PublicBookingService {
     };
   }
 
-  async getPatientHint(
-    slug: string,
-    rawPhone: string,
-  ): Promise<{ exists: boolean; maskedEmail?: string }> {
-    const professional = await this.schedulingService.getProfessionalBySlug(slug);
-    if (!professional) {
-      throw new PublicBookingError('Profissional não encontrado.', 404);
-    }
-
-    const phone = parseValidBrazilianPhone(rawPhone);
-    if (!phone) {
-      throw new PublicBookingError(
-        'Telefone inválido. Informe DDD e número com 10 ou 11 dígitos.',
-        400,
-      );
-    }
-
-    const patient = await this.prisma.patient.findUnique({
-      where: {
-        professionalId_phone: {
-          professionalId: professional.id,
-          phone,
-        },
-      },
-      select: {
-        email: true,
-      },
-    });
-
-    if (!patient) {
-      return { exists: false };
-    }
-
-    return {
-      exists: true,
-      ...(patient.email ? { maskedEmail: maskEmail(patient.email) } : {}),
-    };
-  }
-
   async getPublicSlots(slug: string, dateIso: string): Promise<PublicSlotsResponse> {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateIso)) {
       throw new PublicBookingError(
@@ -380,6 +340,7 @@ export class PublicBookingService {
         name: trimmedName,
         email: input.email ?? null,
       },
+      { preserveExisting: true },
     );
 
     const requiresApproval = professional.requireBookingApproval;

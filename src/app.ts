@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import Fastify, { FastifyInstance } from 'fastify';
+import { randomBytes } from 'node:crypto';
 import { DEFAULT_TIMEZONE } from './config/constants';
 import { AppEnv } from './config/env';
 import { resolveAllowedOrigins } from './config/public-url';
@@ -41,6 +42,12 @@ export interface AppDependencies {
   googleOAuthClient?: GoogleOAuthClient;
   oauthCalendarApiFactory?: OAuthCalendarApiFactory;
   holidaysService?: HolidaysService;
+}
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    cspNonce?: string;
+  }
 }
 
 const LOG_REDACT_PATHS = [
@@ -92,7 +99,7 @@ function isSensitiveNoStorePath(url: string): boolean {
 
 export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> {
   const app = Fastify({
-    trustProxy: true,
+    trustProxy: (_address, hop) => hop < 1,
     logger: {
       level: deps.env.NODE_ENV === 'test' ? 'silent' : 'info',
       redact: {
@@ -105,6 +112,8 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   const allowedOrigins = resolveAllowedOrigins(deps.env.APP_BASE_URL);
 
   app.addHook('onRequest', async (request, reply) => {
+    request.cspNonce = randomBytes(16).toString('base64');
+
     const originHeader = request.headers.origin;
     if (
       request.method === 'OPTIONS' &&
@@ -146,6 +155,31 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
       reply.header('vary', isAllowedOrigin ? 'Cookie, Origin' : 'Cookie');
     } else if (isAllowedOrigin) {
       reply.header('vary', 'Origin');
+    }
+
+    const contentType = String(reply.getHeader('content-type') ?? '').toLowerCase();
+    if (contentType.includes('text/html')) {
+      const nonce = request.cspNonce || randomBytes(16).toString('base64');
+      reply.header(
+        'content-security-policy',
+        [
+          "default-src 'self'",
+          `script-src 'self' 'nonce-${nonce}'`,
+          "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+          "font-src 'self' https://fonts.gstatic.com",
+          "img-src 'self' data: https:",
+          "connect-src 'self' https://viacep.com.br",
+          "frame-ancestors 'none'",
+          "object-src 'none'",
+          "base-uri 'self'",
+        ].join('; '),
+      );
+      if (typeof payload === 'string') {
+        return payload.replace(
+          /<script(?![^>]*\bnonce=)(\s[^>]*)?>/gi,
+          (_match, attrs = '') => `<script nonce="${nonce}"${attrs}>`,
+        );
+      }
     }
 
     return payload;
@@ -256,12 +290,18 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   await registerAuthRoutes(app, {
     env: deps.env,
     authService,
+    allowedOrigins,
   });
   await registerPanelRoutes(app, {
     authService,
     panelService,
+    env: deps.env,
+    allowedOrigins,
   });
-  await registerPublicBookingRoutes(app, { publicBookingService });
+  await registerPublicBookingRoutes(app, {
+    publicBookingService,
+    env: deps.env,
+  });
   await registerIntakeRoutes(app, {
     env: deps.env,
     panelService,

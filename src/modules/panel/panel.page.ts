@@ -1,4 +1,9 @@
-import { VERNAPSI_APP_HEAD_ASSETS, VERNAPSI_APP_TOKENS } from '../legal/brand-theme';
+import { PublicSiteConfig } from '../../config/public-url';
+import {
+  VERNAPSI_APP_HEAD_ASSETS,
+  VERNAPSI_APP_TOKENS,
+  renderSocialMetaTags,
+} from '../legal/brand-theme';
 
 export type PanelInitialTab =
   | 'overview'
@@ -21,14 +26,41 @@ const PANEL_SSR_TITLES: Record<PanelInitialTab, string> = {
   settings: 'Configurações · VernaPsi',
 };
 
+const PANEL_MOBILE_TITLES: Record<PanelInitialTab, string> = {
+  overview: 'Meu Dia',
+  'new-appointment': 'Nova consulta',
+  agenda: 'Agenda',
+  requests: 'Pedidos',
+  patients: 'Pacientes',
+  finance: 'Financeiro',
+  availability: 'Horários',
+  settings: 'Configurações',
+};
+
 export function renderPanelPage(options?: {
   initialTab?: PanelInitialTab;
   initialView?: 'login' | 'app';
+  site?: PublicSiteConfig;
 }): string {
   const activeTab: PanelInitialTab = options?.initialTab ?? 'overview';
   const initialView = options?.initialView;
   const initialTitle =
     initialView === 'login' ? 'Entrar · VernaPsi' : PANEL_SSR_TITLES[activeTab];
+  const initialMobileTitle = PANEL_MOBILE_TITLES[activeTab];
+  const mbnMoreTabs: PanelInitialTab[] = ['new-appointment', 'requests', 'availability', 'settings'];
+  const mbnCls = (tab: PanelInitialTab): string =>
+    activeTab === tab ? 'mbn-item active' : 'mbn-item';
+  const mbnMoreCls = mbnMoreTabs.includes(activeTab) ? 'mbn-item active' : 'mbn-item';
+  const loginMetaTags =
+    initialView === 'login'
+      ? renderSocialMetaTags({
+          title: 'Entrar · VernaPsi',
+          description:
+            'Acesse o painel profissional da VernaPsi para gerenciar sua agenda, pacientes, prontuário e financeiro.',
+          path: '/login',
+          site: options?.site,
+        })
+      : '';
   const navCls = (tab: PanelInitialTab): string =>
     activeTab === tab ? 'nav-item active' : 'nav-item';
   const secCls = (tab: PanelInitialTab, base?: string): string => {
@@ -41,7 +73,7 @@ export function renderPanelPage(options?: {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${initialTitle}</title>
+  <title>${initialTitle}</title>${loginMetaTags}
   ${VERNAPSI_APP_HEAD_ASSETS}
   <style>
     @view-transition {
@@ -84,7 +116,10 @@ ${VERNAPSI_APP_TOKENS}
       --appt-grid-cols-date: 162px minmax(180px, 1fr) 92px 110px 94px 190px;
     }
 
-    * { box-sizing: border-box; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
 
     html {
       scrollbar-gutter: stable;
@@ -107,22 +142,24 @@ ${VERNAPSI_APP_TOKENS}
     }
 
     .login-wrap {
+      min-height: 100svh;
       min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 24px 20px;
+      background: var(--bg);
     }
 
     .login-card {
       width: 100%;
-      max-width: 440px;
+      max-width: 420px;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 32px 26px;
+      border-radius: 20px;
+      padding: 40px 32px 28px;
       text-align: center;
-      box-shadow: var(--shadow-md);
+      box-shadow: 0 12px 32px rgba(24, 34, 28, 0.05), 0 1px 2px rgba(24, 34, 28, 0.04);
     }
 
     #login-view:not(.hidden) .login-card {
@@ -138,19 +175,32 @@ ${VERNAPSI_APP_TOKENS}
     #login-view:not(.hidden) .login-card > *:nth-child(4) { animation-delay: 120ms; }
     #login-view:not(.hidden) .login-card > *:nth-child(5) { animation-delay: 160ms; }
     #login-view:not(.hidden) .login-card > *:nth-child(6) { animation-delay: 200ms; }
-    #login-view:not(.hidden) .login-card > *:nth-child(7) { animation-delay: 240ms; }
 
     .login-logo {
       display: block;
-      height: 76px;
-      width: 76px;
-      aspect-ratio: 1 / 1;
+      width: 184px;
+      height: auto;
+      max-width: 100%;
+      aspect-ratio: 16 / 9;
       margin: 0 auto 14px;
       object-fit: contain;
     }
 
-    .login-card h1 { margin: 0 0 8px; font-size: 1.45rem; }
-    .login-card p { margin: 0 0 22px; color: var(--muted); font-size: 0.94rem; }
+    .login-card h1 {
+      margin: 0 0 8px;
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.25;
+      color: var(--text);
+    }
+
+    .login-subtitle {
+      margin: 0 0 26px;
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.5;
+    }
 
     .google-btn {
       display: inline-flex;
@@ -158,41 +208,98 @@ ${VERNAPSI_APP_TOKENS}
       justify-content: center;
       gap: 10px;
       width: 100%;
-      padding: 13px 18px;
+      min-height: 48px;
+      padding: 0 20px;
       border-radius: 12px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong, #d9d6cc);
       background: var(--surface);
       color: var(--text);
-      font-size: 0.98rem;
-      font-weight: 650;
+      font-size: 0.95rem;
+      font-weight: 600;
       text-decoration: none;
       cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 80ms ease;
     }
 
-    .google-btn:hover { background: var(--surface-muted); }
+    .google-btn:hover {
+      background: var(--surface-muted);
+      border-color: #c8c4b8;
+      box-shadow: 0 2px 8px rgba(24, 34, 28, 0.06);
+    }
+
+    .google-btn:active {
+      transform: scale(0.985);
+    }
+
+    .google-btn:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    .login-footer {
+      margin-top: 24px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .login-back-link {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-decoration: none;
+      transition: color 140ms ease;
+    }
+
+    .login-back-link:hover {
+      color: var(--primary);
+      text-decoration: underline;
+    }
 
     .login-legal-links {
-      margin-top: 18px;
-      padding-top: 14px;
-      border-top: 1px solid var(--border);
       display: flex;
       justify-content: center;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px 12px;
-      font-size: 0.8rem;
+      gap: 6px 10px;
+      font-size: 0.78rem;
       color: var(--muted);
     }
 
     .login-legal-links a {
       color: var(--muted);
       text-decoration: none;
-      font-weight: 600;
+      font-weight: 500;
+      transition: color 140ms ease;
     }
 
     .login-legal-links a:hover {
       color: var(--primary);
       text-decoration: underline;
+    }
+
+    .session-policy-note {
+      margin: 0 0 14px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .session-row-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      font-size: 0.81rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      margin-top: 4px;
     }
 
     .badge {
@@ -262,6 +369,7 @@ ${VERNAPSI_APP_TOKENS}
       height: 100vh;
       overflow-y: auto;
       scrollbar-gutter: stable;
+      transition: width 220ms cubic-bezier(0.16, 1, 0.3, 1), padding 220ms cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     .brand {
@@ -302,6 +410,44 @@ ${VERNAPSI_APP_TOKENS}
       pointer-events: none;
     }
 
+    .brand-icon-mini {
+      display: none;
+      width: 34px;
+      height: 34px;
+      object-fit: contain;
+      pointer-events: none;
+    }
+
+    .sidebar-collapse-btn {
+      position: absolute;
+      top: 6px;
+      right: 0;
+      z-index: 2;
+      appearance: none;
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 150ms ease;
+    }
+
+    .sidebar-collapse-btn:hover {
+      background: var(--primary-soft);
+      border-color: var(--primary-border);
+      color: var(--primary);
+    }
+
+    .sidebar-collapse-btn svg {
+      transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
     .nav-list {
       display: flex;
       flex-direction: column;
@@ -322,9 +468,77 @@ ${VERNAPSI_APP_TOKENS}
       cursor: pointer;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 9px;
       text-decoration: none;
       box-sizing: border-box;
+      position: relative;
+    }
+
+    .nav-item-icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .nav-label {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    @media (min-width: 861px) {
+      .shell.sidebar-mini .sidebar {
+        width: 72px;
+        padding: 16px 10px;
+      }
+      .shell.sidebar-mini .brand {
+        height: auto;
+        min-height: 76px;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 4px 0 12px;
+      }
+      .shell.sidebar-mini .brand-home-btn {
+        height: auto;
+      }
+      .shell.sidebar-mini .brand-logo {
+        display: none;
+      }
+      .shell.sidebar-mini .brand-icon-mini {
+        display: block;
+      }
+      .shell.sidebar-mini .sidebar-collapse-btn {
+        position: static;
+      }
+      .shell.sidebar-mini .sidebar-collapse-btn svg {
+        transform: rotate(180deg);
+      }
+      .shell.sidebar-mini .nav-item {
+        justify-content: center;
+        padding: 10px;
+      }
+      .shell.sidebar-mini .nav-item.active {
+        box-shadow: none;
+      }
+      .shell.sidebar-mini .nav-item .nav-label {
+        display: none;
+      }
+      .shell.sidebar-mini .nav-badge {
+        position: absolute;
+        top: 4px;
+        right: 6px;
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px;
+        font-size: 0.65rem;
+        margin-left: 0;
+      }
+      .shell.sidebar-mini .sidebar-footer {
+        display: none;
+      }
     }
 
     .nav-item:hover {
@@ -463,6 +677,9 @@ ${VERNAPSI_APP_TOKENS}
       inset: 0;
       background: rgba(15, 25, 21, 0.45);
       z-index: 40;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms ease-out;
     }
 
     .sidebar-close {
@@ -493,6 +710,7 @@ ${VERNAPSI_APP_TOKENS}
     @media (max-width: 860px) {
       .menu-toggle { display: inline-flex; }
       .topbar-mobile-icon { display: block; }
+      .sidebar-collapse-btn { display: none; }
       .sidebar-close { display: inline-block; }
       .sidebar {
         position: fixed;
@@ -501,10 +719,20 @@ ${VERNAPSI_APP_TOKENS}
         bottom: 0;
         z-index: 50;
         transform: translateX(-100%);
-        transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+        transition: transform 200ms ease-out;
+        will-change: transform;
       }
-      .sidebar.open { transform: translateX(0); }
-      .sidebar-backdrop.open { display: block; }
+      .sidebar.open {
+        transform: translateX(0);
+        transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .sidebar-backdrop { display: block; }
+      .sidebar-backdrop.is-open,
+      .sidebar-backdrop.open {
+        opacity: 1;
+        pointer-events: auto;
+        transition: opacity 240ms ease-out;
+      }
       .sidebar-mobile-controls {
         display: flex;
         flex-direction: column;
@@ -616,6 +844,20 @@ ${VERNAPSI_APP_TOKENS}
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .ovw-action-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 650;
+      white-space: nowrap;
+      flex: 0 0 auto;
     }
 
     .metric-label {
@@ -653,6 +895,32 @@ ${VERNAPSI_APP_TOKENS}
       margin-top: 4px;
       font-size: 0.78rem;
       color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-value,
+    .nav-badge,
+    .badge,
+    .pkg-progress,
+    .myday-queue-item,
+    .timeline-hour-label,
+    .timeline-event,
+    .timeline-ev-time,
+    .timeline-block-time,
+    .month-day-num,
+    .month-cell-num,
+    .year-mini-day,
+    .week-slot-time,
+    .appt-col-time,
+    .patients-table,
+    .patients-table th,
+    .patients-table td,
+    .finance-table,
+    .finance-table th,
+    .finance-table td,
+    .fin-cell-date,
+    .fin-cell-value {
+      font-variant-numeric: tabular-nums;
     }
 
     .dashboard-grid {
@@ -715,10 +983,15 @@ ${VERNAPSI_APP_TOKENS}
         max-width: none;
       }
       .login-wrap {
-        padding: 16px;
+        padding: 20px 16px;
       }
       .login-card {
-        padding: 26px 20px;
+        padding: 32px 22px 24px;
+        border-radius: 18px;
+      }
+      .login-logo {
+        width: 164px;
+        margin-bottom: 12px;
       }
       .google-btn {
         min-height: 48px;
@@ -886,15 +1159,54 @@ ${VERNAPSI_APP_TOKENS}
 
     .date-cal-btn:hover { background: var(--primary-soft); color: var(--primary); }
 
+    .ptbr-cal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 25, 21, 0.42);
+      z-index: 119;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease-out;
+    }
+
+    .ptbr-cal-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+      transition: opacity 240ms ease-out;
+    }
+
     .ptbr-cal-popover {
       position: fixed;
       z-index: 120;
-      width: 282px;
+      width: 296px;
+      max-width: calc(100vw - 24px);
+      box-sizing: border-box;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 12px;
       box-shadow: 0 18px 40px rgba(15, 25, 21, 0.18);
+      font-variant-numeric: tabular-nums;
+      opacity: 0;
+      transform: translateY(-6px) scale(0.97);
+      transform-origin: top left;
+      transition: opacity 150ms ease-out, transform 150ms ease-out;
+      will-change: transform, opacity;
+    }
+
+    .ptbr-cal-popover.is-flipped {
+      transform: translateY(6px) scale(0.97);
+      transform-origin: bottom left;
+    }
+
+    .ptbr-cal-popover.is-open {
+      opacity: 1;
+      transform: none;
+      transition: opacity 200ms cubic-bezier(0.16, 1, 0.3, 1), transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .ptbr-cal-handle {
+      display: none;
     }
 
     .ptbr-cal-head {
@@ -930,8 +1242,25 @@ ${VERNAPSI_APP_TOKENS}
     .ptbr-cal-weekdays,
     .ptbr-cal-grid {
       display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      gap: 3px;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+      width: 100%;
+      box-sizing: border-box;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ptbr-cal-grid {
+      grid-template-rows: repeat(6, 34px);
+      min-height: 224px;
+    }
+
+    @keyframes ptbrCalFade {
+      0% { opacity: 0.35; }
+      100% { opacity: 1; }
+    }
+
+    .ptbr-cal-grid.is-month-fade {
+      animation: ptbrCalFade 140ms ease-out both;
     }
 
     .ptbr-cal-weekdays span {
@@ -940,6 +1269,8 @@ ${VERNAPSI_APP_TOKENS}
       font-weight: 700;
       color: var(--muted);
       padding: 3px 0;
+      white-space: nowrap;
+      overflow: hidden;
     }
 
     .ptbr-cal-day {
@@ -947,9 +1278,16 @@ ${VERNAPSI_APP_TOKENS}
       border: 1px solid transparent;
       background: transparent;
       border-radius: 8px;
-      height: 32px;
+      width: 100%;
+      min-width: 0;
+      height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
       font-size: 0.82rem;
       font-weight: 600;
+      font-variant-numeric: tabular-nums;
       color: var(--text);
       cursor: pointer;
     }
@@ -983,8 +1321,19 @@ ${VERNAPSI_APP_TOKENS}
 
     .ptbr-cal-foot {
       display: flex;
+      align-items: center;
       justify-content: space-between;
-      margin-top: 8px;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .ptbr-cal-foot-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
       padding-top: 8px;
       border-top: 1px solid var(--border);
     }
@@ -1369,6 +1718,209 @@ ${VERNAPSI_APP_TOKENS}
       box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--primary);
     }
 
+    .gcal-select-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .gcal-select-wrap select {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .gcal-color-dot {
+      width: 14px;
+      height: 14px;
+      min-width: 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(15, 25, 21, 0.22);
+      background: var(--primary);
+      display: inline-block;
+      transition: background-color 160ms ease;
+    }
+
+    .gcal-color-editor {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      margin-top: 8px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-muted);
+    }
+
+    .gcal-color-editor-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .gcal-missing-banner {
+      border: 1px solid #f59e0b;
+      background: #fffbeb;
+      color: #78350f;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      font-size: 0.84rem;
+    }
+
+    .gcal-missing-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1 1 280px;
+    }
+
+    .gcal-missing-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .agenda-context-menu {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 85;
+      min-width: 224px;
+      max-width: min(280px, calc(100vw - 24px));
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 6px;
+      box-shadow: 0 14px 32px rgba(17, 36, 29, 0.18);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      opacity: 0;
+      transform: translateY(-4px) scale(0.97);
+      transform-origin: top left;
+      transition: opacity 150ms cubic-bezier(0.16, 1, 0.3, 1), transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: transform, opacity;
+    }
+
+    .agenda-context-menu.is-open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .agenda-ctx-head {
+      padding: 6px 10px 7px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 3px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .agenda-ctx-head-time {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .agenda-ctx-head-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .agenda-ctx-item {
+      appearance: none;
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+      text-decoration: none;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      line-height: 1.3;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-sizing: border-box;
+      transition: background-color 110ms ease, color 110ms ease;
+    }
+
+    .agenda-ctx-item:hover {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .agenda-ctx-item.is-danger {
+      color: var(--danger);
+    }
+
+    .agenda-ctx-item.is-danger:hover {
+      background: #fef2f2;
+      color: #b91c1c;
+    }
+
+    .agenda-ctx-sep {
+      height: 1px;
+      background: var(--border);
+      margin: 4px 6px;
+    }
+
+    .amc-diff-box {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .amc-diff-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.85rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .amc-diff-tag {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      flex-shrink: 0;
+    }
+
+    .amc-gcal-note {
+      font-size: 0.8rem;
+      color: var(--primary);
+      background: var(--primary-soft);
+      border: 1px solid var(--primary-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+    }
+
     .ad-transcript-toggle {
       appearance: none;
       width: 100%;
@@ -1388,7 +1940,7 @@ ${VERNAPSI_APP_TOKENS}
     }
 
     .ad-transcript-chevron {
-      transition: transform 150ms ease;
+      transition: transform 250ms cubic-bezier(0.16, 1, 0.3, 1);
       color: var(--muted);
     }
 
@@ -1397,10 +1949,27 @@ ${VERNAPSI_APP_TOKENS}
     }
 
     .ad-transcript-panel {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      margin-top: 0;
+      pointer-events: none;
+      transition: grid-template-rows 250ms cubic-bezier(0.16, 1, 0.3, 1), opacity 250ms ease, margin-top 250ms ease;
+    }
+
+    .ad-transcript-panel.is-open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+      margin-top: 8px;
+      pointer-events: auto;
+    }
+
+    .ad-transcript-inner {
+      overflow: hidden;
+      min-height: 0;
       display: flex;
       flex-direction: column;
       gap: 10px;
-      margin-top: 8px;
     }
 
     .ad-transcript-tools {
@@ -2175,26 +2744,34 @@ ${VERNAPSI_APP_TOKENS}
       align-items: start;
     }
 
-    .nc-time-pair {
+    .nc-time-pair,
+    .ov-time-pair {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
     }
 
-    .nc-time-pair .field {
+    .nc-time-pair .field,
+    .ov-time-pair .field {
       min-width: 0;
     }
 
-    .nc-time-pair .time-control {
+    .nc-time-pair .time-control,
+    .ov-time-pair .time-control {
       display: flex;
       width: 100%;
       gap: 6px;
     }
 
-    .nc-time-pair .time-input {
+    .nc-time-pair .time-input,
+    .ov-time-pair .time-input {
       flex: 1 1 auto;
       width: 100%;
       min-width: 0;
+    }
+
+    .ov-time-pair {
+      flex: 0 1 250px;
     }
 
     @media (max-width: 920px) {
@@ -2345,6 +2922,26 @@ ${VERNAPSI_APP_TOKENS}
     .shift-row input[type="time"],
     .shift-row .time-input { width: 76px; min-width: 72px; padding: 7px 6px; font-size: 0.88rem; }
     .shift-row .time-ampm-select { width: 64px; min-width: 62px; padding: 7px 4px; font-size: 0.84rem; }
+    .btn-icon-remove {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: 8px;
+      border: 1px solid var(--danger-border);
+      background: var(--danger-bg);
+      color: var(--danger);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 140ms var(--ease-ui), border-color 140ms var(--ease-ui);
+    }
+    .btn-icon-remove:hover {
+      background: #fee2e2;
+      border-color: #fca5a5;
+    }
 
     .check-row {
       display: flex;
@@ -2369,6 +2966,15 @@ ${VERNAPSI_APP_TOKENS}
       justify-content: center;
       padding: 16px;
       z-index: 60;
+      opacity: 0;
+      backdrop-filter: blur(0px);
+      transition: opacity 200ms ease-out, backdrop-filter 200ms ease-out;
+    }
+
+    .modal-backdrop.is-open {
+      opacity: 1;
+      backdrop-filter: blur(2px);
+      transition: opacity 240ms ease-out, backdrop-filter 240ms ease-out;
     }
 
     .modal-backdrop.confirm-layer { z-index: 80; }
@@ -2386,6 +2992,16 @@ ${VERNAPSI_APP_TOKENS}
       border-radius: 14px;
       padding: 22px;
       box-shadow: var(--shadow-md);
+      opacity: 0;
+      transform: translateY(10px) scale(0.97);
+      transition: opacity 200ms ease-out, transform 200ms ease-out;
+      will-change: transform, opacity;
+    }
+
+    .modal-backdrop.is-open .modal-card {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      transition: opacity 240ms cubic-bezier(0.16, 1, 0.3, 1), transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     .modal-card.compact { max-width: 460px; }
@@ -2404,8 +3020,43 @@ ${VERNAPSI_APP_TOKENS}
       gap: 10px;
     }
 
+    .fin-month-controls {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .fin-month-nav,
+    .fin-actions-group,
+    .fin-primary-row,
+    .fin-export-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    #fin-month-label {
+      min-width: 140px;
+      text-align: center;
+      font-size: 0.94rem;
+      white-space: nowrap;
+    }
+
+    .fin-refresh-icon-btn {
+      width: 36px;
+      min-width: 36px;
+      height: 36px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
     .fin-fiscal-note {
-      margin: -4px 0 14px;
+      margin: -4px 0 16px;
       font-size: 0.76rem;
       line-height: 1.45;
       color: var(--muted);
@@ -2501,7 +3152,9 @@ ${VERNAPSI_APP_TOKENS}
       right: 0;
       top: calc(100% + 6px);
       z-index: 45;
-      width: 210px;
+      width: 228px;
+      max-width: calc(100vw - 24px);
+      box-sizing: border-box;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -2509,19 +3162,57 @@ ${VERNAPSI_APP_TOKENS}
       box-shadow: 0 12px 30px rgba(15, 25, 21, 0.14);
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 4px;
+      opacity: 0;
+      transform: translateY(-6px) scale(0.96);
+      transform-origin: top right;
+      transition: opacity 200ms ease-out, transform 200ms ease-out;
+      will-change: transform, opacity;
     }
 
     .cols-popover label {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.84rem;
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      justify-content: flex-start !important;
+      gap: 10px;
+      width: 100%;
+      padding: 6px 4px;
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 0.85rem;
       font-weight: 600;
       cursor: pointer;
+      box-sizing: border-box;
     }
 
-    .cols-popover input { width: 15px; height: 15px; accent-color: var(--primary); margin: 0; }
+    .cols-popover input[type="checkbox"] {
+      width: 18px !important;
+      height: 18px !important;
+      min-width: 18px;
+      min-height: 18px;
+      flex: 0 0 18px;
+      flex-shrink: 0;
+      accent-color: var(--primary);
+      margin: 0;
+    }
+
+    .pt-mobile-head-right,
+    .pt-mobile-accordion-cell {
+      display: none;
+    }
+
+    .pt-accordion-chevron {
+      color: var(--muted);
+      transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+      flex-shrink: 0;
+    }
+
+    tr.is-expanded .pt-accordion-chevron {
+      transform: rotate(180deg);
+    }
 
     .table-scroll-wrap {
       width: 100%;
@@ -2532,6 +3223,24 @@ ${VERNAPSI_APP_TOKENS}
       border: 1px solid var(--border);
       border-radius: 12px;
       background: var(--surface);
+    }
+
+    .patients-pagination {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.84rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .patients-page-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
     }
 
     .patients-table {
@@ -2776,21 +3485,38 @@ ${VERNAPSI_APP_TOKENS}
     }
 
     @media (max-width: 860px) {
-      .settings-grid { grid-template-columns: 1fr; }
+      .settings-grid { grid-template-columns: 1fr; gap: 12px; }
       .settings-nav {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        display: flex;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
         gap: 6px;
-        padding: 8px;
+        padding: 2px 0 8px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
       }
+      .settings-nav::-webkit-scrollbar { display: none; }
       .settings-nav-group { display: none; }
       .settings-nav-btn {
         margin-left: 0;
+        flex: 0 0 auto;
+        white-space: nowrap;
         text-align: center;
-        white-space: normal;
-        line-height: 1.25;
-        font-size: 0.83rem;
-        padding: 9px 8px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        font-size: 0.82rem;
+        padding: 7px 14px;
+        min-height: 36px;
+      }
+      .settings-nav-btn.active {
+        background: var(--primary);
+        color: #ffffff;
+        border-color: var(--primary);
       }
     }
 
@@ -2932,9 +3658,21 @@ ${VERNAPSI_APP_TOKENS}
       }
       .patients-toolbar > *,
       .patients-toolbar select,
-      .patients-toolbar input {
+      .patients-toolbar input:not([type="checkbox"]) {
         width: 100% !important;
         min-width: 0 !important;
+      }
+      .ov-time-pair {
+        flex: none;
+        width: 100%;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .ov-time-pair .field,
+      .ov-time-pair .time-control,
+      .ov-time-pair .time-input {
+        width: 100%;
+        min-width: 0;
       }
       .cols-wrap {
         margin-left: 0;
@@ -2945,9 +3683,10 @@ ${VERNAPSI_APP_TOKENS}
       }
       .cols-popover {
         left: 0;
-        right: auto;
+        right: 0;
         width: 100%;
-        max-width: 260px;
+        max-width: 100%;
+        box-sizing: border-box;
       }
       #tab-patients .table-scroll-wrap,
       #tab-finance .table-scroll-wrap {
@@ -2974,14 +3713,18 @@ ${VERNAPSI_APP_TOKENS}
       }
       #tab-patients .patients-table tbody tr {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr);
         align-items: center;
-        gap: 6px 10px;
-        padding: 13px 14px;
+        gap: 0;
+        padding: 12px 14px;
         border: 1px solid var(--border);
         border-radius: 12px;
         background: var(--surface);
         box-shadow: var(--shadow-xs);
+        cursor: pointer;
+      }
+      #tab-patients .patients-table tbody tr.is-expanded {
+        gap: 8px;
       }
       #tab-patients .patients-table td {
         padding: 0;
@@ -2989,27 +3732,80 @@ ${VERNAPSI_APP_TOKENS}
         white-space: normal;
       }
       #tab-patients .patients-table td.pt-cell-main {
-        grid-column: 1;
+        grid-column: 1 / -1;
         min-width: 0;
       }
       #tab-patients .patients-table .patient-cell {
         min-width: 0;
+        width: 100%;
       }
-      #tab-patients .patients-table td.pt-cell-status {
-        grid-column: 2;
-        justify-self: end;
+      #tab-patients .patients-table .patient-cell > div:nth-child(2) {
+        min-width: 0;
+        flex: 1 1 auto;
       }
+      #tab-patients .patients-table .patient-cell > div:nth-child(2) > div:first-child {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #tab-patients .patients-table .pt-mobile-head-right {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-left: auto;
+        flex-shrink: 0;
+      }
+      #tab-patients .patients-table td.pt-cell-status,
       #tab-patients .patients-table td.pt-cell-field {
+        display: none !important;
+      }
+      #tab-patients .patients-table td.pt-mobile-accordion-cell {
         grid-column: 1 / -1;
+        display: grid;
+        grid-template-rows: 0fr;
+        opacity: 0;
+        pointer-events: none;
+        transition: grid-template-rows 220ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease;
+      }
+      #tab-patients .patients-table tbody tr.is-expanded td.pt-mobile-accordion-cell {
+        grid-template-rows: 1fr;
+        opacity: 1;
+        pointer-events: auto;
+      }
+      .pt-accordion-inner {
+        overflow: hidden;
+        min-height: 0;
+      }
+      .pt-acc-details {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding-top: 8px;
+      }
+      .pt-acc-row {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 10px;
-        padding-top: 6px;
+        padding-top: 8px;
         border-top: 1px solid #eef2f0;
         font-size: 0.84rem;
         text-align: right;
         overflow-wrap: anywhere;
+      }
+      .pt-acc-label {
+        color: var(--muted);
+        font-size: 0.78rem;
+        font-weight: 600;
+        text-align: left;
+        flex-shrink: 0;
+      }
+      .pt-cell-mobile-action {
+        display: flex;
+        padding-top: 10px;
+      }
+      #tab-patients .patients-table td.pt-mobile-accordion-cell .pt-open-profile-btn {
+        width: 100%;
       }
       #tab-patients .patients-table td.pt-cell-field::before {
         content: attr(data-col-label);
@@ -3212,15 +4008,71 @@ ${VERNAPSI_APP_TOKENS}
         padding-right: 44px;
       }
       .ptbr-cal-popover {
-        max-width: calc(100vw - 16px);
+        position: fixed;
+        left: 0 !important;
+        right: 0 !important;
+        top: auto !important;
+        bottom: 0 !important;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+        border-radius: 16px 16px 0 0;
+        border-bottom: none;
+        padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+        box-shadow: 0 -14px 36px rgba(15, 25, 21, 0.22);
+        transform: translateY(24px);
+        transform-origin: bottom center;
+        transition: opacity 180ms ease-out, transform 180ms ease-out;
+      }
+      .ptbr-cal-popover.is-flipped {
+        transform: translateY(24px);
+        transform-origin: bottom center;
+      }
+      .ptbr-cal-popover.is-open {
+        opacity: 1;
+        transform: translateY(0);
+        transition: opacity 240ms cubic-bezier(0.16, 1, 0.3, 1), transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .ptbr-cal-handle {
+        display: block;
+        width: 36px;
+        height: 4px;
+        border-radius: 999px;
+        background: var(--border-strong, #d5d2c8);
+        margin: 0 auto 10px;
+      }
+      .ptbr-cal-grid {
+        grid-template-rows: repeat(6, 40px);
+        min-height: 260px;
+      }
+      .ptbr-cal-day {
+        height: 40px;
+        min-height: 40px;
+        font-size: 0.9rem;
+      }
+      .ptbr-cal-nav-btn {
+        min-width: 40px;
+        min-height: 40px;
+      }
+      .ptbr-cal-select {
+        min-height: 40px;
+        font-size: 0.88rem;
+      }
+      .ptbr-cal-foot .btn {
+        min-height: 40px;
       }
       .modal-backdrop {
-        padding: 12px;
+        padding: 0;
+        align-items: flex-end;
       }
       .modal-card {
-        max-height: 90dvh;
-        padding: 16px;
-        border-radius: 14px;
+        max-width: 100%;
+        max-height: 92dvh;
+        padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+        border-radius: 18px 18px 0 0;
+        opacity: 0;
+        transform: translateY(24px);
+        transition: opacity 200ms ease-out, transform 200ms ease-out;
       }
       .modal-card .btn:not(.btn-sm) {
         min-height: 44px;
@@ -3243,15 +4095,15 @@ ${VERNAPSI_APP_TOKENS}
         padding: 9px 8px;
       }
       .shift-row select {
-        width: 100% !important;
-        min-width: 0;
-        flex: 1 1 140px;
+        width: auto;
+        min-width: 62px;
+        flex: 0 0 auto;
       }
     }
 
     @media (max-width: 480px) {
       .main-area {
-        padding: calc(16px + env(safe-area-inset-top, 0px)) 12px 36px;
+        padding: 0 14px calc(86px + env(safe-area-inset-bottom, 0px));
       }
       #tab-agenda .view-toggle button {
         padding: 8px 2px;
@@ -3295,11 +4147,11 @@ ${VERNAPSI_APP_TOKENS}
         gap: 2px;
       }
       .modal-backdrop {
-        padding: 8px;
+        padding: 0;
       }
       .modal-card {
-        padding: 14px;
-        max-height: 90dvh;
+        padding: 16px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+        max-height: 92dvh;
       }
       .modal-actions {
         flex-direction: column-reverse;
@@ -3325,21 +4177,13 @@ ${VERNAPSI_APP_TOKENS}
       }
       .shift-row input[type="time"],
       .shift-row .time-input,
-      .time-control:not(.nc-time-pair .time-control) .time-input {
+      .time-control:not(.nc-time-pair .time-control):not(.ov-time-pair .time-control) .time-input {
         width: 82px;
         flex: 0 0 auto;
         min-width: 76px;
       }
       .time-control {
         flex-wrap: nowrap;
-      }
-      .fin-month-controls {
-        width: 100%;
-        justify-content: space-between;
-      }
-      #fin-month-label {
-        min-width: 0 !important;
-        flex: 1;
       }
       .pending-alert-card {
         flex-direction: column;
@@ -3380,9 +4224,6 @@ ${VERNAPSI_APP_TOKENS}
         flex: 1 1 auto;
       }
       #requests-wa-link {
-        width: 100%;
-      }
-      .shift-row > .btn-sm {
         width: 100%;
       }
       .inline-input-row .btn,
@@ -3565,10 +4406,10 @@ ${VERNAPSI_APP_TOKENS}
       }
     }
 
-    @keyframes panelFadeSlide {
+    @keyframes uiEnterSlide {
       0% {
         opacity: 0;
-        transform: translateY(4px);
+        transform: translateY(10px);
       }
       100% {
         opacity: 1;
@@ -3576,10 +4417,10 @@ ${VERNAPSI_APP_TOKENS}
       }
     }
 
-    @keyframes contentRevealIn {
+    @keyframes contentEnterSlide {
       0% {
         opacity: 0;
-        transform: translateY(5px);
+        transform: translateY(10px);
       }
       100% {
         opacity: 1;
@@ -3587,8 +4428,15 @@ ${VERNAPSI_APP_TOKENS}
       }
     }
 
-    .content-reveal {
-      animation: contentRevealIn 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    @keyframes alertEnterSlide {
+      0% {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0);
+      }
     }
 
     @keyframes skeletonPulse {
@@ -3609,37 +4457,32 @@ ${VERNAPSI_APP_TOKENS}
       }
     }
 
-    @keyframes modalBackdropIn {
-      0% {
-        opacity: 0;
-      }
-      100% {
-        opacity: 1;
-      }
+    .ui-enter,
+    .content-enter-active,
+    .content-reveal {
+      animation: uiEnterSlide 250ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      will-change: transform, opacity;
     }
 
-    @keyframes modalCardIn {
-      0% {
-        opacity: 0;
-        transform: translateY(6px);
-      }
-      100% {
-        opacity: 1;
-        transform: translateY(0);
-      }
+    .ui-enter-item,
+    .stagger-enter-item {
+      animation: uiEnterSlide 250ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      animation-delay: var(--stagger-delay, 0ms);
+      will-change: transform, opacity;
     }
 
-    section[id^="tab-"]:not(.hidden),
-    #agenda-year-pane:not(.hidden),
-    #agenda-month-pane:not(.hidden),
-    #agenda-week-pane:not(.hidden),
-    #agenda-day-pane:not(.hidden),
-    #agenda-list-pane:not(.hidden),
-    .settings-pane:not(.hidden),
-    .pf-pane:not(.hidden),
-    .month-day-panel:not(.hidden),
     .alert.visible {
-      animation: panelFadeSlide 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: alertEnterSlide 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .cols-popover.is-open,
+    .agenda-filters-popover.is-open,
+    .agenda-day-opts-popover.is-open,
+    .agenda-new-menu.is-open,
+    .slot-quick-menu.is-open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      transition: opacity 240ms cubic-bezier(0.16, 1, 0.3, 1), transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     .metric-card {
@@ -3875,15 +4718,6 @@ ${VERNAPSI_APP_TOKENS}
       border-top: 1px solid #eef2f0;
     }
 
-    .modal-backdrop:not(.hidden) {
-      animation: modalBackdropIn 200ms ease-out;
-      backdrop-filter: blur(2px);
-    }
-
-    .modal-backdrop:not(.hidden) .modal-card {
-      animation: modalCardIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-
     .btn,
     .nav-item,
     .settings-nav-btn,
@@ -3899,21 +4733,58 @@ ${VERNAPSI_APP_TOKENS}
       transition: background-color 160ms var(--ease-ui), border-color 160ms var(--ease-ui), color 160ms var(--ease-ui), box-shadow 160ms var(--ease-ui), transform 160ms var(--ease-ui);
     }
 
-    .btn:not(:disabled):active,
-    .doc-var-btn:active {
-      transform: translateY(1px);
+    button,
+    .btn,
+    .nav-item,
+    .mbn-item,
+    .mobile-quick-add-btn,
+    .btn-icon-remove,
+    .settings-nav-btn,
+    .pf-nav-btn,
+    .view-toggle button,
+    .type-toggle button,
+    .subbar-chip,
+    .ovw-action-chip,
+    .tag-suggest-btn,
+    .doc-var-btn,
+    .month-day-btn,
+    .month-cell,
+    .year-day-cell,
+    .myday-queue-item,
+    .appt-row.clickable,
+    .ad-transcript-toggle,
+    #tab-patients .patients-table tbody tr,
+    summary,
+    [role="button"] {
+      user-select: none;
+      -webkit-user-select: none;
     }
 
-    .btn:focus-visible,
-    .nav-item:focus-visible,
-    .settings-nav-btn:focus-visible,
-    .pf-nav-btn:focus-visible,
-    .view-toggle button:focus-visible,
-    .month-day-btn:focus-visible,
-    .doc-var-btn:focus-visible,
-    .google-btn:focus-visible {
-      outline: 2px solid rgba(19, 74, 49, 0.42);
-      outline-offset: 2px;
+    :focus:not(:focus-visible) {
+      outline: none !important;
+      box-shadow: none !important;
+    }
+
+    .btn:not(:disabled):active,
+    .mbn-item:active,
+    .mobile-quick-add-btn:active,
+    .btn-icon-remove:active,
+    .ovw-action-chip:active,
+    .subbar-chip:active,
+    .doc-var-btn:active {
+      transform: scale(0.98);
+      transition: transform 80ms ease-out;
+    }
+
+    .myday-queue-item:active,
+    .appt-row.clickable:active {
+      background-color: var(--surface-muted);
+      transition: background-color 80ms ease-out;
+    }
+
+    :focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(19, 74, 49, 0.28);
     }
 
     input:focus-visible,
@@ -4376,20 +5247,24 @@ ${VERNAPSI_APP_TOKENS}
     @media (max-width: 768px) {
       .ovw-hero-actions {
         width: 100%;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        gap: 6px;
+        padding-bottom: 2px;
+      }
+      .ovw-hero-actions::-webkit-scrollbar {
+        display: none;
       }
       .ovw-hero-actions .btn {
-        flex: 1 1 150px;
+        flex: 0 0 auto;
       }
       .table-scroll-wrap {
         border-radius: 10px;
       }
       .year-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-      .agenda-filters-popover {
-        left: 0;
-        right: auto;
-        width: min(320px, calc(100vw - 32px));
       }
     }
 
@@ -4457,19 +5332,355 @@ ${VERNAPSI_APP_TOKENS}
     }
 
     .agenda-filters-popover {
-      position: absolute;
-      top: calc(100% + 6px);
-      right: 0;
-      width: 290px;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 296px;
+      max-width: calc(100vw - 24px);
+      box-sizing: border-box;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 12px;
-      box-shadow: 0 10px 24px rgba(17, 36, 29, 0.12);
-      z-index: 45;
+      box-shadow: 0 10px 24px rgba(17, 36, 29, 0.14);
+      z-index: 65;
       display: flex;
       flex-direction: column;
       gap: 10px;
+      opacity: 0;
+      transform: translateY(-6px) scale(0.96);
+      transform-origin: top right;
+      transition: opacity 200ms ease-out, transform 200ms ease-out;
+      will-change: transform, opacity;
+    }
+
+    .agenda-day-opts-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .agenda-day-opts-btn {
+      padding: 6px 8px !important;
+      min-width: 30px;
+      height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .agenda-day-opts-popover {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 268px;
+      max-width: calc(100vw - 24px);
+      box-sizing: border-box;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 12px 28px rgba(17, 36, 29, 0.16);
+      z-index: 65;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      opacity: 0;
+      transform: translateY(-6px) scale(0.96);
+      transform-origin: top right;
+      transition: opacity 200ms ease-out, transform 200ms ease-out;
+      will-change: transform, opacity;
+    }
+
+    .day-opts-section-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .day-opts-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .day-opts-grid button,
+    .scale-opts-row button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 6px 6px;
+      font-size: 0.77rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+
+    .day-opts-grid button:hover,
+    .scale-opts-row button:hover {
+      border-color: var(--primary-border);
+      color: var(--primary);
+    }
+
+    .day-opts-grid button.is-workweek-btn {
+      grid-column: 1 / -1;
+    }
+
+    .day-opts-grid button.active,
+    .scale-opts-row button.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .scale-opts-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .agenda-layout {
+      display: grid;
+      grid-template-columns: 236px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .agenda-layout.is-side-collapsed {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .agenda-layout.is-side-collapsed .agenda-side-panel {
+      display: none;
+    }
+
+    .agenda-main-col {
+      min-width: 0;
+    }
+
+    .agenda-side-panel {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      font-variant-numeric: tabular-nums;
+      box-sizing: border-box;
+    }
+
+    .agenda-side-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .agenda-side-section:first-child {
+      padding-top: 0;
+      border-top: none;
+    }
+
+    .agenda-side-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    .agenda-mini-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .agenda-mini-month-label {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .agenda-mini-nav {
+      display: inline-flex;
+      gap: 4px;
+    }
+
+    .agenda-mini-nav button {
+      appearance: none;
+      width: 26px;
+      height: 26px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .agenda-mini-nav button:hover {
+      border-color: var(--primary-border);
+      color: var(--primary);
+    }
+
+    .agenda-mini-weekdays,
+    .agenda-mini-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 2px;
+      width: 100%;
+    }
+
+    .agenda-mini-weekdays span {
+      text-align: center;
+      font-size: 0.67rem;
+      font-weight: 700;
+      color: var(--muted);
+      padding: 2px 0;
+    }
+
+    .agenda-mini-day {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      border-radius: 6px;
+      height: 26px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .agenda-mini-day:hover {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .agenda-mini-day.is-other {
+      color: #a0aca6;
+    }
+
+    .agenda-mini-day.is-in-range {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .agenda-mini-day.is-today {
+      border-color: var(--primary);
+    }
+
+    .agenda-mini-day.is-selected {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .agenda-layer-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    #agenda-layout[data-hide-sessions="1"] [data-agenda-layer="session"][data-gcal="0"],
+    #agenda-layout[data-hide-sessions="1"][data-hide-gcal="1"] [data-agenda-layer="session"],
+    #agenda-layout[data-hide-gcal="1"] [data-agenda-layer="session"][data-gcal="1"],
+    #agenda-layout[data-hide-pending="1"] [data-agenda-layer="pending"],
+    #agenda-layout[data-hide-tasks="1"] [data-agenda-layer="task"],
+    #agenda-layout[data-hide-blocks="1"] [data-agenda-layer="block"] {
+      display: none !important;
+    }
+
+    #agenda-layout[data-hide-blocks="1"] .timeline-col.is-holiday-blocked,
+    #agenda-layout[data-hide-blocks="1"] .timeline-col.is-day-blocked,
+    #agenda-layout[data-hide-blocks="1"] .month-cell.holiday-blocked,
+    #agenda-layout[data-hide-blocks="1"] .month-cell.holiday-open,
+    #agenda-layout[data-hide-blocks="1"] .month-cell.is-day-blocked {
+      background-image: none;
+    }
+
+    .agenda-layer-item input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      min-width: 16px;
+      flex: 0 0 16px;
+      accent-color: var(--primary);
+      margin: 0;
+    }
+
+    .agenda-day-summary-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .agenda-side-summary-date {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .agenda-side-summary-stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .agenda-side-stat {
+      background: var(--surface-muted);
+      border-radius: 8px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .agenda-side-stat strong {
+      font-size: 0.96rem;
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .agenda-side-stat span {
+      font-size: 0.69rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    @media (max-width: 1024px) {
+      .agenda-layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .agenda-side-panel,
+      .agenda-side-toggle-btn {
+        display: none !important;
+      }
     }
 
     .agenda-new-menu {
@@ -4486,6 +5697,11 @@ ${VERNAPSI_APP_TOKENS}
       display: flex;
       flex-direction: column;
       gap: 3px;
+      opacity: 0;
+      transform: translateY(-6px) scale(0.96);
+      transform-origin: top right;
+      transition: opacity 200ms ease-out, transform 200ms ease-out;
+      will-change: transform, opacity;
     }
 
     .agenda-new-menu button {
@@ -4852,11 +6068,12 @@ ${VERNAPSI_APP_TOKENS}
     }
 
     .timeline-hour-label {
-      height: 60px;
+      height: var(--hour-h, 60px);
       padding: 2px 6px 0 0;
       text-align: right;
       font-size: 0.7rem;
       font-weight: 600;
+      font-variant-numeric: tabular-nums;
       color: var(--muted);
       border-top: 1px solid #eef2f0;
       box-sizing: border-box;
@@ -4866,8 +6083,138 @@ ${VERNAPSI_APP_TOKENS}
     .timeline-col {
       position: relative;
       border-left: 1px solid var(--border);
-      height: 1440px;
+      height: calc(var(--hour-h, 60px) * 24);
       min-width: 0;
+    }
+
+    .day-multi-head {
+      position: sticky;
+      top: 0;
+      z-index: 12;
+      display: grid;
+      grid-template-columns: 58px repeat(var(--day-cols, 1), minmax(0, 1fr));
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .day-multi-head-gutter {
+      padding: 10px 6px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-align: right;
+      background: var(--surface-muted);
+      border-right: 1px solid var(--border);
+      box-sizing: border-box;
+    }
+
+    .day-col-head-cell {
+      padding: 8px 10px;
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+
+    .day-col-head-cell:first-of-type {
+      border-left: none;
+    }
+
+    .day-col-head-cell.today {
+      background: #f6fbf8;
+    }
+
+    .day-col-head-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .day-col-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .day-col-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 28px;
+      padding: 0 6px;
+      border-radius: 999px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      background: var(--surface-muted);
+      box-sizing: border-box;
+    }
+
+    .day-col-head-cell.today .day-col-num {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .day-col-weekday {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .day-col-add-btn {
+      appearance: none;
+      width: 26px;
+      height: 26px;
+      min-width: 26px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.95rem;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+
+    .day-col-add-btn:hover {
+      background: var(--primary-soft);
+      border-color: var(--primary-border);
+      color: var(--primary);
+    }
+
+    .day-multi-allday {
+      display: grid;
+      grid-template-columns: 58px repeat(var(--day-cols, 1), minmax(0, 1fr));
+      background: var(--surface-muted);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .day-multi-allday-cell {
+      padding: 5px 6px;
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .day-multi-body {
+      display: grid;
+      grid-template-columns: 58px repeat(var(--day-cols, 1), minmax(0, 1fr));
+      position: relative;
     }
 
     .timeline-offhours-band {
@@ -5008,7 +6355,7 @@ ${VERNAPSI_APP_TOKENS}
 
     .timeline-hour-slot {
       position: relative;
-      height: 60px;
+      height: var(--hour-h, 60px);
       border-top: 1px solid #eef2f0;
       box-sizing: border-box;
       cursor: pointer;
@@ -5022,6 +6369,101 @@ ${VERNAPSI_APP_TOKENS}
       top: 50%;
       border-top: 1px dashed rgba(15, 36, 28, 0.08);
       pointer-events: none;
+    }
+
+    .timeline-wrap.is-scale-15 .timeline-hour-slot {
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 29px,
+        rgba(15, 36, 28, 0.07) 29px,
+        rgba(15, 36, 28, 0.07) 30px
+      );
+    }
+
+    .timeline-wrap.is-scale-15 .timeline-hour-slot::after,
+    .timeline-wrap.is-scale-60 .timeline-hour-slot::after {
+      display: none;
+    }
+
+    .timeline-event.timeline-event-rich {
+      padding: 6px 9px 9px;
+      gap: 4px;
+    }
+
+    .timeline-ev-rich-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      min-width: 0;
+    }
+
+    .timeline-ev-badges {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .timeline-ev-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border);
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .timeline-ev-badge.is-paid {
+      color: var(--primary);
+      border-color: var(--primary-border);
+      background: var(--primary-soft);
+    }
+
+    .timeline-ev-badge.is-pending {
+      color: #92400e;
+      border-color: #fde68a;
+      background: #fffbeb;
+    }
+
+    .timeline-ev-actions-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: auto;
+      padding-top: 2px;
+      opacity: 0.92;
+    }
+
+    .timeline-ev-action-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--primary);
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid var(--primary-border);
+      border-radius: 6px;
+      padding: 2px 7px;
+      text-decoration: none;
+      line-height: 1.25;
+      cursor: pointer;
+    }
+
+    .timeline-ev-action-pill:hover {
+      background: var(--primary);
+      color: #ffffff;
     }
 
     .timeline-hour-slot:hover {
@@ -5145,14 +6587,33 @@ ${VERNAPSI_APP_TOKENS}
       border-radius: 7px;
       padding: 4px 6px;
       border: 1.5px dashed var(--primary);
-      background: rgba(31, 111, 91, 0.14);
+      background: rgba(19, 74, 49, 0.14);
       color: var(--text);
       font-size: 0.74rem;
       font-weight: 700;
+      font-variant-numeric: tabular-nums;
       pointer-events: none;
       z-index: 8;
       box-sizing: border-box;
       overflow: hidden;
+    }
+
+    .timeline-drag-floating-ghost {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 95;
+      pointer-events: none;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1.5px dashed var(--primary);
+      background: rgba(255, 255, 255, 0.96);
+      color: var(--text);
+      box-shadow: 0 10px 24px rgba(17, 36, 29, 0.16);
+      font-size: 0.75rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      max-width: 220px;
     }
 
     .timeline-create-preview {
@@ -5186,7 +6647,16 @@ ${VERNAPSI_APP_TOKENS}
     }
 
     .timeline-col.is-drop-target {
-      background: rgba(31, 111, 91, 0.05);
+      background: rgba(19, 74, 49, 0.06);
+      box-shadow: inset 0 0 0 1.5px rgba(19, 74, 49, 0.28);
+    }
+
+    .agenda-mini-day.is-drop-target {
+      background: var(--primary-soft) !important;
+      border-color: var(--primary) !important;
+      color: var(--primary) !important;
+      font-weight: 700;
+      box-shadow: 0 0 0 2px rgba(19, 74, 49, 0.22);
     }
 
     .timeline-ev-short-row {
@@ -5271,7 +6741,7 @@ ${VERNAPSI_APP_TOKENS}
       left: 0;
       right: 0;
       height: 1.5px;
-      background: #dc2626;
+      background: var(--primary);
       z-index: 5;
       pointer-events: none;
     }
@@ -5283,7 +6753,7 @@ ${VERNAPSI_APP_TOKENS}
       width: 8px;
       height: 8px;
       border-radius: 50%;
-      background: #dc2626;
+      background: var(--primary);
     }
 
     .now-time-tag {
@@ -5292,8 +6762,9 @@ ${VERNAPSI_APP_TOKENS}
       top: -15px;
       font-size: 0.64rem;
       font-weight: 700;
-      color: #dc2626;
-      background: rgba(255, 255, 255, 0.92);
+      font-variant-numeric: tabular-nums;
+      color: var(--primary);
+      background: rgba(255, 255, 255, 0.94);
       padding: 0 4px;
       border-radius: 4px;
     }
@@ -5320,6 +6791,16 @@ ${VERNAPSI_APP_TOKENS}
     }
 
     @media (max-width: 768px) {
+      .agenda-day-opts-wrap,
+      .agenda-day-opts-btn,
+      .agenda-day-opts-popover {
+        display: none !important;
+      }
+      .day-multi-head,
+      .day-multi-allday,
+      .day-multi-body {
+        grid-template-columns: 52px minmax(0, 1fr) !important;
+      }
       .week-timeline-desktop {
         display: none;
       }
@@ -5375,6 +6856,8 @@ ${VERNAPSI_APP_TOKENS}
       position: fixed;
       z-index: 80;
       min-width: 210px;
+      max-width: calc(100vw - 24px);
+      box-sizing: border-box;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 11px;
@@ -5383,6 +6866,11 @@ ${VERNAPSI_APP_TOKENS}
       display: flex;
       flex-direction: column;
       gap: 4px;
+      opacity: 0;
+      transform: translateY(-6px) scale(0.96);
+      transform-origin: top left;
+      transition: opacity 200ms ease-out, transform 200ms ease-out;
+      will-change: transform, opacity;
     }
 
     .slot-quick-menu-title {
@@ -5668,6 +7156,230 @@ ${VERNAPSI_APP_TOKENS}
       }
     }
 
+    .mobile-screen-title {
+      display: none;
+    }
+
+    .mobile-quick-add-btn {
+      display: none;
+    }
+
+    .mobile-bottom-nav {
+      display: none;
+    }
+
+    @media (max-width: 768px) {
+      .main-area {
+        padding: 0 16px calc(86px + env(safe-area-inset-bottom, 0px));
+      }
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        margin: 0 -16px 14px;
+        padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
+        min-height: 54px;
+        border: 0;
+        border-bottom: 1px solid var(--border);
+        border-radius: 0;
+        box-shadow: none;
+        background: rgba(248, 247, 243, 0.92);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+      }
+      .topbar-left {
+        gap: 10px;
+      }
+      .menu-toggle,
+      #top-name,
+      #top-sub,
+      #top-avatar,
+      #new-appt-open-btn,
+      .topbar-secondary {
+        display: none !important;
+      }
+      .topbar-mobile-icon {
+        display: block;
+      }
+      .mobile-screen-title {
+        display: block;
+        font-size: 1.02rem;
+        font-weight: 700;
+        color: var(--text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        letter-spacing: -0.01em;
+      }
+      .mobile-quick-add-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        border-radius: 999px;
+        border: 1px solid var(--primary);
+        background: var(--primary);
+        color: #ffffff;
+        cursor: pointer;
+        flex-shrink: 0;
+        box-shadow: var(--shadow-xs);
+      }
+      .mobile-quick-add-btn.hidden {
+        display: none !important;
+      }
+      .main-area > section.panel-card {
+        background: transparent;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+        padding: 0;
+      }
+      .main-area > section.panel-card > .section-header {
+        margin-bottom: 12px;
+      }
+      #global-alert.visible {
+        top: calc(62px + env(safe-area-inset-top, 0px));
+        left: 14px;
+        right: 14px;
+        max-width: none;
+      }
+      .mobile-bottom-nav {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        align-items: center;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 35;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-top: 1px solid var(--border);
+        padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+      }
+      .mbn-item {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        text-decoration: none;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        padding: 2px 4px;
+        min-height: 46px;
+        font-family: inherit;
+        font-size: 0.68rem;
+        font-weight: 600;
+        cursor: pointer;
+        position: relative;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .mbn-icon-wrap {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 28px;
+        border-radius: 999px;
+        transition: background-color 150ms var(--ease-ui), color 150ms var(--ease-ui);
+        position: relative;
+      }
+      .mbn-item.active {
+        color: var(--primary);
+        font-weight: 700;
+      }
+      .mbn-item.active .mbn-icon-wrap {
+        background: var(--primary-soft);
+        color: var(--primary);
+      }
+      .mbn-dot {
+        position: absolute;
+        top: 4px;
+        right: 9px;
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: var(--warn-solid);
+        border: 1.5px solid #ffffff;
+      }
+      #cfg-rem-list .shift-row {
+        flex-wrap: nowrap;
+      }
+      #cfg-rem-list .shift-row select {
+        flex: 1 1 0;
+        min-width: 0;
+        width: 0 !important;
+      }
+      .fin-month-controls {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+      }
+      .fin-month-nav {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 40px minmax(0, 1fr) 40px;
+        align-items: center;
+        gap: 8px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 4px;
+      }
+      #fin-month-label {
+        min-width: 0;
+        width: 100%;
+        white-space: nowrap;
+        text-align: center;
+      }
+      .fin-actions-group {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+      }
+      .fin-primary-row {
+        width: 100%;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 40px;
+        gap: 8px;
+      }
+      .fin-refresh-icon-btn {
+        width: 40px;
+        min-width: 40px;
+        height: 40px;
+      }
+      .fin-export-row {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .fin-export-row .btn {
+        width: 100%;
+      }
+      .fin-fiscal-note {
+        margin: -2px 0 14px;
+      }
+      .modal-backdrop.is-open .modal-card {
+        opacity: 1;
+        transform: translateY(0);
+      }
+      #tab-patients .patients-table tbody tr:active {
+        background-color: var(--surface-muted);
+        transition: background-color 80ms ease-out;
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       @view-transition {
         navigation: none;
@@ -5700,8 +7412,9 @@ ${VERNAPSI_APP_TOKENS}
 
     @media print {
       body { background: #ffffff; }
-      #login-view, #app-view, #appt-detail-modal, #confirm-action-modal, #pix-charge-modal, #pay-modal, #doc-template-modal, #ptbr-cal-popover,
+      #login-view, #app-view, #appt-detail-modal, #confirm-action-modal, #pix-charge-modal, #pay-modal, #doc-template-modal, #ptbr-cal-backdrop, #ptbr-cal-popover,
       #agenda-item-modal, #reschedule-modal, #block-range-modal, #block-edit-modal, #waitlist-modal, #slot-quick-menu,
+      #agenda-move-confirm-modal, #agenda-context-menu,
       #intake-link-modal, #evo-tpl-modal, #monthly-closing-modal,
       #receipt-modal.hidden, #doc-view-modal.hidden {
         display: none !important;
@@ -5712,6 +7425,8 @@ ${VERNAPSI_APP_TOKENS}
         background: #ffffff !important;
         padding: 0 !important;
         display: block !important;
+        opacity: 1 !important;
+        backdrop-filter: none !important;
       }
       #receipt-modal:not(.hidden) .modal-card,
       #doc-view-modal:not(.hidden) .modal-card {
@@ -5720,6 +7435,8 @@ ${VERNAPSI_APP_TOKENS}
         max-width: 100% !important;
         max-height: none !important;
         padding: 0 !important;
+        opacity: 1 !important;
+        transform: none !important;
       }
       .no-print { display: none !important; }
     }
@@ -5728,51 +7445,77 @@ ${VERNAPSI_APP_TOKENS}
 <body>
   <section id="login-view" class="login-wrap${initialView === 'login' ? '' : ' hidden'}">
     <main class="login-card">
-      <img class="login-logo" src="/vernapsiicon.png?v=2" width="76" height="76" decoding="async" alt="VernaPsi" />
-      <span class="badge" style="margin-bottom:10px;">Área do Profissional</span>
-      <h1>Painel VernaPsi</h1>
-      <p>Entre com sua conta Google para gerenciar consultas, pacientes, horários e sincronizar automaticamente com o Google Calendar.</p>
+      <img class="login-logo" src="/vernapsilogo2.png?v=2" width="184" height="104" decoding="async" alt="VernaPsi" />
+      <h1>Acesse seu consultório</h1>
+      <p class="login-subtitle">Agenda, prontuários e financeiro em um só lugar.</p>
       <div id="login-error" class="alert alert-error"></div>
       <a id="google-login-btn" class="google-btn" href="/auth/google">
-        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
           <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
           <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
           <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
         </svg>
-        Entrar com Google
+        Continuar com Google
       </a>
-      <footer class="login-legal-links" aria-label="Documentos legais">
-        <a href="/">Início</a>
-        <span aria-hidden="true">&middot;</span>
-        <a href="/privacidade">Política de Privacidade</a>
-        <span aria-hidden="true">&middot;</span>
-        <a href="/termos">Termos de Serviço</a>
+      <footer class="login-footer">
+        <a id="login-home-link" class="login-back-link" href="/">Voltar ao início</a>
+        <nav class="login-legal-links" aria-label="Documentos legais">
+          <a href="/termos">Termos de Uso</a>
+          <span aria-hidden="true">&middot;</span>
+          <a href="/privacidade">Política de Privacidade</a>
+        </nav>
       </footer>
     </main>
   </section>
 
   <div id="app-view" class="shell${initialView === 'app' ? '' : ' hidden'}">
-    <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
     <aside id="sidebar" class="sidebar">
       <div class="brand">
         <a id="brand-home-btn" class="brand-home-btn brand-title" href="/painel" aria-label="VernaPsi — Ir para Meu Dia">
           <img class="brand-logo" src="/vernapsilogo2.png?v=2" width="222" height="92" decoding="async" alt="VernaPsi" />
+          <img class="brand-icon-mini" src="/vernapsiicon.png?v=2" width="34" height="34" decoding="async" alt="VernaPsi" />
         </a>
+        <button id="sidebar-collapse-btn" class="sidebar-collapse-btn" type="button" aria-label="Recolher menu lateral" aria-pressed="false" title="Recolher menu lateral">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
         <button id="sidebar-close-btn" class="sidebar-close" type="button" aria-label="Fechar menu">&times;</button>
       </div>
       <nav class="nav-list" aria-label="Menu principal">
-        <a class="${navCls('overview')}" data-tab="overview" href="/painel">Meu Dia</a>
-        <a class="${navCls('new-appointment')}" data-tab="new-appointment" href="/painel/nova-consulta">Nova consulta</a>
-        <a class="${navCls('agenda')}" data-tab="agenda" href="/painel/agenda">Agenda</a>
+        <a class="${navCls('overview')}" data-tab="overview" href="/painel">
+          <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          <span class="nav-label">Meu Dia</span>
+        </a>
+        <a class="${navCls('new-appointment')}" data-tab="new-appointment" href="/painel/nova-consulta">
+          <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+          <span class="nav-label">Nova consulta</span>
+        </a>
+        <a class="${navCls('agenda')}" data-tab="agenda" href="/painel/agenda">
+          <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span class="nav-label">Agenda</span>
+        </a>
         <a class="${navCls('requests')}" data-tab="requests" href="/painel/pedidos">
-          <span>Pedidos de agendamento</span>
+          <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+          <span class="nav-label">Pedidos de agendamento</span>
           <span id="nav-requests-badge" class="nav-badge hidden">0</span>
         </a>
-        <a class="${navCls('patients')}" data-tab="patients" href="/painel/pacientes">Pacientes</a>
-        <a class="${navCls('finance')}" data-tab="finance" href="/painel/financeiro">Financeiro</a>
-        <a class="${navCls('availability')}" data-tab="availability" href="/painel/horarios">Horários e Bloqueios</a>
-        <a class="${navCls('settings')}" data-tab="settings" href="/painel/configuracoes">Configurações</a>
+        <a class="${navCls('patients')}" data-tab="patients" href="/painel/pacientes">
+          <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span class="nav-label">Pacientes</span>
+        </a>
+        <a class="${navCls('finance')}" data-tab="finance" href="/painel/financeiro">
+          <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
+          <span class="nav-label">Financeiro</span>
+        </a>
+        <a class="${navCls('availability')}" data-tab="availability" href="/painel/horarios">
+          <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+          <span class="nav-label">Horários e Bloqueios</span>
+        </a>
+        <a class="${navCls('settings')}" data-tab="settings" href="/painel/configuracoes">
+          <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span class="nav-label">Configurações</span>
+        </a>
       </nav>
       <div class="sidebar-mobile-controls">
         <span id="mobile-gcal-badge" class="badge">Google Calendar</span>
@@ -5796,6 +7539,7 @@ ${VERNAPSI_APP_TOKENS}
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
           </button>
           <img class="topbar-mobile-icon" src="/vernapsiicon.png?v=2" width="28" height="28" decoding="async" alt="VernaPsi" />
+          <span id="mobile-screen-title" class="mobile-screen-title">${initialMobileTitle}</span>
           <img id="top-avatar" src="/vernapsiicon.png?v=2" class="avatar avatar-brand-icon" width="44" height="44" decoding="async" alt="Foto do profissional" referrerpolicy="no-referrer" />
           <div>
             <h1 id="top-name" class="prof-name">Meu Dia</h1>
@@ -5810,7 +7554,10 @@ ${VERNAPSI_APP_TOKENS}
           </button>
           <span id="gcal-badge" class="badge topbar-secondary">Google Calendar</span>
           <a class="btn btn-secondary btn-sm topbar-secondary" href="/auth/google">Reconectar</a>
-          <button id="new-appt-open-btn" class="btn btn-primary btn-sm" type="button">+ Nova consulta</button>
+          <button id="new-appt-open-btn" class="btn btn-primary btn-sm${activeTab === 'new-appointment' ? ' hidden' : ''}" type="button">+ Nova consulta</button>
+          <button id="mobile-quick-add-btn" class="mobile-quick-add-btn${activeTab === 'new-appointment' ? ' hidden' : ''}" type="button" aria-label="Nova consulta" title="Nova consulta">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
           <button id="logout-btn" class="btn btn-secondary btn-sm topbar-secondary" type="button">Sair</button>
         </div>
       </header>
@@ -5829,13 +7576,18 @@ ${VERNAPSI_APP_TOKENS}
             <p id="ovw-date-label">Carregando data...</p>
           </div>
           <div class="ovw-hero-actions">
-            <button id="ovw-focus-toggle-btn" class="btn btn-secondary btn-sm" type="button" aria-pressed="false">
+            <button id="ovw-focus-toggle-btn" class="btn btn-secondary btn-sm ovw-action-chip" type="button" aria-pressed="false">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
               <span>Modo Foco</span>
             </button>
-            <button id="ovw-refresh-btn" class="btn btn-secondary btn-sm" type="button">Atualizar</button>
-            <button id="ovw-copy-link-btn" class="btn btn-secondary btn-sm" type="button">Copiar link público</button>
-            <button id="ovw-new-appt-btn" class="btn btn-primary btn-sm" type="button">+ Nova consulta</button>
+            <button id="ovw-refresh-btn" class="btn btn-secondary btn-sm ovw-action-chip" type="button">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+              <span>Atualizar</span>
+            </button>
+            <button id="ovw-copy-link-btn" class="btn btn-secondary btn-sm ovw-action-chip" type="button">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span>Copiar link</span>
+            </button>
           </div>
         </div>
 
@@ -6128,12 +7880,16 @@ ${VERNAPSI_APP_TOKENS}
 
         <div class="agenda-top-bar">
           <div id="agenda-cal-nav" class="week-nav">
+            <button id="agenda-side-toggle-btn" class="btn btn-secondary btn-sm agenda-side-toggle-btn" type="button" aria-pressed="true" title="Mostrar ou recolher painel lateral">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+              <span>Painel</span>
+            </button>
             <div style="display:flex;gap:6px;align-items:center;">
               <button id="cal-today-btn" class="btn btn-secondary btn-sm" type="button">Hoje</button>
               <button id="cal-prev-btn" class="btn btn-secondary btn-sm" type="button" aria-label="Período anterior">&lsaquo;</button>
               <button id="cal-next-btn" class="btn btn-secondary btn-sm" type="button" aria-label="Próximo período">&rsaquo;</button>
             </div>
-            <strong id="cal-range-label" style="font-size:0.96rem;"></strong>
+            <strong id="cal-range-label" style="font-size:0.96rem;font-variant-numeric:tabular-nums;"></strong>
           </div>
 
           <div class="agenda-header-controls">
@@ -6149,6 +7905,35 @@ ${VERNAPSI_APP_TOKENS}
               <button id="view-week-btn" type="button">Semana</button>
               <button id="view-day-btn" type="button">Dia</button>
               <button id="view-list-btn" type="button">Lista</button>
+            </div>
+
+            <div class="agenda-day-opts-wrap">
+              <button id="agenda-day-opts-btn" class="btn btn-secondary btn-sm agenda-day-opts-btn" type="button" aria-expanded="false" aria-controls="agenda-day-opts-popover" aria-label="Opções de dias e escala" title="Quantidade de dias e escala de horário">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+              </button>
+              <div id="agenda-day-opts-popover" class="agenda-day-opts-popover hidden" role="dialog" aria-label="Opções de dias e escala">
+                <div>
+                  <div class="day-opts-section-label">Quantidade de dias</div>
+                  <div id="agenda-day-count-grid" class="day-opts-grid">
+                    <button type="button" data-day-count="1">1 dia</button>
+                    <button type="button" data-day-count="2">2 dias</button>
+                    <button type="button" data-day-count="3">3 dias</button>
+                    <button type="button" data-day-count="4">4 dias</button>
+                    <button type="button" data-day-count="5">5 dias</button>
+                    <button type="button" data-day-count="6">6 dias</button>
+                    <button type="button" data-day-count="7">7 dias</button>
+                    <button type="button" class="is-workweek-btn" data-day-mode="workweek">Semana útil (Seg–Sex)</button>
+                  </div>
+                </div>
+                <div>
+                  <div class="day-opts-section-label">Escala de horário</div>
+                  <div id="agenda-time-scale-row" class="scale-opts-row">
+                    <button type="button" data-time-scale="15">15 min</button>
+                    <button type="button" data-time-scale="30">30 min</button>
+                    <button type="button" data-time-scale="60">60 min</button>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <button id="agenda-mobile-more-btn" class="btn btn-secondary btn-sm agenda-mobile-more-btn" type="button" aria-expanded="false">
@@ -6228,9 +8013,68 @@ ${VERNAPSI_APP_TOKENS}
           </div>
         </div>
 
+        <div id="agenda-gcal-missing-banner" class="gcal-missing-banner hidden" role="status">
+          <div class="gcal-missing-text">
+            <strong>Agenda do Google Calendar removida ou inacessível</strong>
+            <span>A agenda vinculada foi excluída no Google Calendar. A sincronização está pausada, mas seus agendamentos no VernaPsi continuam salvos normalmente.</span>
+          </div>
+          <div class="gcal-missing-actions">
+            <button id="agenda-gcal-recover-create-btn" class="btn btn-primary btn-sm" type="button">Criar nova agenda dedicada</button>
+            <button id="agenda-gcal-recover-pick-btn" class="btn btn-secondary btn-sm" type="button">Escolher outra agenda da lista</button>
+          </div>
+        </div>
+
         <div id="agenda-conflicts-banner" class="agenda-conflicts-banner hidden" role="status"></div>
 
-        <div id="agenda-year-pane" class="hidden">
+        <div id="agenda-layout" class="agenda-layout">
+          <aside id="agenda-side-panel" class="agenda-side-panel" aria-label="Painel auxiliar da agenda">
+            <div class="agenda-side-section">
+              <div class="agenda-mini-head">
+                <span id="agenda-mini-month-label" class="agenda-mini-month-label"></span>
+                <div class="agenda-mini-nav">
+                  <button id="agenda-mini-prev" type="button" aria-label="Mês anterior no mini-calendário">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
+                  </button>
+                  <button id="agenda-mini-next" type="button" aria-label="Próximo mês no mini-calendário">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="agenda-mini-weekdays" aria-hidden="true">
+                <span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span>
+              </div>
+              <div id="agenda-mini-grid" class="agenda-mini-grid"></div>
+            </div>
+
+            <div class="agenda-side-section">
+              <h3 class="agenda-side-title">Camadas da agenda</h3>
+              <label class="agenda-layer-item"><input id="layer-sessions" type="checkbox" checked /> <span>Consultas</span></label>
+              <label class="agenda-layer-item"><input id="layer-pending" type="checkbox" checked /> <span>Pedidos pendentes</span></label>
+              <label class="agenda-layer-item"><input id="layer-tasks" type="checkbox" checked /> <span>Tarefas</span></label>
+              <label class="agenda-layer-item"><input id="layer-blocks" type="checkbox" checked /> <span>Bloqueios e feriados</span></label>
+              <label class="agenda-layer-item"><input id="layer-gcal" type="checkbox" checked /> <span>Eventos do Google Calendar</span></label>
+            </div>
+
+            <div class="agenda-side-section">
+              <h3 class="agenda-side-title">Resumo do dia</h3>
+              <div class="agenda-day-summary-box">
+                <div id="agenda-side-summary-date" class="agenda-side-summary-date">Hoje</div>
+                <div class="agenda-side-summary-stats">
+                  <div class="agenda-side-stat">
+                    <strong id="agenda-side-summary-sessions">0</strong>
+                    <span>sessões</span>
+                  </div>
+                  <div class="agenda-side-stat">
+                    <strong id="agenda-side-summary-free">0</strong>
+                    <span>horários livres</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          <div class="agenda-main-col">
+            <div id="agenda-year-pane" class="hidden">
           <div class="year-legend" aria-label="Legenda da visão anual">
             <span class="legend-item"><span class="year-mini-dot dot-appt" style="width:7px;height:7px;" aria-hidden="true"></span><span>Sessões</span></span>
             <span class="legend-item"><span class="year-mini-dot dot-task" style="width:7px;height:7px;" aria-hidden="true"></span><span>Tarefas</span></span>
@@ -6311,6 +8155,8 @@ ${VERNAPSI_APP_TOKENS}
           </div>
           <div id="appts-list" class="list"></div>
         </div>
+          </div>
+        </div>
       </section>
 
       <!-- TAB: PEDIDOS DE AGENDAMENTO -->
@@ -6382,6 +8228,13 @@ ${VERNAPSI_APP_TOKENS}
             <tbody id="patients-tbody"></tbody>
           </table>
         </div>
+        <div id="patients-pagination" class="patients-pagination hidden">
+          <span id="patients-page-info">Página 1 de 1</span>
+          <div class="patients-page-actions">
+            <button id="patients-prev-page" class="btn btn-secondary btn-sm" type="button">Anterior</button>
+            <button id="patients-next-page" class="btn btn-secondary btn-sm" type="button">Próxima</button>
+          </div>
+        </div>
         <div id="patients-empty" class="empty-state hidden">
           <span class="empty-state-icon" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -6398,17 +8251,26 @@ ${VERNAPSI_APP_TOKENS}
             <h2 class="section-title">Financeiro</h2>
             <p class="item-meta" style="margin:2px 0 0;">Acompanhe recebimentos, cobranças via Pix e emissão de recibos.</p>
           </div>
-          <div class="fin-month-controls" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <button id="fin-prev-month" class="btn btn-secondary btn-sm" type="button" aria-label="Mês anterior">&lsaquo;</button>
-            <strong id="fin-month-label" style="min-width:140px;text-align:center;font-size:0.94rem;"></strong>
-            <button id="fin-next-month" class="btn btn-secondary btn-sm" type="button" aria-label="Próximo mês">&rsaquo;</button>
-            <button id="fin-closing-btn" class="btn btn-primary btn-sm" type="button">Fechamento mensal</button>
-            <button id="fin-receita-csv-btn" class="btn btn-secondary btn-sm" type="button">Receita Saúde CSV</button>
-            <button id="fin-receita-pdf-btn" class="btn btn-secondary btn-sm" type="button">Receita Saúde PDF</button>
-            <button id="refresh-finance-btn" class="btn btn-secondary btn-sm" type="button">Atualizar</button>
+          <div class="fin-month-controls">
+            <div class="fin-month-nav">
+              <button id="fin-prev-month" class="btn btn-secondary btn-sm" type="button" aria-label="Mês anterior">&lsaquo;</button>
+              <strong id="fin-month-label"></strong>
+              <button id="fin-next-month" class="btn btn-secondary btn-sm" type="button" aria-label="Próximo mês">&rsaquo;</button>
+            </div>
+            <div class="fin-actions-group">
+              <div class="fin-primary-row">
+                <button id="fin-closing-btn" class="btn btn-primary btn-sm" type="button">Fechamento mensal</button>
+                <button id="refresh-finance-btn" class="btn btn-secondary btn-sm fin-refresh-icon-btn" type="button" aria-label="Atualizar financeiro" title="Atualizar">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                </button>
+              </div>
+              <div class="fin-export-row">
+                <button id="fin-receita-csv-btn" class="btn btn-secondary btn-sm" type="button">Receita Saúde CSV</button>
+                <button id="fin-receita-pdf-btn" class="btn btn-secondary btn-sm" type="button">Receita Saúde PDF</button>
+              </div>
+            </div>
           </div>
         </div>
-        <p class="fin-fiscal-note">Relatório auxiliar para conferência e lançamento. Não substitui a emissão oficial do recibo no aplicativo Receita Saúde ou Carnê-Leão Web (e-CAC).</p>
 
         <div class="metrics-grid metrics-grid-3">
           <div class="metric-card">
@@ -6427,6 +8289,7 @@ ${VERNAPSI_APP_TOKENS}
             <div class="metric-sub">Sessões já ocorridas sem pagamento</div>
           </div>
         </div>
+        <p class="fin-fiscal-note">Relatório auxiliar para conferência e lançamento. Não substitui a emissão oficial do recibo no aplicativo Receita Saúde ou Carnê-Leão Web (e-CAC).</p>
 
         <div class="filters">
           <div class="field">
@@ -6912,24 +8775,26 @@ ${VERNAPSI_APP_TOKENS}
               <option value="OPEN">Abertura extra</option>
             </select>
           </div>
-          <div class="field">
-            <label for="ov-start">Início</label>
-            <div class="time-control">
-              <input id="ov-start" type="text" class="time-input" inputmode="numeric" maxlength="5" placeholder="08:00" autocomplete="off" />
-              <select id="ov-start-ampm" class="time-ampm-select hidden" aria-label="Período inicial AM ou PM">
-                <option value="AM">AM</option>
-                <option value="PM">PM</option>
-              </select>
+          <div class="ov-time-pair">
+            <div class="field">
+              <label for="ov-start">Início</label>
+              <div class="time-control">
+                <input id="ov-start" type="text" class="time-input" inputmode="numeric" maxlength="5" placeholder="08:00" autocomplete="off" />
+                <select id="ov-start-ampm" class="time-ampm-select hidden" aria-label="Período inicial AM ou PM">
+                  <option value="AM">AM</option>
+                  <option value="PM">PM</option>
+                </select>
+              </div>
             </div>
-          </div>
-          <div class="field">
-            <label for="ov-end">Fim</label>
-            <div class="time-control">
-              <input id="ov-end" type="text" class="time-input" inputmode="numeric" maxlength="5" placeholder="12:00" autocomplete="off" />
-              <select id="ov-end-ampm" class="time-ampm-select hidden" aria-label="Período final AM ou PM">
-                <option value="AM">AM</option>
-                <option value="PM">PM</option>
-              </select>
+            <div class="field">
+              <label for="ov-end">Fim</label>
+              <div class="time-control">
+                <input id="ov-end" type="text" class="time-input" inputmode="numeric" maxlength="5" placeholder="12:00" autocomplete="off" />
+                <select id="ov-end-ampm" class="time-ampm-select hidden" aria-label="Período final AM ou PM">
+                  <option value="AM">AM</option>
+                  <option value="PM">PM</option>
+                </select>
+              </div>
             </div>
           </div>
           <div class="field" style="flex:1;min-width:210px;">
@@ -6989,6 +8854,8 @@ ${VERNAPSI_APP_TOKENS}
             <div class="settings-nav-group">Prontuário e documentos</div>
             <button id="cfg-nav-evo-templates" class="settings-nav-btn" data-cfg-pane="evo-templates" type="button">Modelos de evolução</button>
             <button id="cfg-nav-documents" class="settings-nav-btn" data-cfg-pane="documents" type="button">Modelos de documento</button>
+            <div class="settings-nav-group">Segurança</div>
+            <button id="cfg-nav-sessions" class="settings-nav-btn" data-cfg-pane="sessions" type="button">Sessões ativas</button>
           </aside>
 
           <form id="settings-form" novalidate>
@@ -7104,13 +8971,41 @@ ${VERNAPSI_APP_TOKENS}
               </div>
 
               <div id="cfg-gcal-section" class="hidden">
+                <div id="cfg-gcal-missing-banner" class="gcal-missing-banner hidden" role="status">
+                  <div class="gcal-missing-text">
+                    <strong>Agenda anterior excluída no Google Calendar</strong>
+                    <span>A agenda que estava selecionada foi excluída no Google Calendar e a sincronização está pausada. Crie uma nova agenda dedicada ou selecione outro calendário ativo abaixo.</span>
+                  </div>
+                  <div class="gcal-missing-actions">
+                    <button id="cfg-gcal-recover-create-btn" class="btn btn-primary btn-sm" type="button">Criar nova agenda dedicada</button>
+                    <button id="cfg-gcal-recover-pick-btn" class="btn btn-secondary btn-sm" type="button">Escolher outra agenda da lista</button>
+                  </div>
+                </div>
+
                 <div id="cfg-gcal-warning" class="alert alert-warn"></div>
 
                 <div class="field" style="margin-bottom:14px;">
                   <label for="cfg-gcal-id">Calendário de destino</label>
-                  <select id="cfg-gcal-id">
-                    <option value="primary">Agenda principal</option>
-                  </select>
+                  <div class="gcal-select-wrap">
+                    <span id="cfg-gcal-current-color-dot" class="gcal-color-dot" aria-hidden="true"></span>
+                    <select id="cfg-gcal-id">
+                      <option value="primary">Agenda principal</option>
+                    </select>
+                  </div>
+                  <div id="cfg-gcal-color-editor" class="gcal-color-editor">
+                    <span class="gcal-color-editor-label">Cor da agenda selecionada:</span>
+                    <div id="cfg-gcal-color-swatches" class="color-swatches" role="group" aria-label="Alterar cor da agenda selecionada">
+                      <button type="button" class="color-swatch" data-gcal-edit-color="#134a31" aria-label="Verde VernaPsi" aria-pressed="false" style="background:#134a31;"></button>
+                      <button type="button" class="color-swatch" data-gcal-edit-color="#1f6f5b" aria-label="Verde consultório" aria-pressed="false" style="background:#1f6f5b;"></button>
+                      <button type="button" class="color-swatch" data-gcal-edit-color="#2563eb" aria-label="Azul" aria-pressed="false" style="background:#2563eb;"></button>
+                      <button type="button" class="color-swatch" data-gcal-edit-color="#4f46e5" aria-label="Índigo" aria-pressed="false" style="background:#4f46e5;"></button>
+                      <button type="button" class="color-swatch" data-gcal-edit-color="#7c3aed" aria-label="Violeta" aria-pressed="false" style="background:#7c3aed;"></button>
+                      <button type="button" class="color-swatch" data-gcal-edit-color="#d97706" aria-label="Âmbar" aria-pressed="false" style="background:#d97706;"></button>
+                      <button type="button" class="color-swatch" data-gcal-edit-color="#c2410c" aria-label="Terracota" aria-pressed="false" style="background:#c2410c;"></button>
+                      <button type="button" class="color-swatch" data-gcal-edit-color="#475569" aria-label="Grafite" aria-pressed="false" style="background:#475569;"></button>
+                    </div>
+                  </div>
+                  <div id="cfg-gcal-color-msg" class="alert" style="margin-top:8px;margin-bottom:0;"></div>
                 </div>
 
                 <div class="gcal-dedicated-box">
@@ -7127,7 +9022,8 @@ ${VERNAPSI_APP_TOKENS}
                     <div class="field">
                       <label>Cor na lista de agendas</label>
                       <div class="color-swatches" role="group" aria-label="Cor da agenda dedicada">
-                        <button type="button" class="color-swatch active" data-gcal-color="#1f6f5b" aria-label="Verde consultório" aria-pressed="true" style="background:#1f6f5b;"></button>
+                        <button type="button" class="color-swatch active" data-gcal-color="#134a31" aria-label="Verde VernaPsi" aria-pressed="true" style="background:#134a31;"></button>
+                        <button type="button" class="color-swatch" data-gcal-color="#1f6f5b" aria-label="Verde consultório" aria-pressed="false" style="background:#1f6f5b;"></button>
                         <button type="button" class="color-swatch" data-gcal-color="#2563eb" aria-label="Azul" aria-pressed="false" style="background:#2563eb;"></button>
                         <button type="button" class="color-swatch" data-gcal-color="#4f46e5" aria-label="Índigo" aria-pressed="false" style="background:#4f46e5;"></button>
                         <button type="button" class="color-swatch" data-gcal-color="#7c3aed" aria-label="Violeta" aria-pressed="false" style="background:#7c3aed;"></button>
@@ -7244,6 +9140,19 @@ ${VERNAPSI_APP_TOKENS}
               <div id="doc-tpl-list" class="list"></div>
             </div>
 
+            <div id="cfg-pane-sessions" class="form-block hidden" style="margin-bottom:0;">
+              <div class="section-header" style="margin-bottom:10px;">
+                <div>
+                  <h3 class="form-block-title" style="margin:0;">Sessões ativas</h3>
+                  <p class="item-meta" style="margin:2px 0 0;">Dispositivos e navegadores conectados à sua conta neste momento.</p>
+                </div>
+                <button id="cfg-revoke-other-sessions-btn" class="btn btn-secondary btn-sm" type="button">Encerrar todas as outras sessões</button>
+              </div>
+              <p class="session-policy-note">Por segurança, sessões sem atividade por 24 horas ou abertas há mais de 7 dias são encerradas automaticamente.</p>
+              <div id="cfg-sessions-msg" class="alert"></div>
+              <div id="cfg-sessions-list" class="list"></div>
+            </div>
+
             <div id="settings-footer" class="settings-footer">
               <button id="save-settings-btn" class="btn btn-primary" type="submit">Salvar alterações</button>
             </div>
@@ -7251,6 +9160,40 @@ ${VERNAPSI_APP_TOKENS}
         </div>
       </section>
     </div>
+
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Navegação principal mobile">
+      <a class="${mbnCls('overview')}" data-tab="overview" href="/painel">
+        <span class="mbn-icon-wrap">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        </span>
+        <span>Meu Dia</span>
+      </a>
+      <a class="${mbnCls('agenda')}" data-tab="agenda" href="/painel/agenda">
+        <span class="mbn-icon-wrap">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        </span>
+        <span>Agenda</span>
+      </a>
+      <a class="${mbnCls('patients')}" data-tab="patients" href="/painel/pacientes">
+        <span class="mbn-icon-wrap">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </span>
+        <span>Pacientes</span>
+      </a>
+      <a class="${mbnCls('finance')}" data-tab="finance" href="/painel/financeiro">
+        <span class="mbn-icon-wrap">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+        </span>
+        <span>Financeiro</span>
+      </a>
+      <button id="mbn-more-btn" class="${mbnMoreCls}" type="button" aria-label="Mais opções">
+        <span class="mbn-icon-wrap">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+          <span id="mbn-more-badge" class="mbn-dot hidden" aria-hidden="true"></span>
+        </span>
+        <span>Mais</span>
+      </button>
+    </nav>
   </div>
 
   <!-- MODAL: DETALHE DA CONSULTA -->
@@ -7272,17 +9215,19 @@ ${VERNAPSI_APP_TOKENS}
             <svg class="ad-transcript-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
           </span>
         </button>
-        <div id="ad-transcript-panel" class="ad-transcript-panel hidden">
-          <div class="ad-transcript-tools">
-            <span class="item-meta" style="font-size:0.78rem;">Conteúdo salvo de forma criptografada nesta consulta.</span>
-            <button id="ad-transcript-upload-btn" class="btn btn-secondary btn-sm" type="button">Carregar .txt / .vtt</button>
-            <input id="ad-transcript-file" class="hidden" type="file" accept=".txt,.vtt,text/plain,text/vtt" />
-          </div>
-          <textarea id="ad-transcript-input" class="ad-transcript-textarea privacy-blur" rows="6" maxlength="120000" placeholder="Cole aqui a transcrição ou notas brutas desta sessão..."></textarea>
-          <div id="ad-transcript-msg" class="alert" style="margin-bottom:0;"></div>
-          <div class="ad-actions-row">
-            <button id="ad-transcript-save-btn" class="btn btn-primary btn-sm" type="button">Salvar transcrição</button>
-            <button id="ad-transcript-to-evo-btn" class="btn btn-secondary btn-sm" type="button">Enviar para evolução clínica</button>
+        <div id="ad-transcript-panel" class="ad-transcript-panel">
+          <div class="ad-transcript-inner">
+            <div class="ad-transcript-tools">
+              <span class="item-meta" style="font-size:0.78rem;">Conteúdo salvo de forma criptografada nesta consulta.</span>
+              <button id="ad-transcript-upload-btn" class="btn btn-secondary btn-sm" type="button">Carregar .txt / .vtt</button>
+              <input id="ad-transcript-file" class="hidden" type="file" accept=".txt,.vtt,text/plain,text/vtt" />
+            </div>
+            <textarea id="ad-transcript-input" class="ad-transcript-textarea privacy-blur" rows="6" maxlength="120000" placeholder="Cole aqui a transcrição ou notas brutas desta sessão..."></textarea>
+            <div id="ad-transcript-msg" class="alert" style="margin-bottom:0;"></div>
+            <div class="ad-actions-row">
+              <button id="ad-transcript-save-btn" class="btn btn-primary btn-sm" type="button">Salvar transcrição</button>
+              <button id="ad-transcript-to-evo-btn" class="btn btn-secondary btn-sm" type="button">Enviar para evolução clínica</button>
+            </div>
           </div>
         </div>
       </div>
@@ -7850,15 +9795,47 @@ ${VERNAPSI_APP_TOKENS}
     <button id="sq-cancel-btn" class="sq-cancel-btn" type="button" role="menuitem">Cancelar</button>
   </div>
 
+  <!-- MODAL: CONFIRMAR REMARCAÇÃO / ALTERAÇÃO NA AGENDA -->
+  <div id="agenda-move-confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="amc-modal-title">
+    <div class="modal-card compact">
+      <div class="section-header" style="margin-bottom:10px;">
+        <h2 id="amc-modal-title" class="section-title">Confirmar remarcação</h2>
+        <button id="amc-close" class="btn btn-secondary btn-sm" type="button" aria-label="Fechar">&times;</button>
+      </div>
+      <div id="amc-error" class="alert alert-error"></div>
+      <div id="amc-item-title" class="privacy-blur" style="font-weight:700;font-size:0.95rem;margin-bottom:10px;"></div>
+      <div class="amc-diff-box">
+        <div class="amc-diff-row">
+          <span class="amc-diff-tag">De</span>
+          <span id="amc-from-label"></span>
+        </div>
+        <div class="amc-diff-row">
+          <span class="amc-diff-tag">Para</span>
+          <strong id="amc-to-label" style="color:var(--primary);"></strong>
+        </div>
+      </div>
+      <div id="amc-gcal-note" class="amc-gcal-note hidden">Sincronizada com o Google Calendar: o evento será atualizado automaticamente.</div>
+      <div class="modal-actions">
+        <button id="amc-cancel-btn" class="btn btn-secondary" type="button">Cancelar</button>
+        <button id="amc-confirm-btn" class="btn btn-primary" type="button">Confirmar troca</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MENU DE CONTEXTO (BOTÃO DIREITO) -->
+  <div id="agenda-context-menu" class="agenda-context-menu hidden" role="menu" aria-label="Ações rápidas do agendamento"></div>
+
   <!-- CALENDÁRIO FLUTUANTE PT-BR REUTILIZÁVEL -->
+  <div id="ptbr-cal-backdrop" class="ptbr-cal-backdrop hidden" aria-hidden="true"></div>
   <div id="ptbr-cal-popover" class="ptbr-cal-popover hidden" role="dialog" aria-label="Calendário">
+    <div class="ptbr-cal-handle" aria-hidden="true"></div>
     <div class="ptbr-cal-head">
-      <button id="cal-pop-prev" class="btn btn-secondary btn-sm" type="button" aria-label="Mês anterior">&lsaquo;</button>
+      <button id="cal-pop-prev" class="btn btn-secondary btn-sm ptbr-cal-nav-btn" type="button" aria-label="Mês anterior">&lsaquo;</button>
       <div class="ptbr-cal-selects">
         <select id="cal-pop-month" class="ptbr-cal-select" aria-label="Mês"></select>
         <select id="cal-pop-year" class="ptbr-cal-select" aria-label="Ano"></select>
       </div>
-      <button id="cal-pop-next" class="btn btn-secondary btn-sm" type="button" aria-label="Próximo mês">&rsaquo;</button>
+      <button id="cal-pop-next" class="btn btn-secondary btn-sm ptbr-cal-nav-btn" type="button" aria-label="Próximo mês">&rsaquo;</button>
     </div>
     <div class="ptbr-cal-weekdays">
       <span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>
@@ -7866,7 +9843,10 @@ ${VERNAPSI_APP_TOKENS}
     <div id="cal-pop-grid" class="ptbr-cal-grid"></div>
     <div class="ptbr-cal-foot">
       <button id="cal-pop-clear" class="btn btn-secondary btn-sm" type="button">Limpar</button>
-      <button id="cal-pop-today" class="btn btn-primary btn-sm" type="button">Hoje</button>
+      <div class="ptbr-cal-foot-actions">
+        <button id="cal-pop-today" class="btn btn-primary btn-sm" type="button">Hoje</button>
+        <button id="cal-pop-close" class="btn btn-secondary btn-sm" type="button">Fechar</button>
+      </div>
     </div>
   </div>
 
@@ -7966,6 +9946,11 @@ ${VERNAPSI_APP_TOKENS}
 
       var PATIENT_COLS_STORAGE_KEY = 'agenda_psico_patient_cols_v1';
       var PRIVACY_MODE_STORAGE_KEY = 'agenda_psico_privacy_mode_v1';
+      var SIDEBAR_MINI_STORAGE_KEY = 'vernapsi_sidebar_mini_v1';
+      var AGENDA_SIDEBAR_STORAGE_KEY = 'vernapsi_agenda_sidebar_open_v1';
+      var AGENDA_LAYERS_STORAGE_KEY = 'vernapsi_agenda_layers_v1';
+      var AGENDA_DAY_COUNT_STORAGE_KEY = 'vernapsi_agenda_day_count_v1';
+      var AGENDA_TIME_SCALE_STORAGE_KEY = 'vernapsi_agenda_time_scale_v1';
 
       function loadPrivacyMode() {
         try {
@@ -7973,6 +9958,64 @@ ${VERNAPSI_APP_TOKENS}
         } catch {
           return false;
         }
+      }
+
+      function loadSidebarMini() {
+        try {
+          return window.localStorage.getItem(SIDEBAR_MINI_STORAGE_KEY) === '1';
+        } catch {
+          return false;
+        }
+      }
+
+      function loadAgendaSidebarOpen() {
+        try {
+          var raw = window.localStorage.getItem(AGENDA_SIDEBAR_STORAGE_KEY);
+          return raw === null ? true : raw === '1';
+        } catch {
+          return true;
+        }
+      }
+
+      function loadAgendaLayers() {
+        var defaults = { sessions: true, pending: true, tasks: true, blocks: true, gcal: true };
+        try {
+          var raw = window.localStorage.getItem(AGENDA_LAYERS_STORAGE_KEY);
+          if (!raw) return defaults;
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            Object.keys(defaults).forEach(function (k) {
+              if (typeof parsed[k] === 'boolean') defaults[k] = parsed[k];
+            });
+          }
+        } catch {
+          // ignore storage errors
+        }
+        return defaults;
+      }
+
+      function loadAgendaDayPref() {
+        try {
+          var raw = window.localStorage.getItem(AGENDA_DAY_COUNT_STORAGE_KEY);
+          if (raw === 'workweek') return { mode: 'workweek', count: 5 };
+          var num = Number(raw);
+          if (Number.isInteger(num) && num >= 1 && num <= 7) {
+            return { mode: 'days', count: num };
+          }
+        } catch {
+          // ignore storage errors
+        }
+        return { mode: 'days', count: 1 };
+      }
+
+      function loadAgendaTimeScale() {
+        try {
+          var raw = Number(window.localStorage.getItem(AGENDA_TIME_SCALE_STORAGE_KEY));
+          if (raw === 15 || raw === 30 || raw === 60) return raw;
+        } catch {
+          // ignore storage errors
+        }
+        return 30;
       }
 
       function loadVisiblePatientCols() {
@@ -8040,6 +10083,7 @@ ${VERNAPSI_APP_TOKENS}
         slotQuickTarget: null,
         nowLineTimer: null,
         lastAgendaConflicts: [],
+        lastAgendaAnimKey: '',
         ncNewPatientMode: false,
         ncSelectedPatient: null,
         ncDurationMinutes: 50,
@@ -8053,7 +10097,13 @@ ${VERNAPSI_APP_TOKENS}
         pickerTarget: null,
         pickerMonthIso: '',
         googleCalendars: [],
-        selectedDedicatedCalColor: '#1f6f5b',
+        selectedDedicatedCalColor: '#134a31',
+        gcalSelectedCalendarMissing: false,
+        gcalMissingCalendarId: null,
+        gcalMissingChecked: false,
+        agendaDragInProgress: false,
+        pendingAgendaMove: null,
+        agendaContextTarget: null,
         remUseDefault: true,
         remOverrides: [],
         settingsPane: 'profile',
@@ -8081,7 +10131,19 @@ ${VERNAPSI_APP_TOKENS}
         suppressNextTimelineClickUntil: 0,
         overviewLoadSeq: 0,
         agendaLoadSeq: 0,
+        agendaSidebarOpen: loadAgendaSidebarOpen(),
+        agendaMiniMonthIso: '',
+        agendaLayers: loadAgendaLayers(),
+        agendaDayMode: loadAgendaDayPref().mode,
+        agendaDayCount: loadAgendaDayPref().count,
+        agendaTimeScale: loadAgendaTimeScale(),
+        agendaLastSummaryData: null,
+        lastAgendaView: '',
+        pendingAgendaScrollTop: null,
         patientsLoadSeq: 0,
+        patientsPage: 1,
+        patientsPageSize: 50,
+        patientsPagination: null,
         financeLoadSeq: 0,
         requestsLoadSeq: 0,
         availabilityLoadSeq: 0
@@ -8548,12 +10610,18 @@ ${VERNAPSI_APP_TOKENS}
         sidebar: document.getElementById('sidebar'),
         sidebarBackdrop: document.getElementById('sidebar-backdrop'),
         brandHomeBtn: document.getElementById('brand-home-btn'),
+        sidebarCollapseBtn: document.getElementById('sidebar-collapse-btn'),
         menuToggleBtn: document.getElementById('menu-toggle-btn'),
         sidebarCloseBtn: document.getElementById('sidebar-close-btn'),
         navRequestsBadge: document.getElementById('nav-requests-badge'),
         globalAlert: document.getElementById('global-alert'),
         waitingListBanner: document.getElementById('waiting-list-banner'),
         topAvatar: document.getElementById('top-avatar'),
+        mobileScreenTitle: document.getElementById('mobile-screen-title'),
+        mobileQuickAddBtn: document.getElementById('mobile-quick-add-btn'),
+        mobileBottomNav: document.getElementById('mobile-bottom-nav'),
+        mbnMoreBtn: document.getElementById('mbn-more-btn'),
+        mbnMoreBadge: document.getElementById('mbn-more-badge'),
         topName: document.getElementById('top-name'),
         topSub: document.getElementById('top-sub'),
         privacyToggleBtn: document.getElementById('privacy-toggle-btn'),
@@ -8577,7 +10645,6 @@ ${VERNAPSI_APP_TOKENS}
         ovwFocusToggleBtn: document.getElementById('ovw-focus-toggle-btn'),
         ovwRefreshBtn: document.getElementById('ovw-refresh-btn'),
         ovwCopyLinkBtn: document.getElementById('ovw-copy-link-btn'),
-        ovwNewApptBtn: document.getElementById('ovw-new-appt-btn'),
         ovwTodayCount: document.getElementById('ovw-today-count'),
         ovwPendingCard: document.getElementById('ovw-pending-card'),
         ovwPendingCount: document.getElementById('ovw-pending-count'),
@@ -8661,6 +10728,25 @@ ${VERNAPSI_APP_TOKENS}
         viewWeekBtn: document.getElementById('view-week-btn'),
         viewDayBtn: document.getElementById('view-day-btn'),
         viewListBtn: document.getElementById('view-list-btn'),
+        agendaSideToggleBtn: document.getElementById('agenda-side-toggle-btn'),
+        agendaLayout: document.getElementById('agenda-layout'),
+        agendaSidePanel: document.getElementById('agenda-side-panel'),
+        agendaMiniMonthLabel: document.getElementById('agenda-mini-month-label'),
+        agendaMiniPrev: document.getElementById('agenda-mini-prev'),
+        agendaMiniNext: document.getElementById('agenda-mini-next'),
+        agendaMiniGrid: document.getElementById('agenda-mini-grid'),
+        layerSessions: document.getElementById('layer-sessions'),
+        layerPending: document.getElementById('layer-pending'),
+        layerTasks: document.getElementById('layer-tasks'),
+        layerBlocks: document.getElementById('layer-blocks'),
+        layerGcal: document.getElementById('layer-gcal'),
+        agendaSideSummaryDate: document.getElementById('agenda-side-summary-date'),
+        agendaSideSummarySessions: document.getElementById('agenda-side-summary-sessions'),
+        agendaSideSummaryFree: document.getElementById('agenda-side-summary-free'),
+        agendaDayOptsBtn: document.getElementById('agenda-day-opts-btn'),
+        agendaDayOptsPopover: document.getElementById('agenda-day-opts-popover'),
+        agendaDayCountGrid: document.getElementById('agenda-day-count-grid'),
+        agendaTimeScaleRow: document.getElementById('agenda-time-scale-row'),
         agendaTypeAll: document.getElementById('agenda-type-all'),
         agendaTypeSessions: document.getElementById('agenda-type-sessions'),
         agendaTypeTasks: document.getElementById('agenda-type-tasks'),
@@ -8682,6 +10768,9 @@ ${VERNAPSI_APP_TOKENS}
         agendaWaitlistBtn: document.getElementById('agenda-waitlist-btn'),
         agendaWaitlistBadge: document.getElementById('agenda-waitlist-badge'),
         agendaBlockRangeBtn: document.getElementById('agenda-block-range-btn'),
+        agendaGcalMissingBanner: document.getElementById('agenda-gcal-missing-banner'),
+        agendaGcalRecoverCreateBtn: document.getElementById('agenda-gcal-recover-create-btn'),
+        agendaGcalRecoverPickBtn: document.getElementById('agenda-gcal-recover-pick-btn'),
         agendaConflictsBanner: document.getElementById('agenda-conflicts-banner'),
         agendaCalNav: document.getElementById('agenda-cal-nav'),
         calTodayBtn: document.getElementById('cal-today-btn'),
@@ -8741,6 +10830,10 @@ ${VERNAPSI_APP_TOKENS}
         patientsThead: document.getElementById('patients-thead'),
         patientsScrollWrap: document.getElementById('patients-scroll-wrap'),
         patientsTbody: document.getElementById('patients-tbody'),
+        patientsPagination: document.getElementById('patients-pagination'),
+        patientsPageInfo: document.getElementById('patients-page-info'),
+        patientsPrevPage: document.getElementById('patients-prev-page'),
+        patientsNextPage: document.getElementById('patients-next-page'),
         patientsEmpty: document.getElementById('patients-empty'),
         newPatientOpenBtn: document.getElementById('new-patient-open-btn'),
         pfBackBtn: document.getElementById('pf-back-btn'),
@@ -8863,6 +10956,7 @@ ${VERNAPSI_APP_TOKENS}
         cfgNavFinance: document.getElementById('cfg-nav-finance'),
         cfgNavEvoTemplates: document.getElementById('cfg-nav-evo-templates'),
         cfgNavDocuments: document.getElementById('cfg-nav-documents'),
+        cfgNavSessions: document.getElementById('cfg-nav-sessions'),
         cfgPaneProfile: document.getElementById('cfg-pane-profile'),
         cfgPaneLink: document.getElementById('cfg-pane-link'),
         cfgPaneSchedule: document.getElementById('cfg-pane-schedule'),
@@ -8870,7 +10964,11 @@ ${VERNAPSI_APP_TOKENS}
         cfgPaneFinance: document.getElementById('cfg-pane-finance'),
         cfgPaneEvoTemplates: document.getElementById('cfg-pane-evo-templates'),
         cfgPaneDocuments: document.getElementById('cfg-pane-documents'),
+        cfgPaneSessions: document.getElementById('cfg-pane-sessions'),
         settingsFooter: document.getElementById('settings-footer'),
+        cfgRevokeOtherSessionsBtn: document.getElementById('cfg-revoke-other-sessions-btn'),
+        cfgSessionsMsg: document.getElementById('cfg-sessions-msg'),
+        cfgSessionsList: document.getElementById('cfg-sessions-list'),
         evoTplNewBtn: document.getElementById('evo-tpl-new-btn'),
         evoTplList: document.getElementById('evo-tpl-list'),
         docTplNewBtn: document.getElementById('doc-tpl-new-btn'),
@@ -8906,10 +11004,27 @@ ${VERNAPSI_APP_TOKENS}
         cfgGcalSection: document.getElementById('cfg-gcal-section'),
         cfgGcalRefreshBtn: document.getElementById('cfg-gcal-refresh-btn'),
         cfgGcalWarning: document.getElementById('cfg-gcal-warning'),
+        cfgGcalMissingBanner: document.getElementById('cfg-gcal-missing-banner'),
+        cfgGcalRecoverCreateBtn: document.getElementById('cfg-gcal-recover-create-btn'),
+        cfgGcalRecoverPickBtn: document.getElementById('cfg-gcal-recover-pick-btn'),
+        cfgGcalCurrentColorDot: document.getElementById('cfg-gcal-current-color-dot'),
         cfgGcalId: document.getElementById('cfg-gcal-id'),
+        cfgGcalColorEditor: document.getElementById('cfg-gcal-color-editor'),
+        cfgGcalColorMsg: document.getElementById('cfg-gcal-color-msg'),
         cfgGcalDedicatedMsg: document.getElementById('cfg-gcal-dedicated-msg'),
         cfgGcalNewName: document.getElementById('cfg-gcal-new-name'),
         cfgGcalCreateDedicatedBtn: document.getElementById('cfg-gcal-create-dedicated-btn'),
+        agendaMoveConfirmModal: document.getElementById('agenda-move-confirm-modal'),
+        amcModalTitle: document.getElementById('amc-modal-title'),
+        amcClose: document.getElementById('amc-close'),
+        amcError: document.getElementById('amc-error'),
+        amcItemTitle: document.getElementById('amc-item-title'),
+        amcFromLabel: document.getElementById('amc-from-label'),
+        amcToLabel: document.getElementById('amc-to-label'),
+        amcGcalNote: document.getElementById('amc-gcal-note'),
+        amcCancelBtn: document.getElementById('amc-cancel-btn'),
+        amcConfirmBtn: document.getElementById('amc-confirm-btn'),
+        agendaContextMenu: document.getElementById('agenda-context-menu'),
         cfgRemDefault: document.getElementById('cfg-rem-default'),
         cfgRemCustom: document.getElementById('cfg-rem-custom'),
         cfgRemCustomBox: document.getElementById('cfg-rem-custom-box'),
@@ -9065,6 +11180,7 @@ ${VERNAPSI_APP_TOKENS}
         dvSignName: document.getElementById('dv-sign-name'),
         dvSignCrp: document.getElementById('dv-sign-crp'),
         dvPrintBtn: document.getElementById('dv-print-btn'),
+        ptbrCalBackdrop: document.getElementById('ptbr-cal-backdrop'),
         ptbrCalPopover: document.getElementById('ptbr-cal-popover'),
         calPopPrev: document.getElementById('cal-pop-prev'),
         calPopMonth: document.getElementById('cal-pop-month'),
@@ -9073,6 +11189,7 @@ ${VERNAPSI_APP_TOKENS}
         calPopGrid: document.getElementById('cal-pop-grid'),
         calPopClear: document.getElementById('cal-pop-clear'),
         calPopToday: document.getElementById('cal-pop-today'),
+        calPopClose: document.getElementById('cal-pop-close'),
         intakeLinkModal: document.getElementById('intake-link-modal'),
         ilClose: document.getElementById('il-close'),
         ilError: document.getElementById('il-error'),
@@ -9154,7 +11271,17 @@ ${VERNAPSI_APP_TOKENS}
       }
       initPickerSelects();
 
-      function renderPickerPopover() {
+      function isMobilePickerViewport() {
+        return window.innerWidth <= 768;
+      }
+
+      function ensureBodyOverlayMount(node) {
+        if (node && document.body && node.parentNode !== document.body) {
+          document.body.appendChild(node);
+        }
+      }
+
+      function renderPickerPopover(animateMonth) {
         if (!state.pickerTarget) return;
         var monthIso = state.pickerMonthIso || getLocalTodayIso().slice(0, 7);
         var parts = monthIso.split('-');
@@ -9178,6 +11305,12 @@ ${VERNAPSI_APP_TOKENS}
         var firstDay = new Date(Date.UTC(year, month - 1, 1));
         var startOffset = firstDay.getUTCDay(); // 0=Dom .. 6=Sab
         var gridStart = addDaysIso(monthIso + '-01', -startOffset);
+
+        if (animateMonth && el.calPopGrid && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+          el.calPopGrid.classList.remove('is-month-fade');
+          void el.calPopGrid.offsetWidth;
+          el.calPopGrid.classList.add('is-month-fade');
+        }
 
         el.calPopGrid.textContent = '';
         for (var i = 0; i < 42; i += 1) {
@@ -9208,35 +11341,80 @@ ${VERNAPSI_APP_TOKENS}
 
         if (state.holidaysByYear[year] === undefined) {
           ensureHolidaysLoadedForYears([year], false).then(function () {
-            if (!el.ptbrCalPopover.classList.contains('hidden') && state.pickerTarget) {
-              renderPickerPopover();
+            if (isOverlayOpen(el.ptbrCalPopover) && state.pickerTarget) {
+              renderPickerPopover(false);
             }
           }).catch(function () {});
         }
       }
 
+      function positionPickerPopover() {
+        if (!el.ptbrCalPopover || !state.pickerTarget) return false;
+        ensureBodyOverlayMount(el.ptbrCalBackdrop);
+        ensureBodyOverlayMount(el.ptbrCalPopover);
+
+        if (isMobilePickerViewport()) {
+          el.ptbrCalPopover.classList.remove('is-flipped');
+          el.ptbrCalPopover.style.top = '';
+          el.ptbrCalPopover.style.left = '';
+          el.ptbrCalPopover.style.transformOrigin = 'bottom center';
+          if (el.ptbrCalBackdrop) openOverlay(el.ptbrCalBackdrop);
+          return true;
+        }
+
+        if (el.ptbrCalBackdrop) closeOverlay(el.ptbrCalBackdrop, true);
+        var anchor = state.pickerTarget.closest('.date-field-wrap') || state.pickerTarget;
+        var rect = anchor.getBoundingClientRect();
+        if (rect.bottom < 0 || rect.top > window.innerHeight || rect.right < 0 || rect.left > window.innerWidth) {
+          return false;
+        }
+        var popW = el.ptbrCalPopover.offsetWidth || 296;
+        var popH = el.ptbrCalPopover.offsetHeight || 340;
+        var margin = 12;
+        var gap = 6;
+        var spaceBelow = window.innerHeight - rect.bottom - margin;
+        var spaceAbove = rect.top - margin;
+        var flipVertical = spaceBelow < popH + gap && spaceAbove > spaceBelow;
+        var rawTop = flipVertical ? rect.top - popH - gap : rect.bottom + gap;
+        var maxTop = Math.max(margin, window.innerHeight - popH - margin);
+        var clampedTop = Math.round(Math.min(maxTop, Math.max(margin, rawTop)));
+        var maxLeft = Math.max(margin, window.innerWidth - popW - margin);
+        var clampedLeft = Math.round(Math.min(maxLeft, Math.max(margin, rect.left)));
+
+        el.ptbrCalPopover.classList.toggle('is-flipped', flipVertical);
+        var originX = rect.left > maxLeft ? 'right' : 'left';
+        el.ptbrCalPopover.style.transformOrigin = (flipVertical ? 'bottom ' : 'top ') + originX;
+        el.ptbrCalPopover.style.top = clampedTop + 'px';
+        el.ptbrCalPopover.style.left = clampedLeft + 'px';
+        return true;
+      }
+
       function openPickerPopover(inputEl) {
+        if (!inputEl) return;
         state.pickerTarget = inputEl;
+        if (isMobilePickerViewport()) {
+          if (typeof inputEl.blur === 'function') inputEl.blur();
+          if (document.activeElement && typeof document.activeElement.blur === 'function') {
+            document.activeElement.blur();
+          }
+        }
         var currentIso = getDateIso(inputEl);
         state.pickerMonthIso = (currentIso || getLocalTodayIso()).slice(0, 7);
-        renderPickerPopover();
-        el.ptbrCalPopover.classList.remove('hidden');
-
-        var rect = inputEl.getBoundingClientRect();
-        var top = rect.bottom + 6;
-        var left = rect.left;
-        if (left + 290 > window.innerWidth) {
-          left = Math.max(8, window.innerWidth - 294);
+        renderPickerPopover(false);
+        openOverlay(el.ptbrCalPopover);
+        positionPickerPopover();
+        if (typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(function () {
+            if (isOverlayOpen(el.ptbrCalPopover) && state.pickerTarget === inputEl) {
+              positionPickerPopover();
+            }
+          });
         }
-        if (top + 310 > window.innerHeight) {
-          top = Math.max(8, rect.top - 310);
-        }
-        el.ptbrCalPopover.style.top = top + 'px';
-        el.ptbrCalPopover.style.left = left + 'px';
       }
 
       function closePickerPopover() {
-        el.ptbrCalPopover.classList.add('hidden');
+        closeOverlay(el.ptbrCalPopover);
+        if (el.ptbrCalBackdrop) closeOverlay(el.ptbrCalBackdrop);
         state.pickerTarget = null;
       }
 
@@ -9254,9 +11432,9 @@ ${VERNAPSI_APP_TOKENS}
           }
           var parsed = brToIso(inputEl.value);
           inputEl.dataset.iso = parsed;
-          if (parsed && !el.ptbrCalPopover.classList.contains('hidden') && state.pickerTarget === inputEl) {
+          if (parsed && isOverlayOpen(el.ptbrCalPopover) && state.pickerTarget === inputEl) {
             state.pickerMonthIso = parsed.slice(0, 7);
-            renderPickerPopover();
+            renderPickerPopover(false);
           }
           if (parsed || d.length === 0) {
             inputEl.dispatchEvent(new Event('change'));
@@ -9286,7 +11464,7 @@ ${VERNAPSI_APP_TOKENS}
           var curParts = (state.pickerMonthIso || getLocalTodayIso().slice(0, 7)).split('-');
           var yr = el.calPopYear ? el.calPopYear.value : curParts[0];
           state.pickerMonthIso = yr + '-' + String(Number(el.calPopMonth.value)).padStart(2, '0');
-          renderPickerPopover();
+          renderPickerPopover(true);
         });
       }
       if (el.calPopYear) {
@@ -9295,7 +11473,7 @@ ${VERNAPSI_APP_TOKENS}
           var curParts = (state.pickerMonthIso || getLocalTodayIso().slice(0, 7)).split('-');
           var mo = el.calPopMonth ? String(Number(el.calPopMonth.value)).padStart(2, '0') : curParts[1];
           state.pickerMonthIso = el.calPopYear.value + '-' + mo;
-          renderPickerPopover();
+          renderPickerPopover(true);
         });
       }
 
@@ -9305,7 +11483,7 @@ ${VERNAPSI_APP_TOKENS}
           var targetId = btn.getAttribute('data-date-btn');
           var targetEl = document.getElementById(targetId);
           if (!targetEl) return;
-          if (!el.ptbrCalPopover.classList.contains('hidden') && state.pickerTarget === targetEl) {
+          if (isOverlayOpen(el.ptbrCalPopover) && state.pickerTarget === targetEl) {
             closePickerPopover();
           } else {
             openPickerPopover(targetEl);
@@ -9316,12 +11494,12 @@ ${VERNAPSI_APP_TOKENS}
       el.calPopPrev.addEventListener('click', function (ev) {
         ev.stopPropagation();
         state.pickerMonthIso = addMonthsIso(state.pickerMonthIso, -1);
-        renderPickerPopover();
+        renderPickerPopover(true);
       });
       el.calPopNext.addEventListener('click', function (ev) {
         ev.stopPropagation();
         state.pickerMonthIso = addMonthsIso(state.pickerMonthIso, 1);
-        renderPickerPopover();
+        renderPickerPopover(true);
       });
       el.calPopToday.addEventListener('click', function (ev) {
         ev.stopPropagation();
@@ -9337,12 +11515,46 @@ ${VERNAPSI_APP_TOKENS}
         }
         closePickerPopover();
       });
+      if (el.calPopClose) {
+        el.calPopClose.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          closePickerPopover();
+        });
+      }
+      if (el.ptbrCalBackdrop) {
+        el.ptbrCalBackdrop.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          closePickerPopover();
+        });
+      }
       document.addEventListener('click', function (ev) {
-        if (el.ptbrCalPopover.classList.contains('hidden')) return;
+        if (!isOverlayOpen(el.ptbrCalPopover)) return;
         if (el.ptbrCalPopover.contains(ev.target)) return;
         if (state.pickerTarget && (ev.target === state.pickerTarget || ev.target.closest('.date-field-wrap'))) return;
         closePickerPopover();
       });
+      window.addEventListener('resize', function () {
+        closeAgendaContextMenu();
+        if (isOverlayOpen(el.ptbrCalPopover) && state.pickerTarget) {
+          positionPickerPopover();
+        }
+        if (isOverlayOpen(el.agendaFiltersPopover)) {
+          positionAgendaFiltersPopover();
+        }
+        if (isOverlayOpen(el.agendaDayOptsPopover)) {
+          positionAgendaDayOptsPopover();
+        }
+      });
+      window.addEventListener('scroll', function (ev) {
+        if (isOverlayOpen(el.agendaContextMenu) && (!ev || !ev.target || !el.agendaContextMenu.contains(ev.target))) {
+          closeAgendaContextMenu();
+        }
+        if (!isOverlayOpen(el.ptbrCalPopover) || isMobilePickerViewport()) return;
+        if (ev && ev.target && el.ptbrCalPopover.contains(ev.target)) return;
+        if (!positionPickerPopover()) {
+          closePickerPopover();
+        }
+      }, true);
 
       /* ---------- Alertas & API ---------- */
       function showAlert(msg, kind) {
@@ -9368,21 +11580,146 @@ ${VERNAPSI_APP_TOKENS}
 
       var PANEL_CACHE_TTL_MS = 45000;
       var PANEL_CACHE_MAX_ENTRIES = 80;
+      var AGENDA_WINDOW_CACHE_PREFIX = 'agenda-window:';
+      var AGENDA_WINDOW_STALE_MS = 60000;
+      var AGENDA_WINDOW_MAX_MS = 300000;
       var SKELETON_DELAY_MS = 140;
       var SKELETON_MIN_SHOW_MS = 220;
       var panelMemoryCache = new Map();
       var panelInFlightGet = new Map();
 
-      function triggerContentReveal(targetEl) {
-        if (!targetEl || !targetEl.classList) return;
-        targetEl.classList.remove('content-reveal');
-        void targetEl.offsetWidth;
-        targetEl.classList.add('content-reveal');
-        if (targetEl._revealTimer) clearTimeout(targetEl._revealTimer);
-        targetEl._revealTimer = setTimeout(function () {
-          targetEl.classList.remove('content-reveal');
-          targetEl._revealTimer = null;
-        }, 300);
+      function isOverlayOpen(node) {
+        return Boolean(node && node.classList && !node.classList.contains('hidden') && !node._overlayClosing);
+      }
+
+      function openOverlay(node) {
+        if (!node || !node.classList) return;
+        if (node._overlayCloseTimer) {
+          clearTimeout(node._overlayCloseTimer);
+          node._overlayCloseTimer = null;
+        }
+        if (node._overlayEndHandler) {
+          node.removeEventListener('transitionend', node._overlayEndHandler);
+          node._overlayEndHandler = null;
+        }
+        node._overlayClosing = false;
+        if (!node.classList.contains('hidden') && node.classList.contains('is-open')) return;
+        node.classList.remove('hidden');
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          node.classList.add('is-open');
+          return;
+        }
+        void node.offsetWidth;
+        var raf = typeof window.requestAnimationFrame === 'function'
+          ? window.requestAnimationFrame
+          : function (cb) { return setTimeout(cb, 0); };
+        raf(function () {
+          if (node._overlayClosing || node.classList.contains('hidden')) return;
+          node.classList.add('is-open');
+        });
+      }
+
+      function closeOverlay(node, immediate) {
+        if (!node || !node.classList) return;
+        if (node._overlayCloseTimer) {
+          clearTimeout(node._overlayCloseTimer);
+          node._overlayCloseTimer = null;
+        }
+        if (node._overlayEndHandler) {
+          node.removeEventListener('transitionend', node._overlayEndHandler);
+          node._overlayEndHandler = null;
+        }
+        if (node.classList.contains('hidden')) {
+          node.classList.remove('is-open');
+          node._overlayClosing = false;
+          return;
+        }
+        if (immediate || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+          node._overlayClosing = false;
+          node.classList.remove('is-open');
+          node.classList.add('hidden');
+          return;
+        }
+        node._overlayClosing = true;
+        node.classList.remove('is-open');
+        var finalized = false;
+        function finalizeOverlayClose() {
+          if (finalized) return;
+          finalized = true;
+          if (node._overlayCloseTimer) {
+            clearTimeout(node._overlayCloseTimer);
+            node._overlayCloseTimer = null;
+          }
+          if (node._overlayEndHandler) {
+            node.removeEventListener('transitionend', node._overlayEndHandler);
+            node._overlayEndHandler = null;
+          }
+          if (!node._overlayClosing) return;
+          node._overlayClosing = false;
+          node.classList.add('hidden');
+        }
+        node._overlayEndHandler = function (ev) {
+          if (ev && ev.target !== node) return;
+          finalizeOverlayClose();
+        };
+        node.addEventListener('transitionend', node._overlayEndHandler);
+        node._overlayCloseTimer = setTimeout(finalizeOverlayClose, 260);
+      }
+
+      function animateSectionEnter(container, staggerSelector) {
+        if (!container || !container.classList) return;
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        if (container._enterTimer) {
+          clearTimeout(container._enterTimer);
+          container._enterTimer = null;
+        }
+        container.classList.remove('ui-enter', 'content-enter-active', 'content-reveal');
+        if (typeof container.querySelectorAll === 'function') {
+          container.querySelectorAll('.ui-enter-item, .stagger-enter-item').forEach(function (prevEl) {
+            prevEl.classList.remove('ui-enter-item', 'stagger-enter-item');
+            prevEl.style.removeProperty('--stagger-delay');
+          });
+        }
+        var targetItems = [];
+        if (staggerSelector && typeof container.querySelectorAll === 'function') {
+          var rawItems = container.querySelectorAll(staggerSelector);
+          for (var i = 0; i < rawItems.length && targetItems.length < 5; i += 1) {
+            var cand = rawItems[i];
+            if (cand && !cand.classList.contains('hidden')) {
+              targetItems.push(cand);
+            }
+          }
+        }
+        void container.offsetWidth;
+        var raf = typeof window.requestAnimationFrame === 'function'
+          ? window.requestAnimationFrame
+          : function (cb) { return setTimeout(cb, 0); };
+        raf(function () {
+          if (targetItems.length > 0) {
+            for (var j = 0; j < targetItems.length; j += 1) {
+              targetItems[j].style.setProperty('--stagger-delay', (j * 30) + 'ms');
+              targetItems[j].classList.add('ui-enter-item');
+            }
+          } else {
+            container.classList.add('ui-enter');
+          }
+          container._enterTimer = setTimeout(function () {
+            container.classList.remove('ui-enter', 'content-enter-active');
+            for (var k = 0; k < targetItems.length; k += 1) {
+              targetItems[k].classList.remove('ui-enter-item', 'stagger-enter-item');
+              targetItems[k].style.removeProperty('--stagger-delay');
+            }
+            container._enterTimer = null;
+          }, 430);
+        });
+      }
+
+      function animateContentEnter(container, staggerSelector) {
+        return animateSectionEnter(container, staggerSelector);
+      }
+
+      function triggerContentReveal(targetEl, staggerSelector) {
+        animateSectionEnter(targetEl, staggerSelector);
       }
 
       function stableJsonFingerprint(value) {
@@ -9409,14 +11746,254 @@ ${VERNAPSI_APP_TOKENS}
         });
       }
 
-      function getCachedEntry(key) {
+      function getCachedEntry(key, customTtlMs) {
         var entry = panelMemoryCache.get(key);
         if (!entry) return null;
-        if (Date.now() - entry.updatedAt > PANEL_CACHE_TTL_MS) {
+        var ttl = typeof customTtlMs === 'number' ? customTtlMs : PANEL_CACHE_TTL_MS;
+        if (Date.now() - entry.updatedAt > ttl) {
           panelMemoryCache.delete(key);
           return null;
         }
         return entry;
+      }
+
+      function computeAgendaWindowRange(fromIso, toIso) {
+        var normFrom = String(fromIso || getLocalTodayIso()).slice(0, 10);
+        var normTo = String(toIso || normFrom).slice(0, 10);
+        if (normTo < normFrom) normTo = normFrom;
+        var monthStart = normFrom.slice(0, 7) + '-01';
+        var toParts = normTo.split('-');
+        var endYear = Number(toParts[0]);
+        var endMonth = Number(toParts[1]);
+        var lastDayNum = new Date(Date.UTC(endYear, endMonth, 0)).getUTCDate();
+        var monthEnd = normTo.slice(0, 7) + '-' + String(lastDayNum).padStart(2, '0');
+        return {
+          from: addDaysIso(monthStart, -7),
+          to: addDaysIso(monthEnd, 7)
+        };
+      }
+
+      function findCoveringAgendaWindowEntry(fromIso, toIso) {
+        var normFrom = String(fromIso || '').slice(0, 10);
+        var normTo = String(toIso || normFrom).slice(0, 10);
+        var now = Date.now();
+        var best = null;
+        panelMemoryCache.forEach(function (entry, key) {
+          if (key.indexOf(AGENDA_WINDOW_CACHE_PREFIX) !== 0) return;
+          if (!entry || !entry.data) return;
+          if (now - entry.updatedAt > AGENDA_WINDOW_MAX_MS) {
+            panelMemoryCache.delete(key);
+            return;
+          }
+          if (entry.data.from <= normFrom && entry.data.to >= normTo) {
+            if (!best || entry.updatedAt > best.entry.updatedAt) {
+              best = {
+                key: key,
+                entry: entry,
+                isStale: (now - entry.updatedAt) > AGENDA_WINDOW_STALE_MS
+              };
+            }
+          }
+        });
+        return best;
+      }
+
+      function sliceAgendaWindowPayload(payload, fromIso, toIso) {
+        var normFrom = String(fromIso || '').slice(0, 10);
+        var normTo = String(toIso || normFrom).slice(0, 10);
+        var data = payload || {};
+        return {
+          appointments: (data.appointments || []).filter(function (a) {
+            return a && a.dateIso >= normFrom && a.dateIso <= normTo;
+          }),
+          items: (data.items || []).filter(function (it) {
+            if (!it || !it.dateIso) return false;
+            var endD = it.endDateIso || it.dateIso;
+            return endD >= normFrom && it.dateIso <= normTo;
+          }),
+          overrides: (data.overrides || []).filter(function (ov) {
+            var d = String((ov && ov.date) || '').slice(0, 10);
+            return d >= normFrom && d <= normTo;
+          }),
+          rules: data.rules || []
+        };
+      }
+
+      function fetchAgendaWindowData(winFrom, winTo) {
+        var cacheKey = AGENDA_WINDOW_CACHE_PREFIX + winFrom + ':' + winTo;
+        if (panelInFlightGet.has(cacheKey)) {
+          return panelInFlightGet.get(cacheKey);
+        }
+        var apptsUrl = '/api/panel/appointments?' + new URLSearchParams({ from: winFrom, to: winTo }).toString();
+        var itemsUrl = '/api/panel/agenda-items?' + new URLSearchParams({ from: winFrom, to: winTo }).toString();
+        var availUrl = '/api/panel/availability?' + new URLSearchParams({ from: winFrom, to: winTo }).toString();
+        var reqPromise = Promise.all([apiFetch(apptsUrl), apiFetch(itemsUrl), apiFetch(availUrl)])
+          .then(function (results) {
+            var payload = {
+              from: winFrom,
+              to: winTo,
+              appointments: (results[0] && results[0].appointments) || [],
+              items: (results[1] && results[1].items) || [],
+              overrides: (results[2] && results[2].overrides) || [],
+              rules: (results[2] && results[2].rules) || []
+            };
+            setCachedEntry(cacheKey, payload);
+            return payload;
+          })
+          .finally(function () {
+            panelInFlightGet.delete(cacheKey);
+          });
+        panelInFlightGet.set(cacheKey, reqPromise);
+        return reqPromise;
+      }
+
+      async function loadAgendaWindowRange(fromIso, toIso, onRender, options) {
+        var opts = options || {};
+        var force = Boolean(opts.force);
+        var isStaleCheck = typeof opts.isStale === 'function' ? opts.isStale : function () { return false; };
+        var covering = !force ? findCoveringAgendaWindowEntry(fromIso, toIso) : null;
+        if (covering) {
+          var initialSlice = sliceAgendaWindowPayload(covering.entry.data, fromIso, toIso);
+          var initialHash = stableJsonFingerprint(initialSlice);
+          onRender(initialSlice, true);
+          if (covering.isStale) {
+            fetchAgendaWindowData(covering.entry.data.from, covering.entry.data.to)
+              .then(function (freshPayload) {
+                if (isStaleCheck() || state.agendaDragInProgress) return;
+                var freshSlice = sliceAgendaWindowPayload(freshPayload, fromIso, toIso);
+                if (stableJsonFingerprint(freshSlice) !== initialHash) {
+                  onRender(freshSlice, false);
+                }
+              })
+              .catch(function () {});
+          }
+          return initialSlice;
+        }
+
+        var win = computeAgendaWindowRange(fromIso, toIso);
+        var skeletonTimer = null;
+        var skeletonShownAt = 0;
+        if (typeof opts.onLoading === 'function') {
+          skeletonTimer = setTimeout(function () {
+            skeletonTimer = null;
+            if (isStaleCheck()) return;
+            skeletonShownAt = Date.now();
+            opts.onLoading();
+          }, SKELETON_DELAY_MS);
+        }
+        try {
+          var payload = await fetchAgendaWindowData(win.from, win.to);
+          if (skeletonTimer) {
+            clearTimeout(skeletonTimer);
+            skeletonTimer = null;
+          }
+          if (skeletonShownAt > 0 && !isStaleCheck()) {
+            var elapsed = Date.now() - skeletonShownAt;
+            var remaining = SKELETON_MIN_SHOW_MS - elapsed;
+            if (remaining > 0) {
+              await new Promise(function (resolve) { setTimeout(resolve, remaining); });
+            }
+          }
+          var slice = sliceAgendaWindowPayload(payload, fromIso, toIso);
+          if (!isStaleCheck()) {
+            onRender(slice, false);
+            if (skeletonShownAt > 0 && opts.revealEl) {
+              triggerContentReveal(opts.revealEl, opts.revealStagger);
+            }
+          }
+          return slice;
+        } finally {
+          if (skeletonTimer) {
+            clearTimeout(skeletonTimer);
+            skeletonTimer = null;
+          }
+        }
+      }
+
+      function snapshotAgendaWindowCaches() {
+        var snap = [];
+        panelMemoryCache.forEach(function (entry, key) {
+          if (key.indexOf(AGENDA_WINDOW_CACHE_PREFIX) !== 0 || !entry || !entry.data) return;
+          snap.push({
+            key: key,
+            updatedAt: entry.updatedAt,
+            appointments: (entry.data.appointments || []).map(function (a) { return Object.assign({}, a); }),
+            items: (entry.data.items || []).map(function (it) { return Object.assign({}, it); })
+          });
+        });
+        return snap;
+      }
+
+      function restoreAgendaWindowCaches(snap) {
+        if (!Array.isArray(snap)) return;
+        snap.forEach(function (item) {
+          var entry = panelMemoryCache.get(item.key);
+          if (!entry || !entry.data) return;
+          entry.data.appointments = item.appointments;
+          entry.data.items = item.items;
+          entry.hash = stableJsonFingerprint(entry.data);
+          entry.updatedAt = item.updatedAt;
+        });
+      }
+
+      function applyOptimisticAgendaMove(kind, id, patch) {
+        panelMemoryCache.forEach(function (entry, key) {
+          if (key.indexOf(AGENDA_WINDOW_CACHE_PREFIX) !== 0 || !entry || !entry.data) return;
+          if (kind === 'task') {
+            (entry.data.items || []).forEach(function (it) {
+              if (!it || it.id !== id) return;
+              if (patch.dateIso) {
+                it.dateIso = patch.dateIso;
+                it.endDateIso = patch.dateIso;
+              }
+              if (patch.time) it.startTime = patch.time;
+              if (patch.endTime) it.endTime = patch.endTime;
+            });
+          } else {
+            (entry.data.appointments || []).forEach(function (a) {
+              if (!a || a.id !== id) return;
+              if (patch.dateIso) a.dateIso = patch.dateIso;
+              if (patch.time) a.time = patch.time;
+              if (patch.endTime) a.endTime = patch.endTime;
+              if (patch.durationMinutes) a.durationMinutes = patch.durationMinutes;
+            });
+          }
+          entry.hash = stableJsonFingerprint(entry.data);
+        });
+      }
+
+      function invalidatePanelCachesForMutation(url) {
+        var u = String(url || '');
+        if (
+          u.indexOf('/appointments') !== -1 ||
+          u.indexOf('/agenda-items') !== -1 ||
+          u.indexOf('/availability') !== -1 ||
+          u.indexOf('/holidays') !== -1 ||
+          u.indexOf('/booking-requests') !== -1
+        ) {
+          clearPanelMemoryCache(AGENDA_WINDOW_CACHE_PREFIX);
+          clearPanelMemoryCache('/api/panel/appointments');
+          clearPanelMemoryCache('/api/panel/agenda-items');
+          clearPanelMemoryCache('/api/panel/availability');
+          clearPanelMemoryCache('/api/panel/calendar/');
+          clearPanelMemoryCache('/api/panel/overview');
+          clearPanelMemoryCache('/api/panel/booking-requests');
+          clearPanelMemoryCache('/api/panel/finance');
+          clearPanelMemoryCache('/api/panel/waiting-list');
+          return;
+        }
+        if (u.indexOf('/patients') !== -1) {
+          clearPanelMemoryCache('/api/panel/patients');
+          clearPanelMemoryCache('/api/panel/waiting-list');
+          clearPanelMemoryCache('/api/panel/overview');
+          clearPanelMemoryCache(AGENDA_WINDOW_CACHE_PREFIX);
+          return;
+        }
+        if (u.indexOf('/sessions') !== -1) {
+          clearPanelMemoryCache('/api/panel/sessions');
+          return;
+        }
+        clearPanelMemoryCache();
       }
 
       function setCachedEntry(key, data) {
@@ -9458,12 +12035,15 @@ ${VERNAPSI_APP_TOKENS}
         var cached = !force ? getCachedEntry(url) : null;
         if (cached) {
           onRender(cached.data, true);
+          if (opts.alwaysReveal && opts.revealEl) {
+            triggerContentReveal(opts.revealEl, opts.revealStagger);
+          }
           fetchDedupedGet(url)
             .then(function (fresh) {
               if (isStale()) return;
               if (stableJsonFingerprint(fresh) !== cached.hash) {
                 onRender(fresh, false);
-                if (opts.revealEl) triggerContentReveal(opts.revealEl);
+                if (opts.revealEl) triggerContentReveal(opts.revealEl, opts.revealStagger);
               }
             })
             .catch(function () {});
@@ -9494,8 +12074,8 @@ ${VERNAPSI_APP_TOKENS}
           }
           if (!isStale()) {
             onRender(fresh, false);
-            if (skeletonShownAt > 0 && opts.revealEl) {
-              triggerContentReveal(opts.revealEl);
+            if ((skeletonShownAt > 0 || opts.alwaysReveal) && opts.revealEl) {
+              triggerContentReveal(opts.revealEl, opts.revealStagger);
             }
           }
           return fresh;
@@ -9523,7 +12103,7 @@ ${VERNAPSI_APP_TOKENS}
               var freshHash = freshDatas.map(function (d) { return stableJsonFingerprint(d); }).join('|');
               if (freshHash !== combinedHash) {
                 onRender(freshDatas, false);
-                if (opts.revealEl) triggerContentReveal(opts.revealEl);
+                if (opts.revealEl) triggerContentReveal(opts.revealEl, opts.revealStagger);
               }
             })
             .catch(function () {});
@@ -9555,7 +12135,7 @@ ${VERNAPSI_APP_TOKENS}
           if (!isStale()) {
             onRender(freshDatas, false);
             if (skeletonShownAt > 0 && opts.revealEl) {
-              triggerContentReveal(opts.revealEl);
+              triggerContentReveal(opts.revealEl, opts.revealStagger);
             }
           }
           return freshDatas;
@@ -9813,8 +12393,8 @@ ${VERNAPSI_APP_TOKENS}
           apiErr.details = data.details || null;
           throw apiErr;
         }
-        if (method !== 'GET' && method !== 'HEAD') {
-          clearPanelMemoryCache();
+        if (method !== 'GET' && method !== 'HEAD' && !(options && options.skipCacheInvalidation)) {
+          invalidatePanelCachesForMutation(url);
         }
         return data;
       }
@@ -9835,6 +12415,9 @@ ${VERNAPSI_APP_TOKENS}
         el.navRequestsBadge.classList.toggle('hidden', n <= 0);
         el.agendaRequestsBadge.textContent = String(n);
         el.agendaRequestsBadge.classList.toggle('hidden', n <= 0);
+        if (el.mbnMoreBadge) {
+          el.mbnMoreBadge.classList.toggle('hidden', n <= 0);
+        }
         syncAgendaMobileMoreBadge();
         el.ovwPendingCard.classList.toggle('metric-card-alert', n > 0);
         el.ovwPendingActionBtn.classList.toggle('hidden', n <= 0);
@@ -9873,12 +12456,24 @@ ${VERNAPSI_APP_TOKENS}
 
       function toggleMobileSidebar(open) {
         el.sidebar.classList.toggle('open', open);
-        el.sidebarBackdrop.classList.toggle('open', open);
+        if (open) {
+          openOverlay(el.sidebarBackdrop);
+        } else {
+          closeOverlay(el.sidebarBackdrop);
+        }
+      }
+
+      function updateOverviewGreeting() {
+        if (!el.ovwGreeting) return;
+        var rawName = (state.profile && state.profile.name) ? String(state.profile.name).trim() : '';
+        var firstName = rawName ? rawName.split(/\s+/)[0] : '';
+        el.ovwGreeting.textContent = firstName ? ('Olá, ' + firstName + '!') : 'Olá!';
       }
 
       function renderProfileHeader() {
         var p = state.profile;
         el.topName.textContent = p.name;
+        updateOverviewGreeting();
         el.topSub.textContent = (p.email || '') + (p.crp ? ' • CRP ' + p.crp : '');
         if (p.avatarUrl) {
           el.topAvatar.src = p.avatarUrl;
@@ -9964,19 +12559,41 @@ ${VERNAPSI_APP_TOKENS}
         el.cfgGcalSection.classList.toggle('hidden', !isConnected);
         el.cfgGcalDisconnectedNote.classList.toggle('hidden', isConnected);
         updateSettingsLinkPreview();
-        renderGoogleCalendarOptions(p.googleCalendarId || 'primary', state.googleCalendars);
+        if (p.googleCalendarMissing) {
+          state.gcalSelectedCalendarMissing = true;
+          state.gcalMissingCalendarId = p.missingGoogleCalendarId || p.googleCalendarId || null;
+        } else if (!isConnected || (p.googleCalendarId && p.googleCalendarId === 'primary')) {
+          state.gcalSelectedCalendarMissing = false;
+          state.gcalMissingCalendarId = null;
+        }
+        syncGoogleCalendarMissingBanners();
+        renderGoogleCalendarOptions(
+          p.googleCalendarId || 'primary',
+          state.googleCalendars,
+          state.gcalSelectedCalendarMissing
+        );
       }
 
       function switchSettingsPane(pane) {
-        var validPane = ['profile', 'link', 'schedule', 'gcal', 'finance', 'evo-templates', 'documents'].includes(pane) ? pane : 'profile';
+        var validPane = ['profile', 'link', 'schedule', 'gcal', 'finance', 'evo-templates', 'documents', 'sessions'].includes(pane) ? pane : 'profile';
+        var prevPane = state.settingsPane;
         state.settingsPane = validPane;
-        ['profile', 'link', 'schedule', 'gcal', 'finance', 'evo-templates', 'documents'].forEach(function (name) {
+        ['profile', 'link', 'schedule', 'gcal', 'finance', 'evo-templates', 'documents', 'sessions'].forEach(function (name) {
           var paneEl = document.getElementById('cfg-pane-' + name);
           var navEl = document.getElementById('cfg-nav-' + name);
           if (paneEl) paneEl.classList.toggle('hidden', name !== validPane);
-          if (navEl) navEl.classList.toggle('active', name === validPane);
+          if (navEl) {
+            navEl.classList.toggle('active', name === validPane);
+            if (name === validPane && typeof navEl.scrollIntoView === 'function') {
+              navEl.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+            }
+          }
         });
-        el.settingsFooter.classList.toggle('hidden', validPane === 'documents' || validPane === 'evo-templates');
+        el.settingsFooter.classList.toggle('hidden', validPane === 'documents' || validPane === 'evo-templates' || validPane === 'sessions');
+        if (prevPane !== validPane) {
+          var activePaneEl = document.getElementById('cfg-pane-' + validPane);
+          if (activePaneEl) animateSectionEnter(activePaneEl, '.form-block');
+        }
       }
 
       function getCurrentSettingsPublicUrl() {
@@ -10036,24 +12653,76 @@ ${VERNAPSI_APP_TOKENS}
         { value: 1440, label: '1 dia antes' }
       ];
 
-      function renderGoogleCalendarOptions(selectedId, calendars) {
+      function syncGoogleCalendarMissingBanners() {
+        var connected = Boolean(state.profile && state.profile.googleCalendarConnected);
+        var showMissing = Boolean(connected && state.gcalSelectedCalendarMissing);
+        if (el.cfgGcalMissingBanner) {
+          el.cfgGcalMissingBanner.classList.toggle('hidden', !showMissing);
+        }
+        if (el.agendaGcalMissingBanner) {
+          el.agendaGcalMissingBanner.classList.toggle('hidden', !showMissing);
+        }
+      }
+
+      function getSelectedGoogleCalendarMeta() {
+        var targetId = (el.cfgGcalId && el.cfgGcalId.value) || '';
+        if (!targetId) return null;
+        var list = Array.isArray(state.googleCalendars) ? state.googleCalendars : [];
+        for (var i = 0; i < list.length; i += 1) {
+          var cal = list[i];
+          if (cal && (cal.id === targetId || (targetId === 'primary' && cal.primary))) {
+            return cal;
+          }
+        }
+        return null;
+      }
+
+      function syncSelectedGoogleCalendarColorUI() {
+        var targetId = (el.cfgGcalId && el.cfgGcalId.value) || '';
+        var meta = getSelectedGoogleCalendarMeta();
+        var activeColor = (meta && meta.backgroundColor) ? String(meta.backgroundColor).toLowerCase() : '#134a31';
+        if (el.cfgGcalCurrentColorDot) {
+          el.cfgGcalCurrentColorDot.style.background = activeColor;
+          el.cfgGcalCurrentColorDot.style.opacity = targetId ? '1' : '0.35';
+        }
+        if (el.cfgGcalColorEditor) {
+          el.cfgGcalColorEditor.classList.toggle('hidden', !targetId);
+        }
+        document.querySelectorAll('[data-gcal-edit-color]').forEach(function (swatchBtn) {
+          var hex = String(swatchBtn.getAttribute('data-gcal-edit-color') || '').toLowerCase();
+          var isMatch = Boolean(meta && meta.backgroundColor && hex === activeColor);
+          swatchBtn.classList.toggle('active', isMatch);
+          swatchBtn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+        });
+      }
+
+      function renderGoogleCalendarOptions(selectedId, calendars, isMissing) {
         var targetId = selectedId || 'primary';
         el.cfgGcalId.textContent = '';
 
         var list = Array.isArray(calendars) ? calendars : [];
+        var missingFlag = Boolean(isMissing && targetId !== 'primary');
         var hasMatch = false;
         list.forEach(function (cal) {
+          if (missingFlag && cal.id === targetId) return;
           var opt = document.createElement('option');
           opt.value = cal.id;
           opt.textContent = cal.summary + (cal.primary ? ' (Principal)' : '');
-          if (cal.id === targetId || (targetId === 'primary' && cal.primary)) {
+          if (!missingFlag && (cal.id === targetId || (targetId === 'primary' && cal.primary))) {
             opt.selected = true;
             hasMatch = true;
           }
           el.cfgGcalId.appendChild(opt);
         });
 
-        if (!hasMatch) {
+        if (missingFlag) {
+          var missingOpt = document.createElement('option');
+          missingOpt.value = '';
+          missingOpt.textContent = 'Agenda anterior excluída — selecione outra';
+          missingOpt.disabled = true;
+          missingOpt.selected = true;
+          el.cfgGcalId.insertBefore(missingOpt, el.cfgGcalId.firstChild);
+        } else if (!hasMatch) {
           var fallbackOpt = document.createElement('option');
           fallbackOpt.value = targetId;
           fallbackOpt.textContent =
@@ -10063,11 +12732,15 @@ ${VERNAPSI_APP_TOKENS}
           fallbackOpt.selected = true;
           el.cfgGcalId.insertBefore(fallbackOpt, el.cfgGcalId.firstChild);
         }
+        syncSelectedGoogleCalendarColorUI();
       }
 
       async function loadGoogleCalendarsSettings(forceRefresh) {
         showBoxError(el.cfgGcalWarning, '');
         if (!state.profile || !state.profile.googleCalendarConnected) {
+          state.gcalSelectedCalendarMissing = false;
+          state.gcalMissingCalendarId = null;
+          syncGoogleCalendarMissingBanners();
           return;
         }
         el.cfgGcalRefreshBtn.disabled = true;
@@ -10077,9 +12750,14 @@ ${VERNAPSI_APP_TOKENS}
             function (payload) {
               if (el.cfgGcalId) el.cfgGcalId.classList.remove('is-select-loading');
               state.googleCalendars = (payload && payload.calendars) || [];
+              state.gcalMissingChecked = true;
+              state.gcalSelectedCalendarMissing = Boolean(payload && payload.selectedCalendarMissing);
+              state.gcalMissingCalendarId = (payload && payload.missingCalendarId) || null;
+              syncGoogleCalendarMissingBanners();
               renderGoogleCalendarOptions(
                 (payload && payload.selectedCalendarId) || (state.profile && state.profile.googleCalendarId) || 'primary',
-                state.googleCalendars
+                state.googleCalendars,
+                state.gcalSelectedCalendarMissing
               );
               if (payload && payload.warning) {
                 showBoxError(el.cfgGcalWarning, payload.warning);
@@ -10098,14 +12776,54 @@ ${VERNAPSI_APP_TOKENS}
             el.cfgGcalWarning,
             err && err.message ? err.message : 'Não foi possível carregar os calendários do Google agora.'
           );
+          syncGoogleCalendarMissingBanners();
           renderGoogleCalendarOptions(
             (state.profile && state.profile.googleCalendarId) || 'primary',
-            state.googleCalendars
+            state.googleCalendars,
+            state.gcalSelectedCalendarMissing
           );
         } finally {
           if (el.cfgGcalId) el.cfgGcalId.classList.remove('is-select-loading');
           el.cfgGcalRefreshBtn.disabled = false;
         }
+      }
+
+      function createIconRemoveButton(label) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-icon-remove';
+        btn.setAttribute('aria-label', label);
+        btn.title = label;
+        var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('width', '15');
+        svg.setAttribute('height', '15');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '1.75');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+        var p1 = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+        p1.setAttribute('points', '3 6 5 6 21 6');
+        var p2 = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        p2.setAttribute('d', 'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2');
+        var l1 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        l1.setAttribute('x1', '10');
+        l1.setAttribute('y1', '11');
+        l1.setAttribute('x2', '10');
+        l1.setAttribute('y2', '17');
+        var l2 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        l2.setAttribute('x1', '14');
+        l2.setAttribute('y1', '11');
+        l2.setAttribute('x2', '14');
+        l2.setAttribute('y2', '17');
+        svg.appendChild(p1);
+        svg.appendChild(p2);
+        svg.appendChild(l1);
+        svg.appendChild(l2);
+        btn.appendChild(svg);
+        return btn;
       }
 
       function renderRemindersEditor() {
@@ -10163,10 +12881,7 @@ ${VERNAPSI_APP_TOKENS}
             ov.minutes = Number(minSelect.value);
           });
 
-          var rmBtn = document.createElement('button');
-          rmBtn.type = 'button';
-          rmBtn.className = 'btn btn-danger btn-sm';
-          rmBtn.textContent = 'Remover';
+          var rmBtn = createIconRemoveButton('Remover lembrete');
           rmBtn.addEventListener('click', function () {
             state.remOverrides.splice(index, 1);
             renderRemindersEditor();
@@ -10182,7 +12897,7 @@ ${VERNAPSI_APP_TOKENS}
       /* ---------- Modal de Confirmação Estilizado ---------- */
       function closeConfirmModal() {
         if (state.confirmSubmitting) return;
-        el.confirmActionModal.classList.add('hidden');
+        closeOverlay(el.confirmActionModal);
         state.confirmHandler = null;
         showBoxError(el.cmError, '');
         el.cmReason.value = '';
@@ -10204,7 +12919,7 @@ ${VERNAPSI_APP_TOKENS}
         el.cmConfirmBtn.disabled = false;
         el.cmCancelBtn.disabled = false;
         state.confirmHandler = opts.onConfirm;
-        el.confirmActionModal.classList.remove('hidden');
+        openOverlay(el.confirmActionModal);
       }
 
       el.cmClose.addEventListener('click', closeConfirmModal);
@@ -10213,7 +12928,7 @@ ${VERNAPSI_APP_TOKENS}
         if (ev.target === el.confirmActionModal) closeConfirmModal();
       });
       document.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Escape' && !el.confirmActionModal.classList.contains('hidden')) {
+        if (ev.key === 'Escape' && isOverlayOpen(el.confirmActionModal)) {
           closeConfirmModal();
         }
       });
@@ -10229,7 +12944,7 @@ ${VERNAPSI_APP_TOKENS}
         try {
           await state.confirmHandler(el.cmReason.value.trim() || null);
           state.confirmSubmitting = false;
-          el.confirmActionModal.classList.add('hidden');
+          closeOverlay(el.confirmActionModal);
           state.confirmHandler = null;
         } catch (err) {
           state.confirmSubmitting = false;
@@ -10465,6 +13180,322 @@ ${VERNAPSI_APP_TOKENS}
         syncAgendaMobileMoreBadge();
       }
 
+      function saveAgendaSidebarOpen(open) {
+        try {
+          window.localStorage.setItem(AGENDA_SIDEBAR_STORAGE_KEY, open ? '1' : '0');
+        } catch {
+          // ignore storage errors
+        }
+      }
+
+      function applyAgendaSidebarOpen(open, persist) {
+        state.agendaSidebarOpen = Boolean(open);
+        if (persist) saveAgendaSidebarOpen(state.agendaSidebarOpen);
+        if (el.agendaLayout) {
+          el.agendaLayout.classList.toggle('is-side-collapsed', !state.agendaSidebarOpen);
+        }
+        if (el.agendaSideToggleBtn) {
+          el.agendaSideToggleBtn.setAttribute('aria-expanded', state.agendaSidebarOpen ? 'true' : 'false');
+        }
+      }
+
+      function saveAgendaLayers(layers) {
+        try {
+          window.localStorage.setItem(AGENDA_LAYERS_STORAGE_KEY, JSON.stringify(layers || {}));
+        } catch {
+          // ignore storage errors
+        }
+      }
+
+      function syncAgendaLayerCheckboxes() {
+        var l = state.agendaLayers || {};
+        if (el.layerSessions) el.layerSessions.checked = l.sessions !== false;
+        if (el.layerPending) el.layerPending.checked = l.pending !== false;
+        if (el.layerTasks) el.layerTasks.checked = l.tasks !== false;
+        if (el.layerBlocks) el.layerBlocks.checked = l.blocks !== false;
+        if (el.layerGcal) el.layerGcal.checked = l.gcal !== false;
+      }
+
+      function saveAgendaDayPref(mode, count) {
+        try {
+          window.localStorage.setItem(
+            AGENDA_DAY_COUNT_STORAGE_KEY,
+            mode === 'workweek' ? 'workweek' : String(count || 1)
+          );
+        } catch {
+          // ignore storage errors
+        }
+      }
+
+      function saveAgendaTimeScale(scale) {
+        try {
+          window.localStorage.setItem(AGENDA_TIME_SCALE_STORAGE_KEY, String(scale || 30));
+        } catch {
+          // ignore storage errors
+        }
+      }
+
+      function isBlocksLayerEnabled() {
+        return !state.agendaLayers || state.agendaLayers.blocks !== false;
+      }
+
+      function getEffectiveDayTimeScale() {
+        if (typeof window !== 'undefined' && window.innerWidth <= 768) return 30;
+        var sc = Number(state.agendaTimeScale || 30);
+        return (sc === 15 || sc === 30 || sc === 60) ? sc : 30;
+      }
+
+      function getAgendaDayRangeDates() {
+        var cursor = state.agendaCursorIso || getLocalTodayIso();
+        if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+          return [cursor];
+        }
+        if (state.agendaDayMode === 'workweek') {
+          var mon = getMondayIsoFromIso(cursor);
+          return [0, 1, 2, 3, 4].map(function (off) { return addDaysIso(mon, off); });
+        }
+        var count = Math.max(1, Math.min(7, Number(state.agendaDayCount || 1)));
+        var list = [];
+        for (var i = 0; i < count; i += 1) {
+          list.push(addDaysIso(cursor, i));
+        }
+        return list;
+      }
+
+      function formatAgendaDayRangeLabel(dates) {
+        if (!dates || dates.length === 0) return '';
+        if (dates.length === 1) return formatFullDatePtFromIso(dates[0]);
+        var first = dates[0];
+        var last = dates[dates.length - 1];
+        if (first.slice(0, 7) === last.slice(0, 7)) {
+          var y = Number(first.slice(0, 4));
+          var m = Number(first.slice(5, 7));
+          var d1 = Number(first.slice(8, 10));
+          var d2 = Number(last.slice(8, 10));
+          return d1 + '–' + d2 + ' de ' + (MONTHS_LOWER[m - 1] || '') + ' de ' + y;
+        }
+        return formatDayMonth(first) + ' a ' + formatDayMonth(last) + ' · ' + last.slice(0, 4);
+      }
+
+      function syncAgendaDayOptsUI() {
+        var isDay = state.agendaView === 'day';
+        if (el.agendaDayOptsBtn) {
+          el.agendaDayOptsBtn.classList.toggle('hidden', !isDay);
+        }
+        if (!isDay && el.agendaDayOptsPopover && isOverlayOpen(el.agendaDayOptsPopover)) {
+          closeAgendaDayOptsPopover();
+        }
+        if (el.agendaDayCountGrid) {
+          el.agendaDayCountGrid.querySelectorAll('button').forEach(function (btn) {
+            var modeAttr = btn.getAttribute('data-day-mode');
+            var countAttr = btn.getAttribute('data-day-count');
+            var active = modeAttr === 'workweek'
+              ? state.agendaDayMode === 'workweek'
+              : (state.agendaDayMode !== 'workweek' && Number(countAttr) === Number(state.agendaDayCount || 1));
+            btn.classList.toggle('active', active);
+          });
+        }
+        if (el.agendaTimeScaleRow) {
+          el.agendaTimeScaleRow.querySelectorAll('button').forEach(function (btn) {
+            var scAttr = Number(btn.getAttribute('data-time-scale'));
+            btn.classList.toggle('active', scAttr === Number(state.agendaTimeScale || 30));
+          });
+        }
+      }
+
+      function closeAgendaDayOptsPopover() {
+        if (el.agendaDayOptsPopover && isOverlayOpen(el.agendaDayOptsPopover)) {
+          closeOverlay(el.agendaDayOptsPopover);
+        }
+        if (el.agendaDayOptsBtn) {
+          el.agendaDayOptsBtn.setAttribute('aria-expanded', 'false');
+        }
+      }
+
+      function positionAgendaDayOptsPopover() {
+        if (!el.agendaDayOptsPopover || !el.agendaDayOptsBtn) return;
+        ensureBodyOverlayMount(el.agendaDayOptsPopover);
+        var btnRect = el.agendaDayOptsBtn.getBoundingClientRect();
+        var popW = Math.min(window.innerWidth - 24, el.agendaDayOptsPopover.offsetWidth || 268);
+        var popH = el.agendaDayOptsPopover.offsetHeight || 220;
+        var margin = 12;
+        var maxLeft = Math.max(margin, window.innerWidth - popW - margin);
+        var rawLeft = btnRect.right - popW;
+        var left = Math.round(Math.min(maxLeft, Math.max(margin, rawLeft)));
+        var spaceBelow = window.innerHeight - btnRect.bottom - margin;
+        var spaceAbove = btnRect.top - margin;
+        var flipVertical = spaceBelow < popH + 6 && spaceAbove > spaceBelow;
+        var rawTop = flipVertical ? btnRect.top - popH - 6 : btnRect.bottom + 6;
+        var maxTop = Math.max(margin, window.innerHeight - popH - margin);
+        var top = Math.round(Math.min(maxTop, Math.max(margin, rawTop)));
+        el.agendaDayOptsPopover.style.left = left + 'px';
+        el.agendaDayOptsPopover.style.top = top + 'px';
+        el.agendaDayOptsPopover.style.transformOrigin = (flipVertical ? 'bottom ' : 'top ') + 'right';
+      }
+
+      function computeFreeSlotsCountForDay(dateIso, appts, tasks, overrides, rules) {
+        var norm = String(dateIso || '').slice(0, 10);
+        var holiday = getHolidayForDate(norm);
+        if (holiday && !holiday.isOpen) return 0;
+        var fullDayBlocks = (overrides || []).filter(function (ov) {
+          return ov && ov.type === 'BLOCK' && String(ov.date || '').slice(0, 10) === norm && (!ov.startTime || !ov.endTime);
+        });
+        if (fullDayBlocks.length > 0) return 0;
+
+        var openIntervals = getOpenIntervalsForDate(norm, rules || [], overrides || []);
+        if (openIntervals.length === 0) return 0;
+
+        var durationMin = Math.max(15, Number((state.profile && state.profile.sessionDurationMinutes) || 50));
+        var bufferMin = Math.max(0, Number((state.profile && state.profile.bufferMinutes) || 0));
+        var stepMin = durationMin + bufferMin;
+
+        var busy = [];
+        (appts || []).forEach(function (a) {
+          if (!a || a.dateIso !== norm || a.status === 'CANCELLED') return;
+          var s = toMins(a.time);
+          var e = toMins(a.endTime);
+          if (s !== null) {
+            busy.push([s, (e && e > s ? e : s + durationMin) + bufferMin]);
+          }
+        });
+        (tasks || []).forEach(function (t) {
+          if (!t || !t.blocksAvailability) return;
+          if (t.allDay) {
+            busy.push([0, 24 * 60]);
+            return;
+          }
+          var s = toMins(t.startTime);
+          var e = toMins(t.endTime);
+          if (s !== null) busy.push([s, e && e > s ? e : s + 30]);
+        });
+        (overrides || []).forEach(function (ov) {
+          if (!ov || ov.type !== 'BLOCK' || String(ov.date || '').slice(0, 10) !== norm) return;
+          if (!ov.startTime || !ov.endTime) return;
+          var s = toMins(ov.startTime);
+          var e = toMins(ov.endTime);
+          if (s !== null && e !== null && e > s) busy.push([s, e]);
+        });
+
+        var count = 0;
+        openIntervals.forEach(function (win) {
+          for (var cur = win[0]; cur + durationMin <= win[1]; cur += stepMin) {
+            var endSlot = cur + durationMin;
+            var blocked = busy.some(function (b) { return cur < b[1] && endSlot > b[0]; });
+            if (!blocked) count += 1;
+          }
+        });
+        return count;
+      }
+
+      function renderAgendaSideSummary(dateIso, appts, tasks, overrides, rules) {
+        if (!el.agendaSideSummaryDate || !el.agendaSideSummarySessions || !el.agendaSideSummaryFree) return;
+        var norm = String(dateIso || getLocalTodayIso()).slice(0, 10);
+        var todayIso = getLocalTodayIso();
+        el.agendaSideSummaryDate.textContent = norm === todayIso
+          ? ('Hoje · ' + formatDayMonth(norm))
+          : formatDateBr(norm);
+
+        var activeAppts = (appts || []).filter(function (a) {
+          return a && a.dateIso === norm && a.status !== 'CANCELLED';
+        });
+        el.agendaSideSummarySessions.textContent = String(activeAppts.length);
+        var freeCount = computeFreeSlotsCountForDay(
+          norm,
+          activeAppts,
+          tasks || [],
+          overrides !== undefined ? overrides : state.agendaBlockOverrides,
+          rules !== undefined ? rules : state.agendaAvailabilityRules
+        );
+        el.agendaSideSummaryFree.textContent = String(freeCount);
+      }
+
+      function renderAgendaMiniCalendar() {
+        if (!el.agendaMiniGrid || !el.agendaMiniMonthLabel) return;
+        var todayIso = getLocalTodayIso();
+        var cursorIso = state.agendaCursorIso || todayIso;
+        if (!state.agendaMiniMonthIso || !/^\d{4}-\d{2}$/.test(state.agendaMiniMonthIso)) {
+          state.agendaMiniMonthIso = cursorIso.slice(0, 7);
+        }
+        var parts = state.agendaMiniMonthIso.split('-');
+        var y = Number(parts[0]);
+        var m = Number(parts[1]);
+        el.agendaMiniMonthLabel.textContent = (MONTHS_PT[m - 1] || '') + ' ' + y;
+
+        var rangeDates = [];
+        if (state.agendaView === 'day') {
+          rangeDates = getAgendaDayRangeDates();
+        } else if (state.agendaView === 'week') {
+          var wStart = getSundayIsoFromIso(cursorIso);
+          for (var wi = 0; wi < 7; wi += 1) rangeDates.push(addDaysIso(wStart, wi));
+        } else {
+          rangeDates = [state.monthSelectedDateIso || cursorIso];
+        }
+        var rangeLookup = {};
+        rangeDates.forEach(function (d) { rangeLookup[d] = true; });
+        var primarySelectedIso = state.agendaView === 'month'
+          ? (state.monthSelectedDateIso || cursorIso)
+          : cursorIso;
+
+        if (el.agendaMiniGrid.dataset.renderedMonth === state.agendaMiniMonthIso) {
+          var existingBtns = el.agendaMiniGrid.querySelectorAll('.agenda-mini-day[data-date]');
+          if (existingBtns.length === 42) {
+            existingBtns.forEach(function (btn) {
+              var cellIso = btn.getAttribute('data-date') || '';
+              btn.classList.toggle('is-today', cellIso === todayIso);
+              btn.classList.toggle('is-in-range', Boolean(rangeLookup[cellIso]));
+              btn.classList.toggle('is-selected', cellIso === primarySelectedIso);
+            });
+            return;
+          }
+        }
+
+        var firstOfMonth = state.agendaMiniMonthIso + '-01';
+        var firstDt = new Date(Date.UTC(y, m - 1, 1));
+        var startOffset = firstDt.getUTCDay();
+        var gridStartIso = addDaysIso(firstOfMonth, -startOffset);
+
+        el.agendaMiniGrid.textContent = '';
+        el.agendaMiniGrid.dataset.renderedMonth = state.agendaMiniMonthIso;
+        for (var i = 0; i < 42; i += 1) {
+          (function (cellIso) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.setAttribute('data-date', cellIso);
+            btn.className = 'agenda-mini-day' +
+              (cellIso.slice(0, 7) !== state.agendaMiniMonthIso ? ' is-other' : '') +
+              (cellIso === todayIso ? ' is-today' : '') +
+              (rangeLookup[cellIso] ? ' is-in-range' : '') +
+              (cellIso === primarySelectedIso ? ' is-selected' : '');
+            btn.textContent = String(Number(cellIso.slice(8, 10)));
+            btn.title = formatDateBr(cellIso);
+            btn.addEventListener('click', function () {
+              state.agendaCursorIso = cellIso;
+              state.monthSelectedDateIso = cellIso;
+              state.agendaMiniMonthIso = cellIso.slice(0, 7);
+              loadAgenda().catch(function (e) { showAlert(e.message, 'error'); });
+            });
+            el.agendaMiniGrid.appendChild(btn);
+          })(addDaysIso(gridStartIso, i));
+        }
+      }
+
+      function applyAgendaLayerAttributes() {
+        if (!el.agendaLayout) return;
+        var l = state.agendaLayers || {};
+        el.agendaLayout.setAttribute('data-hide-sessions', l.sessions === false ? '1' : '0');
+        el.agendaLayout.setAttribute('data-hide-pending', l.pending === false ? '1' : '0');
+        el.agendaLayout.setAttribute('data-hide-tasks', l.tasks === false ? '1' : '0');
+        el.agendaLayout.setAttribute('data-hide-blocks', l.blocks === false ? '1' : '0');
+        el.agendaLayout.setAttribute('data-hide-gcal', l.gcal === false ? '1' : '0');
+      }
+
+      function tagApptLayerElement(node, appt) {
+        if (!node || !appt) return node;
+        node.setAttribute('data-agenda-layer', appt.status === 'PENDING' ? 'pending' : 'session');
+        node.setAttribute('data-gcal', appt.googleEventId ? '1' : '0');
+        return node;
+      }
+
       function filterAgendaAppointments(appts) {
         if (state.agendaTypeFilter === 'tasks') return [];
         var f = state.agendaFilters || {};
@@ -10595,17 +13626,40 @@ ${VERNAPSI_APP_TOKENS}
       }
 
       async function refreshAgendaCounters(forceRefresh) {
-        swrFetch(
-          '/api/panel/waiting-list',
-          function (wlData) {
-            var count = (wlData && Array.isArray(wlData.patients)) ? wlData.patients.length : 0;
-            state.waitingListCount = count;
+        if (!forceRefresh) {
+          var cachedWl = getCachedEntry('/api/panel/waiting-list', AGENDA_WINDOW_STALE_MS);
+          if (cachedWl && cachedWl.data) {
+            var cCount = Array.isArray(cachedWl.data.patients) ? cachedWl.data.patients.length : 0;
+            state.waitingListCount = cCount;
             if (el.agendaWaitlistBadge) {
-              el.agendaWaitlistBadge.textContent = String(count);
+              el.agendaWaitlistBadge.textContent = String(cCount);
             }
-          },
-          { force: Boolean(forceRefresh) }
-        ).catch(function () {});
+          } else {
+            swrFetch(
+              '/api/panel/waiting-list',
+              function (wlData) {
+                var count = (wlData && Array.isArray(wlData.patients)) ? wlData.patients.length : 0;
+                state.waitingListCount = count;
+                if (el.agendaWaitlistBadge) {
+                  el.agendaWaitlistBadge.textContent = String(count);
+                }
+              },
+              { force: false }
+            ).catch(function () {});
+          }
+        } else {
+          swrFetch(
+            '/api/panel/waiting-list',
+            function (wlData) {
+              var count = (wlData && Array.isArray(wlData.patients)) ? wlData.patients.length : 0;
+              state.waitingListCount = count;
+              if (el.agendaWaitlistBadge) {
+                el.agendaWaitlistBadge.textContent = String(count);
+              }
+            },
+            { force: true }
+          ).catch(function () {});
+        }
 
         if (!state.patients || state.patients.length === 0 || forceRefresh) {
           swrFetch(
@@ -10736,7 +13790,7 @@ ${VERNAPSI_APP_TOKENS}
           state.activeDragSelectionEl.parentNode.removeChild(state.activeDragSelectionEl);
         }
         state.activeDragSelectionEl = null;
-        if (el.slotQuickMenu) el.slotQuickMenu.classList.add('hidden');
+        if (el.slotQuickMenu) closeOverlay(el.slotQuickMenu);
       }
 
       function openSlotQuickMenu(anchorEl, dateIso, timeHHMM, endTimeHHMM, posOverride) {
@@ -10754,13 +13808,17 @@ ${VERNAPSI_APP_TOKENS}
               ? formatTimeRangeDisplay(timeHHMM, endTimeHHMM, ' – ')
               : formatTimeDisplay(timeHHMM));
         }
-        el.slotQuickMenu.classList.remove('hidden');
+        openOverlay(el.slotQuickMenu);
         var rect = anchorEl.getBoundingClientRect();
         var baseLeft = posOverride && typeof posOverride.clientX === 'number' ? posOverride.clientX + 6 : rect.left + 8;
         var baseTop = posOverride && typeof posOverride.clientY === 'number' ? posOverride.clientY + 6 : rect.top + 8;
-        var menuWidth = 225;
-        var left = Math.min(window.innerWidth - menuWidth - 10, Math.max(10, baseLeft));
-        var top = Math.min(window.innerHeight - 178, Math.max(10, baseTop));
+        var margin = 12;
+        var menuW = Math.min(window.innerWidth - margin * 2, el.slotQuickMenu.offsetWidth || 225);
+        var menuH = el.slotQuickMenu.offsetHeight || 178;
+        var maxLeft = Math.max(margin, window.innerWidth - menuW - margin);
+        var maxTop = Math.max(margin, window.innerHeight - menuH - margin);
+        var left = Math.round(Math.min(maxLeft, Math.max(margin, baseLeft)));
+        var top = Math.round(Math.min(maxTop, Math.max(margin, baseTop)));
         el.slotQuickMenu.style.left = left + 'px';
         el.slotQuickMenu.style.top = top + 'px';
       }
@@ -10796,6 +13854,7 @@ ${VERNAPSI_APP_TOKENS}
         row.className = 'appt-row clickable' + (showDate ? ' has-date' : '') + (mode === 'request' ? ' is-request' : '');
         row.setAttribute('role', 'button');
         row.setAttribute('tabindex', '0');
+        tagApptLayerElement(row, appt);
 
         var timeCol = document.createElement('div');
         timeCol.className = 'appt-col-time';
@@ -10933,6 +13992,11 @@ ${VERNAPSI_APP_TOKENS}
             openApptDetailModal(appt, onRefresh);
           }
         });
+        if (opts.enableContextMenu) {
+          row.addEventListener('contextmenu', function (ev) {
+            openAgendaContextMenu(ev, { kind: 'session', data: appt, onRefresh: onRefresh });
+          });
+        }
         return row;
       }
 
@@ -11056,7 +14120,7 @@ ${VERNAPSI_APP_TOKENS}
             regEvoBtn.addEventListener('click', async function () {
               regEvoBtn.disabled = true;
               try {
-                el.apptDetailModal.classList.add('hidden');
+                closeOverlay(el.apptDetailModal);
                 await openPatientProfile(appt.patient.id, 'records');
                 openEvolutionForm(null, {
                   sessionDate: appt.dateIso,
@@ -11191,7 +14255,7 @@ ${VERNAPSI_APP_TOKENS}
             payApptBtn.className = 'btn btn-secondary btn-sm';
             payApptBtn.textContent = 'Marcar como pago';
             payApptBtn.addEventListener('click', function () {
-              el.apptDetailModal.classList.add('hidden');
+              closeOverlay(el.apptDetailModal);
               openPayModal(appt);
             });
             finActions.appendChild(payApptBtn);
@@ -11201,7 +14265,7 @@ ${VERNAPSI_APP_TOKENS}
             pixApptBtn.className = 'btn btn-secondary btn-sm';
             pixApptBtn.textContent = 'Cobrar via Pix';
             pixApptBtn.addEventListener('click', function () {
-              el.apptDetailModal.classList.add('hidden');
+              closeOverlay(el.apptDetailModal);
               openPixChargeModal(appt).catch(function (e) { showAlert(e.message, 'error'); });
             });
             finActions.appendChild(pixApptBtn);
@@ -11211,7 +14275,7 @@ ${VERNAPSI_APP_TOKENS}
             exemptApptBtn.className = 'btn btn-secondary btn-sm';
             exemptApptBtn.textContent = 'Isentar';
             exemptApptBtn.addEventListener('click', function () {
-              el.apptDetailModal.classList.add('hidden');
+              closeOverlay(el.apptDetailModal);
               requestExemptSession(appt);
             });
             finActions.appendChild(exemptApptBtn);
@@ -11221,7 +14285,7 @@ ${VERNAPSI_APP_TOKENS}
             receiptApptBtn.className = 'btn btn-secondary btn-sm';
             receiptApptBtn.textContent = 'Recibo';
             receiptApptBtn.addEventListener('click', function () {
-              el.apptDetailModal.classList.add('hidden');
+              closeOverlay(el.apptDetailModal);
               openReceiptModal(appt);
             });
             finActions.appendChild(receiptApptBtn);
@@ -11256,8 +14320,7 @@ ${VERNAPSI_APP_TOKENS}
           false
         );
         if (el.mydayFocusSkeleton) el.mydayFocusSkeleton.classList.add('hidden');
-        var firstName = ((state.profile && state.profile.name) || '').split(' ')[0] || 'Profissional';
-        el.ovwGreeting.textContent = 'Olá, ' + firstName + '!';
+        updateOverviewGreeting();
         el.ovwDateLabel.textContent = data.todayFullLabel || formatFullDatePtFromIso(data.todayDateIso || getLocalTodayIso());
 
         el.ovwTodayCount.textContent = String(data.todayCount || 0);
@@ -11439,6 +14502,7 @@ ${VERNAPSI_APP_TOKENS}
             swrFetch('/api/panel/overview', renderOverviewData, {
               force: Boolean(forceRefresh),
               revealEl: el.ovwDayCard,
+              revealStagger: '.myday-queue-item',
               isStale: function () { return reqSeq !== state.overviewLoadSeq; },
               onLoading: function () {
                 setMetricCardsLoading(
@@ -12085,6 +15149,7 @@ ${VERNAPSI_APP_TOKENS}
 
       function buildHolidaySlimBar(holiday, options) {
         var bar = document.createElement('div');
+        bar.setAttribute('data-agenda-layer', 'block');
         return populateHolidaySlimBar(bar, holiday, options);
       }
 
@@ -12097,7 +15162,11 @@ ${VERNAPSI_APP_TOKENS}
         var opts = options || {};
         var row = document.createElement('div');
         row.className = 'agenda-task-row cat-' + (item.category || 'PERSONAL');
+        row.setAttribute('data-agenda-layer', 'task');
         row.style.cursor = 'pointer';
+        row.addEventListener('contextmenu', function (ev) {
+          openAgendaContextMenu(ev, { kind: 'task', data: item, onRefresh: opts.onUpdated || loadAgenda });
+        });
 
         var left = document.createElement('div');
         left.style.display = 'flex';
@@ -12218,6 +15287,7 @@ ${VERNAPSI_APP_TOKENS}
           dayAppts.forEach(function (appt) {
             el.monthSelectedDayList.appendChild(buildAppointmentRow(appt, {
               showDate: false,
+              enableContextMenu: true,
               onRefresh: loadAgenda
             }));
           });
@@ -12233,12 +15303,21 @@ ${VERNAPSI_APP_TOKENS}
       function selectMonthDay(cellIso) {
         state.monthSelectedDateIso = cellIso;
         state.agendaCursorIso = cellIso;
+        state.agendaMiniMonthIso = cellIso.slice(0, 7);
         el.monthGrid.querySelectorAll('.month-cell').forEach(function (cellEl) {
           var isSelected = cellEl.getAttribute('data-date-iso') === cellIso;
           cellEl.classList.toggle('selected', isSelected);
           cellEl.setAttribute('aria-selected', isSelected ? 'true' : 'false');
         });
         renderMonthSelectedDayPanel();
+        renderAgendaMiniCalendar();
+        renderAgendaSideSummary(
+          cellIso,
+          (state.monthByDate && state.monthByDate[cellIso]) || [],
+          (state.monthTasksByDate && state.monthTasksByDate[cellIso]) || [],
+          state.agendaBlockOverrides,
+          state.agendaAvailabilityRules
+        );
       }
 
       function hideWaitingListSuggestions() {
@@ -12475,7 +15554,7 @@ ${VERNAPSI_APP_TOKENS}
         renderAppointmentDetailSummary(el.adSummary, appt);
         el.adBody.textContent = '';
         el.adBody.appendChild(buildAppointmentDetailSections(appt, async function (actionRes, actionKind) {
-          el.apptDetailModal.classList.add('hidden');
+          closeOverlay(el.apptDetailModal);
           if (typeof onRefreshOverride === 'function') {
             await onRefreshOverride(actionRes, actionKind);
             return;
@@ -12500,7 +15579,7 @@ ${VERNAPSI_APP_TOKENS}
         }
         if (el.adTranscriptToggle && el.adTranscriptPanel) {
           el.adTranscriptToggle.setAttribute('aria-expanded', 'false');
-          el.adTranscriptPanel.classList.add('hidden');
+          el.adTranscriptPanel.classList.remove('is-open');
         }
         showTranscriptMsg('');
         if (el.adTranscriptInput) {
@@ -12509,12 +15588,12 @@ ${VERNAPSI_APP_TOKENS}
           el.adTranscriptInput.placeholder = 'Carregando transcrição...';
         }
         updateTranscriptBadge(Boolean(appt.hasTranscript));
-        el.apptDetailModal.classList.remove('hidden');
+        openOverlay(el.apptDetailModal);
 
         var reqId = ++state.apptDetailReqSeq;
         apiFetch('/api/panel/appointments/' + encodeURIComponent(appt.id))
           .then(function (data) {
-            if (reqId !== state.apptDetailReqSeq || el.apptDetailModal.classList.contains('hidden')) return;
+            if (reqId !== state.apptDetailReqSeq || !isOverlayOpen(el.apptDetailModal)) return;
             if (data && data.appointment) {
               var prevEvo = appt.hasEvolution;
               var prevRec = appt.recurrenceGroupId;
@@ -12525,7 +15604,7 @@ ${VERNAPSI_APP_TOKENS}
                 renderAppointmentDetailSummary(el.adSummary, data.appointment);
                 el.adBody.textContent = '';
                 el.adBody.appendChild(buildAppointmentDetailSections(data.appointment, async function (actionRes, actionKind) {
-                  el.apptDetailModal.classList.add('hidden');
+                  closeOverlay(el.apptDetailModal);
                   if (typeof onRefreshOverride === 'function') {
                     await onRefreshOverride(actionRes, actionKind);
                     return;
@@ -12577,17 +15656,268 @@ ${VERNAPSI_APP_TOKENS}
         return snapMinutes(mins, 15);
       }
 
-      function getSnapStep(ev) {
-        return (ev && ev.altKey) ? 5 : 15;
+      function getSnapStep(ev, baseStep) {
+        return (ev && ev.altKey) ? 5 : (baseStep || 15);
       }
 
-      function getClickedSlotTime(slotEl, hourVal, maxEndHour, ev) {
+      function getClickedSlotTime(slotEl, hourVal, maxEndHour, ev, baseStep) {
         var rect = slotEl.getBoundingClientRect();
         var relY = rect.height > 0 ? Math.max(0, Math.min(rect.height, ev.clientY - rect.top)) : 0;
         var rawMin = hourVal * 60 + (relY / (rect.height || 60)) * 60;
-        var step = getSnapStep(ev);
-        var snappedMin = Math.max(hourVal * 60, Math.min(maxEndHour * 60 - 15, snapMinutes(rawMin, step)));
+        var step = getSnapStep(ev, baseStep);
+        var snappedMin = Math.floor(rawMin / step) * step;
+        snappedMin = Math.max(hourVal * 60, Math.min(maxEndHour * 60 - Math.min(15, step), snappedMin));
         return minsToTime(snappedMin);
+      }
+
+      function closeAgendaContextMenu() {
+        state.agendaContextTarget = null;
+        if (el.agendaContextMenu) {
+          closeOverlay(el.agendaContextMenu);
+        }
+      }
+
+      function addContextMenuItem(menuEl, label, handler, extraClass) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'agenda-ctx-item' + (extraClass ? ' ' + extraClass : '');
+        btn.setAttribute('role', 'menuitem');
+        btn.textContent = label;
+        btn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          closeAgendaContextMenu();
+          if (typeof handler === 'function') handler();
+        });
+        menuEl.appendChild(btn);
+        return btn;
+      }
+
+      function openAgendaContextMenu(ev, target) {
+        if (!el.agendaContextMenu || !target || !target.data) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeSlotQuickMenu();
+        if (el.agendaFiltersPopover) closeOverlay(el.agendaFiltersPopover);
+        if (el.agendaNewMenu) closeOverlay(el.agendaNewMenu);
+        closeAgendaDayOptsPopover();
+
+        state.agendaContextTarget = target;
+        ensureBodyOverlayMount(el.agendaContextMenu);
+        el.agendaContextMenu.textContent = '';
+
+        var kind = target.kind;
+        var data = target.data;
+        var onRefresh = typeof target.onRefresh === 'function' ? target.onRefresh : loadAgenda;
+
+        var head = document.createElement('div');
+        head.className = 'agenda-ctx-head';
+        var hTime = document.createElement('div');
+        hTime.className = 'agenda-ctx-head-time';
+        var hTitle = document.createElement('div');
+        hTitle.className = 'agenda-ctx-head-title';
+
+        if (kind === 'session') {
+          hTime.textContent = formatDateBr(data.dateIso) + ' · ' + formatTimeRangeDisplay(data.time, data.endTime, ' – ');
+          hTitle.classList.add('privacy-blur');
+          hTitle.textContent = (data.patient && data.patient.name) || 'Paciente';
+          head.appendChild(hTime);
+          head.appendChild(hTitle);
+          el.agendaContextMenu.appendChild(head);
+
+          addContextMenuItem(el.agendaContextMenu, 'Abrir detalhes', function () {
+            openApptDetailModal(data, onRefresh);
+          });
+          if (data.patient && data.patient.id) {
+            addContextMenuItem(el.agendaContextMenu, 'Ficha do paciente', function () {
+              openPatientProfile(data.patient.id, 'personal').catch(function (e) { showAlert(e.message, 'error'); });
+            });
+          }
+          if (data.meetingUrl) {
+            var meetLink = document.createElement('a');
+            meetLink.className = 'agenda-ctx-item';
+            meetLink.setAttribute('role', 'menuitem');
+            meetLink.href = data.meetingUrl;
+            meetLink.target = '_blank';
+            meetLink.rel = 'noopener noreferrer';
+            meetLink.textContent = 'Abrir Google Meet';
+            meetLink.addEventListener('click', function (clickEv) {
+              clickEv.stopPropagation();
+              closeAgendaContextMenu();
+            });
+            el.agendaContextMenu.appendChild(meetLink);
+          }
+          if (data.patient && data.patient.id) {
+            addContextMenuItem(el.agendaContextMenu, 'Anotação rápida', function () {
+              openPatientProfile(data.patient.id, 'records').catch(function (e) { showAlert(e.message, 'error'); });
+            });
+          }
+
+          var isActionable = data.status === 'PENDING' || data.status === 'CONFIRMED';
+          var canMarkPaid = data.status !== 'CANCELLED' && (data.paymentStatus || 'PENDING') !== 'PAID';
+          if (isActionable || canMarkPaid) {
+            var sep = document.createElement('div');
+            sep.className = 'agenda-ctx-sep';
+            sep.setAttribute('role', 'separator');
+            el.agendaContextMenu.appendChild(sep);
+          }
+
+          if (isActionable) {
+            addContextMenuItem(el.agendaContextMenu, 'Marcar como realizada', function () {
+              requestStatusChange(data, 'COMPLETED', onRefresh);
+            });
+            addContextMenuItem(el.agendaContextMenu, 'Marcar falta', function () {
+              requestStatusChange(data, 'NO_SHOW', onRefresh);
+            });
+          }
+          if (canMarkPaid) {
+            addContextMenuItem(el.agendaContextMenu, 'Marcar como paga', function () {
+              openPayModal(data);
+            });
+          }
+          if (isActionable) {
+            addContextMenuItem(el.agendaContextMenu, 'Remarcar', function () {
+              openRescheduleModal(data, onRefresh);
+            });
+            addContextMenuItem(el.agendaContextMenu, 'Cancelar consulta', function () {
+              requestStatusChange(data, 'CANCELLED', onRefresh);
+            }, 'is-danger');
+          }
+        } else if (kind === 'task') {
+          hTime.textContent = formatDateBr(data.dateIso) + ' · ' + (data.allDay ? 'Dia inteiro' : formatTimeRangeDisplay(data.startTime, data.endTime, ' – '));
+          hTitle.textContent = data.title || 'Tarefa';
+          head.appendChild(hTime);
+          head.appendChild(hTitle);
+          el.agendaContextMenu.appendChild(head);
+
+          addContextMenuItem(el.agendaContextMenu, data.completed ? 'Reabrir' : 'Concluir', function () {
+            toggleAgendaItemComplete(data, function () { return onRefresh({ skipAnim: true }); }).catch(function (e) { showAlert(e.message, 'error'); });
+          });
+          addContextMenuItem(el.agendaContextMenu, 'Editar', function () {
+            openAgendaItemModal(data, null, onRefresh);
+          });
+          var tSep = document.createElement('div');
+          tSep.className = 'agenda-ctx-sep';
+          tSep.setAttribute('role', 'separator');
+          el.agendaContextMenu.appendChild(tSep);
+          addContextMenuItem(el.agendaContextMenu, 'Excluir', function () {
+            openConfirmModal({
+              title: 'Excluir compromisso?',
+              patientName: data.title || 'Compromisso',
+              dateTimeLabel: hTime.textContent,
+              description: 'Este compromisso será removido permanentemente da sua agenda.',
+              confirmText: 'Excluir compromisso',
+              confirmBtnClass: 'btn-danger-solid',
+              showReason: false,
+              onConfirm: async function () {
+                await apiFetch('/api/panel/agenda-items/' + encodeURIComponent(data.id), { method: 'DELETE' });
+                showAlert('Compromisso excluído.', 'ok');
+                await onRefresh({ skipAnim: true });
+              }
+            });
+          }, 'is-danger');
+        } else if (kind === 'block') {
+          var ovDate = String(data.date || '').slice(0, 10);
+          hTime.textContent = formatDateBr(ovDate) + ' · ' + (data.startTime && data.endTime ? formatTimeRangeDisplay(data.startTime, data.endTime, ' – ') : 'Dia inteiro');
+          hTitle.textContent = formatBlockLabel(data);
+          head.appendChild(hTime);
+          head.appendChild(hTitle);
+          el.agendaContextMenu.appendChild(head);
+
+          addContextMenuItem(el.agendaContextMenu, 'Editar', function () {
+            openBlockEditModal(data);
+          });
+          var bSep = document.createElement('div');
+          bSep.className = 'agenda-ctx-sep';
+          bSep.setAttribute('role', 'separator');
+          el.agendaContextMenu.appendChild(bSep);
+          addContextMenuItem(el.agendaContextMenu, 'Excluir', function () {
+            openConfirmModal({
+              title: 'Remover bloqueio?',
+              patientName: formatBlockLabel(data),
+              dateTimeLabel: hTime.textContent,
+              description: 'O horário voltará a seguir a regra normal de disponibilidade.',
+              confirmText: 'Remover bloqueio',
+              confirmBtnClass: 'btn-danger-solid',
+              showReason: false,
+              onConfirm: async function () {
+                await apiFetch('/api/panel/availability/overrides/' + encodeURIComponent(data.id), { method: 'DELETE' });
+                showAlert('Bloqueio removido.', 'ok');
+                await onRefresh({ skipAnim: true });
+              }
+            });
+          }, 'is-danger');
+        }
+
+        openOverlay(el.agendaContextMenu);
+        var menuW = Math.min(280, el.agendaContextMenu.offsetWidth || 236);
+        var menuH = el.agendaContextMenu.offsetHeight || 260;
+        var margin = 12;
+        var left = Math.round(Math.max(margin, Math.min(window.innerWidth - menuW - margin, ev.clientX)));
+        var top = Math.round(Math.max(margin, Math.min(window.innerHeight - menuH - margin, ev.clientY)));
+        var originX = ev.clientX + menuW + margin > window.innerWidth ? 'right' : 'left';
+        var originY = ev.clientY + menuH + margin > window.innerHeight ? 'bottom' : 'top';
+        el.agendaContextMenu.style.left = left + 'px';
+        el.agendaContextMenu.style.top = top + 'px';
+        el.agendaContextMenu.style.transformOrigin = originY + ' ' + originX;
+      }
+
+      async function closeAgendaMoveConfirmModal(cancelRevert) {
+        var pending = state.pendingAgendaMove;
+        state.pendingAgendaMove = null;
+        state.agendaDragInProgress = false;
+        if (el.amcConfirmBtn) {
+          el.amcConfirmBtn.disabled = false;
+          el.amcConfirmBtn.classList.remove('hidden');
+          el.amcConfirmBtn.textContent = 'Confirmar troca';
+        }
+        if (el.amcCancelBtn) {
+          el.amcCancelBtn.disabled = false;
+          el.amcCancelBtn.textContent = 'Cancelar';
+        }
+        if (el.amcError) showBoxError(el.amcError, '');
+        if (el.agendaMoveConfirmModal) closeOverlay(el.agendaMoveConfirmModal);
+        if (cancelRevert && pending && !pending.reverted && pending.cacheSnapshot) {
+          restoreAgendaWindowCaches(pending.cacheSnapshot);
+          if (typeof pending.savedScrollTop === 'number') {
+            state.pendingAgendaScrollTop = pending.savedScrollTop;
+          }
+          if (typeof pending.onRefresh === 'function') {
+            await pending.onRefresh({ skipAnim: true }).catch(function () {});
+          }
+        }
+      }
+
+      function openAgendaMoveConfirmModal(movePayload) {
+        if (!el.agendaMoveConfirmModal || !movePayload) return;
+        state.agendaDragInProgress = true;
+        state.pendingAgendaMove = movePayload;
+        if (el.amcError) showBoxError(el.amcError, '');
+        if (el.amcConfirmBtn) {
+          el.amcConfirmBtn.disabled = false;
+          el.amcConfirmBtn.classList.remove('hidden');
+          el.amcConfirmBtn.textContent = 'Confirmar troca';
+        }
+        if (el.amcCancelBtn) {
+          el.amcCancelBtn.disabled = false;
+          el.amcCancelBtn.textContent = 'Cancelar';
+        }
+        if (el.amcModalTitle) {
+          el.amcModalTitle.textContent = movePayload.isResize ? 'Confirmar ajuste de duração' : 'Confirmar remarcação';
+        }
+        if (el.amcItemTitle) {
+          el.amcItemTitle.textContent = movePayload.title || 'Agendamento';
+          el.amcItemTitle.classList.toggle('privacy-blur', movePayload.kind === 'session');
+        }
+        if (el.amcFromLabel) {
+          el.amcFromLabel.textContent = formatDateBr(movePayload.origDateIso) + ' · ' + formatTimeRangeDisplay(movePayload.origStartStr, movePayload.origEndStr, ' – ');
+        }
+        if (el.amcToLabel) {
+          el.amcToLabel.textContent = formatDateBr(movePayload.targetDateIso) + ' · ' + formatTimeRangeDisplay(movePayload.newStartStr, movePayload.newEndStr, ' – ');
+        }
+        if (el.amcGcalNote) {
+          el.amcGcalNote.classList.toggle('hidden', !(movePayload.kind === 'session' && movePayload.hasGoogleEvent));
+        }
+        openOverlay(el.agendaMoveConfirmModal);
       }
 
       function attachTimelineEventInteractions(box, evLayout, config) {
@@ -12603,35 +15933,16 @@ ${VERNAPSI_APP_TOKENS}
         var minBound = config.startHour * 60;
         var maxBound = config.endHour * 60;
         var pxPerHour = config.pxPerHour;
+        var baseSnapStep = config.snapStep || 15;
         var origStartMin = evLayout.startMin;
         var origEndMin = Math.max(origStartMin + 15, evLayout.endMin);
         var durationMin = Math.max(15, origEndMin - origStartMin);
 
-        async function commitMoveOrResize(targetDateIso, newStartMin, newEndMin) {
+        async function commitMoveOrResize(targetDateIso, newStartMin, newEndMin, isResizeAction) {
           var sStr = minsToTime(newStartMin);
           var eStr = minsToTime(newEndMin);
-          if (kind === 'task') {
-            try {
-              await apiFetch('/api/panel/agenda-items/' + encodeURIComponent(data.id), {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  date: targetDateIso,
-                  startTime: sStr,
-                  endTime: eStr
-                })
-              });
-              state.agendaCursorIso = targetDateIso;
-              showAlert('Compromisso atualizado para ' + formatDateBr(targetDateIso) + ' · ' + formatTimeRangeDisplay(sStr, eStr, ' – ') + '.', 'ok');
-              await config.onRefresh();
-            } catch (err) {
-              showAlert((err && err.message) || 'Não foi possível mover o compromisso.', 'error');
-              await config.onRefresh();
-            }
-            return;
-          }
-
-          if (data.recurrenceGroupId) {
+          if (kind !== 'task' && data.recurrenceGroupId) {
+            state.agendaDragInProgress = false;
             openRescheduleModal(data, config.onRefresh, {
               date: targetDateIso,
               time: sStr,
@@ -12640,28 +15951,46 @@ ${VERNAPSI_APP_TOKENS}
             return;
           }
 
-          try {
-            await apiFetch('/api/panel/appointments/' + encodeURIComponent(data.id) + '/reschedule', {
-              method: 'PATCH',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                date: targetDateIso,
-                time: sStr,
-                endTime: eStr,
-                durationMinutes: newEndMin - newStartMin,
-                scope: 'SINGLE'
-              })
-            });
-            state.agendaCursorIso = targetDateIso;
-            showAlert('Consulta atualizada para ' + formatDateBr(targetDateIso) + ' · ' + formatTimeRangeDisplay(sStr, eStr, ' – ') + '.', 'ok');
-            await config.onRefresh();
-          } catch (err) {
-            showAlert((err && err.message) || 'Não foi possível atualizar a consulta.', 'error');
-            await config.onRefresh();
+          var timelineWrap = config.containerEl && config.containerEl.closest
+            ? config.containerEl.closest('.timeline-wrap')
+            : null;
+          var savedScrollTop = timelineWrap ? timelineWrap.scrollTop : null;
+          if (typeof savedScrollTop === 'number') {
+            state.pendingAgendaScrollTop = savedScrollTop;
           }
+
+          var cacheSnapshot = snapshotAgendaWindowCaches();
+          applyOptimisticAgendaMove(kind, data.id, {
+            dateIso: targetDateIso,
+            time: sStr,
+            endTime: eStr,
+            durationMinutes: newEndMin - newStartMin
+          });
+          if (typeof config.onRefresh === 'function') {
+            await config.onRefresh({ skipAnim: true });
+          }
+
+          openAgendaMoveConfirmModal({
+            kind: kind,
+            data: data,
+            title: kind === 'task' ? (data.title || 'Compromisso') : ((data.patient && data.patient.name) || 'Paciente'),
+            hasGoogleEvent: Boolean(data.googleEventId),
+            isResize: Boolean(isResizeAction),
+            origDateIso: config.dateIso,
+            origStartStr: minsToTime(origStartMin),
+            origEndStr: minsToTime(origEndMin),
+            targetDateIso: targetDateIso,
+            newStartStr: sStr,
+            newEndStr: eStr,
+            durationMinutes: newEndMin - newStartMin,
+            savedScrollTop: savedScrollTop,
+            cacheSnapshot: cacheSnapshot,
+            reverted: false,
+            onRefresh: config.onRefresh
+          });
         }
 
-        // Bottom-edge resize handle (15-min default / 5-min Alt snap, min 15 min)
+        // Bottom-edge resize handle (active scale default / 5-min Alt snap, min 15 min)
         var handle = document.createElement('div');
         handle.className = 'timeline-resize-handle';
         handle.title = 'Arraste para ajustar a duração (Alt para 5 min)';
@@ -12674,16 +16003,22 @@ ${VERNAPSI_APP_TOKENS}
           ev.stopPropagation();
           ev.preventDefault();
 
+          var timelineWrap = config.containerEl && config.containerEl.closest
+            ? config.containerEl.closest('.timeline-wrap')
+            : null;
+          var startScrollTop = timelineWrap ? timelineWrap.scrollTop : 0;
           var startY = ev.clientY;
           var lastClientY = startY;
           var origHeight = parseFloat(box.style.height) || ((origEndMin - origStartMin) / 60) * pxPerHour;
           var active = false;
+          var finished = false;
           var currentEndMin = origEndMin;
           var badge = null;
 
           function updateResize(clientY, altKey) {
-            var step = altKey ? 5 : 15;
-            var rawEndMin = origEndMin + ((clientY - startY) / pxPerHour) * 60;
+            var scrollDelta = (timelineWrap ? timelineWrap.scrollTop : 0) - startScrollTop;
+            var step = altKey ? 5 : baseSnapStep;
+            var rawEndMin = origEndMin + ((clientY - startY + scrollDelta) / pxPerHour) * 60;
             var maxEndAllowed = Math.min(maxBound, origStartMin + 240);
             currentEndMin = Math.max(origStartMin + 15, Math.min(maxEndAllowed, snapMinutes(rawEndMin, step)));
             var newHeight = Math.max(16, ((currentEndMin - origStartMin) / 60) * pxPerHour - 2);
@@ -12694,11 +16029,13 @@ ${VERNAPSI_APP_TOKENS}
           }
 
           function onMove(moveEv) {
+            if (finished) return;
             lastClientY = moveEv.clientY;
             var dy = moveEv.clientY - startY;
-            if (!active && Math.abs(dy) < 4) return;
+            if (!active && Math.abs(dy) < 5) return;
             if (!active) {
               active = true;
+              state.agendaDragInProgress = true;
               box.classList.add('is-resizing');
               badge = document.createElement('span');
               badge.className = 'timeline-resize-badge';
@@ -12708,6 +16045,11 @@ ${VERNAPSI_APP_TOKENS}
           }
 
           function onKeyToggle(keyEv) {
+            if (finished) return;
+            if (keyEv.type === 'keydown' && keyEv.key === 'Escape') {
+              onCancel();
+              return;
+            }
             if (!active || keyEv.key !== 'Alt') return;
             updateResize(lastClientY, keyEv.altKey);
           }
@@ -12723,19 +16065,25 @@ ${VERNAPSI_APP_TOKENS}
           }
 
           function onCancel() {
+            if (finished) return;
+            finished = true;
+            state.agendaDragInProgress = false;
             cleanup();
             box.style.height = origHeight.toFixed(1) + 'px';
           }
 
           function onUp() {
+            if (finished) return;
+            finished = true;
             cleanup();
             if (!active) return;
             state.suppressNextTimelineClickUntil = Date.now() + 260;
             if (currentEndMin === origEndMin) {
+              state.agendaDragInProgress = false;
               box.style.height = origHeight.toFixed(1) + 'px';
               return;
             }
-            commitMoveOrResize(config.dateIso, origStartMin, currentEndMin);
+            commitMoveOrResize(config.dateIso, origStartMin, currentEndMin, true);
           }
 
           window.addEventListener('pointermove', onMove);
@@ -12746,51 +16094,120 @@ ${VERNAPSI_APP_TOKENS}
         });
         box.appendChild(handle);
 
-        // Drag card to move (15-min default / 5-min Alt snap, preserving exact duration)
+        // Drag card horizontally across days / mini-calendar or vertically across time slots
         box.addEventListener('pointerdown', function (ev) {
           if (!isDesktopMousePointer(ev)) return;
-          if (ev.target && ev.target.closest && (ev.target.closest('.timeline-resize-handle') || ev.target.closest('.task-quick-check'))) {
+          if (ev.target && ev.target.closest && ev.target.closest('.timeline-resize-handle, .task-quick-check, a.timeline-ev-action-pill')) {
             return;
           }
+          var timelineWrap = config.containerEl && config.containerEl.closest
+            ? config.containerEl.closest('.timeline-wrap')
+            : null;
+          var startScrollTop = timelineWrap ? timelineWrap.scrollTop : 0;
           var startX = ev.clientX;
           var startY = ev.clientY;
           var lastClientX = startX;
           var lastClientY = startY;
           var active = false;
+          var finished = false;
           var targetDateIso = config.dateIso;
           var targetCol = config.colEl;
+          var hoveringMiniDay = null;
           var newStartMin = origStartMin;
           var ghost = null;
+          var floatingGhost = null;
           var allCols = (config.allowHorizontal && config.containerEl)
-            ? Array.from(config.containerEl.querySelectorAll('.timeline-col[data-date-iso]'))
+            ? Array.from(config.containerEl.querySelectorAll('.timeline-col[data-date]'))
             : [config.colEl];
+          var miniDays = (el.agendaMiniGrid && config.allowMiniCalDrop !== false)
+            ? Array.from(el.agendaMiniGrid.querySelectorAll('.agenda-mini-day[data-date]'))
+            : [];
+          var labelTitle = kind === 'task' ? data.title : ((data.patient && data.patient.name) || 'Paciente');
 
           function clearDropTargets() {
             allCols.forEach(function (c) { c.classList.remove('is-drop-target'); });
+            miniDays.forEach(function (b) { b.classList.remove('is-drop-target'); });
+          }
+
+          function findMiniDayAtPoint(x, y) {
+            for (var mi = 0; mi < miniDays.length; mi += 1) {
+              var mr = miniDays[mi].getBoundingClientRect();
+              if (mr.width > 0 && mr.height > 0 && x >= mr.left && x <= mr.right && y >= mr.top && y <= mr.bottom) {
+                return miniDays[mi];
+              }
+            }
+            return null;
+          }
+
+          function findHorizontalColAtX(x) {
+            if (!allCols.length) return targetCol;
+            var bestCol = null;
+            var bestDist = Infinity;
+            for (var ci = 0; ci < allCols.length; ci += 1) {
+              var r = allCols[ci].getBoundingClientRect();
+              if (x >= r.left && x <= r.right) return allCols[ci];
+              var dist = x < r.left ? (r.left - x) : (x - r.right);
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestCol = allCols[ci];
+              }
+            }
+            return bestDist <= 18 && bestCol ? bestCol : targetCol;
           }
 
           function updateGhost(clientX, clientY, altKey) {
-            var step = altKey ? 5 : 15;
-            var rawStartMin = origStartMin + ((clientY - startY) / pxPerHour) * 60;
+            var matchedMini = findMiniDayAtPoint(clientX, clientY);
+            clearDropTargets();
+
+            if (matchedMini) {
+              hoveringMiniDay = matchedMini;
+              targetDateIso = matchedMini.getAttribute('data-date') || config.dateIso;
+              newStartMin = origStartMin;
+              matchedMini.classList.add('is-drop-target');
+              if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+
+              if (!floatingGhost) {
+                floatingGhost = document.createElement('div');
+                floatingGhost.className = 'timeline-drag-floating-ghost';
+                document.body.appendChild(floatingGhost);
+              }
+              floatingGhost.style.left = Math.min(window.innerWidth - 230, clientX + 14) + 'px';
+              floatingGhost.style.top = Math.min(window.innerHeight - 64, clientY + 14) + 'px';
+              floatingGhost.textContent = '';
+              var fgHead = document.createElement('div');
+              fgHead.textContent = formatDateBr(targetDateIso) + ' · ' + formatTimeRangeDisplay(minsToTime(newStartMin), minsToTime(newStartMin + durationMin), ' – ');
+              var fgName = document.createElement('div');
+              fgName.className = 'privacy-blur';
+              fgName.style.fontWeight = '600';
+              fgName.style.whiteSpace = 'nowrap';
+              fgName.style.overflow = 'hidden';
+              fgName.style.textOverflow = 'ellipsis';
+              fgName.textContent = labelTitle;
+              floatingGhost.appendChild(fgHead);
+              floatingGhost.appendChild(fgName);
+              return;
+            }
+
+            hoveringMiniDay = null;
+            if (floatingGhost && floatingGhost.parentNode) {
+              floatingGhost.parentNode.removeChild(floatingGhost);
+              floatingGhost = null;
+            }
+
+            var scrollDelta = (timelineWrap ? timelineWrap.scrollTop : 0) - startScrollTop;
+            var step = altKey ? 5 : baseSnapStep;
+            var rawStartMin = origStartMin + ((clientY - startY + scrollDelta) / pxPerHour) * 60;
             newStartMin = Math.max(minBound, Math.min(maxBound - durationMin, snapMinutes(rawStartMin, step)));
             var newEndMin = newStartMin + durationMin;
 
             if (config.allowHorizontal) {
-              var matchedCol = targetCol;
-              for (var ci = 0; ci < allCols.length; ci += 1) {
-                var r = allCols[ci].getBoundingClientRect();
-                if (clientX >= r.left && clientX <= r.right) {
-                  matchedCol = allCols[ci];
-                  break;
-                }
-              }
-              if (matchedCol && matchedCol !== targetCol) {
+              var matchedCol = findHorizontalColAtX(clientX);
+              if (matchedCol) {
                 targetCol = matchedCol;
-                targetDateIso = matchedCol.getAttribute('data-date-iso') || config.dateIso;
+                targetDateIso = matchedCol.getAttribute('data-date') || matchedCol.getAttribute('data-date-iso') || config.dateIso;
               }
             }
 
-            clearDropTargets();
             if (targetCol) {
               targetCol.classList.add('is-drop-target');
               if (ghost && ghost.parentNode !== targetCol) {
@@ -12804,27 +16221,30 @@ ${VERNAPSI_APP_TOKENS}
               ghost.style.height = hPx.toFixed(1) + 'px';
               ghost.textContent = '';
               var gTime = document.createElement('div');
-              gTime.textContent = formatTimeRangeDisplay(minsToTime(newStartMin), minsToTime(newEndMin), ' – ');
+              gTime.textContent = (targetDateIso !== config.dateIso ? formatDayMonth(targetDateIso) + ' · ' : '') +
+                formatTimeRangeDisplay(minsToTime(newStartMin), minsToTime(newEndMin), ' – ');
               var gName = document.createElement('div');
               gName.className = 'privacy-blur';
               gName.style.fontWeight = '600';
               gName.style.whiteSpace = 'nowrap';
               gName.style.overflow = 'hidden';
               gName.style.textOverflow = 'ellipsis';
-              gName.textContent = kind === 'task' ? data.title : ((data.patient && data.patient.name) || 'Paciente');
+              gName.textContent = labelTitle;
               ghost.appendChild(gTime);
               ghost.appendChild(gName);
             }
           }
 
           function onMove(moveEv) {
+            if (finished) return;
             lastClientX = moveEv.clientX;
             lastClientY = moveEv.clientY;
             var dx = moveEv.clientX - startX;
             var dy = moveEv.clientY - startY;
-            if (!active && Math.hypot(dx, dy) < 6) return;
+            if (!active && Math.hypot(dx, dy) < 5) return;
             if (!active) {
               active = true;
+              state.agendaDragInProgress = true;
               box.classList.add('is-dragging-source');
               ghost = document.createElement('div');
               ghost.className = 'timeline-drag-ghost';
@@ -12833,6 +16253,11 @@ ${VERNAPSI_APP_TOKENS}
           }
 
           function onKeyToggle(keyEv) {
+            if (finished) return;
+            if (keyEv.type === 'keydown' && keyEv.key === 'Escape') {
+              onCancel();
+              return;
+            }
             if (!active || keyEv.key !== 'Alt') return;
             updateGhost(lastClientX, lastClientY, keyEv.altKey);
           }
@@ -12846,20 +16271,29 @@ ${VERNAPSI_APP_TOKENS}
             box.classList.remove('is-dragging-source');
             clearDropTargets();
             if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+            if (floatingGhost && floatingGhost.parentNode) floatingGhost.parentNode.removeChild(floatingGhost);
           }
 
           function onCancel() {
+            if (finished) return;
+            finished = true;
+            state.agendaDragInProgress = false;
             cleanup();
           }
 
           function onUp() {
+            if (finished) return;
+            finished = true;
+            var finalHoverMini = hoveringMiniDay;
             cleanup();
             if (!active) return;
             state.suppressNextTimelineClickUntil = Date.now() + 260;
-            if (targetDateIso === config.dateIso && newStartMin === origStartMin) {
+            var finalStartMin = finalHoverMini ? origStartMin : newStartMin;
+            if (targetDateIso === config.dateIso && finalStartMin === origStartMin) {
+              state.agendaDragInProgress = false;
               return;
             }
-            commitMoveOrResize(targetDateIso, newStartMin, newStartMin + durationMin);
+            commitMoveOrResize(targetDateIso, finalStartMin, finalStartMin + durationMin, false);
           }
 
           window.addEventListener('pointermove', onMove);
@@ -12870,10 +16304,11 @@ ${VERNAPSI_APP_TOKENS}
         });
       }
 
-      function attachTimelineColumnDragCreate(colEl, dateIso, startHour, endHour, pxPerHour) {
+      function attachTimelineColumnDragCreate(colEl, dateIso, startHour, endHour, pxPerHour, defaultStep) {
         if (!colEl) return;
         var minBound = startHour * 60;
         var maxBound = endHour * 60;
+        var colDefaultStep = defaultStep || 15;
 
         colEl.addEventListener('pointerdown', function (ev) {
           if (!isDesktopMousePointer(ev)) return;
@@ -12886,7 +16321,7 @@ ${VERNAPSI_APP_TOKENS}
           var startY = ev.clientY;
           var lastClientY = startY;
           var rawAnchor = minBound + ((startY - startRect.top) / pxPerHour) * 60;
-          var anchorMin = Math.max(minBound, Math.min(maxBound - 15, snapMinutes(rawAnchor, getSnapStep(ev))));
+          var anchorMin = Math.max(minBound, Math.min(maxBound - 15, snapMinutes(rawAnchor, getSnapStep(ev, colDefaultStep))));
           var active = false;
           var finished = false;
           var selStart = anchorMin;
@@ -12895,7 +16330,7 @@ ${VERNAPSI_APP_TOKENS}
 
           function updateSelection(clientY, altKey) {
             var curRect = colEl.getBoundingClientRect();
-            var step = altKey ? 5 : 15;
+            var step = altKey ? 5 : colDefaultStep;
             var effectiveAnchor = Math.max(minBound, Math.min(maxBound - 15, snapMinutes(rawAnchor, step)));
             var curRaw = minBound + ((clientY - curRect.top) / pxPerHour) * 60;
             var curSnap = Math.max(minBound, Math.min(maxBound, snapMinutes(curRaw, step)));
@@ -12993,8 +16428,15 @@ ${VERNAPSI_APP_TOKENS}
         var widthPct = 100 / Math.max(1, evLayout.colCount);
         var leftPct = evLayout.colIndex * widthPct;
 
-        var box = document.createElement('button');
-        box.type = 'button';
+        var box = document.createElement('div');
+        box.setAttribute('role', 'button');
+        box.setAttribute('tabindex', '0');
+        box.addEventListener('keydown', function (ev) {
+          if ((ev.key === 'Enter' || ev.key === ' ') && ev.target === box) {
+            ev.preventDefault();
+            box.click();
+          }
+        });
         box.style.top = topPx.toFixed(1) + 'px';
         box.style.height = heightPx.toFixed(1) + 'px';
         box.style.left = 'calc(' + leftPct.toFixed(2) + '% + 2px)';
@@ -13006,12 +16448,65 @@ ${VERNAPSI_APP_TOKENS}
           var statusLabel = STATUS_LABELS[appt.status] || appt.status;
           var timeRangeTxt = formatTimeRangeDisplay(appt.time, appt.endTime, ' – ');
           var patientNameTxt = (appt.patient && appt.patient.name) ? appt.patient.name : 'Paciente';
-          var payLabel = PAYMENT_STATUS_LABELS[appt.paymentStatus || 'PENDING'] || 'Pendente';
+          var payStatusCode = appt.paymentStatus || 'PENDING';
+          var payLabel = PAYMENT_STATUS_LABELS[payStatusCode] || 'Pendente';
+          var isRichCard = Boolean(interactionOpts && interactionOpts.richMode && heightPx >= 44);
 
-          box.className = 'timeline-event timeline-event-' + density + ' status-' + appt.status;
+          box.className = 'timeline-event timeline-event-' + density + (isRichCard ? ' timeline-event-rich' : '') + ' status-' + appt.status;
+          tagApptLayerElement(box, appt);
           box.title = timeRangeTxt + ' · ' + patientNameTxt + ' · ' + modalityLabel + ' · ' + statusLabel + (appt.status !== 'CANCELLED' ? ' · ' + payLabel : '');
 
-          if (density === 'short') {
+          if (isRichCard) {
+            var richTop = document.createElement('div');
+            richTop.className = 'timeline-ev-rich-top';
+            var rTime = document.createElement('span');
+            rTime.textContent = timeRangeTxt;
+            richTop.appendChild(rTime);
+
+            var rBadges = document.createElement('div');
+            rBadges.className = 'timeline-ev-badges';
+            if (appt.status !== 'CANCELLED') {
+              var rPay = document.createElement('span');
+              rPay.className = 'timeline-ev-badge ' + (payStatusCode === 'PAID' ? 'is-paid' : (payStatusCode === 'PENDING' ? 'is-pending' : ''));
+              rPay.textContent = payLabel;
+              rBadges.appendChild(rPay);
+            }
+            var rMod = document.createElement('span');
+            rMod.className = 'timeline-ev-badge';
+            rMod.textContent = modalityLabel;
+            rBadges.appendChild(rMod);
+            richTop.appendChild(rBadges);
+            box.appendChild(richTop);
+
+            var rTitle = document.createElement('div');
+            rTitle.className = 'timeline-ev-title privacy-blur';
+            rTitle.textContent = patientNameTxt;
+            box.appendChild(rTitle);
+
+            if (heightPx >= 64) {
+              var rAct = document.createElement('div');
+              rAct.className = 'timeline-ev-actions-row';
+              var detailPill = document.createElement('span');
+              detailPill.className = 'timeline-ev-action-pill';
+              detailPill.textContent = 'Detalhes';
+              rAct.appendChild(detailPill);
+              if (appt.meetingUrl) {
+                var meetPill = document.createElement('a');
+                meetPill.className = 'timeline-ev-action-pill';
+                meetPill.href = appt.meetingUrl;
+                meetPill.target = '_blank';
+                meetPill.rel = 'noopener noreferrer';
+                meetPill.textContent = 'Google Meet';
+                meetPill.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
+                meetPill.addEventListener('click', function (ev) { ev.stopPropagation(); });
+                rAct.appendChild(meetPill);
+              }
+              if (appt.status === 'COMPLETED' && appt.hasEvolution === false) {
+                rAct.appendChild(createEvoPendingBadge());
+              }
+              box.appendChild(rAct);
+            }
+          } else if (density === 'short') {
             var sRow = document.createElement('div');
             sRow.className = 'timeline-ev-short-row';
             var sInline = document.createElement('div');
@@ -13093,6 +16588,7 @@ ${VERNAPSI_APP_TOKENS}
           var taskCatTxt = (AGENDA_CATEGORY_LABELS[task.category] || 'Pessoal') + (task.blocksAvailability ? ' · Bloqueia' : '');
 
           box.className = 'timeline-event timeline-event-' + density + ' is-task cat-' + (task.category || 'PERSONAL') + (task.completed ? ' is-completed' : '');
+          box.setAttribute('data-agenda-layer', 'task');
           box.title = taskTimeTxt + ' · ' + task.title + ' · ' + taskCatTxt + (task.completed ? ' · Concluída' : '');
 
           if (density === 'short') {
@@ -13152,6 +16648,14 @@ ${VERNAPSI_APP_TOKENS}
           });
         }
 
+        box.addEventListener('contextmenu', function (ev) {
+          openAgendaContextMenu(ev, {
+            kind: evLayout.kind,
+            data: evLayout.data,
+            onRefresh: onRefresh || loadAgenda
+          });
+        });
+
         if (interactionOpts && interactionOpts.colEl) {
           attachTimelineEventInteractions(box, evLayout, {
             colEl: interactionOpts.colEl,
@@ -13160,7 +16664,9 @@ ${VERNAPSI_APP_TOKENS}
             startHour: startHour,
             endHour: endHour,
             pxPerHour: pxPerHour,
+            snapStep: interactionOpts.snapStep || 15,
             allowHorizontal: Boolean(interactionOpts.allowHorizontal),
+            allowMiniCalDrop: interactionOpts.allowMiniCalDrop !== false,
             onRefresh: onRefresh
           });
         }
@@ -13313,8 +16819,25 @@ ${VERNAPSI_APP_TOKENS}
         });
       }
 
-      function scrollTimelineToSmartPosition(scrollEl, dateIsos, rules, pxPerHour, scrollKey) {
-        if (!scrollEl || !scrollKey || state.lastTimelineAutoScrollKey === scrollKey) return;
+      function scrollTimelineToSmartPosition(scrollEl, dateIsos, rules, pxPerHour, scrollKey, preservedScrollTop) {
+        if (!scrollEl || !scrollKey) return;
+        if (typeof state.pendingAgendaScrollTop === 'number') {
+          var forcedPx = Math.max(0, state.pendingAgendaScrollTop);
+          state.pendingAgendaScrollTop = null;
+          state.lastTimelineAutoScrollKey = scrollKey;
+          scrollEl.scrollTop = forcedPx;
+          requestAnimationFrame(function () {
+            scrollEl.scrollTop = forcedPx;
+          });
+          return;
+        }
+        if (typeof preservedScrollTop === 'number' && preservedScrollTop > 0 && state.lastTimelineAutoScrollKey === scrollKey) {
+          scrollEl.scrollTop = preservedScrollTop;
+          requestAnimationFrame(function () {
+            scrollEl.scrollTop = preservedScrollTop;
+          });
+          return;
+        }
         state.lastTimelineAutoScrollKey = scrollKey;
 
         var activeRules = (rules || []).filter(function (r) { return r && r.isActive !== false; });
@@ -13342,9 +16865,16 @@ ${VERNAPSI_APP_TOKENS}
           ? nowMins
           : earliestStart;
         var targetMin = Math.max(0, Math.min(20 * 60, anchorMin - 60));
+        var targetPx = Math.round((targetMin / 60) * pxPerHour);
 
+        scrollEl.scrollTop = targetPx;
         requestAnimationFrame(function () {
-          scrollEl.scrollTop = Math.round((targetMin / 60) * pxPerHour);
+          scrollEl.scrollTop = targetPx;
+          requestAnimationFrame(function () {
+            if (scrollEl.scrollTop === 0 && targetPx > 0) {
+              scrollEl.scrollTop = targetPx;
+            }
+          });
         });
       }
 
@@ -13364,7 +16894,7 @@ ${VERNAPSI_APP_TOKENS}
         setTimeInputValue(el.beEnd, ov.endTime || '13:00');
         if (el.beReason) el.beReason.value = ov.reason || '';
         updateBlockEditTimeVisibility();
-        el.blockEditModal.classList.remove('hidden');
+        openOverlay(el.blockEditModal);
       }
 
       function openBlockCreateModal(dateIso, startTime, endTime) {
@@ -13382,7 +16912,7 @@ ${VERNAPSI_APP_TOKENS}
         setTimeInputValue(el.beEnd, endTime || '13:00');
         if (el.beReason) el.beReason.value = '';
         updateBlockEditTimeVisibility();
-        el.blockEditModal.classList.remove('hidden');
+        openOverlay(el.blockEditModal);
       }
 
       function buildTimelineBlockElement(ov, startHour, endHour, pxPerHour) {
@@ -13400,6 +16930,7 @@ ${VERNAPSI_APP_TOKENS}
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'timeline-block-event';
+        btn.setAttribute('data-agenda-layer', 'block');
         btn.style.top = topPx.toFixed(1) + 'px';
         btn.style.height = heightPx.toFixed(1) + 'px';
         var timeRange = formatTimeRangeDisplay(ov.startTime, ov.endTime, '–');
@@ -13433,6 +16964,9 @@ ${VERNAPSI_APP_TOKENS}
           if (Date.now() < state.suppressNextTimelineClickUntil) return;
           openBlockEditModal(ov);
         });
+        btn.addEventListener('contextmenu', function (ev) {
+          openAgendaContextMenu(ev, { kind: 'block', data: ov, onRefresh: loadAgenda });
+        });
         return btn;
       }
 
@@ -13440,6 +16974,7 @@ ${VERNAPSI_APP_TOKENS}
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'agenda-block-allday-chip';
+        btn.setAttribute('data-agenda-layer', 'block');
         var label = formatBlockLabel(ov);
         btn.title = label + ' · Clique para editar ou encaixar consulta';
         btn.appendChild(createLockSvgIcon());
@@ -13453,12 +16988,21 @@ ${VERNAPSI_APP_TOKENS}
           ev.stopPropagation();
           openBlockEditModal(ov);
         });
+        btn.addEventListener('contextmenu', function (ev) {
+          openAgendaContextMenu(ev, { kind: 'block', data: ov, onRefresh: loadAgenda });
+        });
         return btn;
       }
 
       function buildListBlockRow(ovOrHoliday, isHoliday) {
         var row = document.createElement('div');
         row.className = 'list-block-row' + (isHoliday ? ' is-holiday' : '');
+        row.setAttribute('data-agenda-layer', 'block');
+        if (!isHoliday) {
+          row.addEventListener('contextmenu', function (ev) {
+            openAgendaContextMenu(ev, { kind: 'block', data: ovOrHoliday, onRefresh: loadAgenda });
+          });
+        }
 
         var left = document.createElement('div');
         left.style.display = 'flex';
@@ -13530,8 +17074,9 @@ ${VERNAPSI_APP_TOKENS}
         return row;
       }
 
-      async function loadAgenda(forceRefresh) {
-        var force = forceRefresh === true;
+      async function loadAgenda(optionsOrForce) {
+        var force = optionsOrForce === true || Boolean(optionsOrForce && optionsOrForce.force);
+        var skipAnim = Boolean(optionsOrForce && optionsOrForce.skipAnim);
         var reqSeq = ++state.agendaLoadSeq;
         function isStaleAgenda() {
           return reqSeq !== state.agendaLoadSeq;
@@ -13539,6 +17084,9 @@ ${VERNAPSI_APP_TOKENS}
 
         closeSlotQuickMenu();
         updateAgendaFilterBadge();
+        syncAgendaDayOptsUI();
+        applyAgendaLayerAttributes();
+        renderAgendaMiniCalendar();
         if (state.agendaView !== 'week' && state.agendaView !== 'day') {
           state.lastTimelineAutoScrollKey = '';
         }
@@ -13556,7 +17104,32 @@ ${VERNAPSI_APP_TOKENS}
         el.viewDayBtn.classList.toggle('active', state.agendaView === 'day');
         el.viewListBtn.classList.toggle('active', state.agendaView === 'list');
 
+        var activeAgendaPane =
+          state.agendaView === 'year' ? el.agendaYearPane
+            : state.agendaView === 'month' ? el.agendaMonthPane
+              : state.agendaView === 'week' ? el.agendaWeekPane
+                : state.agendaView === 'day' ? el.agendaDayPane
+                  : el.agendaListPane;
+        if (state.lastAgendaView && state.lastAgendaView !== state.agendaView && !skipAnim && activeAgendaPane) {
+          var agendaStagger = state.agendaView === 'year' ? '.year-month-card' : (state.agendaView === 'list' ? '.item-card' : undefined);
+          animateSectionEnter(activeAgendaPane, agendaStagger);
+        }
+        state.lastAgendaView = state.agendaView;
+        state.lastAgendaAnimKey = state.agendaView;
+
         refreshAgendaCounters(force);
+        if (
+          state.profile &&
+          state.profile.googleCalendarConnected &&
+          state.profile.googleCalendarId &&
+          state.profile.googleCalendarId !== 'primary' &&
+          !state.gcalMissingChecked
+        ) {
+          state.gcalMissingChecked = true;
+          loadGoogleCalendarsSettings(false).catch(function () {});
+        } else {
+          syncGoogleCalendarMissingBanners();
+        }
         var todayIso = getLocalTodayIso();
 
         if (state.agendaView === 'year') {
@@ -13688,6 +17261,8 @@ ${VERNAPSI_APP_TOKENS}
               el.yearGrid.appendChild(card);
             });
           }
+          renderAgendaMiniCalendar();
+          renderAgendaSideSummary(state.agendaCursorIso || todayIso, [], []);
             },
             {
               force: force,
@@ -13716,21 +17291,20 @@ ${VERNAPSI_APP_TOKENS}
           var totalCells = startOffset + daysInMonth > 35 ? 42 : 35;
           var gridEndIso = addDaysIso(gridStartIso, totalCells - 1);
           var gridYears = [Number(gridStartIso.slice(0, 4)), Number(gridEndIso.slice(0, 4))];
+          if (gridYears.some(function (yr) { return !Array.isArray(state.holidaysByYear[yr]); })) {
+            await ensureHolidaysLoadedForYears(gridYears, false).catch(function () {});
+            if (isStaleAgenda()) return;
+          }
 
-          await ensureHolidaysLoadedForYears(gridYears, false).catch(function () {});
-          if (isStaleAgenda()) return;
-
-          var monthApptsUrl = '/api/panel/appointments?' + new URLSearchParams({ from: gridStartIso, to: gridEndIso }).toString();
-          var monthItemsUrl = '/api/panel/agenda-items?' + new URLSearchParams({ from: gridStartIso, to: gridEndIso }).toString();
-          var monthAvailUrl = '/api/panel/availability?' + new URLSearchParams({ from: gridStartIso, to: gridEndIso }).toString();
-          await swrFetchAll(
-            [monthApptsUrl, monthItemsUrl, monthAvailUrl],
-            function (mResults) {
-              var filteredAppts = filterAgendaAppointments((mResults[0] && mResults[0].appointments) || []);
-          var filteredTasks = filterAgendaItems((mResults[1] && mResults[1].items) || []);
+          await loadAgendaWindowRange(
+            gridStartIso,
+            gridEndIso,
+            function (winData) {
+              var filteredAppts = filterAgendaAppointments((winData && winData.appointments) || []);
+          var filteredTasks = filterAgendaItems((winData && winData.items) || []);
           state.agendaItems = filteredTasks;
-          state.agendaBlockOverrides = (mResults[2] && mResults[2].overrides) || [];
-          state.agendaAvailabilityRules = (mResults[2] && mResults[2].rules) || [];
+          state.agendaBlockOverrides = (winData && winData.overrides) || [];
+          state.agendaAvailabilityRules = (winData && winData.rules) || [];
 
           var byDate = {};
           filteredAppts.forEach(function (a) {
@@ -13830,6 +17404,7 @@ ${VERNAPSI_APP_TOKENS}
               if (holiday) {
                 var hTag = document.createElement('div');
                 hTag.className = 'month-holiday-tag ' + (holiday.isOpen ? 'is-open' : 'is-blocked');
+                hTag.setAttribute('data-agenda-layer', 'block');
                 hTag.title = holiday.name + ' • ' + getHolidayStatusLabel(holiday);
                 if (!holiday.isOpen) {
                   hTag.appendChild(createHolidayLockIconSvg(10));
@@ -13862,6 +17437,9 @@ ${VERNAPSI_APP_TOKENS}
                   ev.stopPropagation();
                   openBlockEditModal(ov);
                 });
+                bChip.addEventListener('contextmenu', function (ev) {
+                  openAgendaContextMenu(ev, { kind: 'block', data: ov, onRefresh: loadAgenda });
+                });
                 desktopWrap.appendChild(bChip);
               });
 
@@ -13871,6 +17449,7 @@ ${VERNAPSI_APP_TOKENS}
                   var pill = document.createElement('button');
                   pill.type = 'button';
                   pill.className = 'month-pill status-' + appt.status;
+                  tagApptLayerElement(pill, appt);
                   if (appt.status !== 'CANCELLED') {
                     var paySt = appt.paymentStatus || 'PENDING';
                     var pDot = document.createElement('span');
@@ -13894,11 +17473,15 @@ ${VERNAPSI_APP_TOKENS}
                     ev.stopPropagation();
                     openApptDetailModal(appt);
                   });
+                  pill.addEventListener('contextmenu', function (ev) {
+                    openAgendaContextMenu(ev, { kind: 'session', data: appt, onRefresh: loadAgenda });
+                  });
                   desktopWrap.appendChild(pill);
                 } else {
                   var task = entry.item;
                   var tPill = document.createElement('div');
                   tPill.className = 'month-pill is-task cat-' + (task.category || 'PERSONAL') + (task.completed ? ' is-completed' : '');
+                  tPill.setAttribute('data-agenda-layer', 'task');
                   tPill.setAttribute('role', 'button');
                   tPill.setAttribute('tabindex', '0');
                   tPill.title = (task.allDay ? 'Dia inteiro' : formatTimeDisplay(task.startTime)) + ' · ' + task.title;
@@ -13912,6 +17495,9 @@ ${VERNAPSI_APP_TOKENS}
                   tPill.addEventListener('click', function (ev) {
                     ev.stopPropagation();
                     openAgendaItemModal(task, null, loadAgenda);
+                  });
+                  tPill.addEventListener('contextmenu', function (ev) {
+                    openAgendaContextMenu(ev, { kind: 'task', data: task, onRefresh: loadAgenda });
                   });
                   desktopWrap.appendChild(tPill);
                 }
@@ -13967,6 +17553,15 @@ ${VERNAPSI_APP_TOKENS}
             })(addDaysIso(gridStartIso, i));
           }
           renderMonthSelectedDayPanel();
+          var sumDayIso = state.monthSelectedDateIso || state.agendaCursorIso || todayIso;
+          renderAgendaMiniCalendar();
+          renderAgendaSideSummary(
+            sumDayIso,
+            byDate[sumDayIso] || [],
+            tasksByDate[sumDayIso] || [],
+            state.agendaBlockOverrides,
+            state.agendaAvailabilityRules
+          );
             },
             {
               force: force,
@@ -13987,19 +17582,19 @@ ${VERNAPSI_APP_TOKENS}
           var weekEndIso = addDaysIso(weekStart, 6);
           el.calRangeLabel.textContent = formatDayMonth(weekStart) + ' a ' + formatDayMonth(weekEndIso);
           var weekYears = [Number(weekStart.slice(0, 4)), Number(weekEndIso.slice(0, 4))];
-          await ensureHolidaysLoadedForYears(weekYears, false).catch(function () {});
-          if (isStaleAgenda()) return;
+          if (weekYears.some(function (yr) { return !Array.isArray(state.holidaysByYear[yr]); })) {
+            await ensureHolidaysLoadedForYears(weekYears, false).catch(function () {});
+            if (isStaleAgenda()) return;
+          }
 
-          var weekApptsUrl = '/api/panel/appointments?' + new URLSearchParams({ from: weekStart, to: weekEndIso }).toString();
-          var weekItemsUrl = '/api/panel/agenda-items?' + new URLSearchParams({ from: weekStart, to: weekEndIso }).toString();
-          var weekAvailUrl = '/api/panel/availability?' + new URLSearchParams({ from: weekStart, to: weekEndIso }).toString();
-          await swrFetchAll(
-            [weekApptsUrl, weekItemsUrl, weekAvailUrl],
-            function (wResults) {
-              var wAppts = filterAgendaAppointments((wResults[0] && wResults[0].appointments) || []);
-          var wTasks = filterAgendaItems((wResults[1] && wResults[1].items) || []);
-          state.agendaBlockOverrides = (wResults[2] && wResults[2].overrides) || [];
-          state.agendaAvailabilityRules = (wResults[2] && wResults[2].rules) || [];
+          await loadAgendaWindowRange(
+            weekStart,
+            weekEndIso,
+            function (winData) {
+              var wAppts = filterAgendaAppointments((winData && winData.appointments) || []);
+          var wTasks = filterAgendaItems((winData && winData.items) || []);
+          state.agendaBlockOverrides = (winData && winData.overrides) || [];
+          state.agendaAvailabilityRules = (winData && winData.rules) || [];
           var wTasksByDate = expandAgendaItemsByDate(wTasks, weekStart, weekEndIso);
 
           var WEEK_START_HOUR = 0;
@@ -14009,6 +17604,9 @@ ${VERNAPSI_APP_TOKENS}
           for (var wdi = 0; wdi < 7; wdi += 1) {
             weekDateIsos.push(addDaysIso(weekStart, wdi));
           }
+
+          var existingWeekWrap = el.weekGrid.querySelector('.week-timeline-desktop');
+          var prevWeekScroll = existingWeekWrap ? existingWeekWrap.scrollTop : 0;
 
           el.weekGrid.removeAttribute('aria-busy');
           el.weekGrid.textContent = '';
@@ -14096,6 +17694,7 @@ ${VERNAPSI_APP_TOKENS}
               if (isHolidayBlocked) {
                 var holAd = document.createElement('div');
                 holAd.className = 'month-holiday-tag is-blocked';
+                holAd.setAttribute('data-agenda-layer', 'block');
                 holAd.style.maxWidth = '100%';
                 holAd.title = holiday.name + ' • Bloqueado no link público';
                 holAd.appendChild(createHolidayLockIconSvg(10));
@@ -14111,6 +17710,7 @@ ${VERNAPSI_APP_TOKENS}
               allDayTasks.forEach(function (t) {
                 var adPill = document.createElement('div');
                 adPill.className = 'month-pill is-task cat-' + (t.category || 'PERSONAL') + (t.completed ? ' is-completed' : '');
+                adPill.setAttribute('data-agenda-layer', 'task');
                 adPill.appendChild(createTaskQuickCheckButton(t, loadAgenda));
                 var adTitle = document.createElement('span');
                 adTitle.className = 'pill-title';
@@ -14118,6 +17718,9 @@ ${VERNAPSI_APP_TOKENS}
                 adPill.appendChild(adTitle);
                 adPill.addEventListener('click', function () {
                   openAgendaItemModal(t, null, loadAgenda);
+                });
+                adPill.addEventListener('contextmenu', function (ev) {
+                  openAgendaContextMenu(ev, { kind: 'task', data: t, onRefresh: loadAgenda });
                 });
                 adCell.appendChild(adPill);
               });
@@ -14128,6 +17731,7 @@ ${VERNAPSI_APP_TOKENS}
                 (dayIso === todayIso ? ' today' : '') +
                 (hasFullDayBlock ? ' is-day-blocked' : '') +
                 (isHolidayBlocked ? ' is-holiday-blocked' : '');
+              col.setAttribute('data-date', dayIso);
               col.setAttribute('data-date-iso', dayIso);
               for (var hr = WEEK_START_HOUR; hr < WEEK_END_HOUR; hr += 1) {
                 (function (hourVal) {
@@ -14181,7 +17785,9 @@ ${VERNAPSI_APP_TOKENS}
                   colEl: col,
                   containerEl: tBody,
                   dateIso: dayIso,
-                  allowHorizontal: true
+                  snapStep: 15,
+                  allowHorizontal: true,
+                  allowMiniCalDrop: true
                 }));
               });
 
@@ -14199,7 +17805,7 @@ ${VERNAPSI_APP_TOKENS}
           desktopWrap.appendChild(tBody);
           el.weekGrid.appendChild(desktopWrap);
           ensureNowTimeLineInterval();
-          scrollTimelineToSmartPosition(desktopWrap, weekDateIsos, state.agendaAvailabilityRules, WEEK_PX_PER_HOUR, 'week:' + weekStart);
+          scrollTimelineToSmartPosition(desktopWrap, weekDateIsos, state.agendaAvailabilityRules, WEEK_PX_PER_HOUR, 'week:' + weekStart, prevWeekScroll);
 
           var mobileList = document.createElement('div');
           mobileList.className = 'week-mobile-list';
@@ -14254,6 +17860,7 @@ ${VERNAPSI_APP_TOKENS}
                   var item = document.createElement('button');
                   item.type = 'button';
                   item.className = 'week-slot-card status-' + appt.status;
+                  tagApptLayerElement(item, appt);
                   var t = document.createElement('div');
                   t.className = 'week-slot-time';
                   t.textContent = formatTimeRangeDisplay(appt.time, appt.endTime, ' – ');
@@ -14280,6 +17887,9 @@ ${VERNAPSI_APP_TOKENS}
                     item.appendChild(payInline);
                   }
                   item.addEventListener('click', function () { openApptDetailModal(appt); });
+                  item.addEventListener('contextmenu', function (ev) {
+                    openAgendaContextMenu(ev, { kind: 'session', data: appt, onRefresh: loadAgenda });
+                  });
                   card.appendChild(item);
                 });
                 dayTasks.forEach(function (task) {
@@ -14290,6 +17900,15 @@ ${VERNAPSI_APP_TOKENS}
             })(md);
           }
           el.weekGrid.appendChild(mobileList);
+          var wCursorIso = state.agendaCursorIso || weekStart;
+          renderAgendaMiniCalendar();
+          renderAgendaSideSummary(
+            wCursorIso,
+            wAppts.filter(function (a) { return a.dateIso === wCursorIso; }),
+            wTasksByDate[wCursorIso] || [],
+            state.agendaBlockOverrides,
+            state.agendaAvailabilityRules
+          );
             },
             {
               force: force,
@@ -14304,175 +17923,242 @@ ${VERNAPSI_APP_TOKENS}
         }
 
         if (state.agendaView === 'day') {
-          var targetDay = state.agendaCursorIso;
-          el.calRangeLabel.textContent = formatFullDatePtFromIso(targetDay);
-          await ensureHolidaysLoadedForYears([Number(targetDay.slice(0, 4))], false).catch(function () {});
-          if (isStaleAgenda()) return;
-
-          var dayApptsUrl = '/api/panel/appointments?' + new URLSearchParams({ from: targetDay, to: targetDay }).toString();
-          var dayItemsUrl = '/api/panel/agenda-items?' + new URLSearchParams({ from: targetDay, to: targetDay }).toString();
-          var dayAvailUrl = '/api/panel/availability?' + new URLSearchParams({ from: targetDay, to: targetDay }).toString();
-          await swrFetchAll(
-            [dayApptsUrl, dayItemsUrl, dayAvailUrl],
-            function (dResults) {
-              var dAppts = filterAgendaAppointments((dResults[0] && dResults[0].appointments) || []);
-          var dTasks = filterAgendaItems((dResults[1] && dResults[1].items) || []);
-          state.agendaBlockOverrides = (dResults[2] && dResults[2].overrides) || [];
-          state.agendaAvailabilityRules = (dResults[2] && dResults[2].rules) || [];
-          var dayBlocks = getBlocksForDate(targetDay);
-          var allDayTasks = dTasks.filter(function (t) { return t.allDay; });
-          var timedTasks = dTasks.filter(function (t) { return !t.allDay; });
-
-          el.dayApptsList.removeAttribute('aria-busy');
-          el.dayApptsList.textContent = '';
-
-          var dayHoliday = getHolidayForDate(targetDay);
-          var isDayHolidayBlocked = Boolean(dayHoliday && !dayHoliday.isOpen);
-          if (dayHoliday) {
-            el.dayApptsList.appendChild(buildHolidaySlimBar(dayHoliday, {
-              extraClass: 'holiday-day-banner'
-            }));
+          var dayDates = getAgendaDayRangeDates();
+          var firstDayIso = dayDates[0];
+          var lastDayIso = dayDates[dayDates.length - 1];
+          el.calRangeLabel.textContent = formatAgendaDayRangeLabel(dayDates);
+          var dayYears = [Number(firstDayIso.slice(0, 4)), Number(lastDayIso.slice(0, 4))];
+          if (dayYears.some(function (yr) { return !Array.isArray(state.holidaysByYear[yr]); })) {
+            await ensureHolidaysLoadedForYears(dayYears, false).catch(function () {});
+            if (isStaleAgenda()) return;
           }
 
-          if (dayBlocks.fullDay.length > 0) {
-            var blockTopSection = document.createElement('div');
-            blockTopSection.className = 'day-allday-section';
-            dayBlocks.fullDay.forEach(function (ov) {
-              blockTopSection.appendChild(buildListBlockRow(ov, false));
-            });
-            el.dayApptsList.appendChild(blockTopSection);
-          }
+          await loadAgendaWindowRange(
+            firstDayIso,
+            lastDayIso,
+            function (winData) {
+              var dAppts = filterAgendaAppointments((winData && winData.appointments) || []);
+              var dTasks = filterAgendaItems((winData && winData.items) || []);
+              state.agendaBlockOverrides = (winData && winData.overrides) || [];
+              state.agendaAvailabilityRules = (winData && winData.rules) || [];
+              var dTasksByDate = expandAgendaItemsByDate(dTasks, firstDayIso, lastDayIso);
 
-          var dayHeaderRow = document.createElement('div');
-          dayHeaderRow.style.display = 'flex';
-          dayHeaderRow.style.justifyContent = 'flex-end';
-          dayHeaderRow.style.gap = '8px';
-          dayHeaderRow.style.flexWrap = 'wrap';
-          var addDayTaskBtn = document.createElement('button');
-          addDayTaskBtn.type = 'button';
-          addDayTaskBtn.className = 'btn btn-secondary btn-sm';
-          addDayTaskBtn.textContent = '+ Nova tarefa';
-          addDayTaskBtn.addEventListener('click', function () {
-            openAgendaItemModal(null, { dateIso: targetDay }, loadAgenda);
-          });
-          var addDayConsultBtn = document.createElement('button');
-          addDayConsultBtn.type = 'button';
-          addDayConsultBtn.className = 'btn btn-secondary btn-sm';
-          addDayConsultBtn.textContent = '+ Nova consulta em ' + formatDateBr(targetDay);
-          addDayConsultBtn.addEventListener('click', function () {
-            openNewAppointmentScreen({ date: targetDay });
-          });
-          dayHeaderRow.appendChild(addDayTaskBtn);
-          dayHeaderRow.appendChild(addDayConsultBtn);
-          el.dayApptsList.appendChild(dayHeaderRow);
+              var existingDayWrap = el.dayApptsList.querySelector('.timeline-wrap');
+              var prevDayScroll = existingDayWrap ? existingDayWrap.scrollTop : 0;
 
-          if (allDayTasks.length > 0) {
-            var adSection = document.createElement('div');
-            adSection.className = 'day-allday-section';
-            var adTitle = document.createElement('div');
-            adTitle.style.fontSize = '0.78rem';
-            adTitle.style.fontWeight = '700';
-            adTitle.style.color = 'var(--muted)';
-            adTitle.textContent = 'Tarefas de dia inteiro';
-            adSection.appendChild(adTitle);
-            allDayTasks.forEach(function (t) {
-              adSection.appendChild(buildAgendaTaskRow(t, { onUpdated: loadAgenda }));
-            });
-            el.dayApptsList.appendChild(adSection);
-          }
+              el.dayApptsList.removeAttribute('aria-busy');
+              el.dayApptsList.textContent = '';
 
-          var DAY_START_HOUR = 0;
-          var DAY_END_HOUR = 24;
-          var DAY_PX_PER_HOUR = 60;
+              var DAY_START_HOUR = 0;
+              var DAY_END_HOUR = 24;
+              var timeScale = getEffectiveDayTimeScale();
+              var DAY_PX_PER_HOUR = timeScale === 15 ? 120 : (timeScale === 60 ? 48 : 60);
+              var isRichDayCards = (typeof window === 'undefined' || window.innerWidth > 768) && dayDates.length <= 2;
 
-          var dWrap = document.createElement('div');
-          dWrap.className = 'timeline-wrap';
-          var dBody = document.createElement('div');
-          dBody.className = 'day-timeline-body';
+              var dWrap = document.createElement('div');
+              dWrap.className = 'timeline-wrap is-scale-' + timeScale;
+              dWrap.style.setProperty('--day-cols', String(dayDates.length));
+              dWrap.style.setProperty('--hour-h', DAY_PX_PER_HOUR + 'px');
 
-          var dGutter = document.createElement('div');
-          dGutter.className = 'timeline-gutter';
-          for (var dh = DAY_START_HOUR; dh < DAY_END_HOUR; dh += 1) {
-            var dl = document.createElement('div');
-            dl.className = 'timeline-hour-label';
-            dl.textContent = formatTimeDisplay(String(dh).padStart(2, '0') + ':00');
-            dGutter.appendChild(dl);
-          }
-          dBody.appendChild(dGutter);
+              var dHead = document.createElement('div');
+              dHead.className = 'day-multi-head';
+              var dHeadGutter = document.createElement('div');
+              dHeadGutter.className = 'day-multi-head-gutter';
+              dHeadGutter.textContent = 'Hora';
+              dHead.appendChild(dHeadGutter);
 
-          var dCol = document.createElement('div');
-          dCol.className = 'timeline-col' +
-            (targetDay === todayIso ? ' today' : '') +
-            (dayBlocks.fullDay.length > 0 ? ' is-day-blocked' : '') +
-            (isDayHolidayBlocked ? ' is-holiday-blocked' : '');
-          dCol.setAttribute('data-date-iso', targetDay);
-          for (var dhr = DAY_START_HOUR; dhr < DAY_END_HOUR; dhr += 1) {
-            (function (hourVal) {
-              var dSlot = document.createElement('div');
-              dSlot.className = 'timeline-hour-slot';
-              dSlot.title = 'Clique ou arraste para agendar em ' + formatDateBr(targetDay);
-              dSlot.addEventListener('click', function (ev) {
-                ev.stopPropagation();
-                if (Date.now() < state.suppressNextTimelineClickUntil) return;
-                var clickedTime = getClickedSlotTime(dSlot, hourVal, DAY_END_HOUR, ev);
-                openSlotQuickMenu(dSlot, targetDay, clickedTime, null, { clientX: ev.clientX, clientY: ev.clientY });
+              var dAllDayRow = document.createElement('div');
+              dAllDayRow.className = 'day-multi-allday';
+              var dAllDayGutter = document.createElement('div');
+              dAllDayGutter.className = 'day-multi-head-gutter';
+              dAllDayGutter.textContent = 'Dia todo';
+              dAllDayRow.appendChild(dAllDayGutter);
+              var hasAnyDayAllDay = false;
+
+              var dBody = document.createElement('div');
+              dBody.className = 'day-multi-body';
+              var dGutter = document.createElement('div');
+              dGutter.className = 'timeline-gutter';
+              for (var dh = DAY_START_HOUR; dh < DAY_END_HOUR; dh += 1) {
+                var dl = document.createElement('div');
+                dl.className = 'timeline-hour-label';
+                dl.textContent = formatTimeDisplay(String(dh).padStart(2, '0') + ':00');
+                dGutter.appendChild(dl);
+              }
+              dBody.appendChild(dGutter);
+
+              dayDates.forEach(function (colDateIso) {
+                var dayHoliday = getHolidayForDate(colDateIso);
+                var colBlocks = getBlocksForDate(colDateIso);
+                var isColHolidayBlocked = Boolean(dayHoliday && !dayHoliday.isOpen);
+                var hasColFullBlock = colBlocks.fullDay.length > 0;
+                var colAppts = dAppts.filter(function (a) { return a.dateIso === colDateIso; });
+                var colTasks = dTasksByDate[colDateIso] || [];
+                var colAllDayTasks = colTasks.filter(function (t) { return t.allDay; });
+                var colTimedTasks = colTasks.filter(function (t) { return !t.allDay; });
+
+                var hCell = document.createElement('div');
+                hCell.className = 'day-col-head-cell' + (colDateIso === todayIso ? ' today' : '');
+                var hTop = document.createElement('div');
+                hTop.className = 'day-col-head-top';
+
+                var titleWrap = document.createElement('div');
+                titleWrap.className = 'day-col-title-wrap';
+                var numBadge = document.createElement('span');
+                numBadge.className = 'day-col-num';
+                numBadge.textContent = String(Number(colDateIso.slice(8, 10)));
+                var wdSpan = document.createElement('span');
+                wdSpan.className = 'day-col-weekday';
+                var dtParts = colDateIso.split('-');
+                var wdIdx = new Date(Date.UTC(Number(dtParts[0]), Number(dtParts[1]) - 1, Number(dtParts[2]))).getUTCDay();
+                wdSpan.textContent = dayDates.length <= 2
+                  ? WEEKDAYS_FULL_SUN[wdIdx]
+                  : (WEEKDAYS_SHORT_SUN[wdIdx] + ' · ' + formatDayMonth(colDateIso));
+                titleWrap.appendChild(numBadge);
+                titleWrap.appendChild(wdSpan);
+
+                var addColBtn = document.createElement('button');
+                addColBtn.type = 'button';
+                addColBtn.className = 'day-col-add-btn';
+                addColBtn.textContent = '+';
+                addColBtn.title = 'Novo item em ' + formatDateBr(colDateIso);
+                addColBtn.setAttribute('aria-label', 'Novo item em ' + formatDateBr(colDateIso));
+                addColBtn.addEventListener('click', function (ev) {
+                  ev.stopPropagation();
+                  openSlotQuickMenu(addColBtn, colDateIso, '09:00');
+                });
+
+                hTop.appendChild(titleWrap);
+                hTop.appendChild(addColBtn);
+                hCell.appendChild(hTop);
+                if (dayHoliday) {
+                  hCell.appendChild(buildHolidaySlimBar(dayHoliday, { extraClass: 'week-holiday-chip' }));
+                }
+                dHead.appendChild(hCell);
+
+                var adCell = document.createElement('div');
+                adCell.className = 'day-multi-allday-cell';
+                if (colBlocks.fullDay.length > 0 || colAllDayTasks.length > 0) hasAnyDayAllDay = true;
+                colBlocks.fullDay.forEach(function (ov) {
+                  adCell.appendChild(buildAllDayBlockChip(ov));
+                });
+                colAllDayTasks.forEach(function (t) {
+                  var adPill = document.createElement('div');
+                  adPill.className = 'month-pill is-task cat-' + (t.category || 'PERSONAL') + (t.completed ? ' is-completed' : '');
+                  adPill.setAttribute('data-agenda-layer', 'task');
+                  adPill.setAttribute('role', 'button');
+                  adPill.setAttribute('tabindex', '0');
+                  adPill.appendChild(createTaskQuickCheckButton(t, loadAgenda));
+                  var adTitle = document.createElement('span');
+                  adTitle.className = 'pill-title';
+                  adTitle.textContent = t.title;
+                  adPill.appendChild(adTitle);
+                  adPill.addEventListener('click', function () {
+                    openAgendaItemModal(t, null, loadAgenda);
+                  });
+                  adPill.addEventListener('contextmenu', function (ev) {
+                    openAgendaContextMenu(ev, { kind: 'task', data: t, onRefresh: loadAgenda });
+                  });
+                  adCell.appendChild(adPill);
+                });
+                dAllDayRow.appendChild(adCell);
+
+                var dCol = document.createElement('div');
+                dCol.className = 'timeline-col' +
+                  (colDateIso === todayIso ? ' today' : '') +
+                  (hasColFullBlock ? ' is-day-blocked' : '') +
+                  (isColHolidayBlocked ? ' is-holiday-blocked' : '');
+                dCol.setAttribute('data-date', colDateIso);
+                dCol.setAttribute('data-date-iso', colDateIso);
+                for (var dhr = DAY_START_HOUR; dhr < DAY_END_HOUR; dhr += 1) {
+                  (function (hourVal) {
+                    var dSlot = document.createElement('div');
+                    dSlot.className = 'timeline-hour-slot';
+                    dSlot.title = 'Clique ou arraste para agendar em ' + formatDateBr(colDateIso);
+                    dSlot.addEventListener('click', function (ev) {
+                      ev.stopPropagation();
+                      if (Date.now() < state.suppressNextTimelineClickUntil) return;
+                      var clickedTime = getClickedSlotTime(dSlot, hourVal, DAY_END_HOUR, ev, timeScale);
+                      openSlotQuickMenu(dSlot, colDateIso, clickedTime, null, { clientX: ev.clientX, clientY: ev.clientY });
+                    });
+                    dCol.appendChild(dSlot);
+                  })(dhr);
+                }
+                attachTimelineColumnDragCreate(dCol, colDateIso, DAY_START_HOUR, DAY_END_HOUR, DAY_PX_PER_HOUR, timeScale);
+                appendTimelineOffHoursBands(dCol, colDateIso, state.agendaAvailabilityRules, state.agendaBlockOverrides, DAY_START_HOUR, DAY_END_HOUR, DAY_PX_PER_HOUR);
+                colBlocks.partial.forEach(function (ov) {
+                  var dBlockEl = buildTimelineBlockElement(ov, DAY_START_HOUR, DAY_END_HOUR, DAY_PX_PER_HOUR);
+                  if (dBlockEl) dCol.appendChild(dBlockEl);
+                });
+
+                var colEvents = [];
+                colAppts.forEach(function (a) {
+                  var sM = toMins(a.time);
+                  var eM = toMins(a.endTime);
+                  if (sM !== null) {
+                    colEvents.push({
+                      kind: 'session',
+                      data: a,
+                      startMin: sM,
+                      endMin: eM && eM > sM ? eM : sM + 50
+                    });
+                  }
+                });
+                colTimedTasks.forEach(function (t) {
+                  var tsM = toMins(t.startTime);
+                  var teM = toMins(t.endTime);
+                  if (tsM !== null) {
+                    colEvents.push({
+                      kind: 'task',
+                      data: t,
+                      startMin: tsM,
+                      endMin: teM && teM > tsM ? teM : tsM + 30
+                    });
+                  }
+                });
+
+                layoutTimedEvents(colEvents).forEach(function (placed) {
+                  dCol.appendChild(buildTimelineEventNode(placed, DAY_START_HOUR, DAY_END_HOUR, DAY_PX_PER_HOUR, loadAgenda, {
+                    colEl: dCol,
+                    containerEl: dBody,
+                    dateIso: colDateIso,
+                    snapStep: timeScale,
+                    allowHorizontal: dayDates.length > 1,
+                    allowMiniCalDrop: true,
+                    richMode: isRichDayCards
+                  }));
+                });
+
+                if (colDateIso === todayIso) {
+                  var dNowLine = buildNowTimeLineElement(DAY_START_HOUR, DAY_END_HOUR, DAY_PX_PER_HOUR, dayDates.length === 1);
+                  if (dNowLine) dCol.appendChild(dNowLine);
+                }
+
+                dBody.appendChild(dCol);
               });
-              dCol.appendChild(dSlot);
-            })(dhr);
-          }
-          attachTimelineColumnDragCreate(dCol, targetDay, DAY_START_HOUR, DAY_END_HOUR, DAY_PX_PER_HOUR);
-          appendTimelineOffHoursBands(dCol, targetDay, state.agendaAvailabilityRules, state.agendaBlockOverrides, DAY_START_HOUR, DAY_END_HOUR, DAY_PX_PER_HOUR);
 
-          dayBlocks.partial.forEach(function (ov) {
-            var dBlockEl = buildTimelineBlockElement(ov, DAY_START_HOUR, DAY_END_HOUR, DAY_PX_PER_HOUR);
-            if (dBlockEl) dCol.appendChild(dBlockEl);
-          });
-
-          var dayEvents = [];
-          dAppts.forEach(function (a) {
-            var sM = toMins(a.time);
-            var eM = toMins(a.endTime);
-            if (sM !== null) {
-              dayEvents.push({
-                kind: 'session',
-                data: a,
-                startMin: sM,
-                endMin: eM && eM > sM ? eM : sM + 50
-              });
-            }
-          });
-          timedTasks.forEach(function (t) {
-            var tsM = toMins(t.startTime);
-            var teM = toMins(t.endTime);
-            if (tsM !== null) {
-              dayEvents.push({
-                kind: 'task',
-                data: t,
-                startMin: tsM,
-                endMin: teM && teM > tsM ? teM : tsM + 30
-              });
-            }
-          });
-
-          layoutTimedEvents(dayEvents).forEach(function (placed) {
-            dCol.appendChild(buildTimelineEventNode(placed, DAY_START_HOUR, DAY_END_HOUR, DAY_PX_PER_HOUR, loadAgenda, {
-              colEl: dCol,
-              containerEl: dBody,
-              dateIso: targetDay,
-              allowHorizontal: false
-            }));
-          });
-
-          if (targetDay === todayIso) {
-            var dNowLine = buildNowTimeLineElement(DAY_START_HOUR, DAY_END_HOUR, DAY_PX_PER_HOUR, true);
-            if (dNowLine) dCol.appendChild(dNowLine);
-          }
-
-          dBody.appendChild(dCol);
-          dWrap.appendChild(dBody);
-          el.dayApptsList.appendChild(dWrap);
-          ensureNowTimeLineInterval();
-          scrollTimelineToSmartPosition(dWrap, [targetDay], state.agendaAvailabilityRules, DAY_PX_PER_HOUR, 'day:' + targetDay);
+              dWrap.appendChild(dHead);
+              if (hasAnyDayAllDay) dWrap.appendChild(dAllDayRow);
+              dWrap.appendChild(dBody);
+              el.dayApptsList.appendChild(dWrap);
+              ensureNowTimeLineInterval();
+              scrollTimelineToSmartPosition(
+                dWrap,
+                dayDates,
+                state.agendaAvailabilityRules,
+                DAY_PX_PER_HOUR,
+                'day:' + firstDayIso + ':' + dayDates.length + ':' + timeScale,
+                prevDayScroll
+              );
+              renderAgendaMiniCalendar();
+              var activeSummaryIso = state.agendaCursorIso || firstDayIso;
+              renderAgendaSideSummary(
+                activeSummaryIso,
+                dAppts.filter(function (a) { return a.dateIso === activeSummaryIso; }),
+                dTasksByDate[activeSummaryIso] || [],
+                state.agendaBlockOverrides,
+                state.agendaAvailabilityRules
+              );
             },
             {
               force: force,
@@ -14495,8 +18181,103 @@ ${VERNAPSI_APP_TOKENS}
 
         var blockFromIso = fromIso || todayIso;
         var blockToIso = toIso || addDaysIso(blockFromIso, 45);
-        await ensureHolidaysLoadedForYears([Number(blockFromIso.slice(0, 4)), Number(blockToIso.slice(0, 4))], false).catch(function () {});
-        if (isStaleAgenda()) return;
+        var listYears = [Number(blockFromIso.slice(0, 4)), Number(blockToIso.slice(0, 4))];
+        if (listYears.some(function (yr) { return !Array.isArray(state.holidaysByYear[yr]); })) {
+          await ensureHolidaysLoadedForYears(listYears, false).catch(function () {});
+          if (isStaleAgenda()) return;
+        }
+
+        function renderListAgendaResults(rawAppts, listOverrides, listRules) {
+          var statusFilterVal = el.filterStatus ? el.filterStatus.value : '';
+          var filteredByStatus = statusFilterVal
+            ? (rawAppts || []).filter(function (a) { return a && a.status === statusFilterVal; })
+            : (rawAppts || []);
+          var listFiltered = filterAgendaAppointments(filteredByStatus);
+          state.agendaBlockOverrides = listOverrides || [];
+          var showListBlocks = !statusFilterVal;
+          var listBlocks = showListBlocks
+            ? state.agendaBlockOverrides.filter(function (ov) { return ov && ov.type === 'BLOCK'; })
+            : [];
+          var listBlockedHolidays = [];
+          if (showListBlocks) {
+            Object.keys(state.holidaysByDate || {}).sort().forEach(function (hIso) {
+              if (hIso < blockFromIso || hIso > blockToIso) return;
+              var h = state.holidaysByDate[hIso];
+              if (h && !h.isOpen) listBlockedHolidays.push(h);
+            });
+          }
+
+          el.apptsList.removeAttribute('aria-busy');
+          el.apptsList.textContent = '';
+
+          if (listFiltered.length === 0 && listBlocks.length === 0 && listBlockedHolidays.length === 0) {
+            el.apptsList.appendChild(
+              createEmptyState(
+                'Nenhuma consulta encontrada para este filtro.',
+                'Ajuste os filtros ou crie um novo agendamento para este período.',
+                null,
+                null,
+                'calendar'
+              )
+            );
+            renderAgendaMiniCalendar();
+            return;
+          }
+
+          if (listBlocks.length > 0 || listBlockedHolidays.length > 0) {
+            var blocksWrap = document.createElement('div');
+            blocksWrap.className = 'list';
+            blocksWrap.setAttribute('data-agenda-layer', 'block');
+            blocksWrap.style.marginBottom = listFiltered.length > 0 ? '14px' : '0';
+            listBlockedHolidays.forEach(function (h) {
+              blocksWrap.appendChild(buildListBlockRow(h, true));
+            });
+            listBlocks.forEach(function (ov) {
+              blocksWrap.appendChild(buildListBlockRow(ov, false));
+            });
+            el.apptsList.appendChild(blocksWrap);
+          }
+
+          if (listFiltered.length > 0) {
+            el.apptsList.appendChild(createApptGridHeader(true));
+            listFiltered.forEach(function (appt) {
+              el.apptsList.appendChild(buildAppointmentRow(appt, {
+                showDate: true,
+                enableContextMenu: true,
+                onRefresh: loadAgenda
+              }));
+            });
+          }
+          renderAgendaMiniCalendar();
+          var listSummaryIso = state.agendaCursorIso || todayIso;
+          renderAgendaSideSummary(
+            listSummaryIso,
+            listFiltered.filter(function (a) { return a.dateIso === listSummaryIso; }),
+            [],
+            state.agendaBlockOverrides,
+            listRules || state.agendaAvailabilityRules
+          );
+        }
+
+        if (fromIso && toIso) {
+          await loadAgendaWindowRange(
+            fromIso,
+            toIso,
+            function (winData) {
+              renderListAgendaResults((winData && winData.appointments) || [], (winData && winData.overrides) || [], (winData && winData.rules) || []);
+            },
+            {
+              force: force,
+              revealEl: el.apptsList,
+              revealStagger: '.item-card',
+              isStale: isStaleAgenda,
+              onLoading: function () {
+                renderAgendaSkeleton(el.apptsList, 'list');
+              }
+            }
+          );
+          return;
+        }
 
         var listUrl = '/api/panel/appointments?' + qs.toString();
         var listAvailUrl = '/api/panel/availability?' + new URLSearchParams({ from: blockFromIso, to: blockToIso }).toString();
@@ -14505,63 +18286,12 @@ ${VERNAPSI_APP_TOKENS}
           function (lResults) {
             var listData = lResults[0] || {};
             var listAvail = lResults[1] || {};
-            var listFiltered = filterAgendaAppointments((listData && listData.appointments) || []);
-            var listOverrides = (listAvail && listAvail.overrides) || [];
-            state.agendaBlockOverrides = listOverrides;
-            var listBlocks = !el.filterStatus.value
-              ? listOverrides.filter(function (ov) { return ov && ov.type === 'BLOCK'; })
-              : [];
-            var listBlockedHolidays = [];
-            if (!el.filterStatus.value) {
-              Object.keys(state.holidaysByDate || {}).sort().forEach(function (hIso) {
-                if (hIso < blockFromIso || hIso > blockToIso) return;
-                var h = state.holidaysByDate[hIso];
-                if (h && !h.isOpen) listBlockedHolidays.push(h);
-              });
-            }
-
-            el.apptsList.removeAttribute('aria-busy');
-            el.apptsList.textContent = '';
-
-            if (listFiltered.length === 0 && listBlocks.length === 0 && listBlockedHolidays.length === 0) {
-              el.apptsList.appendChild(
-                createEmptyState(
-                  'Nenhuma consulta encontrada para este filtro.',
-                  'Ajuste os filtros ou crie um novo agendamento para este período.',
-                  null,
-                  null,
-                  'calendar'
-                )
-              );
-              return;
-            }
-
-            if (listBlocks.length > 0 || listBlockedHolidays.length > 0) {
-              var blocksWrap = document.createElement('div');
-              blocksWrap.className = 'list';
-              blocksWrap.style.marginBottom = listFiltered.length > 0 ? '14px' : '0';
-              listBlockedHolidays.forEach(function (h) {
-                blocksWrap.appendChild(buildListBlockRow(h, true));
-              });
-              listBlocks.forEach(function (ov) {
-                blocksWrap.appendChild(buildListBlockRow(ov, false));
-              });
-              el.apptsList.appendChild(blocksWrap);
-            }
-
-            if (listFiltered.length > 0) {
-              el.apptsList.appendChild(createApptGridHeader(true));
-              listFiltered.forEach(function (appt) {
-                el.apptsList.appendChild(buildAppointmentRow(appt, {
-                  showDate: true,
-                  onRefresh: loadAgenda
-                }));
-              });
-            }
+            renderListAgendaResults((listData && listData.appointments) || [], (listAvail && listAvail.overrides) || [], (listAvail && listAvail.rules) || []);
           },
           {
             force: force,
             revealEl: el.apptsList,
+            revealStagger: '.item-card',
             isStale: isStaleAgenda,
             onLoading: function () {
               renderAgendaSkeleton(el.apptsList, 'list');
@@ -14615,7 +18345,9 @@ ${VERNAPSI_APP_TOKENS}
           },
           {
             force: forceRefresh === true,
+            alwaysReveal: forceRefresh === true,
             revealEl: el.requestsList,
+            revealStagger: '.item-card',
             isStale: function () { return reqSeq !== state.requestsLoadSeq; },
             onLoading: function () {
               renderCardListSkeleton(el.requestsList, 3);
@@ -14629,16 +18361,21 @@ ${VERNAPSI_APP_TOKENS}
         el.rulesDirtyBadge.classList.toggle('hidden', !state.rulesDirty);
       }
 
-      function renderAvailabilityEditor() {
+      function renderAvailabilityEditor(opts) {
+        var animOpts = opts || {};
         updateRulesDirtyBadge();
         el.ovDate.dataset.minIso = getLocalTodayIso();
         el.weeklyEditor.textContent = '';
 
+        var animatedDayBox = null;
         WEEKDAYS.forEach(function (wd) {
           var dayRules = state.rules.filter(function (r) { return r.dayOfWeek === wd.day; });
           var hasActiveRules = dayRules.some(function (r) { return r.isActive !== false; });
           var box = document.createElement('div');
           box.className = 'day-block' + (!hasActiveRules ? ' inactive' : '');
+          if (animOpts.animateDay === wd.day) {
+            animatedDayBox = box;
+          }
 
           var head = document.createElement('div');
           head.className = 'day-head';
@@ -14668,7 +18405,7 @@ ${VERNAPSI_APP_TOKENS}
               dayRules.forEach(function (r) { r.isActive = false; });
             }
             state.rulesDirty = true;
-            renderAvailabilityEditor();
+            renderAvailabilityEditor({ animateDay: wd.day });
           });
           toggleLabel.appendChild(toggleInput);
           toggleLabel.appendChild(toggleSpan);
@@ -14689,7 +18426,7 @@ ${VERNAPSI_APP_TOKENS}
               isActive: true
             });
             state.rulesDirty = true;
-            renderAvailabilityEditor();
+            renderAvailabilityEditor({ animateDay: wd.day });
           });
 
           head.appendChild(headLeft);
@@ -14770,16 +18507,13 @@ ${VERNAPSI_APP_TOKENS}
               });
               setTimeInputValue(endInput, rule.endTime);
 
-              var rmBtn = document.createElement('button');
-              rmBtn.type = 'button';
-              rmBtn.className = 'btn btn-danger btn-sm';
-              rmBtn.textContent = 'Remover';
+              var rmBtn = createIconRemoveButton('Remover turno');
               rmBtn.addEventListener('click', function () {
                 var idx = state.rules.indexOf(rule);
                 if (idx >= 0) {
                   state.rules.splice(idx, 1);
                   state.rulesDirty = true;
-                  renderAvailabilityEditor();
+                  renderAvailabilityEditor({ animateDay: wd.day });
                 }
               });
 
@@ -14794,12 +18528,19 @@ ${VERNAPSI_APP_TOKENS}
           el.weeklyEditor.appendChild(box);
         });
 
+        if (animatedDayBox) {
+          animateSectionEnter(animatedDayBox, '.shift-row');
+        }
+
         el.overridesList.textContent = '';
         if (state.overrides.length === 0) {
           var empty = document.createElement('div');
           empty.className = 'empty';
           empty.textContent = 'Nenhum bloqueio ou abertura extra futura cadastrada.';
           el.overridesList.appendChild(empty);
+          if (animOpts.animateOverrides) {
+            animateSectionEnter(el.overridesList);
+          }
           return;
         }
 
@@ -14843,6 +18584,9 @@ ${VERNAPSI_APP_TOKENS}
           card.appendChild(rmBtn);
           el.overridesList.appendChild(card);
         });
+        if (animOpts.animateOverrides) {
+          animateSectionEnter(el.overridesList, '.item-card');
+        }
       }
 
       async function persistOverrides(nextOverrides, successMessage) {
@@ -14862,7 +18606,7 @@ ${VERNAPSI_APP_TOKENS}
           }
           state.savedOverrides = cloneList(data.overrides || []);
           state.overrides = cloneList(data.overrides || []);
-          renderAvailabilityEditor();
+          renderAvailabilityEditor({ animateOverrides: true });
           ensureHolidaysLoadedForYears(Object.keys(state.holidaysByYear).map(Number), true).then(function () {
             if (state.activeTab === 'availability') {
               renderHolidaysList(state.holidaysByYear[Number(el.holidaysYearSelect ? el.holidaysYearSelect.value : 0)] || []);
@@ -15055,7 +18799,7 @@ ${VERNAPSI_APP_TOKENS}
           syncHolidaysYearOptions(state.holidayAvailableYears, yearVal);
           renderHolidaysList(state.holidaysByYear[yearVal] || []);
           if (skShownAt > 0 && el.holidaysList) {
-            triggerContentReveal(el.holidaysList);
+            triggerContentReveal(el.holidaysList, '.item-card');
           }
         } finally {
           if (skTimer) {
@@ -15171,7 +18915,14 @@ ${VERNAPSI_APP_TOKENS}
 
         list.forEach(function (p) {
           var tr = document.createElement('tr');
+          tr.setAttribute('aria-expanded', 'false');
           tr.addEventListener('click', function () {
+            if (window.matchMedia && window.matchMedia('(max-width: 768px)').matches) {
+              var nextExpanded = !tr.classList.contains('is-expanded');
+              tr.classList.toggle('is-expanded', nextExpanded);
+              tr.setAttribute('aria-expanded', nextExpanded ? 'true' : 'false');
+              return;
+            }
             openPatientProfile(p.id).catch(function (e) { showAlert(e.message, 'error'); });
           });
 
@@ -15207,11 +18958,35 @@ ${VERNAPSI_APP_TOKENS}
             nameWrap.appendChild(pkgSpan);
           }
 
+          var mobileHeadRight = document.createElement('div');
+          mobileHeadRight.className = 'pt-mobile-head-right';
+          var mStatusBadge = document.createElement('span');
+          mStatusBadge.className = p.status === 'INACTIVE' ? 'status-pill' : 'status-pill status-CONFIRMED';
+          mStatusBadge.textContent = p.status === 'INACTIVE' ? 'Inativo' : 'Ativo';
+          var chevSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          chevSvg.setAttribute('class', 'pt-accordion-chevron');
+          chevSvg.setAttribute('width', '16');
+          chevSvg.setAttribute('height', '16');
+          chevSvg.setAttribute('viewBox', '0 0 24 24');
+          chevSvg.setAttribute('fill', 'none');
+          chevSvg.setAttribute('stroke', 'currentColor');
+          chevSvg.setAttribute('stroke-width', '1.75');
+          chevSvg.setAttribute('stroke-linecap', 'round');
+          chevSvg.setAttribute('stroke-linejoin', 'round');
+          chevSvg.setAttribute('aria-hidden', 'true');
+          var chevPoly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+          chevPoly.setAttribute('points', '6 9 12 15 18 9');
+          chevSvg.appendChild(chevPoly);
+          mobileHeadRight.appendChild(mStatusBadge);
+          mobileHeadRight.appendChild(chevSvg);
+
           cell.appendChild(av);
           cell.appendChild(nameWrap);
+          cell.appendChild(mobileHeadRight);
           tdPatient.appendChild(cell);
           tr.appendChild(tdPatient);
 
+          var accMobileRows = [];
           activeCols.forEach(function (c) {
             var td = document.createElement('td');
             td.setAttribute('data-col-label', c.label);
@@ -15266,13 +19041,93 @@ ${VERNAPSI_APP_TOKENS}
               td.textContent = PLAN_LABELS[p.billingPlan] || 'Por sessão';
             }
             tr.appendChild(td);
+
+            if (c.key !== 'status') {
+              var accRow = document.createElement('div');
+              accRow.className = 'pt-acc-row';
+              var accLbl = document.createElement('span');
+              accLbl.className = 'pt-acc-label';
+              accLbl.textContent = c.label;
+              var accVal = document.createElement('span');
+              accVal.className = (c.key === 'email' || c.key === 'phone') ? 'privacy-blur' : '';
+              if (c.key === 'tags') {
+                var accTags = Array.isArray(p.tags) ? p.tags : [];
+                if (accTags.length === 0) {
+                  accVal.textContent = '—';
+                } else {
+                  var accTagRow = document.createElement('div');
+                  accTagRow.className = 'tag-chips-row';
+                  accTagRow.style.justifyContent = 'flex-end';
+                  accTags.slice(0, 3).forEach(function (t) {
+                    var aChip = document.createElement('span');
+                    aChip.className = 'tag-chip';
+                    aChip.textContent = t;
+                    accTagRow.appendChild(aChip);
+                  });
+                  if (accTags.length > 3) {
+                    var aMore = document.createElement('span');
+                    aMore.className = 'item-meta';
+                    aMore.textContent = '+' + (accTags.length - 3);
+                    accTagRow.appendChild(aMore);
+                  }
+                  accVal.appendChild(accTagRow);
+                }
+              } else {
+                accVal.textContent = td.textContent;
+                if (c.key === 'phone') accVal.style.whiteSpace = 'nowrap';
+                if (c.key === 'sessions') accVal.style.fontWeight = '700';
+              }
+              accRow.appendChild(accLbl);
+              accRow.appendChild(accVal);
+              accMobileRows.push(accRow);
+            }
           });
+
+          var tdMobileAcc = document.createElement('td');
+          tdMobileAcc.className = 'pt-mobile-accordion-cell';
+          var accInner = document.createElement('div');
+          accInner.className = 'pt-accordion-inner';
+          if (accMobileRows.length > 0) {
+            var accDetails = document.createElement('div');
+            accDetails.className = 'pt-acc-details';
+            accMobileRows.forEach(function (rNode) { accDetails.appendChild(rNode); });
+            accInner.appendChild(accDetails);
+          }
+          var mobileActionWrap = document.createElement('div');
+          mobileActionWrap.className = 'pt-cell-mobile-action';
+          var openProfileBtn = document.createElement('button');
+          openProfileBtn.type = 'button';
+          openProfileBtn.className = 'btn btn-primary btn-sm pt-open-profile-btn';
+          openProfileBtn.textContent = 'Abrir ficha';
+          openProfileBtn.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            openPatientProfile(p.id).catch(function (e) { showAlert(e.message, 'error'); });
+          });
+          mobileActionWrap.appendChild(openProfileBtn);
+          accInner.appendChild(mobileActionWrap);
+          tdMobileAcc.appendChild(accInner);
+          tr.appendChild(tdMobileAcc);
 
           el.patientsTbody.appendChild(tr);
         });
       }
 
-      async function loadPatients(queryText, forceRefresh) {
+      function renderPatientsPagination(pagination) {
+        if (!el.patientsPagination) return;
+        if (!pagination || pagination.totalPages <= 1) {
+          el.patientsPagination.classList.add('hidden');
+          return;
+        }
+        el.patientsPagination.classList.remove('hidden');
+        if (el.patientsPageInfo) {
+          el.patientsPageInfo.textContent =
+            'Página ' + pagination.page + ' de ' + pagination.totalPages + ' (' + pagination.total + ' no total)';
+        }
+        if (el.patientsPrevPage) el.patientsPrevPage.disabled = !pagination.hasPrevPage;
+        if (el.patientsNextPage) el.patientsNextPage.disabled = !pagination.hasNextPage;
+      }
+
+      async function loadPatients(queryText, forceRefresh, animateChange) {
         var reqSeq = ++state.patientsLoadSeq;
         var params = new URLSearchParams();
         var q = queryText !== undefined ? queryText : el.patientSearch.value.trim();
@@ -15281,23 +19136,33 @@ ${VERNAPSI_APP_TOKENS}
         if (q) params.set('q', q);
         if (st) params.set('status', st);
         if (grp) params.set('group', grp);
+        params.set('page', String(state.patientsPage || 1));
+        params.set('pageSize', String(state.patientsPageSize || 50));
         var qs = params.toString();
         try {
           await swrFetch(
             '/api/panel/patients' + (qs ? '?' + qs : ''),
             function (data) {
               state.patients = (data && data.patients) || [];
-              var n = state.patients.length;
-              el.patientsTotalBadge.textContent = n + (n === 1 ? ' paciente' : ' pacientes');
+              state.patientsPagination = (data && data.pagination) || null;
+              var totalCount =
+                state.patientsPagination && typeof state.patientsPagination.total === 'number'
+                  ? state.patientsPagination.total
+                  : state.patients.length;
+              el.patientsTotalBadge.textContent = totalCount + (totalCount === 1 ? ' paciente' : ' pacientes');
               syncPatientColsCheckboxes();
               renderPatientsTable(state.patients);
+              renderPatientsPagination(state.patientsPagination);
             },
             {
               force: forceRefresh === true,
+              alwaysReveal: Boolean(animateChange),
               revealEl: el.patientsScrollWrap,
+              revealStagger: 'tbody tr',
               isStale: function () { return reqSeq !== state.patientsLoadSeq; },
               onLoading: function () {
                 if (el.patientsEmpty) el.patientsEmpty.classList.add('hidden');
+                if (el.patientsPagination) el.patientsPagination.classList.add('hidden');
                 if (el.patientsScrollWrap) {
                   el.patientsScrollWrap.classList.remove('hidden');
                   el.patientsScrollWrap.classList.add('is-loading');
@@ -15314,6 +19179,7 @@ ${VERNAPSI_APP_TOKENS}
       }
 
       function switchPatientProfilePane(pane) {
+        var prevPane = state.pfPane;
         state.pfPane = pane;
         var panes = ['personal', 'address', 'guardian', 'extra', 'sessions', 'records', 'documents'];
         panes.forEach(function (name) {
@@ -15325,6 +19191,10 @@ ${VERNAPSI_APP_TOKENS}
         var hideFormActions = pane === 'sessions' || pane === 'records' || pane === 'documents';
         el.pfActionsBar.classList.toggle('hidden', hideFormActions);
         el.pfSaveTopBtn.classList.toggle('hidden', hideFormActions);
+        if (prevPane !== pane) {
+          var activePfPaneEl = document.getElementById('pf-pane-' + pane);
+          if (activePfPaneEl) animateSectionEnter(activePfPaneEl, '.item-card, .evo-card, .form-block');
+        }
         if (pane === 'records' && state.currentPatientId) {
           Promise.all([loadPatientEvolutions(), loadEvolutionTemplates()])
             .catch(function (e) { showAlert(e.message, 'error'); });
@@ -15850,7 +19720,7 @@ ${VERNAPSI_APP_TOKENS}
           el.dtplCategory.value = 'ATESTADO';
           el.dtplBody.value = '';
         }
-        el.docTemplateModal.classList.remove('hidden');
+        openOverlay(el.docTemplateModal);
         el.dtplTitle.focus();
       }
 
@@ -15911,7 +19781,7 @@ ${VERNAPSI_APP_TOKENS}
         el.dvIssuedDate.textContent = doc.issuedDateBr || formatDateBr((doc.issuedAt || '').slice(0, 10));
         el.dvSignName.textContent = prof.name || 'Profissional';
         el.dvSignCrp.textContent = prof.crp ? 'Psicólogo(a) — CRP ' + prof.crp : 'Psicólogo(a)';
-        el.docViewModal.classList.remove('hidden');
+        openOverlay(el.docViewModal);
       }
 
       function requestDeleteIssuedDocument(doc) {
@@ -15996,12 +19866,18 @@ ${VERNAPSI_APP_TOKENS}
       }
 
       /* ---------- Tab: Financeiro, Pix e Recibo ---------- */
-      async function loadFinance(forceRefresh) {
+      async function loadFinance(forceRefresh, animateChange) {
         var reqSeq = ++state.financeLoadSeq;
+        var shouldAnimate = Boolean(animateChange);
         var monthIso = state.financeMonth || getLocalTodayIso().slice(0, 7);
         state.financeMonth = monthIso;
         var mParts = monthIso.split('-');
         el.finMonthLabel.textContent = MONTHS_PT[Number(mParts[1]) - 1] + ' de ' + mParts[0];
+
+        if (shouldAnimate) {
+          var finMetricsGrid = document.querySelector('#tab-finance .metrics-grid');
+          if (finMetricsGrid) animateSectionEnter(finMetricsGrid, '.metric-card');
+        }
 
         var qs = new URLSearchParams({
           month: monthIso,
@@ -16134,7 +20010,9 @@ ${VERNAPSI_APP_TOKENS}
             },
             {
               force: forceRefresh === true,
+              alwaysReveal: shouldAnimate,
               revealEl: el.finScrollWrap,
+              revealStagger: 'tbody tr',
               isStale: function () { return reqSeq !== state.financeLoadSeq; },
               onLoading: function () {
                 if (el.finEmpty) el.finEmpty.classList.add('hidden');
@@ -16180,7 +20058,7 @@ ${VERNAPSI_APP_TOKENS}
           ? 'Enviar cobrança por e-mail'
           : 'Paciente sem e-mail cadastrado';
 
-        el.pixChargeModal.classList.remove('hidden');
+        openOverlay(el.pixChargeModal);
       }
 
       function openPayModal(item) {
@@ -16190,7 +20068,7 @@ ${VERNAPSI_APP_TOKENS}
         el.paySummary.textContent = item.patient.name + ' • ' + formatDateBr(item.dateIso) + ' às ' + formatTimeDisplay(item.time) + ' (' + priceText + ')';
         el.payMethod.value = 'PIX';
         el.payNotes.value = '';
-        el.payModal.classList.remove('hidden');
+        openOverlay(el.payModal);
       }
 
       async function refreshAfterPaymentChange() {
@@ -16235,7 +20113,7 @@ ${VERNAPSI_APP_TOKENS}
         el.rcAmount.textContent = item.priceCents !== null && item.priceCents !== undefined ? formatBrlFromCents(item.priceCents) : 'R$ 0,00';
         el.rcMethod.textContent = item.paymentMethod ? (PAYMENT_METHOD_LABELS[item.paymentMethod] || item.paymentMethod) : 'Não informado';
         el.rcPaidAt.textContent = item.paidAt ? formatDateBr(item.paidAt.slice(0, 10)) : formatDateBr(getLocalTodayIso());
-        el.receiptModal.classList.remove('hidden');
+        openOverlay(el.receiptModal);
       }
 
       /* ---------- Navegação de abas & sub-rotas ---------- */
@@ -16273,6 +20151,18 @@ ${VERNAPSI_APP_TOKENS}
         finance: 'Financeiro · VernaPsi',
         availability: 'Horários e Bloqueios · VernaPsi',
         settings: 'Configurações · VernaPsi'
+      };
+
+      var TAB_MOBILE_TITLES = {
+        overview: 'Meu Dia',
+        'new-appointment': 'Nova consulta',
+        agenda: 'Agenda',
+        requests: 'Pedidos',
+        patients: 'Pacientes',
+        'patient-form': 'Ficha do paciente',
+        finance: 'Financeiro',
+        availability: 'Horários',
+        settings: 'Configurações'
       };
 
       function normalizePathname(pathname) {
@@ -16320,11 +20210,30 @@ ${VERNAPSI_APP_TOKENS}
 
       function applyTabVisibilityDom(tabName) {
         state.activeTab = tabName;
+        if (tabName === 'agenda') {
+          state.lastTimelineAutoScrollKey = '';
+        }
         toggleMobileSidebar(false);
         var activeNavTab = tabName === 'patient-form' ? 'patients' : tabName;
         document.querySelectorAll('.nav-item').forEach(function (linkEl) {
           linkEl.classList.toggle('active', linkEl.getAttribute('data-tab') === activeNavTab);
         });
+        document.querySelectorAll('.mbn-item[data-tab]').forEach(function (mbnEl) {
+          mbnEl.classList.toggle('active', mbnEl.getAttribute('data-tab') === activeNavTab);
+        });
+        if (el.mbnMoreBtn) {
+          var isMoreTab = activeNavTab === 'new-appointment' || activeNavTab === 'requests' || activeNavTab === 'availability' || activeNavTab === 'settings';
+          el.mbnMoreBtn.classList.toggle('active', isMoreTab);
+        }
+        if (el.mobileScreenTitle) {
+          el.mobileScreenTitle.textContent = TAB_MOBILE_TITLES[tabName] || 'Meu Dia';
+        }
+        if (el.newApptOpenBtn) {
+          el.newApptOpenBtn.classList.toggle('hidden', tabName === 'new-appointment');
+        }
+        if (el.mobileQuickAddBtn) {
+          el.mobileQuickAddBtn.classList.toggle('hidden', tabName === 'new-appointment');
+        }
         ['overview', 'new-appointment', 'agenda', 'requests', 'patients', 'finance', 'patient-form', 'availability', 'settings'].forEach(function (name) {
           document.getElementById('tab-' + name).classList.toggle('hidden', name !== tabName);
         });
@@ -16349,6 +20258,9 @@ ${VERNAPSI_APP_TOKENS}
           if (state.settingsPane === 'evo-templates') {
             jobs.push(loadEvolutionTemplates());
           }
+          if (state.settingsPane === 'sessions') {
+            jobs.push(loadActiveSessions());
+          }
           return Promise.all(jobs);
         }
         return Promise.resolve();
@@ -16356,6 +20268,17 @@ ${VERNAPSI_APP_TOKENS}
 
       function switchTab(tabName, skipAutoInit, historyMode) {
         applyTabVisibilityDom(tabName);
+        var activeSection = document.getElementById('tab-' + tabName);
+        if (activeSection) {
+          var tabStagger = tabName === 'overview'
+            ? '.metric-card, .ovw-unified-grid > *'
+            : (tabName === 'settings'
+                ? '.settings-pane:not(.hidden) .form-block'
+                : (tabName === 'patient-form'
+                    ? '.pf-pane:not(.hidden) .form-block'
+                    : '.panel-card, .form-block'));
+          animateSectionEnter(activeSection, tabStagger);
+        }
         syncRouteForTab(tabName, historyMode || 'push');
 
         Promise.resolve(loadTabData(tabName, skipAutoInit)).catch(function (e) {
@@ -16363,7 +20286,7 @@ ${VERNAPSI_APP_TOKENS}
         });
       }
 
-      document.querySelectorAll('.nav-item').forEach(function (linkEl) {
+      document.querySelectorAll('.nav-item, .mbn-item[data-tab]').forEach(function (linkEl) {
         linkEl.addEventListener('click', function (ev) {
           if (isModifiedNavigationEvent(ev)) return;
           ev.preventDefault();
@@ -16371,6 +20294,12 @@ ${VERNAPSI_APP_TOKENS}
           switchTab(linkEl.getAttribute('data-tab'), false, 'push');
         });
       });
+
+      if (el.mbnMoreBtn) {
+        el.mbnMoreBtn.addEventListener('click', function () {
+          toggleMobileSidebar(true);
+        });
+      }
 
       if (el.brandHomeBtn) {
         el.brandHomeBtn.addEventListener('click', function (ev) {
@@ -16398,10 +20327,11 @@ ${VERNAPSI_APP_TOKENS}
       function flashButtonCopied(btn, copiedText, defaultText) {
         if (!btn) return;
         if (btn._copyTimer) clearTimeout(btn._copyTimer);
-        btn.textContent = copiedText;
+        var labelTarget = btn.querySelector('span') || btn;
+        labelTarget.textContent = copiedText;
         btn.classList.add('is-copied');
         btn._copyTimer = setTimeout(function () {
-          btn.textContent = defaultText;
+          labelTarget.textContent = defaultText;
           btn.classList.remove('is-copied');
           btn._copyTimer = null;
         }, 1800);
@@ -16442,13 +20372,15 @@ ${VERNAPSI_APP_TOKENS}
       });
 
       el.newApptOpenBtn.addEventListener('click', function () { openNewAppointmentScreen(); });
-      el.ovwNewApptBtn.addEventListener('click', function () { openNewAppointmentScreen(); });
+      if (el.mobileQuickAddBtn) {
+        el.mobileQuickAddBtn.addEventListener('click', function () { openNewAppointmentScreen(); });
+      }
       el.ovwCopyLinkBtn.addEventListener('click', async function () {
         if (!state.profile) return;
         var url = window.location.origin + state.profile.publicBookingPath;
         try {
           await navigator.clipboard.writeText(url);
-          flashButtonCopied(el.ovwCopyLinkBtn, 'Link copiado!', 'Copiar link público');
+          flashButtonCopied(el.ovwCopyLinkBtn, 'Copiado!', 'Copiar link');
         } catch {
           showAlert('Copie manualmente o link: ' + url, 'ok');
         }
@@ -16527,7 +20459,7 @@ ${VERNAPSI_APP_TOKENS}
         }
         updateAgendaItemTimesVisibility();
         updateTimeInputPlaceholders();
-        el.agendaItemModal.classList.remove('hidden');
+        openOverlay(el.agendaItemModal);
         el.aiTitle.focus();
       }
 
@@ -16556,7 +20488,7 @@ ${VERNAPSI_APP_TOKENS}
           el.rsScopeWrap.classList.toggle('hidden', !appt.recurrenceGroupId);
         }
         updateTimeInputPlaceholders();
-        el.rescheduleModal.classList.remove('hidden');
+        openOverlay(el.rescheduleModal);
       }
 
       function resetBlockRangeConfirmation() {
@@ -16574,12 +20506,12 @@ ${VERNAPSI_APP_TOKENS}
         setDateIso(el.brEndDate, baseIso, false);
         el.brReason.value = '';
         resetBlockRangeConfirmation();
-        el.blockRangeModal.classList.remove('hidden');
+        openOverlay(el.blockRangeModal);
       }
 
       async function openWaitlistModal(forceRefresh) {
         if (!el.waitlistModal || !el.wlBody) return;
-        el.waitlistModal.classList.remove('hidden');
+        openOverlay(el.waitlistModal);
         try {
           await swrFetch(
             '/api/panel/waiting-list',
@@ -16639,7 +20571,7 @@ ${VERNAPSI_APP_TOKENS}
                 agBtn.className = 'btn btn-primary btn-sm';
                 agBtn.textContent = 'Agendar';
                 agBtn.addEventListener('click', function () {
-                  el.waitlistModal.classList.add('hidden');
+                  closeOverlay(el.waitlistModal);
                   var fullPat = (state.patients || []).find(function (p) { return p.id === pat.id; }) || pat;
                   openNewAppointmentScreen({
                     date: state.monthSelectedDateIso || state.agendaCursorIso || getLocalTodayIso(),
@@ -16681,6 +20613,109 @@ ${VERNAPSI_APP_TOKENS}
       if (el.agendaTypeSessions) el.agendaTypeSessions.addEventListener('click', function () { state.agendaTypeFilter = 'sessions'; loadAgenda().catch(function (e) { showAlert(e.message, 'error'); }); });
       if (el.agendaTypeTasks) el.agendaTypeTasks.addEventListener('click', function () { state.agendaTypeFilter = 'tasks'; loadAgenda().catch(function (e) { showAlert(e.message, 'error'); }); });
 
+      if (el.agendaSideToggleBtn) {
+        el.agendaSideToggleBtn.addEventListener('click', function () {
+          applyAgendaSidebarOpen(!state.agendaSidebarOpen, true);
+        });
+      }
+      if (el.agendaMiniPrev) {
+        el.agendaMiniPrev.addEventListener('click', function () {
+          var baseMonth = state.agendaMiniMonthIso || (state.agendaCursorIso || getLocalTodayIso()).slice(0, 7);
+          state.agendaMiniMonthIso = addMonthsIso(baseMonth, -1);
+          renderAgendaMiniCalendar();
+        });
+      }
+      if (el.agendaMiniNext) {
+        el.agendaMiniNext.addEventListener('click', function () {
+          var baseMonth = state.agendaMiniMonthIso || (state.agendaCursorIso || getLocalTodayIso()).slice(0, 7);
+          state.agendaMiniMonthIso = addMonthsIso(baseMonth, 1);
+          renderAgendaMiniCalendar();
+        });
+      }
+      [
+        [el.layerSessions, 'sessions'],
+        [el.layerPending, 'pending'],
+        [el.layerTasks, 'tasks'],
+        [el.layerBlocks, 'blocks'],
+        [el.layerGcal, 'gcal']
+      ].forEach(function (pair) {
+        var boxEl = pair[0];
+        var keyName = pair[1];
+        if (!boxEl) return;
+        boxEl.addEventListener('change', function () {
+          if (!state.agendaLayers) state.agendaLayers = loadAgendaLayers();
+          state.agendaLayers[keyName] = Boolean(boxEl.checked);
+          saveAgendaLayers(state.agendaLayers);
+          applyAgendaLayerAttributes();
+        });
+      });
+
+      if (el.agendaDayOptsBtn && el.agendaDayOptsPopover) {
+        el.agendaDayOptsBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          if (el.agendaNewMenu) closeOverlay(el.agendaNewMenu);
+          if (el.agendaFiltersPopover) closeOverlay(el.agendaFiltersPopover);
+          var opening = !isOverlayOpen(el.agendaDayOptsPopover);
+          if (opening) {
+            syncAgendaDayOptsUI();
+            openOverlay(el.agendaDayOptsPopover);
+            positionAgendaDayOptsPopover();
+            if (typeof window.requestAnimationFrame === 'function') {
+              window.requestAnimationFrame(function () {
+                if (isOverlayOpen(el.agendaDayOptsPopover)) positionAgendaDayOptsPopover();
+              });
+            }
+          } else {
+            closeOverlay(el.agendaDayOptsPopover);
+          }
+          el.agendaDayOptsBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+        });
+        el.agendaDayOptsPopover.addEventListener('click', function (ev) { ev.stopPropagation(); });
+      }
+      if (el.agendaDayCountGrid) {
+        el.agendaDayCountGrid.addEventListener('click', function (ev) {
+          var btn = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+          if (!btn) return;
+          var modeAttr = btn.getAttribute('data-day-mode');
+          var countAttr = btn.getAttribute('data-day-count');
+          if (modeAttr === 'workweek') {
+            state.agendaDayMode = 'workweek';
+            state.agendaDayCount = 5;
+          } else if (countAttr) {
+            state.agendaDayMode = 'days';
+            state.agendaDayCount = Math.max(1, Math.min(7, Number(countAttr) || 1));
+          } else {
+            return;
+          }
+          saveAgendaDayPref(state.agendaDayMode, state.agendaDayCount);
+          state.agendaView = 'day';
+          syncAgendaDayOptsUI();
+          closeAgendaDayOptsPopover();
+          loadAgenda({ skipAnim: true }).catch(function (e) { showAlert(e.message, 'error'); });
+        });
+      }
+      if (el.agendaTimeScaleRow) {
+        el.agendaTimeScaleRow.addEventListener('click', function (ev) {
+          var btn = ev.target && ev.target.closest ? ev.target.closest('button[data-time-scale]') : null;
+          if (!btn) return;
+          var sc = Number(btn.getAttribute('data-time-scale'));
+          if (sc !== 15 && sc !== 30 && sc !== 60) return;
+          var prevScale = getEffectiveDayTimeScale();
+          var prevPx = prevScale === 15 ? 120 : (prevScale === 60 ? 48 : 60);
+          var newPx = sc === 15 ? 120 : (sc === 60 ? 48 : 60);
+          var currentWrap = el.dayApptsList ? el.dayApptsList.querySelector('.timeline-wrap') : null;
+          if (currentWrap) {
+            state.pendingAgendaScrollTop = Math.round((currentWrap.scrollTop / prevPx) * newPx);
+          }
+          state.agendaTimeScale = sc;
+          saveAgendaTimeScale(sc);
+          state.agendaView = 'day';
+          syncAgendaDayOptsUI();
+          closeAgendaDayOptsPopover();
+          loadAgenda({ skipAnim: true }).catch(function (e) { showAlert(e.message, 'error'); });
+        });
+      }
+
       if (el.agendaMobileMoreBtn && el.tabAgenda) {
         el.agendaMobileMoreBtn.addEventListener('click', function () {
           var expanded = el.tabAgenda.classList.toggle('is-mobile-expanded');
@@ -16688,12 +20723,44 @@ ${VERNAPSI_APP_TOKENS}
         });
       }
 
+      function positionAgendaFiltersPopover() {
+        if (!el.agendaFiltersPopover || !el.agendaFiltersBtn) return;
+        ensureBodyOverlayMount(el.agendaFiltersPopover);
+        var btnRect = el.agendaFiltersBtn.getBoundingClientRect();
+        var popW = Math.min(window.innerWidth - 24, el.agendaFiltersPopover.offsetWidth || 296);
+        var popH = el.agendaFiltersPopover.offsetHeight || 260;
+        var margin = 12;
+        var maxLeft = Math.max(margin, window.innerWidth - popW - margin);
+        var rawLeft = btnRect.right - popW;
+        var left = Math.round(Math.min(maxLeft, Math.max(margin, rawLeft)));
+        var spaceBelow = window.innerHeight - btnRect.bottom - margin;
+        var spaceAbove = btnRect.top - margin;
+        var flipVertical = spaceBelow < popH + 6 && spaceAbove > spaceBelow;
+        var rawTop = flipVertical ? btnRect.top - popH - 6 : btnRect.bottom + 6;
+        var maxTop = Math.max(margin, window.innerHeight - popH - margin);
+        var top = Math.round(Math.min(maxTop, Math.max(margin, rawTop)));
+        el.agendaFiltersPopover.style.left = left + 'px';
+        el.agendaFiltersPopover.style.top = top + 'px';
+        el.agendaFiltersPopover.style.transformOrigin = (flipVertical ? 'bottom ' : 'top ') + 'right';
+      }
+
       if (el.agendaFiltersBtn && el.agendaFiltersPopover) {
         el.agendaFiltersBtn.addEventListener('click', function (ev) {
           ev.stopPropagation();
-          if (el.agendaNewMenu) el.agendaNewMenu.classList.add('hidden');
-          var opening = el.agendaFiltersPopover.classList.contains('hidden');
-          el.agendaFiltersPopover.classList.toggle('hidden', !opening);
+          if (el.agendaNewMenu) closeOverlay(el.agendaNewMenu);
+          closeAgendaDayOptsPopover();
+          var opening = !isOverlayOpen(el.agendaFiltersPopover);
+          if (opening) {
+            openOverlay(el.agendaFiltersPopover);
+            positionAgendaFiltersPopover();
+            if (typeof window.requestAnimationFrame === 'function') {
+              window.requestAnimationFrame(function () {
+                if (isOverlayOpen(el.agendaFiltersPopover)) positionAgendaFiltersPopover();
+              });
+            }
+          } else {
+            closeOverlay(el.agendaFiltersPopover);
+          }
           el.agendaFiltersBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
         });
         el.agendaFiltersPopover.addEventListener('click', function (ev) { ev.stopPropagation(); });
@@ -16706,7 +20773,7 @@ ${VERNAPSI_APP_TOKENS}
             pendingPayment: el.afPayPending ? Boolean(el.afPayPending.checked) : false,
             missingEvolution: el.afNoEvolution ? Boolean(el.afNoEvolution.checked) : false
           };
-          if (el.agendaFiltersPopover) el.agendaFiltersPopover.classList.add('hidden');
+          if (el.agendaFiltersPopover) closeOverlay(el.agendaFiltersPopover);
           if (el.agendaFiltersBtn) el.agendaFiltersBtn.setAttribute('aria-expanded', 'false');
           loadAgenda().catch(function (e) { showAlert(e.message, 'error'); });
         });
@@ -16718,7 +20785,7 @@ ${VERNAPSI_APP_TOKENS}
           if (el.afModality) el.afModality.value = '';
           if (el.afPayPending) el.afPayPending.checked = false;
           if (el.afNoEvolution) el.afNoEvolution.checked = false;
-          if (el.agendaFiltersPopover) el.agendaFiltersPopover.classList.add('hidden');
+          if (el.agendaFiltersPopover) closeOverlay(el.agendaFiltersPopover);
           if (el.agendaFiltersBtn) el.agendaFiltersBtn.setAttribute('aria-expanded', 'false');
           loadAgenda().catch(function (e) { showAlert(e.message, 'error'); });
         });
@@ -16727,21 +20794,23 @@ ${VERNAPSI_APP_TOKENS}
       if (el.agendaNewBtn && el.agendaNewMenu) {
         el.agendaNewBtn.addEventListener('click', function (ev) {
           ev.stopPropagation();
-          if (el.agendaFiltersPopover) el.agendaFiltersPopover.classList.add('hidden');
-          var opening = el.agendaNewMenu.classList.contains('hidden');
-          el.agendaNewMenu.classList.toggle('hidden', !opening);
+          if (el.agendaFiltersPopover) closeOverlay(el.agendaFiltersPopover);
+          closeAgendaDayOptsPopover();
+          var opening = !isOverlayOpen(el.agendaNewMenu);
+          if (opening) openOverlay(el.agendaNewMenu);
+          else closeOverlay(el.agendaNewMenu);
           el.agendaNewBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
         });
       }
       if (el.agendaNewSessionBtn) {
         el.agendaNewSessionBtn.addEventListener('click', function () {
-          if (el.agendaNewMenu) el.agendaNewMenu.classList.add('hidden');
+          if (el.agendaNewMenu) closeOverlay(el.agendaNewMenu);
           openNewAppointmentScreen({ date: state.monthSelectedDateIso || state.agendaCursorIso || getLocalTodayIso() });
         });
       }
       if (el.agendaNewTaskBtn) {
         el.agendaNewTaskBtn.addEventListener('click', function () {
-          if (el.agendaNewMenu) el.agendaNewMenu.classList.add('hidden');
+          if (el.agendaNewMenu) closeOverlay(el.agendaNewMenu);
           openAgendaItemModal(null, { dateIso: state.monthSelectedDateIso || state.agendaCursorIso || getLocalTodayIso() }, loadAgenda);
         });
       }
@@ -16788,18 +20857,113 @@ ${VERNAPSI_APP_TOKENS}
         });
       }
 
+      if (el.amcCancelBtn) {
+        el.amcCancelBtn.addEventListener('click', function () {
+          closeAgendaMoveConfirmModal(true);
+        });
+      }
+      if (el.amcClose) {
+        el.amcClose.addEventListener('click', function () {
+          closeAgendaMoveConfirmModal(true);
+        });
+      }
+      if (el.agendaMoveConfirmModal) {
+        el.agendaMoveConfirmModal.addEventListener('click', function (ev) {
+          if (ev.target === el.agendaMoveConfirmModal) {
+            closeAgendaMoveConfirmModal(true);
+          }
+        });
+      }
+      if (el.amcConfirmBtn) {
+        el.amcConfirmBtn.addEventListener('click', async function () {
+          var pending = state.pendingAgendaMove;
+          if (!pending || pending.reverted) return;
+          el.amcConfirmBtn.disabled = true;
+          if (el.amcCancelBtn) el.amcCancelBtn.disabled = true;
+          el.amcConfirmBtn.textContent = 'Salvando...';
+          showBoxError(el.amcError, '');
+
+          try {
+            if (pending.kind === 'task') {
+              await apiFetch('/api/panel/agenda-items/' + encodeURIComponent(pending.data.id), {
+                method: 'PATCH',
+                skipCacheInvalidation: true,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  date: pending.targetDateIso,
+                  startTime: pending.newStartStr,
+                  endTime: pending.newEndStr
+                })
+              });
+              state.agendaCursorIso = pending.targetDateIso;
+              clearPanelMemoryCache('/api/panel/overview');
+              clearPanelMemoryCache('/api/panel/calendar/');
+              pending.reverted = true;
+              await closeAgendaMoveConfirmModal(false);
+              showAlert('Compromisso movido para ' + formatDateBr(pending.targetDateIso) + ' · ' + formatTimeRangeDisplay(pending.newStartStr, pending.newEndStr, ' – ') + '.', 'ok');
+              return;
+            }
+
+            await apiFetch('/api/panel/appointments/' + encodeURIComponent(pending.data.id) + '/reschedule', {
+              method: 'PATCH',
+              skipCacheInvalidation: true,
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                date: pending.targetDateIso,
+                time: pending.newStartStr,
+                endTime: pending.newEndStr,
+                durationMinutes: pending.durationMinutes,
+                scope: 'SINGLE'
+              })
+            });
+            state.agendaCursorIso = pending.targetDateIso;
+            clearPanelMemoryCache('/api/panel/overview');
+            clearPanelMemoryCache('/api/panel/calendar/');
+            clearPanelMemoryCache('/api/panel/finance');
+            pending.reverted = true;
+            await closeAgendaMoveConfirmModal(false);
+            showAlert('Consulta remarcada para ' + formatDateBr(pending.targetDateIso) + ' · ' + formatTimeRangeDisplay(pending.newStartStr, pending.newEndStr, ' – ') + '.', 'ok');
+          } catch (err) {
+            var errMsg = (err && err.message) || 'Não foi possível concluir a alteração.';
+            if (pending.cacheSnapshot && !pending.reverted) {
+              pending.reverted = true;
+              restoreAgendaWindowCaches(pending.cacheSnapshot);
+              if (typeof pending.savedScrollTop === 'number') {
+                state.pendingAgendaScrollTop = pending.savedScrollTop;
+              }
+              if (typeof pending.onRefresh === 'function') {
+                await pending.onRefresh({ skipAnim: true }).catch(function () {});
+              }
+            }
+            showBoxError(el.amcError, errMsg);
+            showAlert(errMsg, 'error');
+            el.amcConfirmBtn.classList.add('hidden');
+            if (el.amcCancelBtn) {
+              el.amcCancelBtn.disabled = false;
+              el.amcCancelBtn.textContent = 'Fechar';
+            }
+            state.agendaDragInProgress = false;
+          }
+        });
+      }
+
       document.addEventListener('click', function (ev) {
-        if (el.agendaNewMenu && !el.agendaNewMenu.classList.contains('hidden') && !el.agendaNewMenu.contains(ev.target)) {
-          el.agendaNewMenu.classList.add('hidden');
+        if (isOverlayOpen(el.agendaContextMenu) && !el.agendaContextMenu.contains(ev.target)) {
+          closeAgendaContextMenu();
+        }
+        if (isOverlayOpen(el.agendaNewMenu) && !el.agendaNewMenu.contains(ev.target)) {
+          closeOverlay(el.agendaNewMenu);
           if (el.agendaNewBtn) el.agendaNewBtn.setAttribute('aria-expanded', 'false');
         }
-        if (el.agendaFiltersPopover && !el.agendaFiltersPopover.classList.contains('hidden') && !el.agendaFiltersPopover.contains(ev.target)) {
-          el.agendaFiltersPopover.classList.add('hidden');
+        if (isOverlayOpen(el.agendaFiltersPopover) && !el.agendaFiltersPopover.contains(ev.target)) {
+          closeOverlay(el.agendaFiltersPopover);
           if (el.agendaFiltersBtn) el.agendaFiltersBtn.setAttribute('aria-expanded', 'false');
         }
+        if (isOverlayOpen(el.agendaDayOptsPopover) && !el.agendaDayOptsPopover.contains(ev.target)) {
+          closeAgendaDayOptsPopover();
+        }
         if (
-          el.slotQuickMenu &&
-          !el.slotQuickMenu.classList.contains('hidden') &&
+          isOverlayOpen(el.slotQuickMenu) &&
           !el.slotQuickMenu.contains(ev.target) &&
           Date.now() >= state.suppressNextTimelineClickUntil
         ) {
@@ -16807,13 +20971,30 @@ ${VERNAPSI_APP_TOKENS}
         }
       });
 
+      document.addEventListener('contextmenu', function (ev) {
+        if (isOverlayOpen(el.agendaContextMenu) && !el.agendaContextMenu.contains(ev.target)) {
+          closeAgendaContextMenu();
+        }
+      });
+
       document.addEventListener('keydown', function (ev) {
         if (ev.key !== 'Escape') return;
         closeSlotQuickMenu();
-        if (el.agendaNewMenu) el.agendaNewMenu.classList.add('hidden');
-        if (el.agendaFiltersPopover) el.agendaFiltersPopover.classList.add('hidden');
-        [el.agendaItemModal, el.rescheduleModal, el.blockRangeModal, el.blockEditModal, el.waitlistModal].forEach(function (m) {
-          if (m && !m.classList.contains('hidden')) m.classList.add('hidden');
+        closeAgendaContextMenu();
+        if (el.agendaNewMenu) closeOverlay(el.agendaNewMenu);
+        if (el.agendaFiltersPopover) closeOverlay(el.agendaFiltersPopover);
+        closeAgendaDayOptsPopover();
+        if (isOverlayOpen(el.agendaMoveConfirmModal)) {
+          closeAgendaMoveConfirmModal(true);
+        }
+        if (el.patientColsPopover) closeOverlay(el.patientColsPopover);
+        if (isOverlayOpen(el.ptbrCalPopover)) closePickerPopover();
+        [
+          el.agendaItemModal, el.rescheduleModal, el.blockRangeModal, el.blockEditModal, el.waitlistModal,
+          el.apptDetailModal, el.pixChargeModal, el.payModal, el.receiptModal, el.docTemplateModal,
+          el.docViewModal, el.evoTplModal, el.intakeLinkModal, el.monthlyClosingModal
+        ].forEach(function (m) {
+          if (isOverlayOpen(m)) closeOverlay(m);
         });
       });
 
@@ -16823,11 +21004,11 @@ ${VERNAPSI_APP_TOKENS}
       }
       if (el.beStart) attachFlexibleTimeInput(el.beStart, el.beStartAmPm);
       if (el.beEnd) attachFlexibleTimeInput(el.beEnd, el.beEndAmPm);
-      if (el.beClose) el.beClose.addEventListener('click', function () { el.blockEditModal.classList.add('hidden'); });
-      if (el.beCancelBtn) el.beCancelBtn.addEventListener('click', function () { el.blockEditModal.classList.add('hidden'); });
+      if (el.beClose) el.beClose.addEventListener('click', function () { closeOverlay(el.blockEditModal); });
+      if (el.beCancelBtn) el.beCancelBtn.addEventListener('click', function () { closeOverlay(el.blockEditModal); });
       if (el.blockEditModal) {
         el.blockEditModal.addEventListener('click', function (ev) {
-          if (ev.target === el.blockEditModal) el.blockEditModal.classList.add('hidden');
+          if (ev.target === el.blockEditModal) closeOverlay(el.blockEditModal);
         });
       }
       if (el.beFitBtn) {
@@ -16835,7 +21016,7 @@ ${VERNAPSI_APP_TOKENS}
           var ov = state.editingBlockOverride;
           if (!ov) return;
           var ovDate = String(ov.date || '').slice(0, 10);
-          el.blockEditModal.classList.add('hidden');
+          closeOverlay(el.blockEditModal);
           openNewAppointmentScreen({
             date: ovDate,
             time: ov.startTime || '09:00',
@@ -16854,7 +21035,7 @@ ${VERNAPSI_APP_TOKENS}
             await apiFetch('/api/panel/availability/overrides/' + encodeURIComponent(ov.id), {
               method: 'DELETE'
             });
-            el.blockEditModal.classList.add('hidden');
+            closeOverlay(el.blockEditModal);
             state.editingBlockOverride = null;
             showAlert('Bloqueio removido.', 'ok');
             await loadAgenda(true);
@@ -16917,7 +21098,7 @@ ${VERNAPSI_APP_TOKENS}
               });
               showAlert('Bloqueio criado.', 'ok');
             }
-            el.blockEditModal.classList.add('hidden');
+            closeOverlay(el.blockEditModal);
             state.editingBlockOverride = null;
             await loadAgenda(true);
           } catch (err) {
@@ -16934,11 +21115,11 @@ ${VERNAPSI_APP_TOKENS}
       }
       if (el.aiStart) attachFlexibleTimeInput(el.aiStart, el.aiStartAmPm);
       if (el.aiEnd) attachFlexibleTimeInput(el.aiEnd, el.aiEndAmPm);
-      if (el.aiClose) el.aiClose.addEventListener('click', function () { el.agendaItemModal.classList.add('hidden'); });
-      if (el.aiCancelBtn) el.aiCancelBtn.addEventListener('click', function () { el.agendaItemModal.classList.add('hidden'); });
+      if (el.aiClose) el.aiClose.addEventListener('click', function () { closeOverlay(el.agendaItemModal); });
+      if (el.aiCancelBtn) el.aiCancelBtn.addEventListener('click', function () { closeOverlay(el.agendaItemModal); });
       if (el.agendaItemModal) {
         el.agendaItemModal.addEventListener('click', function (ev) {
-          if (ev.target === el.agendaItemModal) el.agendaItemModal.classList.add('hidden');
+          if (ev.target === el.agendaItemModal) closeOverlay(el.agendaItemModal);
         });
       }
       if (el.aiForm) {
@@ -16988,7 +21169,7 @@ ${VERNAPSI_APP_TOKENS}
               });
               showAlert('Tarefa ou compromisso criado.', 'ok');
             }
-            el.agendaItemModal.classList.add('hidden');
+            closeOverlay(el.agendaItemModal);
             if (typeof agendaItemOnSaveRefresh === 'function') await agendaItemOnSaveRefresh();
           } catch (err) {
             showBoxError(el.aiError, (err && err.message) || 'Erro ao salvar item.');
@@ -17007,7 +21188,7 @@ ${VERNAPSI_APP_TOKENS}
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({})
             });
-            el.agendaItemModal.classList.add('hidden');
+            closeOverlay(el.agendaItemModal);
             if (typeof agendaItemOnSaveRefresh === 'function') await agendaItemOnSaveRefresh();
           } catch (err) {
             showBoxError(el.aiError, (err && err.message) || 'Erro ao atualizar conclusão.');
@@ -17024,7 +21205,7 @@ ${VERNAPSI_APP_TOKENS}
             await apiFetch('/api/panel/agenda-items/' + encodeURIComponent(state.editingAgendaItemId), {
               method: 'DELETE'
             });
-            el.agendaItemModal.classList.add('hidden');
+            closeOverlay(el.agendaItemModal);
             showAlert('Item removido da agenda.', 'ok');
             if (typeof agendaItemOnSaveRefresh === 'function') await agendaItemOnSaveRefresh();
           } catch (err) {
@@ -17043,11 +21224,11 @@ ${VERNAPSI_APP_TOKENS}
         });
       }
       if (el.rsEnd) attachFlexibleTimeInput(el.rsEnd, el.rsEndAmPm);
-      if (el.rsClose) el.rsClose.addEventListener('click', function () { el.rescheduleModal.classList.add('hidden'); });
-      if (el.rsCancelBtn) el.rsCancelBtn.addEventListener('click', function () { el.rescheduleModal.classList.add('hidden'); });
+      if (el.rsClose) el.rsClose.addEventListener('click', function () { closeOverlay(el.rescheduleModal); });
+      if (el.rsCancelBtn) el.rsCancelBtn.addEventListener('click', function () { closeOverlay(el.rescheduleModal); });
       if (el.rescheduleModal) {
         el.rescheduleModal.addEventListener('click', function (ev) {
-          if (ev.target === el.rescheduleModal) el.rescheduleModal.classList.add('hidden');
+          if (ev.target === el.rescheduleModal) closeOverlay(el.rescheduleModal);
         });
       }
       if (el.rsForm) {
@@ -17083,8 +21264,8 @@ ${VERNAPSI_APP_TOKENS}
                 scope: scopeVal
               })
             });
-            el.rescheduleModal.classList.add('hidden');
-            el.apptDetailModal.classList.add('hidden');
+            closeOverlay(el.rescheduleModal);
+            closeOverlay(el.apptDetailModal);
             if (res && Array.isArray(res.conflicts) && res.conflicts.length > 0) {
               showAgendaConflictsBanner(res.conflicts, 'Reagendamento recorrente');
             } else {
@@ -17111,11 +21292,11 @@ ${VERNAPSI_APP_TOKENS}
         });
       }
 
-      if (el.brClose) el.brClose.addEventListener('click', function () { el.blockRangeModal.classList.add('hidden'); });
-      if (el.brCancelBtn) el.brCancelBtn.addEventListener('click', function () { el.blockRangeModal.classList.add('hidden'); });
+      if (el.brClose) el.brClose.addEventListener('click', function () { closeOverlay(el.blockRangeModal); });
+      if (el.brCancelBtn) el.brCancelBtn.addEventListener('click', function () { closeOverlay(el.blockRangeModal); });
       if (el.blockRangeModal) {
         el.blockRangeModal.addEventListener('click', function (ev) {
-          if (ev.target === el.blockRangeModal) el.blockRangeModal.classList.add('hidden');
+          if (ev.target === el.blockRangeModal) closeOverlay(el.blockRangeModal);
         });
       }
       if (el.brStartDate) el.brStartDate.addEventListener('change', resetBlockRangeConfirmation);
@@ -17167,7 +21348,7 @@ ${VERNAPSI_APP_TOKENS}
               el.brSubmitBtn.textContent = 'Confirmar bloqueio mesmo assim';
               return;
             }
-            el.blockRangeModal.classList.add('hidden');
+            closeOverlay(el.blockRangeModal);
             resetBlockRangeConfirmation();
             var daysCount = Number((res && res.blockedDaysCount) || 0);
             showAlert(
@@ -17183,19 +21364,21 @@ ${VERNAPSI_APP_TOKENS}
         });
       }
 
-      if (el.wlClose) el.wlClose.addEventListener('click', function () { el.waitlistModal.classList.add('hidden'); });
+      if (el.wlClose) el.wlClose.addEventListener('click', function () { closeOverlay(el.waitlistModal); });
       if (el.waitlistModal) {
         el.waitlistModal.addEventListener('click', function (ev) {
-          if (ev.target === el.waitlistModal) el.waitlistModal.classList.add('hidden');
+          if (ev.target === el.waitlistModal) closeOverlay(el.waitlistModal);
         });
       }
 
       el.calTodayBtn.addEventListener('click', function () {
         var today = getLocalTodayIso();
         state.agendaCursorIso = today;
+        state.agendaMiniMonthIso = today.slice(0, 7);
         if (state.agendaView === 'month') {
           state.monthSelectedDateIso = today;
         }
+        state.lastAgendaAnimKey = '__refresh__';
         loadAgenda().catch(function (e) { showAlert(e.message, 'error'); });
       });
       el.calPrevBtn.addEventListener('click', function () {
@@ -17208,9 +21391,13 @@ ${VERNAPSI_APP_TOKENS}
         } else if (state.agendaView === 'week') {
           state.agendaCursorIso = addDaysIso(state.agendaCursorIso, -7);
         } else {
-          state.agendaCursorIso = addDaysIso(state.agendaCursorIso, -1);
+          var stepPrev = (typeof window !== 'undefined' && window.innerWidth <= 768)
+            ? 1
+            : (state.agendaDayMode === 'workweek' ? 7 : Math.max(1, Number(state.agendaDayCount || 1)));
+          state.agendaCursorIso = addDaysIso(state.agendaCursorIso, -stepPrev);
         }
-        loadAgenda().catch(function (e) { showAlert(e.message, 'error'); });
+        state.agendaMiniMonthIso = state.agendaCursorIso.slice(0, 7);
+        loadAgenda({ skipAnim: true }).catch(function (e) { showAlert(e.message, 'error'); });
       });
       el.calNextBtn.addEventListener('click', function () {
         if (state.agendaView === 'year') {
@@ -17222,9 +21409,13 @@ ${VERNAPSI_APP_TOKENS}
         } else if (state.agendaView === 'week') {
           state.agendaCursorIso = addDaysIso(state.agendaCursorIso, 7);
         } else {
-          state.agendaCursorIso = addDaysIso(state.agendaCursorIso, 1);
+          var stepNext = (typeof window !== 'undefined' && window.innerWidth <= 768)
+            ? 1
+            : (state.agendaDayMode === 'workweek' ? 7 : Math.max(1, Number(state.agendaDayCount || 1)));
+          state.agendaCursorIso = addDaysIso(state.agendaCursorIso, stepNext);
         }
-        loadAgenda().catch(function (e) { showAlert(e.message, 'error'); });
+        state.agendaMiniMonthIso = state.agendaCursorIso.slice(0, 7);
+        loadAgenda({ skipAnim: true }).catch(function (e) { showAlert(e.message, 'error'); });
       });
       el.monthSelectedOpenDayBtn.addEventListener('click', function () {
         state.agendaCursorIso = state.monthSelectedDateIso || state.agendaCursorIso || getLocalTodayIso();
@@ -17406,19 +21597,37 @@ ${VERNAPSI_APP_TOKENS}
       el.patientSearch.addEventListener('input', function () {
         if (state.patientTimer) clearTimeout(state.patientTimer);
         state.patientTimer = setTimeout(function () {
-          loadPatients().catch(function (e) { showAlert(e.message, 'error'); });
+          state.patientsPage = 1;
+          loadPatients(undefined, false, true).catch(function (e) { showAlert(e.message, 'error'); });
         }, 250);
       });
       el.patientFilterStatus.addEventListener('change', function () {
-        loadPatients().catch(function (e) { showAlert(e.message, 'error'); });
+        state.patientsPage = 1;
+        loadPatients(undefined, false, true).catch(function (e) { showAlert(e.message, 'error'); });
       });
       el.patientFilterGroup.addEventListener('change', function () {
-        loadPatients().catch(function (e) { showAlert(e.message, 'error'); });
+        state.patientsPage = 1;
+        loadPatients(undefined, false, true).catch(function (e) { showAlert(e.message, 'error'); });
       });
+      if (el.patientsPrevPage) {
+        el.patientsPrevPage.addEventListener('click', function () {
+          if (!state.patientsPagination || !state.patientsPagination.hasPrevPage) return;
+          state.patientsPage = Math.max(1, (state.patientsPagination.page || 1) - 1);
+          loadPatients(undefined, false, true).catch(function (e) { showAlert(e.message, 'error'); });
+        });
+      }
+      if (el.patientsNextPage) {
+        el.patientsNextPage.addEventListener('click', function () {
+          if (!state.patientsPagination || !state.patientsPagination.hasNextPage) return;
+          state.patientsPage = (state.patientsPagination.page || 1) + 1;
+          loadPatients(undefined, false, true).catch(function (e) { showAlert(e.message, 'error'); });
+        });
+      }
 
       el.patientColsBtn.addEventListener('click', function (ev) {
         ev.stopPropagation();
-        el.patientColsPopover.classList.toggle('hidden');
+        if (isOverlayOpen(el.patientColsPopover)) closeOverlay(el.patientColsPopover);
+        else openOverlay(el.patientColsPopover);
       });
       el.patientColsPopover.querySelectorAll('input[data-col-key]').forEach(function (chk) {
         chk.addEventListener('change', function () {
@@ -17433,9 +21642,9 @@ ${VERNAPSI_APP_TOKENS}
         });
       });
       document.addEventListener('click', function (ev) {
-        if (el.patientColsPopover.classList.contains('hidden')) return;
+        if (!isOverlayOpen(el.patientColsPopover)) return;
         if (el.patientColsPopover.contains(ev.target) || ev.target === el.patientColsBtn) return;
-        el.patientColsPopover.classList.add('hidden');
+        closeOverlay(el.patientColsPopover);
       });
 
       el.newPatientOpenBtn.addEventListener('click', openNewPatientProfile);
@@ -17670,25 +21879,25 @@ ${VERNAPSI_APP_TOKENS}
         }
       });
 
-      el.adClose.addEventListener('click', function () { el.apptDetailModal.classList.add('hidden'); });
+      el.adClose.addEventListener('click', function () { closeOverlay(el.apptDetailModal); });
 
       /* ---------- Listeners Financeiro, Pix e Recibo ---------- */
       el.finPrevMonth.addEventListener('click', function () {
         state.financeMonth = addMonthsIso(state.financeMonth || getLocalTodayIso().slice(0, 7), -1);
-        loadFinance().catch(function (e) { showAlert(e.message, 'error'); });
+        loadFinance(false, true).catch(function (e) { showAlert(e.message, 'error'); });
       });
       el.finNextMonth.addEventListener('click', function () {
         state.financeMonth = addMonthsIso(state.financeMonth || getLocalTodayIso().slice(0, 7), 1);
-        loadFinance().catch(function (e) { showAlert(e.message, 'error'); });
+        loadFinance(false, true).catch(function (e) { showAlert(e.message, 'error'); });
       });
       el.finFilterStatus.addEventListener('change', function () {
-        loadFinance().catch(function (e) { showAlert(e.message, 'error'); });
+        loadFinance(false, true).catch(function (e) { showAlert(e.message, 'error'); });
       });
       el.refreshFinanceBtn.addEventListener('click', function () {
-        loadFinance(true).catch(function (e) { showAlert(e.message, 'error'); });
+        loadFinance(true, true).catch(function (e) { showAlert(e.message, 'error'); });
       });
 
-      el.pxClose.addEventListener('click', function () { el.pixChargeModal.classList.add('hidden'); });
+      el.pxClose.addEventListener('click', function () { closeOverlay(el.pixChargeModal); });
       el.pxCopyBtn.addEventListener('click', async function () {
         if (!el.pxBrcode.value) return;
         try {
@@ -17720,8 +21929,8 @@ ${VERNAPSI_APP_TOKENS}
         }
       });
 
-      el.payClose.addEventListener('click', function () { el.payModal.classList.add('hidden'); });
-      el.payCancelBtn.addEventListener('click', function () { el.payModal.classList.add('hidden'); });
+      el.payClose.addEventListener('click', function () { closeOverlay(el.payModal); });
+      el.payCancelBtn.addEventListener('click', function () { closeOverlay(el.payModal); });
       el.payConfirmBtn.addEventListener('click', async function () {
         if (!state.payCurrentApptId) return;
         showBoxError(el.payError, '');
@@ -17735,7 +21944,7 @@ ${VERNAPSI_APP_TOKENS}
               paymentNotes: el.payNotes.value.trim() || null
             })
           });
-          el.payModal.classList.add('hidden');
+          closeOverlay(el.payModal);
           showAlert('Pagamento registrado com sucesso.', 'ok');
           await refreshAfterPaymentChange();
         } catch (err) {
@@ -17745,7 +21954,7 @@ ${VERNAPSI_APP_TOKENS}
         }
       });
 
-      el.rcClose.addEventListener('click', function () { el.receiptModal.classList.add('hidden'); });
+      el.rcClose.addEventListener('click', function () { closeOverlay(el.receiptModal); });
       el.rcPrintBtn.addEventListener('click', function () { window.print(); });
 
       /* ---------- Listeners Horários & Bloqueios ---------- */
@@ -17854,7 +22063,7 @@ ${VERNAPSI_APP_TOKENS}
           state.savedOverrides = cloneList(data.overrides || []);
           state.overrides = cloneList(data.overrides || []);
           state.rulesDirty = false;
-          renderAvailabilityEditor();
+          renderAvailabilityEditor({ animateOverrides: true });
           ensureHolidaysLoadedForYears(Object.keys(state.holidaysByYear).map(Number), true).then(function () {
             if (state.activeTab === 'availability') {
               renderHolidaysList(state.holidaysByYear[Number(el.holidaysYearSelect ? el.holidaysYearSelect.value : 0)] || []);
@@ -17897,8 +22106,215 @@ ${VERNAPSI_APP_TOKENS}
           if (pane === 'evo-templates') {
             loadEvolutionTemplates().catch(function (e) { showAlert(e.message, 'error'); });
           }
+          if (pane === 'sessions') {
+            loadActiveSessions().catch(function (e) { showAlert(e.message, 'error'); });
+          }
         });
       });
+
+      function formatSessionDateTime(iso) {
+        if (!iso) return '—';
+        try {
+          var d = new Date(iso);
+          if (Number.isNaN(d.getTime())) return '—';
+          return d.toLocaleString('pt-BR', {
+            dateStyle: 'short',
+            timeStyle: 'short',
+            hour12: false
+          });
+        } catch {
+          return '—';
+        }
+      }
+
+      function renderActiveSessions(data) {
+        if (!el.cfgSessionsList) return;
+        var sessions = (data && Array.isArray(data.sessions)) ? data.sessions : [];
+        var otherCount = sessions.filter(function (s) { return !s.isCurrent; }).length;
+        if (el.cfgRevokeOtherSessionsBtn) {
+          el.cfgRevokeOtherSessionsBtn.disabled = otherCount === 0;
+        }
+        el.cfgSessionsList.textContent = '';
+        if (sessions.length === 0) {
+          el.cfgSessionsList.appendChild(
+            createEmptyState(
+              'Nenhuma sessão ativa encontrada.',
+              'Suas sessões autenticadas aparecerão aqui com dispositivo, IP mascarado e último acesso.'
+            )
+          );
+          return;
+        }
+        sessions.forEach(function (sess) {
+          var card = document.createElement('div');
+          card.className = 'item-card';
+
+          var main = document.createElement('div');
+          main.className = 'item-main';
+
+          var title = document.createElement('div');
+          title.className = 'item-title';
+
+          var iconSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          iconSvg.setAttribute('width', '16');
+          iconSvg.setAttribute('height', '16');
+          iconSvg.setAttribute('viewBox', '0 0 24 24');
+          iconSvg.setAttribute('fill', 'none');
+          iconSvg.setAttribute('stroke', 'currentColor');
+          iconSvg.setAttribute('stroke-width', '1.75');
+          iconSvg.setAttribute('stroke-linecap', 'round');
+          iconSvg.setAttribute('stroke-linejoin', 'round');
+          iconSvg.setAttribute('aria-hidden', 'true');
+          var isMobileLabel = /iPhone|iPad|Android/i.test(sess.deviceLabel || '');
+          if (isMobileLabel) {
+            var r1 = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+            r1.setAttribute('x', '6');
+            r1.setAttribute('y', '2');
+            r1.setAttribute('width', '12');
+            r1.setAttribute('height', '20');
+            r1.setAttribute('rx', '2');
+            var l1 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            l1.setAttribute('x1', '12');
+            l1.setAttribute('y1', '18');
+            l1.setAttribute('x2', '12.01');
+            l1.setAttribute('y2', '18');
+            iconSvg.appendChild(r1);
+            iconSvg.appendChild(l1);
+          } else {
+            var r2 = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+            r2.setAttribute('x', '2');
+            r2.setAttribute('y', '4');
+            r2.setAttribute('width', '20');
+            r2.setAttribute('height', '14');
+            r2.setAttribute('rx', '2');
+            var l2 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            l2.setAttribute('x1', '8');
+            l2.setAttribute('y1', '21');
+            l2.setAttribute('x2', '16');
+            l2.setAttribute('y2', '21');
+            iconSvg.appendChild(r2);
+            iconSvg.appendChild(l2);
+          }
+          title.appendChild(iconSvg);
+
+          var labelSpan = document.createElement('span');
+          labelSpan.textContent = sess.deviceLabel || 'Navegador desconhecido';
+          title.appendChild(labelSpan);
+
+          if (sess.isCurrent) {
+            var curBadge = document.createElement('span');
+            curBadge.className = 'badge badge-ok';
+            curBadge.textContent = 'Este dispositivo';
+            title.appendChild(curBadge);
+          }
+          main.appendChild(title);
+
+          var meta = document.createElement('div');
+          meta.className = 'session-row-meta';
+          var ipSpan = document.createElement('span');
+          ipSpan.textContent = 'IP: ' + (sess.ipMasked || 'IP indisponível');
+          var seenSpan = document.createElement('span');
+          seenSpan.textContent = 'Último acesso: ' + formatSessionDateTime(sess.lastSeenAt);
+          meta.appendChild(ipSpan);
+          meta.appendChild(seenSpan);
+          main.appendChild(meta);
+
+          card.appendChild(main);
+
+          var actions = document.createElement('div');
+          actions.className = 'item-actions';
+          var revokeBtn = document.createElement('button');
+          revokeBtn.type = 'button';
+          revokeBtn.className = sess.isCurrent ? 'btn btn-secondary btn-sm' : 'btn btn-danger btn-sm';
+          revokeBtn.textContent = 'Encerrar sessão';
+          revokeBtn.addEventListener('click', function () {
+            revokePanelSession(sess);
+          });
+          actions.appendChild(revokeBtn);
+          card.appendChild(actions);
+
+          el.cfgSessionsList.appendChild(card);
+        });
+      }
+
+      async function loadActiveSessions(forceReload) {
+        if (!el.cfgSessionsList) return;
+        await swrFetch(
+          '/api/panel/sessions',
+          function (data) {
+            renderActiveSessions(data);
+          },
+          {
+            force: Boolean(forceReload),
+            revealEl: el.cfgSessionsList,
+            revealStagger: '.item-card',
+            onLoading: function () {
+              renderCardListSkeleton(el.cfgSessionsList, 2);
+            }
+          }
+        );
+      }
+
+      function revokePanelSession(sess) {
+        if (!sess || !sess.id) return;
+        openConfirmModal({
+          title: sess.isCurrent ? 'Encerrar a sessão atual?' : 'Encerrar esta sessão?',
+          patientName: sess.deviceLabel || 'Sessão ativa',
+          dateTimeLabel: 'IP ' + (sess.ipMasked || 'indisponível'),
+          description: sess.isCurrent
+            ? 'Você será desconectado deste navegador e precisará entrar novamente com sua conta Google.'
+            : 'O dispositivo conectado perderá o acesso imediatamente.',
+          confirmText: 'Encerrar sessão',
+          confirmBtnClass: 'btn-danger-solid',
+          showReason: false,
+          onConfirm: async function () {
+            var res = await apiFetch('/api/panel/sessions/' + encodeURIComponent(sess.id), {
+              method: 'DELETE'
+            });
+            clearPanelMemoryCache('/api/panel/sessions');
+            if (res && res.revokedCurrent) {
+              clearPanelMemoryCache();
+              showLogin('Sessão encerrada neste dispositivo.');
+              return;
+            }
+            if (el.cfgSessionsMsg) {
+              el.cfgSessionsMsg.className = 'alert alert-ok visible';
+              el.cfgSessionsMsg.textContent = 'Sessão encerrada com sucesso.';
+            }
+            await loadActiveSessions(true);
+          }
+        });
+      }
+
+      function revokeOtherPanelSessions() {
+        openConfirmModal({
+          title: 'Encerrar todas as outras sessões?',
+          patientName: 'Todos os outros dispositivos',
+          dateTimeLabel: 'Mantém apenas este acesso atual',
+          description: 'Qualquer outro navegador ou aparelho conectado será desconectado imediatamente.',
+          confirmText: 'Encerrar outras sessões',
+          confirmBtnClass: 'btn-danger-solid',
+          showReason: false,
+          onConfirm: async function () {
+            var res = await apiFetch('/api/panel/sessions/others', {
+              method: 'DELETE'
+            });
+            clearPanelMemoryCache('/api/panel/sessions');
+            var count = Number((res && res.revokedCount) || 0);
+            if (el.cfgSessionsMsg) {
+              el.cfgSessionsMsg.className = 'alert alert-ok visible';
+              el.cfgSessionsMsg.textContent =
+                count === 1
+                  ? '1 outra sessão foi encerrada.'
+                  : count + ' outras sessões foram encerradas.';
+            }
+            await loadActiveSessions(true);
+          }
+        });
+      }
+
+      if (el.cfgRevokeOtherSessionsBtn) {
+        el.cfgRevokeOtherSessionsBtn.addEventListener('click', revokeOtherPanelSessions);
+      }
 
       /* ---------- Listeners Prontuário & Documentos ---------- */
       el.recAnamnesisSaveBtn.addEventListener('click', async function () {
@@ -17989,10 +22405,10 @@ ${VERNAPSI_APP_TOKENS}
         openTemplateEditor(null, false);
       });
       el.dtplClose.addEventListener('click', function () {
-        el.docTemplateModal.classList.add('hidden');
+        closeOverlay(el.docTemplateModal);
       });
       el.dtplCancelBtn.addEventListener('click', function () {
-        el.docTemplateModal.classList.add('hidden');
+        closeOverlay(el.docTemplateModal);
       });
       document.querySelectorAll('[data-insert-var]').forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -18035,7 +22451,7 @@ ${VERNAPSI_APP_TOKENS}
             });
             showAlert('Modelo criado com sucesso.', 'ok');
           }
-          el.docTemplateModal.classList.add('hidden');
+          closeOverlay(el.docTemplateModal);
           state.editingTemplateId = null;
           await loadDocumentTemplates(true);
           if (state.currentPatientId) {
@@ -18103,7 +22519,7 @@ ${VERNAPSI_APP_TOKENS}
       });
 
       el.dvClose.addEventListener('click', function () {
-        el.docViewModal.classList.add('hidden');
+        closeOverlay(el.docViewModal);
       });
       el.dvPrintBtn.addEventListener('click', function () {
         window.print();
@@ -18133,17 +22549,116 @@ ${VERNAPSI_APP_TOKENS}
         loadGoogleCalendarsSettings(true);
       });
 
-      document.querySelectorAll('.color-swatch').forEach(function (swatchBtn) {
+      document.querySelectorAll('[data-gcal-color]').forEach(function (swatchBtn) {
         swatchBtn.addEventListener('click', function () {
-          var chosen = swatchBtn.getAttribute('data-gcal-color') || '#1f6f5b';
+          var chosen = swatchBtn.getAttribute('data-gcal-color') || '#134a31';
           state.selectedDedicatedCalColor = chosen;
-          document.querySelectorAll('.color-swatch').forEach(function (b) {
+          document.querySelectorAll('[data-gcal-color]').forEach(function (b) {
             var active = b === swatchBtn;
             b.classList.toggle('active', active);
             b.setAttribute('aria-pressed', active ? 'true' : 'false');
           });
         });
       });
+
+      if (el.cfgGcalId) {
+        el.cfgGcalId.addEventListener('change', function () {
+          syncSelectedGoogleCalendarColorUI();
+        });
+      }
+
+      document.querySelectorAll('[data-gcal-edit-color]').forEach(function (swatchBtn) {
+        swatchBtn.addEventListener('click', async function () {
+          var chosenHex = swatchBtn.getAttribute('data-gcal-edit-color');
+          var calId = el.cfgGcalId ? el.cfgGcalId.value : '';
+          if (!chosenHex || !calId) return;
+          if (el.cfgGcalColorMsg) {
+            el.cfgGcalColorMsg.className = 'alert';
+            el.cfgGcalColorMsg.textContent = '';
+          }
+          swatchBtn.disabled = true;
+          try {
+            var res = await apiFetch('/api/panel/google-calendar/color', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                calendarId: calId,
+                backgroundColor: chosenHex
+              })
+            });
+            var updatedCal = res && res.calendar;
+            if (updatedCal) {
+              var replaced = false;
+              state.googleCalendars = (state.googleCalendars || []).map(function (c) {
+                if (c.id === updatedCal.id || (calId === 'primary' && c.primary)) {
+                  replaced = true;
+                  return Object.assign({}, c, { backgroundColor: updatedCal.backgroundColor || chosenHex });
+                }
+                return c;
+              });
+              if (!replaced) {
+                state.googleCalendars.push(updatedCal);
+              }
+            }
+            syncSelectedGoogleCalendarColorUI();
+            if (el.cfgGcalColorMsg) {
+              el.cfgGcalColorMsg.textContent = 'Cor da agenda atualizada no Google Calendar.';
+              el.cfgGcalColorMsg.className = 'alert alert-ok visible';
+            }
+          } catch (err) {
+            if (err && err.status === 404) {
+              state.gcalSelectedCalendarMissing = true;
+              state.gcalMissingCalendarId = calId;
+              syncGoogleCalendarMissingBanners();
+              renderGoogleCalendarOptions(calId, state.googleCalendars, true);
+            }
+            if (el.cfgGcalColorMsg) {
+              el.cfgGcalColorMsg.textContent = (err && err.message) || 'Não foi possível atualizar a cor da agenda.';
+              el.cfgGcalColorMsg.className = 'alert alert-error visible';
+            }
+          } finally {
+            swatchBtn.disabled = false;
+          }
+        });
+      });
+
+      function openSettingsGcalRecovery(action) {
+        switchTab('settings', true);
+        switchSettingsPane('gcal');
+        loadGoogleCalendarsSettings(true).catch(function () {});
+        setTimeout(function () {
+          if (action === 'create' && el.cfgGcalNewName) {
+            el.cfgGcalNewName.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.cfgGcalNewName.focus();
+          } else if (el.cfgGcalId) {
+            el.cfgGcalId.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.cfgGcalId.focus();
+          }
+        }, 120);
+      }
+
+      if (el.cfgGcalRecoverCreateBtn && el.cfgGcalNewName) {
+        el.cfgGcalRecoverCreateBtn.addEventListener('click', function () {
+          el.cfgGcalNewName.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.cfgGcalNewName.focus();
+        });
+      }
+      if (el.cfgGcalRecoverPickBtn && el.cfgGcalId) {
+        el.cfgGcalRecoverPickBtn.addEventListener('click', function () {
+          el.cfgGcalId.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.cfgGcalId.focus();
+        });
+      }
+      if (el.agendaGcalRecoverCreateBtn) {
+        el.agendaGcalRecoverCreateBtn.addEventListener('click', function () {
+          openSettingsGcalRecovery('create');
+        });
+      }
+      if (el.agendaGcalRecoverPickBtn) {
+        el.agendaGcalRecoverPickBtn.addEventListener('click', function () {
+          openSettingsGcalRecovery('pick');
+        });
+      }
 
       if (el.cfgGcalCreateDedicatedBtn) {
         el.cfgGcalCreateDedicatedBtn.addEventListener('click', async function () {
@@ -18169,9 +22684,11 @@ ${VERNAPSI_APP_TOKENS}
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 name: calName,
-                backgroundColor: state.selectedDedicatedCalColor || '#1f6f5b'
+                backgroundColor: state.selectedDedicatedCalColor || '#134a31'
               })
             });
+            state.gcalSelectedCalendarMissing = false;
+            state.gcalMissingCalendarId = null;
             if (res && res.calendar) {
               var withoutNew = (state.googleCalendars || []).filter(function (c) {
                 return c.id !== res.calendar.id;
@@ -18201,8 +22718,8 @@ ${VERNAPSI_APP_TOKENS}
 
       if (el.adTranscriptToggle && el.adTranscriptPanel) {
         el.adTranscriptToggle.addEventListener('click', function () {
-          var willOpen = el.adTranscriptPanel.classList.contains('hidden');
-          el.adTranscriptPanel.classList.toggle('hidden', !willOpen);
+          var willOpen = !el.adTranscriptPanel.classList.contains('is-open');
+          el.adTranscriptPanel.classList.toggle('is-open', willOpen);
           el.adTranscriptToggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
         });
       }
@@ -18281,7 +22798,7 @@ ${VERNAPSI_APP_TOKENS}
           var evoContent = truncated ? rawVal.slice(0, 10000) : rawVal;
           el.adTranscriptToEvoBtn.disabled = true;
           try {
-            el.apptDetailModal.classList.add('hidden');
+            closeOverlay(el.apptDetailModal);
             await openPatientProfile(appt.patient.id, 'records');
             openEvolutionForm(null, {
               sessionDate: appt.dateIso,
@@ -18475,7 +22992,7 @@ ${VERNAPSI_APP_TOKENS}
               pixRecipientCity: el.cfgPixCity.value.trim() || null,
               chargeNoShowByDefault: el.cfgChargeNoShow ? Boolean(el.cfgChargeNoShow.checked) : false,
               autoCreateGoogleMeet: el.cfgMeet.checked,
-              googleCalendarId: state.profile && state.profile.googleCalendarConnected ? (el.cfgGcalId.value || 'primary') : undefined,
+              googleCalendarId: state.profile && state.profile.googleCalendarConnected && el.cfgGcalId.value ? el.cfgGcalId.value : undefined,
               googleCalendarReminders: state.profile && state.profile.googleCalendarConnected
                 ? {
                     useDefault: state.remUseDefault,
@@ -18492,6 +23009,10 @@ ${VERNAPSI_APP_TOKENS}
             })
           });
           state.profile = updated;
+          if (el.cfgGcalId && el.cfgGcalId.value) {
+            state.gcalSelectedCalendarMissing = false;
+            state.gcalMissingCalendarId = null;
+          }
           renderProfileHeader();
           refreshTimeFormatDisplays();
           showAlert('Configurações atualizadas com sucesso.', 'ok');
@@ -18549,6 +23070,40 @@ ${VERNAPSI_APP_TOKENS}
       if (el.mobilePrivacyToggleBtn) {
         el.mobilePrivacyToggleBtn.addEventListener('click', function () {
           applyPrivacyMode(!state.privacyMode, true);
+        });
+      }
+
+      function applySidebarMini(mini, persist) {
+        var isMini = Boolean(mini);
+        if (el.appView) el.appView.classList.toggle('sidebar-mini', isMini);
+        if (el.sidebar) el.sidebar.classList.toggle('sidebar-mini', isMini);
+        if (el.sidebarCollapseBtn) {
+          el.sidebarCollapseBtn.setAttribute('aria-pressed', isMini ? 'true' : 'false');
+          el.sidebarCollapseBtn.setAttribute('aria-label', isMini ? 'Expandir menu lateral' : 'Recolher menu lateral');
+          el.sidebarCollapseBtn.setAttribute('title', isMini ? 'Expandir menu lateral' : 'Recolher menu lateral');
+        }
+        document.querySelectorAll('.nav-item').forEach(function (linkEl) {
+          var labelEl = linkEl.querySelector('.nav-label');
+          var text = labelEl ? labelEl.textContent.trim() : '';
+          if (isMini && text) {
+            linkEl.setAttribute('title', text);
+          } else {
+            linkEl.removeAttribute('title');
+          }
+        });
+        if (persist) {
+          try {
+            window.localStorage.setItem(SIDEBAR_MINI_STORAGE_KEY, isMini ? '1' : '0');
+          } catch {
+            // ignore storage errors
+          }
+        }
+      }
+
+      if (el.sidebarCollapseBtn) {
+        el.sidebarCollapseBtn.addEventListener('click', function () {
+          var nextMini = !(el.appView && el.appView.classList.contains('sidebar-mini'));
+          applySidebarMini(nextMini, true);
         });
       }
 
@@ -18679,7 +23234,7 @@ ${VERNAPSI_APP_TOKENS}
           el.etplCategory.value = 'CUSTOM';
           el.etplBody.value = '';
         }
-        el.evoTplModal.classList.remove('hidden');
+        openOverlay(el.evoTplModal);
         el.etplTitle.focus();
       }
 
@@ -18750,10 +23305,10 @@ ${VERNAPSI_APP_TOKENS}
         });
       }
       if (el.etplClose) {
-        el.etplClose.addEventListener('click', function () { el.evoTplModal.classList.add('hidden'); });
+        el.etplClose.addEventListener('click', function () { closeOverlay(el.evoTplModal); });
       }
       if (el.etplCancelBtn) {
-        el.etplCancelBtn.addEventListener('click', function () { el.evoTplModal.classList.add('hidden'); });
+        el.etplCancelBtn.addEventListener('click', function () { closeOverlay(el.evoTplModal); });
       }
       if (el.etplSaveBtn) {
         el.etplSaveBtn.addEventListener('click', async function () {
@@ -18792,7 +23347,7 @@ ${VERNAPSI_APP_TOKENS}
               });
               showAlert('Modelo de evolução criado.', 'ok');
             }
-            el.evoTplModal.classList.add('hidden');
+            closeOverlay(el.evoTplModal);
             state.editingEvoTemplateId = null;
             await loadEvolutionTemplates(true);
           } catch (err) {
@@ -18823,7 +23378,7 @@ ${VERNAPSI_APP_TOKENS}
             } else {
               el.ilWaBtn.classList.add('hidden');
             }
-            el.intakeLinkModal.classList.remove('hidden');
+            openOverlay(el.intakeLinkModal);
           } catch (err) {
             showAlert(err.message, 'error');
           } finally {
@@ -18832,7 +23387,7 @@ ${VERNAPSI_APP_TOKENS}
         });
       }
       if (el.ilClose) {
-        el.ilClose.addEventListener('click', function () { el.intakeLinkModal.classList.add('hidden'); });
+        el.ilClose.addEventListener('click', function () { closeOverlay(el.intakeLinkModal); });
       }
       if (el.ilCopyBtn) {
         el.ilCopyBtn.addEventListener('click', async function () {
@@ -19052,7 +23607,7 @@ ${VERNAPSI_APP_TOKENS}
         if (preselectedPatientId) {
           el.mcPatient.value = preselectedPatientId;
         }
-        el.monthlyClosingModal.classList.remove('hidden');
+        openOverlay(el.monthlyClosingModal);
       }
 
       if (el.finClosingBtn) {
@@ -19066,7 +23621,7 @@ ${VERNAPSI_APP_TOKENS}
         });
       }
       if (el.mcClose) {
-        el.mcClose.addEventListener('click', function () { el.monthlyClosingModal.classList.add('hidden'); });
+        el.mcClose.addEventListener('click', function () { closeOverlay(el.monthlyClosingModal); });
       }
       if (el.mcGenerateBtn) {
         el.mcGenerateBtn.addEventListener('click', async function () {
@@ -19327,9 +23882,37 @@ ${VERNAPSI_APP_TOKENS}
         });
       }
 
+      function isStandalonePwa() {
+        return Boolean(
+          (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+          window.navigator.standalone === true
+        );
+      }
+
+      function enforcePwaStandaloneNav() {
+        if (!isStandalonePwa()) return;
+        var loginHomeLink = document.getElementById('login-home-link');
+        if (loginHomeLink) loginHomeLink.classList.add('hidden');
+        document.querySelectorAll('a[href="/"]').forEach(function (rootLink) {
+          rootLink.addEventListener('click', function (ev) {
+            ev.preventDefault();
+            if (el.appView && !el.appView.classList.contains('hidden')) {
+              switchTab('overview', false, 'push');
+            }
+          });
+        });
+      }
+
       async function init() {
+        enforcePwaStandaloneNav();
         applyPrivacyMode(loadPrivacyMode(), false);
+        applySidebarMini(loadSidebarMini(), false);
+        applyAgendaSidebarOpen(state.agendaSidebarOpen, false);
+        syncAgendaLayerCheckboxes();
+        applyAgendaLayerAttributes();
+        syncAgendaDayOptsUI();
         state.agendaCursorIso = getLocalTodayIso();
+        state.agendaMiniMonthIso = state.agendaCursorIso.slice(0, 7);
         state.weekStartIso = getSundayIsoFromIso(state.agendaCursorIso);
         ensureNowTimeLineInterval();
 

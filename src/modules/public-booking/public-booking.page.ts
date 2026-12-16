@@ -1,4 +1,9 @@
-import { VERNAPSI_APP_HEAD_ASSETS, VERNAPSI_APP_TOKENS } from '../legal/brand-theme';
+import { PublicSiteConfig } from '../../config/public-url';
+import {
+  VERNAPSI_APP_HEAD_ASSETS,
+  VERNAPSI_APP_TOKENS,
+  renderSocialMetaTags,
+} from '../legal/brand-theme';
 
 function escapeHtml(value: string): string {
   return value
@@ -13,6 +18,7 @@ export function renderPublicBookingPage(options: {
   slug: string;
   professionalName?: string;
   notFound?: boolean;
+  site?: PublicSiteConfig;
 }): string {
   const safeName = options.professionalName
     ? escapeHtml(options.professionalName)
@@ -20,6 +26,28 @@ export function renderPublicBookingPage(options: {
   const pageTitle = options.notFound
     ? 'Agenda não encontrada — VernaPsi'
     : `Agendar consulta — ${safeName} | VernaPsi`;
+  const rawProfName = options.professionalName?.trim();
+  const socialMetaTags = options.notFound
+    ? renderSocialMetaTags({
+        title: 'VernaPsi — Agendamento Online para Psicólogos',
+        description:
+          'Agende sua consulta psicológica online ou presencial de forma prática e segura pelo VernaPsi.',
+        path: '/',
+        site: options.site,
+      })
+    : renderSocialMetaTags({
+        title: rawProfName
+          ? `Agendar consulta — ${rawProfName} | VernaPsi`
+          : 'Agendar consulta — VernaPsi',
+        description: rawProfName
+          ? `Escolha o melhor dia e horário para agendar sua consulta com ${rawProfName} de forma rápida e segura pelo VernaPsi.`
+          : 'Escolha o melhor dia e horário para agendar sua consulta de forma rápida e segura pelo VernaPsi.',
+        path: `/agendar/${encodeURIComponent(options.slug)}`,
+        site: options.site,
+        imageAlt: rawProfName
+          ? `Agendar consulta — ${rawProfName} | VernaPsi`
+          : undefined,
+      });
   const serializedSlug = JSON.stringify(options.slug).replace(/</g, '\\u003c');
 
   if (options.notFound) {
@@ -28,7 +56,7 @@ export function renderPublicBookingPage(options: {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${pageTitle}</title>
+  <title>${pageTitle}</title>${socialMetaTags}
   ${VERNAPSI_APP_HEAD_ASSETS}
   <style>
     @view-transition {
@@ -51,7 +79,10 @@ export function renderPublicBookingPage(options: {
       }
     }
 
-    * { box-sizing: border-box; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
     body {
       margin: 0;
       min-height: 100vh;
@@ -100,7 +131,7 @@ export function renderPublicBookingPage(options: {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${pageTitle}</title>
+  <title>${pageTitle}</title>${socialMetaTags}
   ${VERNAPSI_APP_HEAD_ASSETS}
   <style>
     @view-transition {
@@ -122,7 +153,10 @@ ${VERNAPSI_APP_TOKENS}
       --danger-text: #991b1b;
     }
 
-    * { box-sizing: border-box; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
 
     html {
       scrollbar-gutter: stable;
@@ -544,12 +578,7 @@ ${VERNAPSI_APP_TOKENS}
       transition: border-color 160ms var(--ease-ui), box-shadow 160ms var(--ease-ui);
     }
 
-    .field input:focus,
-    .field input:focus-visible,
-    .btn:focus-visible,
-    .icon-btn:focus-visible,
-    .cal-day:focus-visible,
-    .slot-btn:focus-visible {
+    .field input:focus-visible {
       outline: none;
       box-shadow: var(--ring-focus);
       border-color: var(--primary);
@@ -874,7 +903,7 @@ ${VERNAPSI_APP_TOKENS}
     @keyframes bookingFadeSlide {
       0% {
         opacity: 0;
-        transform: translateY(4px);
+        transform: translateY(12px);
       }
       100% {
         opacity: 1;
@@ -883,22 +912,23 @@ ${VERNAPSI_APP_TOKENS}
     }
 
     .booking-reveal {
-      animation: bookingFadeSlide 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: bookingFadeSlide 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
     }
 
     .booking-delay-1 { animation-delay: 45ms; }
     .booking-delay-2 { animation-delay: 95ms; }
     .booking-delay-3 { animation-delay: 145ms; }
 
-    section[id^="step-"]:not(.hidden),
-    #closed-state:not(.hidden),
+    .step-enter,
+    .slots-grid.slots-reveal,
     .alert.visible,
     .hint-text:not(.hidden) {
-      animation: bookingFadeSlide 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: bookingFadeSlide 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
     }
 
-    .slots-grid.slots-reveal {
-      animation: bookingFadeSlide 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    .slot-stagger {
+      animation: bookingFadeSlide 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      animation-delay: var(--stagger-delay, 0ms);
     }
 
     .step-pill,
@@ -918,15 +948,35 @@ ${VERNAPSI_APP_TOKENS}
       transform: translateY(1px);
     }
 
-    .btn:focus-visible,
-    .icon-btn:focus-visible,
-    .cal-day.available:focus-visible,
-    .slot-btn:focus-visible,
-    .link-btn:focus-visible,
-    .modality-opt:focus-within,
-    .lgpd-box:focus-within {
-      outline: 2px solid rgba(19, 74, 49, 0.35);
-      outline-offset: 2px;
+    button,
+    .btn,
+    .icon-btn,
+    .cal-day,
+    .slot-btn,
+    .link-btn,
+    .modality-opt,
+    .lgpd-box,
+    summary,
+    [role="button"] {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    :focus:not(:focus-visible) {
+      outline: none !important;
+      box-shadow: none !important;
+    }
+
+    :focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(19, 74, 49, 0.28);
+    }
+
+    .modality-opt:has(:focus-visible),
+    .lgpd-box:has(:focus-visible) {
+      outline: none;
+      box-shadow: var(--ring-focus);
+      border-color: var(--primary);
     }
 
     .detail-label {
@@ -1093,7 +1143,6 @@ ${VERNAPSI_APP_TOKENS}
             <div class="field">
               <label for="patient-email">E-mail (opcional)</label>
               <input id="patient-email" name="email" type="email" autocomplete="email" placeholder="voce@exemplo.com" />
-              <p id="email-hint" class="hint-text hidden"></p>
             </div>
             <div id="modality-field" class="field">
               <label>Modalidade do atendimento *</label>
@@ -1221,8 +1270,6 @@ ${VERNAPSI_APP_TOKENS}
         selectedDate: null,
         selectedTime: null,
         selectedModality: 'ONLINE',
-        hintTimer: null,
-        lastHintPhone: '',
         isSubmitting: false,
       };
 
@@ -1256,7 +1303,6 @@ ${VERNAPSI_APP_TOKENS}
         patientName: document.getElementById('patient-name'),
         patientPhone: document.getElementById('patient-phone'),
         patientEmail: document.getElementById('patient-email'),
-        emailHint: document.getElementById('email-hint'),
         modalityField: document.getElementById('modality-field'),
         modOnlineLabel: document.getElementById('mod-online-label'),
         modInpersonLabel: document.getElementById('mod-inperson-label'),
@@ -1302,6 +1348,47 @@ ${VERNAPSI_APP_TOKENS}
         el.errorBox.classList.add('visible');
       }
 
+      function animateBookingEnter(node, staggerSelector) {
+        if (!node || !node.classList) return;
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        if (node._enterTimer) {
+          clearTimeout(node._enterTimer);
+          node._enterTimer = null;
+        }
+        node.classList.remove('step-enter', 'slots-reveal');
+        var targets = [];
+        if (staggerSelector && typeof node.querySelectorAll === 'function') {
+          var found = node.querySelectorAll(staggerSelector);
+          for (var i = 0; i < found.length && i < 5; i += 1) {
+            found[i].classList.remove('slot-stagger');
+            found[i].style.removeProperty('--stagger-delay');
+            targets.push(found[i]);
+          }
+        }
+        void node.offsetWidth;
+        var raf = typeof window.requestAnimationFrame === 'function'
+          ? window.requestAnimationFrame
+          : function (cb) { return setTimeout(cb, 0); };
+        raf(function () {
+          if (targets.length > 0) {
+            for (var j = 0; j < targets.length; j += 1) {
+              targets[j].style.setProperty('--stagger-delay', (j * 35) + 'ms');
+              targets[j].classList.add('slot-stagger');
+            }
+          } else {
+            node.classList.add('step-enter');
+          }
+          node._enterTimer = setTimeout(function () {
+            node.classList.remove('step-enter');
+            for (var k = 0; k < targets.length; k += 1) {
+              targets[k].classList.remove('slot-stagger');
+              targets[k].style.removeProperty('--stagger-delay');
+            }
+            node._enterTimer = null;
+          }, 440);
+        });
+      }
+
       function showStep(step) {
         el.loadingState.classList.add('hidden');
         el.closedState.classList.add('hidden');
@@ -1314,28 +1401,33 @@ ${VERNAPSI_APP_TOKENS}
         el.pill2.className = 'step-pill';
         el.pill3.className = 'step-pill';
 
+        var activeEl = null;
         if (step === 'closed') {
           el.closedState.classList.remove('hidden');
-          return;
-        }
-        if (step === 1) {
+          activeEl = el.closedState;
+        } else if (step === 1) {
           el.step1.classList.remove('hidden');
           el.pill1.classList.add('active');
+          activeEl = el.step1;
         } else if (step === 2) {
           el.step2.classList.remove('hidden');
           el.pill1.classList.add('done');
           el.pill2.classList.add('active');
+          activeEl = el.step2;
         } else if (step === 3) {
           el.step3.classList.remove('hidden');
           el.pill1.classList.add('done');
           el.pill2.classList.add('done');
           el.pill3.classList.add('active');
+          activeEl = el.step3;
         } else if (step === 'success') {
           el.stepSuccess.classList.remove('hidden');
           el.pill1.classList.add('done');
           el.pill2.classList.add('done');
           el.pill3.classList.add('done');
+          activeEl = el.stepSuccess;
         }
+        if (activeEl) animateBookingEnter(activeEl);
       }
 
       function renderCalendar() {
@@ -1432,8 +1524,6 @@ ${VERNAPSI_APP_TOKENS}
           }
 
           el.slotsGrid.classList.remove('hidden', 'slots-reveal');
-          void el.slotsGrid.offsetWidth;
-          el.slotsGrid.classList.add('slots-reveal');
           slots.forEach(function (slot) {
             const btn = document.createElement('button');
             btn.type = 'button';
@@ -1448,6 +1538,7 @@ ${VERNAPSI_APP_TOKENS}
             });
             el.slotsGrid.appendChild(btn);
           });
+          animateBookingEnter(el.slotsGrid, '.slot-btn');
           return slots.length;
         } catch (err) {
           if (slotsTimer) {
@@ -1644,35 +1735,6 @@ ${VERNAPSI_APP_TOKENS}
         updateModalityUI();
       }
 
-      async function checkPatientHint(digits) {
-        if (digits.length !== 10 && digits.length !== 11) {
-          state.lastHintPhone = '';
-          el.emailHint.classList.add('hidden');
-          el.emailHint.textContent = '';
-          return;
-        }
-        if (state.lastHintPhone === digits) {
-          return;
-        }
-        state.lastHintPhone = digits;
-        try {
-          var res = await fetch(
-            '/api/public/professionals/' + encodeURIComponent(SLUG) + '/patient-hint?phone=' + encodeURIComponent(digits)
-          );
-          if (!res.ok) return;
-          var data = await res.json().catch(function () { return {}; });
-          if (data.exists && data.maskedEmail) {
-            el.emailHint.textContent = 'Cadastro encontrado. Se deixar o e-mail em branco, manteremos ' + data.maskedEmail + '.';
-            el.emailHint.classList.remove('hidden');
-          } else {
-            el.emailHint.classList.add('hidden');
-            el.emailHint.textContent = '';
-          }
-        } catch {
-          // Non-blocking hint
-        }
-      }
-
       el.modOnline.addEventListener('change', function () {
         if (el.modOnline.checked) {
           state.selectedModality = 'ONLINE';
@@ -1690,21 +1752,6 @@ ${VERNAPSI_APP_TOKENS}
       el.patientPhone.addEventListener('input', function () {
         var digits = extractBrPhoneDigits(el.patientPhone.value);
         el.patientPhone.value = formatBrPhone(digits);
-        if (state.hintTimer) clearTimeout(state.hintTimer);
-        if (digits.length === 10 || digits.length === 11) {
-          state.hintTimer = setTimeout(function () { checkPatientHint(digits); }, 250);
-        } else {
-          state.lastHintPhone = '';
-          el.emailHint.classList.add('hidden');
-          el.emailHint.textContent = '';
-        }
-      });
-
-      el.patientPhone.addEventListener('blur', function () {
-        var digits = extractBrPhoneDigits(el.patientPhone.value);
-        if (digits.length === 10 || digits.length === 11) {
-          checkPatientHint(digits);
-        }
       });
 
       el.bookingForm.addEventListener('submit', async function (event) {
@@ -1881,9 +1928,6 @@ ${VERNAPSI_APP_TOKENS}
 
       el.newBookingBtn.addEventListener('click', function () {
         el.bookingForm.reset();
-        el.emailHint.classList.add('hidden');
-        el.emailHint.textContent = '';
-        state.lastHintPhone = '';
         state.selectedDate = null;
         state.selectedTime = null;
         state.selectedModality = 'ONLINE';

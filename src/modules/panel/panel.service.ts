@@ -34,10 +34,13 @@ import {
   DEFAULT_DEDICATED_CALENDAR_REMINDERS,
   GoogleCalendarRemindersConfig,
   normalizeGoogleCalendarReminders,
+  resolveGoogleCalendarForegroundColor,
 } from '../../providers/calendar/calendar.provider';
 import {
+  GoogleCalendarNotFoundError,
   GoogleCalendarScopeError,
   isGoogleInsufficientScopeError,
+  isGoogleNotFoundError,
 } from '../../providers/calendar/oauth-google-calendar.provider';
 import { SlotUnavailableError } from '../../providers/calendar/local-calendar.provider';
 import { AppointmentConfirmationEmailService } from '../../providers/email/appointment-confirmation-email';
@@ -423,6 +426,8 @@ export class PanelService {
   }
 
   private toPublicProfile(professional: Professional) {
+    const missingGoogleCalendarId =
+      this.schedulingService.getMissingGoogleCalendarId?.(professional) ?? null;
     return {
       id: professional.id,
       name: professional.name,
@@ -459,6 +464,8 @@ export class PanelService {
       pixRecipientName: professional.pixRecipientName ?? null,
       pixRecipientCity: professional.pixRecipientCity ?? null,
       chargeNoShowByDefault: professional.chargeNoShowByDefault ?? false,
+      googleCalendarMissing: Boolean(missingGoogleCalendarId),
+      missingGoogleCalendarId,
       publicBookingPath: `/agendar/${professional.slug}`,
     };
   }
@@ -630,6 +637,9 @@ export class PanelService {
       throw error;
     }
 
+    if (input.googleCalendarId !== undefined) {
+      this.schedulingService.clearMissingGoogleCalendar?.(updated);
+    }
     return this.toPublicProfile(updated);
   }
 
@@ -642,6 +652,9 @@ export class PanelService {
         connected: false,
         selectedCalendarId,
         calendars: [],
+        selectedCalendarMissing: false,
+        missingCalendarId: null,
+        syncPaused: false,
       };
     }
 
@@ -649,16 +662,37 @@ export class PanelService {
       const calendars = await this.schedulingService.listGoogleCalendars(
         professional,
       );
+      const selectedCalendarMissing =
+        selectedCalendarId !== 'primary' &&
+        !calendars.some((cal) => cal.id === selectedCalendarId);
+      if (selectedCalendarMissing) {
+        this.schedulingService.markMissingGoogleCalendar?.(
+          professional,
+          selectedCalendarId,
+        );
+      } else {
+        this.schedulingService.clearMissingGoogleCalendar?.(professional);
+      }
       return {
         connected: true,
         selectedCalendarId,
-        calendars,
+        calendars: calendars.filter((cal) =>
+          selectedCalendarMissing ? cal.id !== selectedCalendarId : true,
+        ),
+        selectedCalendarMissing,
+        missingCalendarId: selectedCalendarMissing ? selectedCalendarId : null,
+        syncPaused: selectedCalendarMissing,
       };
     } catch {
+      const missingId =
+        this.schedulingService.getMissingGoogleCalendarId?.(professional) ?? null;
       return {
         connected: true,
         selectedCalendarId,
         calendars: [],
+        selectedCalendarMissing: Boolean(missingId),
+        missingCalendarId: missingId,
+        syncPaused: Boolean(missingId),
         warning:
           'Não foi possível carregar os calendários do Google agora. A seleção salva foi mantida.',
       };
@@ -679,7 +713,8 @@ export class PanelService {
 
     const summary = input.name?.trim() || 'Atendimentos — Consultório';
     const timeZone = professional.timezone || 'America/Sao_Paulo';
-    const backgroundColor = input.backgroundColor?.trim() || '#1f6f5b';
+    const backgroundColor = input.backgroundColor?.trim() || '#134a31';
+    const foregroundColor = resolveGoogleCalendarForegroundColor(backgroundColor);
     const defaultReminders = DEFAULT_DEDICATED_CALENDAR_REMINDERS;
 
     let created;
@@ -692,7 +727,7 @@ export class PanelService {
             'Agenda exclusiva de atendimentos clínicos sincronizada com o painel.',
           timeZone,
           backgroundColor,
-          foregroundColor: '#ffffff',
+          foregroundColor,
           defaultReminders,
         },
       );
@@ -734,12 +769,75 @@ export class PanelService {
           : {}),
       },
     });
+    this.schedulingService.clearMissingGoogleCalendar?.(updated);
 
     return {
       calendar: created,
       selectedCalendarId: created.id,
       profile: this.toPublicProfile(updated),
     };
+  }
+
+  async updateGoogleCalendarColor(
+    professionalId: string,
+    input: { calendarId?: string; backgroundColor: string },
+  ) {
+    const professional = await this.findProfessionalOrThrow(professionalId);
+    if (!professional.googleCalendarConnected) {
+      throw new PanelError(
+        'Conecte sua conta Google antes de alterar a cor da agenda.',
+        400,
+      );
+    }
+
+    const targetCalendarId =
+      input.calendarId?.trim() || professional.googleCalendarId?.trim() || 'primary';
+    const backgroundColor = input.backgroundColor.trim();
+    const foregroundColor = resolveGoogleCalendarForegroundColor(backgroundColor);
+
+    try {
+      const calendar = await this.schedulingService.updateGoogleCalendarColor(
+        professional,
+        {
+          calendarId: targetCalendarId,
+          backgroundColor,
+          foregroundColor,
+        },
+      );
+      return {
+        calendar,
+        selectedCalendarId: professional.googleCalendarId?.trim() || 'primary',
+      };
+    } catch (error) {
+      if (
+        error instanceof GoogleCalendarScopeError ||
+        isGoogleInsufficientScopeError(error)
+      ) {
+        throw new PanelError(
+          'Sua conta Google conectada ainda não tem permissão para alterar a cor desta agenda. Reconecte sua conta e tente novamente.',
+          403,
+        );
+      }
+      if (
+        error instanceof GoogleCalendarNotFoundError ||
+        isGoogleNotFoundError(error)
+      ) {
+        if (targetCalendarId !== 'primary') {
+          this.schedulingService.markMissingGoogleCalendar?.(
+            professional,
+            targetCalendarId,
+          );
+        }
+        throw new PanelError(
+          'Esta agenda foi excluída ou não está mais acessível no Google Calendar. Escolha outra agenda ou crie uma nova agenda dedicada.',
+          404,
+        );
+      }
+      throw new PanelError(
+        'Não foi possível atualizar a cor da agenda no Google Calendar agora. Tente novamente.',
+        502,
+      );
+    }
   }
 
   async getAvailability(
@@ -3155,13 +3253,26 @@ export class PanelService {
     professionalId: string,
     filters?:
       | string
-      | { q?: string; status?: string; group?: string; waitingList?: boolean },
+      | {
+          q?: string;
+          status?: string;
+          group?: string;
+          waitingList?: boolean;
+          page?: number;
+          pageSize?: number;
+        },
   ) {
     const professional = await this.findProfessionalOrThrow(professionalId);
     const normalizedFilters =
       typeof filters === 'string' ? { q: filters } : (filters ?? {});
     const trimmed = normalizedFilters.q?.trim();
     const digitsOnly = trimmed ? trimmed.replace(/\D/g, '') : '';
+    const pageSize = Math.max(
+      1,
+      Math.min(100, Math.floor(normalizedFilters.pageSize ?? 50)),
+    );
+    const page = Math.max(1, Math.floor(normalizedFilters.page ?? 1));
+    const skip = (page - 1) * pageSize;
 
     const where: Prisma.PatientWhereInput = {
       professionalId,
@@ -3172,35 +3283,76 @@ export class PanelService {
         : {}),
     };
 
-    if (trimmed) {
-      const orFilters: Prisma.PatientWhereInput[] = [
+    if (trimmed && digitsOnly.length === 0) {
+      where.OR = [
         { name: { contains: trimmed, mode: 'insensitive' } },
         { socialName: { contains: trimmed, mode: 'insensitive' } },
         { email: { contains: trimmed, mode: 'insensitive' } },
       ];
-      if (digitsOnly.length > 0) {
-        orFilters.push({ phone: { contains: digitsOnly } });
-        orFilters.push({ secondaryPhone: { contains: digitsOnly } });
-        orFilters.push({ cpf: { contains: digitsOnly } });
-      }
-      where.OR = orFilters;
     }
 
-    const patients = await this.prisma.patient.findMany({
-      where,
-      include: {
-        appointments: {
-          where: { professionalId },
-          orderBy: { startsAt: 'desc' },
-          select: {
-            id: true,
-            startsAt: true,
-            status: true,
-          },
+    const includeAppointments = {
+      appointments: {
+        where: { professionalId },
+        orderBy: { startsAt: 'desc' as const },
+        select: {
+          id: true,
+          startsAt: true,
+          status: true,
         },
       },
-      orderBy: { updatedAt: 'desc' },
-    });
+    };
+
+    let patients;
+    let total: number;
+
+    if (trimmed && digitsOnly.length > 0) {
+      const allCandidates = await this.prisma.patient.findMany({
+        where,
+        include: includeAppointments,
+        orderBy: { updatedAt: 'desc' },
+      });
+      const lowerTrimmed = trimmed.toLowerCase();
+      const matched = allCandidates.filter((patient) => {
+        const decryptedCpf = this.decryptClinicalNullable(
+          patient.cpf,
+          professionalId,
+        );
+        return (
+          (patient.name ?? '').toLowerCase().includes(lowerTrimmed) ||
+          (patient.socialName ?? '').toLowerCase().includes(lowerTrimmed) ||
+          (patient.email ?? '').toLowerCase().includes(lowerTrimmed) ||
+          (patient.phone ?? '').includes(digitsOnly) ||
+          (patient.secondaryPhone ?? '').includes(digitsOnly) ||
+          (decryptedCpf ?? '').includes(digitsOnly)
+        );
+      });
+      total = matched.length;
+      patients = matched.slice(skip, skip + pageSize);
+    } else if (typeof this.prisma.patient.count === 'function') {
+      const [counted, paged] = await Promise.all([
+        this.prisma.patient.count({ where }),
+        this.prisma.patient.findMany({
+          where,
+          include: includeAppointments,
+          orderBy: { updatedAt: 'desc' },
+          skip,
+          take: pageSize,
+        }),
+      ]);
+      total = counted;
+      patients = paged;
+    } else {
+      const raw = await this.prisma.patient.findMany({
+        where,
+        include: includeAppointments,
+        orderBy: { updatedAt: 'desc' },
+        skip,
+        take: pageSize,
+      });
+      total = raw.length;
+      patients = raw.length > pageSize ? raw.slice(skip, skip + pageSize) : raw;
+    }
 
     const activePackagesMap = new Map<
       string,
@@ -3260,14 +3412,14 @@ export class PanelService {
             patient.financialResponsibleCpf,
             professionalId,
           ),
-          rg: patient.rg ?? null,
+          rg: this.decryptClinicalNullable(patient.rg, professionalId),
           gender: patient.gender ?? null,
           birthDate: patient.birthDate ? toDateOnlyIso(patient.birthDate) : null,
           tags: Array.isArray(patient.tags) ? patient.tags : [],
           billingPlan: patient.billingPlan ?? 'PER_SESSION',
           customSessionPriceCents: patient.customSessionPriceCents ?? null,
           sendReminders: patient.sendReminders ?? true,
-          notes: patient.notes,
+          notes: this.decryptClinicalNullable(patient.notes, professionalId),
           preferredModality: patient.preferredModality,
           waitingList: patient.waitingList ?? false,
           waitingListPreference: patient.waitingListPreference ?? null,
@@ -3282,6 +3434,14 @@ export class PanelService {
           lastAppointmentStatus: latest?.status ?? null,
         };
       }),
+      pagination: {
+        page,
+        pageSize,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / pageSize)),
+        hasNextPage: page * pageSize < total,
+        hasPrevPage: page > 1,
+      },
     };
   }
 
@@ -3330,14 +3490,14 @@ export class PanelService {
         secondaryPhone: patient.secondaryPhone ?? null,
         email: patient.email,
         cpf: this.decryptClinicalNullable(patient.cpf, professionalId),
-        rg: patient.rg ?? null,
+        rg: this.decryptClinicalNullable(patient.rg, professionalId),
         gender: patient.gender ?? null,
         birthDate: patient.birthDate ? toDateOnlyIso(patient.birthDate) : null,
         tags: Array.isArray(patient.tags) ? patient.tags : [],
         billingPlan: patient.billingPlan ?? 'PER_SESSION',
         customSessionPriceCents: patient.customSessionPriceCents ?? null,
         sendReminders: patient.sendReminders ?? true,
-        notes: patient.notes,
+        notes: this.decryptClinicalNullable(patient.notes, professionalId),
         preferredModality: patient.preferredModality,
         zipCode: patient.zipCode ?? null,
         street: patient.street ?? null,
@@ -3593,15 +3753,15 @@ export class PanelService {
         patientGroup: extra.patientGroup ?? 'ADULT',
         secondaryPhone: extra.secondaryPhone ?? null,
         email: extra.email ?? null,
-        cpf: extra.cpf ?? null,
-        rg: extra.rg ?? null,
+        cpf: this.encryptClinicalNullable(extra.cpf, professionalId) ?? null,
+        rg: this.encryptClinicalNullable(extra.rg, professionalId) ?? null,
         gender: extra.gender ?? null,
         birthDate: extra.birthDate ?? null,
         tags: extra.tags ?? [],
         billingPlan: extra.billingPlan ?? 'PER_SESSION',
         customSessionPriceCents: extra.customSessionPriceCents ?? null,
         sendReminders: extra.sendReminders ?? true,
-        notes: extra.notes ?? null,
+        notes: this.encryptClinicalNullable(extra.notes, professionalId) ?? null,
         preferredModality: extra.preferredModality ?? null,
         zipCode: extra.zipCode ?? null,
         street: extra.street ?? null,
@@ -3610,10 +3770,20 @@ export class PanelService {
         neighborhood: extra.neighborhood ?? null,
         city: extra.city ?? null,
         state: extra.state ?? null,
-        guardianName: extra.guardianName ?? null,
-        guardianRelationship: extra.guardianRelationship ?? null,
-        guardianPhone: extra.guardianPhone ?? null,
-        guardianCpf: extra.guardianCpf ?? null,
+        guardianName:
+          this.encryptClinicalNullable(extra.guardianName, professionalId) ??
+          null,
+        guardianRelationship:
+          this.encryptClinicalNullable(
+            extra.guardianRelationship,
+            professionalId,
+          ) ?? null,
+        guardianPhone:
+          this.encryptClinicalNullable(extra.guardianPhone, professionalId) ??
+          null,
+        guardianCpf:
+          this.encryptClinicalNullable(extra.guardianCpf, professionalId) ??
+          null,
         financialResponsibleCpf:
           this.encryptClinicalNullable(
             extra.financialResponsibleCpf,
@@ -3682,15 +3852,24 @@ export class PanelService {
         patientGroup: extra.patientGroup,
         secondaryPhone: extra.secondaryPhone,
         email: extra.email,
-        cpf: extra.cpf,
-        rg: extra.rg,
+        cpf:
+          extra.cpf !== undefined
+            ? this.encryptClinicalNullable(extra.cpf, professionalId)
+            : undefined,
+        rg:
+          extra.rg !== undefined
+            ? this.encryptClinicalNullable(extra.rg, professionalId)
+            : undefined,
         gender: extra.gender,
         birthDate: extra.birthDate,
         tags: extra.tags,
         billingPlan: extra.billingPlan,
         customSessionPriceCents: extra.customSessionPriceCents,
         sendReminders: extra.sendReminders,
-        notes: extra.notes,
+        notes:
+          extra.notes !== undefined
+            ? this.encryptClinicalNullable(extra.notes, professionalId)
+            : undefined,
         preferredModality: extra.preferredModality,
         zipCode: extra.zipCode,
         street: extra.street,
@@ -3699,10 +3878,25 @@ export class PanelService {
         neighborhood: extra.neighborhood,
         city: extra.city,
         state: extra.state,
-        guardianName: extra.guardianName,
-        guardianRelationship: extra.guardianRelationship,
-        guardianPhone: extra.guardianPhone,
-        guardianCpf: extra.guardianCpf,
+        guardianName:
+          extra.guardianName !== undefined
+            ? this.encryptClinicalNullable(extra.guardianName, professionalId)
+            : undefined,
+        guardianRelationship:
+          extra.guardianRelationship !== undefined
+            ? this.encryptClinicalNullable(
+                extra.guardianRelationship,
+                professionalId,
+              )
+            : undefined,
+        guardianPhone:
+          extra.guardianPhone !== undefined
+            ? this.encryptClinicalNullable(extra.guardianPhone, professionalId)
+            : undefined,
+        guardianCpf:
+          extra.guardianCpf !== undefined
+            ? this.encryptClinicalNullable(extra.guardianCpf, professionalId)
+            : undefined,
         financialResponsibleCpf:
           extra.financialResponsibleCpf !== undefined
             ? this.encryptClinicalNullable(
@@ -4156,7 +4350,7 @@ export class PanelService {
       patientId: evo.patientId,
       appointmentId: evo.appointmentId ?? null,
       sessionDate: sessionDateIso,
-      title: evo.title ?? null,
+      title: this.decryptClinicalNullable(evo.title, professionalId),
       content: this.decryptClinicalRequired(evo.content, professionalId),
       createdAt: evo.createdAt.toISOString(),
       updatedAt: evo.updatedAt.toISOString(),
@@ -4232,7 +4426,7 @@ export class PanelService {
         patientId: patient.id,
         appointmentId: linkedAppointmentId,
         sessionDate: dateOnlyIsoToUtcDate(input.sessionDate),
-        title: this.trimOrNull(input.title) ?? null,
+        title: this.encryptClinicalNullable(input.title, professionalId) ?? null,
         content: this.encryptClinicalRequired(content, professionalId),
       },
     });
@@ -4293,7 +4487,9 @@ export class PanelService {
           ? { appointmentId: linkedAppointmentId }
           : {}),
         ...(input.title !== undefined
-          ? { title: this.trimOrNull(input.title) ?? null }
+          ? {
+              title: this.encryptClinicalNullable(input.title, professionalId),
+            }
           : {}),
         ...(input.content !== undefined
           ? {
@@ -4717,14 +4913,14 @@ export class PanelService {
           patient.financialResponsibleCpf,
           professionalId,
         ),
-        rg: patient.rg ?? null,
+        rg: this.decryptClinicalNullable(patient.rg, professionalId),
         gender: patient.gender ?? null,
         birthDate: patient.birthDate ? toDateOnlyIso(patient.birthDate) : null,
         tags: Array.isArray(patient.tags) ? patient.tags : [],
         billingPlan: patient.billingPlan ?? 'PER_SESSION',
         customSessionPriceCents: patient.customSessionPriceCents ?? null,
         sendReminders: patient.sendReminders ?? true,
-        notes: patient.notes,
+        notes: this.decryptClinicalNullable(patient.notes, professionalId),
         preferredModality: patient.preferredModality,
         address: {
           zipCode: patient.zipCode ?? null,
@@ -5729,7 +5925,7 @@ export class PanelService {
         lastEvoMap.set(evo.patientId, {
           id: evo.id,
           sessionDate: toDateOnlyIso(evo.sessionDate),
-          title: evo.title ?? null,
+          title: this.decryptClinicalNullable(evo.title, professional.id),
           excerpt: extractLastLinesExcerpt(plain, 4, 380),
           fullContent: plain,
         });

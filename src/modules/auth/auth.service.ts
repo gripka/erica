@@ -1,4 +1,5 @@
 import { CalendarProviderType, PrismaClient, Professional } from '@prisma/client';
+import { createHash, randomBytes } from 'node:crypto';
 import { AppEnv } from '../../config/env';
 import {
   resolveGoogleRedirectUri,
@@ -18,7 +19,85 @@ import {
 export const SESSION_COOKIE_NAME = 'agenda_session';
 export const OAUTH_STATE_COOKIE_NAME = 'agenda_oauth_state';
 export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
+export const SESSION_IDLE_TTL_SECONDS = 24 * 60 * 60;
+export const SESSION_LAST_SEEN_THROTTLE_MS = 5 * 60 * 1000;
 export const STATE_TTL_SECONDS = 10 * 60;
+
+export function hashSessionToken(rawToken: string): string {
+  return createHash('sha256').update(rawToken).digest('hex');
+}
+
+export function parseDeviceLabel(userAgent?: string | null): string {
+  const ua = (userAgent ?? '').trim();
+  if (!ua) {
+    return 'Navegador desconhecido';
+  }
+
+  let browser = 'Navegador';
+  if (/Edg\//i.test(ua) || /Edge\//i.test(ua)) {
+    browser = 'Edge';
+  } else if (/OPR\//i.test(ua) || /Opera/i.test(ua)) {
+    browser = 'Opera';
+  } else if (/Firefox\/|FxiOS\//i.test(ua)) {
+    browser = 'Firefox';
+  } else if (/Chrome\/|CriOS\//i.test(ua)) {
+    browser = 'Chrome';
+  } else if (/Safari\//i.test(ua)) {
+    browser = 'Safari';
+  }
+
+  let os: string | null = null;
+  if (/iPhone/i.test(ua)) {
+    os = 'iPhone';
+  } else if (/iPad/i.test(ua)) {
+    os = 'iPad';
+  } else if (/Android/i.test(ua)) {
+    os = 'Android';
+  } else if (/Windows/i.test(ua)) {
+    os = 'Windows';
+  } else if (/Macintosh|Mac OS X/i.test(ua)) {
+    os = 'macOS';
+  } else if (/Linux/i.test(ua)) {
+    os = 'Linux';
+  }
+
+  if (browser === 'Navegador' && !os) {
+    return 'Navegador desconhecido';
+  }
+  const label = os ? `${browser} no ${os}` : browser;
+  return label.slice(0, 120);
+}
+
+export function maskIpAddress(rawIp?: string | null): string {
+  const firstHop = (rawIp ?? '').split(',')[0]?.trim() ?? '';
+  if (!firstHop) {
+    return 'IP indisponível';
+  }
+
+  const stripped = firstHop.startsWith('::ffff:')
+    ? firstHop.slice('::ffff:'.length)
+    : firstHop;
+
+  const ipv4Match = stripped.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4Match) {
+    return `${ipv4Match[1]}.${ipv4Match[2]}.x.x`;
+  }
+
+  if (stripped.includes(':')) {
+    if (stripped === '::1') {
+      return '::1 (local)';
+    }
+    const groups = stripped.split(':').filter((part) => part.length > 0);
+    if (groups.length >= 2) {
+      return `${groups[0]}:${groups[1]}:xxxx:xxxx`;
+    }
+    if (groups.length === 1) {
+      return `${groups[0]}:xxxx:xxxx`;
+    }
+  }
+
+  return 'IP mascarado';
+}
 
 const DEFAULT_WEEKLY_RULES = [1, 2, 3, 4, 5].flatMap((dayOfWeek) => [
   { dayOfWeek, startTime: '08:00', endTime: '12:00', isActive: true },
@@ -96,17 +175,25 @@ export class AuthService {
     }
 
     const state = generateRandomState();
+    const codeVerifier = randomBytes(32).toString('base64url');
+    const codeChallenge = createHash('sha256')
+      .update(codeVerifier)
+      .digest('base64url');
     const safeReturnTo = sanitizePanelReturnPath(returnTo);
     const stateCookieValue = signToken(
       {
         state,
+        codeVerifier,
         returnTo: safeReturnTo,
         exp: Date.now() + STATE_TTL_SECONDS * 1000,
       },
       this.getSessionSecret(),
     );
 
-    const authUrl = this.oauthClient.generateAuthUrl(state);
+    const authUrl = this.oauthClient.generateAuthUrl(state, {
+      codeChallenge,
+      codeChallengeMethod: 'S256',
+    });
     return { authUrl, stateCookieValue };
   }
 
@@ -130,10 +217,26 @@ export class AuthService {
     return `${base}-${Date.now().toString(36)}`;
   }
 
+  private hasSessionStore(): boolean {
+    const delegate = (
+      this.prisma as unknown as {
+        session?: { findUnique?: unknown; create?: unknown; updateMany?: unknown };
+      }
+    ).session;
+    return Boolean(
+      delegate &&
+        typeof delegate.findUnique === 'function' &&
+        typeof delegate.create === 'function',
+    );
+  }
+
   async handleGoogleCallback(params: {
     code: string;
     state: string;
     stateCookieValue?: string;
+    userAgent?: string | null;
+    ip?: string | null;
+    now?: Date;
   }): Promise<{ professional: Professional; sessionToken: string; returnTo: string }> {
     if (!this.oauthClient || !this.env.SESSION_SECRET || !this.env.TOKEN_ENCRYPTION_KEY) {
       throw new AuthError('Login com Google não configurado neste servidor.', 503);
@@ -146,16 +249,30 @@ export class AuthService {
       throw new AuthError('Estado OAuth ausente. Tente entrar novamente.', 400);
     }
 
-    const verifiedState = verifySignedToken<{ state?: string; returnTo?: string }>(
-      params.stateCookieValue,
-      sessionSecret,
-    );
-    if (!verifiedState || verifiedState.state !== params.state) {
+    const verifiedState = verifySignedToken<{
+      state?: string;
+      codeVerifier?: string;
+      returnTo?: string;
+    }>(params.stateCookieValue, sessionSecret);
+    if (
+      !verifiedState ||
+      verifiedState.state !== params.state ||
+      typeof verifiedState.codeVerifier !== 'string' ||
+      verifiedState.codeVerifier.length < 16
+    ) {
       throw new AuthError('Validação anti-CSRF (state) inválida ou expirada.', 400);
     }
     const returnTo = sanitizePanelReturnPath(verifiedState.returnTo);
 
-    const exchange = await this.oauthClient.exchangeCode(params.code);
+    const exchange = await this.oauthClient.exchangeCode(params.code, {
+      codeVerifier: verifiedState.codeVerifier,
+    });
+    if (exchange.user.emailVerified !== true) {
+      throw new AuthError(
+        'A conta Google precisa ter um e-mail verificado para acessar.',
+        403,
+      );
+    }
     const normalizedEmail = exchange.user.email.trim().toLowerCase();
 
     const accessTokenEnc = encryptSecret(exchange.accessToken, encryptionKey);
@@ -235,6 +352,26 @@ export class AuthService {
       });
     }
 
+    if (this.hasSessionStore()) {
+      const now = params.now ?? new Date();
+      const rawSessionToken = randomBytes(32).toString('base64url');
+      await this.prisma.session.create({
+        data: {
+          professionalId: professional.id,
+          tokenHash: hashSessionToken(rawSessionToken),
+          deviceLabel: parseDeviceLabel(params.userAgent),
+          ipMasked: maskIpAddress(params.ip),
+          lastSeenAt: now,
+          expiresAt: new Date(now.getTime() + SESSION_TTL_SECONDS * 1000),
+        },
+      });
+      return { professional, sessionToken: rawSessionToken, returnTo };
+    }
+
+    if (this.env.NODE_ENV !== 'test') {
+      throw new AuthError('Armazenamento de sessões indisponível.', 500);
+    }
+
     const sessionToken = signToken(
       {
         pid: professional.id,
@@ -246,10 +383,56 @@ export class AuthService {
     return { professional, sessionToken, returnTo };
   }
 
-  async getAuthenticatedProfessional(
+  async getAuthenticatedSession(
     sessionToken?: string,
-  ): Promise<Professional | null> {
-    if (!sessionToken || !this.env.SESSION_SECRET) {
+    now = new Date(),
+  ): Promise<{ professional: Professional; sessionId: string | null } | null> {
+    if (!sessionToken) {
+      return null;
+    }
+
+    if (this.hasSessionStore()) {
+      const tokenHash = hashSessionToken(sessionToken);
+      const session = await this.prisma.session.findUnique({
+        where: { tokenHash },
+        include: { professional: true },
+      });
+
+      if (!session || !session.professional || !session.professional.isActive) {
+        return null;
+      }
+      if (session.revokedAt !== null) {
+        return null;
+      }
+      if (session.expiresAt.getTime() <= now.getTime()) {
+        return null;
+      }
+      if (
+        now.getTime() - session.lastSeenAt.getTime() >
+        SESSION_IDLE_TTL_SECONDS * 1000
+      ) {
+        return null;
+      }
+
+      if (
+        now.getTime() - session.lastSeenAt.getTime() >=
+          SESSION_LAST_SEEN_THROTTLE_MS &&
+        typeof this.prisma.session.updateMany === 'function'
+      ) {
+        await this.prisma.session.updateMany({
+          where: {
+            id: session.id,
+            professionalId: session.professionalId,
+            revokedAt: null,
+          },
+          data: { lastSeenAt: now },
+        });
+      }
+
+      return { professional: session.professional, sessionId: session.id };
+    }
+
+    if (this.env.NODE_ENV !== 'test' || !this.env.SESSION_SECRET) {
       return null;
     }
 
@@ -261,11 +444,146 @@ export class AuthService {
       return null;
     }
 
-    return this.prisma.professional.findFirst({
+    const professional = await this.prisma.professional.findFirst({
       where: {
         id: payload.pid,
         isActive: true,
       },
     });
+    if (!professional) {
+      return null;
+    }
+
+    return { professional, sessionId: null };
+  }
+
+  async getAuthenticatedProfessional(
+    sessionToken?: string,
+    now = new Date(),
+  ): Promise<Professional | null> {
+    const resolved = await this.getAuthenticatedSession(sessionToken, now);
+    return resolved?.professional ?? null;
+  }
+
+  async revokeSessionByToken(
+    sessionToken?: string,
+    now = new Date(),
+  ): Promise<void> {
+    if (
+      !sessionToken ||
+      !this.hasSessionStore() ||
+      typeof this.prisma.session.updateMany !== 'function'
+    ) {
+      return;
+    }
+
+    await this.prisma.session.updateMany({
+      where: {
+        tokenHash: hashSessionToken(sessionToken),
+        revokedAt: null,
+      },
+      data: { revokedAt: now },
+    });
+  }
+
+  async listActiveSessions(
+    professionalId: string,
+    currentSessionId: string | null,
+    now = new Date(),
+  ) {
+    if (!this.hasSessionStore() || typeof this.prisma.session.findMany !== 'function') {
+      return {
+        idleTimeoutHours: 24,
+        maxLifetimeDays: 7,
+        sessions: [],
+      };
+    }
+
+    const idleCutoff = new Date(
+      now.getTime() - SESSION_IDLE_TTL_SECONDS * 1000,
+    );
+    const rows = await this.prisma.session.findMany({
+      where: {
+        professionalId,
+        revokedAt: null,
+        expiresAt: { gt: now },
+        lastSeenAt: { gte: idleCutoff },
+      },
+      select: {
+        id: true,
+        deviceLabel: true,
+        ipMasked: true,
+        createdAt: true,
+        lastSeenAt: true,
+        expiresAt: true,
+      },
+      orderBy: { lastSeenAt: 'desc' },
+    });
+
+    return {
+      idleTimeoutHours: 24,
+      maxLifetimeDays: 7,
+      sessions: rows.map((row) => ({
+        id: row.id,
+        deviceLabel: row.deviceLabel,
+        ipMasked: row.ipMasked,
+        createdAt: row.createdAt.toISOString(),
+        lastSeenAt: row.lastSeenAt.toISOString(),
+        expiresAt: row.expiresAt.toISOString(),
+        isCurrent: Boolean(currentSessionId && row.id === currentSessionId),
+      })),
+    };
+  }
+
+  async revokeSessionById(
+    professionalId: string,
+    sessionId: string,
+    now = new Date(),
+  ): Promise<{ revoked: true; sessionId: string }> {
+    if (
+      !this.hasSessionStore() ||
+      typeof this.prisma.session.updateMany !== 'function'
+    ) {
+      throw new AuthError('Sessão não encontrada.', 404);
+    }
+
+    const result = await this.prisma.session.updateMany({
+      where: {
+        id: sessionId,
+        professionalId,
+        revokedAt: null,
+      },
+      data: { revokedAt: now },
+    });
+
+    if (result.count === 0) {
+      throw new AuthError('Sessão não encontrada ou já encerrada.', 404);
+    }
+
+    return { revoked: true, sessionId };
+  }
+
+  async revokeOtherSessions(
+    professionalId: string,
+    currentSessionId: string | null,
+    now = new Date(),
+  ): Promise<{ revokedCount: number }> {
+    if (
+      !this.hasSessionStore() ||
+      typeof this.prisma.session.updateMany !== 'function'
+    ) {
+      return { revokedCount: 0 };
+    }
+
+    const result = await this.prisma.session.updateMany({
+      where: {
+        professionalId,
+        revokedAt: null,
+        ...(currentSessionId ? { id: { not: currentSessionId } } : {}),
+      },
+      data: { revokedAt: now },
+    });
+
+    return { revokedCount: result.count };
   }
 }

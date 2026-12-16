@@ -70,7 +70,16 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
     } as unknown as PrismaClient;
 
     const app = await buildApp({ env: makeEnv(), prisma });
-    for (const assetUrl of ['/vernapsilogo2.png', '/vernapsiicon.png', '/vernapsilogo.png']) {
+    for (const assetUrl of [
+      '/vernapsilogo2.png',
+      '/vernapsiicon.png',
+      '/vernapsilogo.png',
+      '/og-vernapsi.png',
+      '/apple-touch-icon.png',
+      '/pwa-icon-192.png',
+      '/pwa-icon-512.png',
+      '/pwa-icon-512-maskable.png',
+    ]) {
       const res = await app.inject({ method: 'GET', url: assetUrl });
 
       expect(res.statusCode).toBe(200);
@@ -85,6 +94,12 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
       expect(payload[1]).toBe(0x50);
       expect(payload[2]).toBe(0x4e);
       expect(payload[3]).toBe(0x47);
+      if (assetUrl === '/og-vernapsi.png') {
+        expect(payload.length).toBeLessThan(300_000);
+        // PNG IHDR chunk width (bytes 16..19) and height (bytes 20..23)
+        expect(payload.readUInt32BE(16)).toBe(1200);
+        expect(payload.readUInt32BE(20)).toBe(630);
+      }
 
       const cachedRes = await app.inject({
         method: 'GET',
@@ -119,7 +134,7 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
     expect(html).toContain('aspect-ratio: 121 / 68');
     expect(html).toContain('aspect-ratio: 1 / 1');
     expect(html).toContain('<link rel="icon" type="image/png" href="/vernapsiicon.png?v=2" />');
-    expect(html).toContain('<link rel="apple-touch-icon" href="/vernapsiicon.png?v=2" />');
+    expect(html).toContain('<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />');
     expect(html).toContain('Cormorant Garamond');
     expect(html).toContain('Plus Jakarta Sans');
     expect(html).toContain('href="/painel"');
@@ -268,10 +283,10 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
     expect(panelRes.body).toContain('@view-transition');
     expect(panelRes.body).toContain('rel="preload" as="style"');
     expect(panelRes.body).toContain('<link rel="icon" type="image/png" href="/vernapsiicon.png?v=2" />');
-    expect(panelRes.body).toContain('<link rel="apple-touch-icon" href="/vernapsiicon.png?v=2" />');
-    expect(panelRes.body).toContain('class="login-logo" src="/vernapsiicon.png?v=2"');
+    expect(panelRes.body).toContain('<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />');
+    expect(panelRes.body).toContain('class="login-logo" src="/vernapsilogo2.png?v=2"');
     expect(panelRes.body).toContain('class="brand-logo" src="/vernapsilogo2.png?v=2"');
-    expect(panelRes.body).toContain('Painel VernaPsi');
+    expect(panelRes.body).toContain('Acesse seu consultório');
     expect(panelRes.body).not.toContain('Clarea');
     expect(panelRes.body).not.toContain('Agenda Psico');
     expect(panelRes.body).toContain('#134a31');
@@ -281,10 +296,12 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
     expect(panelRes.body).toContain('href="/privacidade"');
     expect(panelRes.body).toContain('href="/termos"');
     expect(panelRes.body).toContain('Política de Privacidade');
-    expect(panelRes.body).toContain('Termos de Serviço');
+    expect(panelRes.body).toContain('Termos de Uso');
     expect(panelRes.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
 
-    const panelScriptMatch = panelRes.body.match(/<script>([\s\S]*?)<\/script>/);
+    const panelScriptMatch = panelRes.body.match(
+      /<script(?:\s+nonce="[^"]+")?>([\s\S]*?)<\/script>/,
+    );
     expect(panelScriptMatch).not.toBeNull();
     expect(() => new Function(panelScriptMatch![1])).not.toThrow();
 
@@ -302,7 +319,7 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
     });
     expect(bookingRes.statusCode).toBe(200);
     expect(bookingRes.body).toContain('<link rel="icon" type="image/png" href="/vernapsiicon.png?v=2" />');
-    expect(bookingRes.body).toContain('<link rel="apple-touch-icon" href="/vernapsiicon.png?v=2" />');
+    expect(bookingRes.body).toContain('<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />');
     expect(bookingRes.body).toContain('class="booking-header-logo" src="/vernapsilogo2.png?v=2"');
     expect(bookingRes.body).toContain('class="footer-brand-logo" src="/vernapsiicon.png?v=2"');
     expect(bookingRes.body).toContain('VernaPsi');
@@ -363,6 +380,20 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
       expect(res.body).toContain('privacidade@vernapsi.com.br');
       expect(res.body).toContain(`href="https://vernapsi.com.br${routePath}"`);
       expect(res.body).not.toContain('ngtserver');
+
+      // Open Graph & Twitter Card tags
+      expect(res.body).toContain('<meta name="description" content="');
+      expect(res.body).toContain('<meta property="og:type" content="website" />');
+      expect(res.body).toContain('<meta property="og:site_name" content="VernaPsi" />');
+      expect(res.body).toContain('<meta property="og:locale" content="pt_BR" />');
+      expect(res.body).toContain(`<meta property="og:url" content="https://vernapsi.com.br${routePath}" />`);
+      expect(res.body).toContain('<meta property="og:title" content="');
+      expect(res.body).toContain('<meta property="og:description" content="');
+      expect(res.body).toContain('<meta property="og:image" content="https://vernapsi.com.br/og-vernapsi.png" />');
+      expect(res.body).toContain('<meta property="og:image:width" content="1200" />');
+      expect(res.body).toContain('<meta property="og:image:height" content="630" />');
+      expect(res.body).toContain('<meta name="twitter:card" content="summary_large_image" />');
+      expect(res.body).toContain('<meta name="twitter:image" content="https://vernapsi.com.br/og-vernapsi.png" />');
     }
   });
 });

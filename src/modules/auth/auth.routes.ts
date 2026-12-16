@@ -1,12 +1,17 @@
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AppEnv } from '../../config/env';
-import { sanitizePanelReturnPath } from '../../config/public-url';
+import {
+  resolveAllowedOrigins,
+  sanitizePanelReturnPath,
+} from '../../config/public-url';
 import {
   isSecureCookieRequest,
   parseCookies,
   serializeCookie,
 } from '../../lib/cookies';
+import { MemoryRateLimiter } from '../../lib/rate-limit';
+import { createCsrfProtectionHook } from './auth.middleware';
 import {
   AuthError,
   AuthService,
@@ -31,9 +36,30 @@ export async function registerAuthRoutes(
   deps: {
     env: AppEnv;
     authService: AuthService;
+    allowedOrigins?: Iterable<string>;
+    authRateLimiter?: MemoryRateLimiter;
   },
 ): Promise<void> {
+  const authRateLimiter =
+    deps.authRateLimiter ??
+    new MemoryRateLimiter({ windowMs: 60_000, maxRequests: 20 });
+  const csrfProtect = createCsrfProtectionHook({
+    allowedOrigins:
+      deps.allowedOrigins ?? resolveAllowedOrigins(deps.env.APP_BASE_URL),
+    requireOriginHeader: deps.env.NODE_ENV !== 'test',
+  });
+
   app.get('/auth/google', async (request, reply) => {
+    const rate = authRateLimiter.consume(`auth-start:${request.ip}`);
+    if (!rate.allowed) {
+      return reply
+        .header('retry-after', String(rate.retryAfterSeconds))
+        .status(429)
+        .send({
+          error: 'Muitas tentativas de login em sequência. Aguarde alguns segundos.',
+        });
+    }
+
     const secure = isSecureCookieRequest(deps.env, request);
     if (!deps.authService.isOAuthConfigured()) {
       return reply.redirect('/login?error=oauth_not_configured');
@@ -61,6 +87,16 @@ export async function registerAuthRoutes(
   });
 
   app.get('/auth/google/callback', async (request, reply) => {
+    const rate = authRateLimiter.consume(`auth-callback:${request.ip}`);
+    if (!rate.allowed) {
+      return reply
+        .header('retry-after', String(rate.retryAfterSeconds))
+        .status(429)
+        .send({
+          error: 'Muitas tentativas de autenticação em sequência. Aguarde alguns segundos.',
+        });
+    }
+
     const secure = isSecureCookieRequest(deps.env, request);
     const query = callbackQuerySchema.safeParse(request.query);
     const clearStateCookie = serializeCookie(OAUTH_STATE_COOKIE_NAME, '', {
@@ -91,12 +127,21 @@ export async function registerAuthRoutes(
 
     const cookies = parseCookies(request.headers.cookie);
     const stateCookieValue = cookies[OAUTH_STATE_COOKIE_NAME];
+    const cfIpHeader = request.headers['cf-connecting-ip'];
+    const clientIp =
+      typeof cfIpHeader === 'string' && cfIpHeader.trim().length > 0
+        ? cfIpHeader.trim()
+        : request.ip;
+    const uaHeader = request.headers['user-agent'];
+    const userAgent = typeof uaHeader === 'string' ? uaHeader : null;
 
     try {
       const { sessionToken, returnTo } = await deps.authService.handleGoogleCallback({
         code: query.data.code,
         state: query.data.state,
         stateCookieValue,
+        userAgent,
+        ip: clientIp,
       });
 
       const sessionCookie = serializeCookie(SESSION_COOKIE_NAME, sessionToken, {
@@ -125,8 +170,14 @@ export async function registerAuthRoutes(
     }
   });
 
-  app.post('/auth/logout', async (request, reply) => {
-    const secure = isSecureCookieRequest(deps.env, request);
+  app.post(
+    '/auth/logout',
+    { preHandler: csrfProtect },
+    async (request, reply) => {
+      const secure = isSecureCookieRequest(deps.env, request);
+    const cookies = parseCookies(request.headers.cookie);
+    await deps.authService.revokeSessionByToken(cookies[SESSION_COOKIE_NAME]);
+
     const clearSessionCookie = serializeCookie(SESSION_COOKIE_NAME, '', {
       httpOnly: true,
       secure,

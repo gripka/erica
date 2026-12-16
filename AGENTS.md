@@ -36,6 +36,9 @@ Este arquivo define as diretrizes obrigatórias que devem ser seguidas em todas 
   - Evitar Layout Shift (CLS): declarar dimensões/proporções explícitas (`width`/`height`/`aspect-ratio`) em imagens e logos, reservar slots estruturais no HTML/CSS inicial e manter SSR coerente nas sub-rotas `/painel/*` e `/login`.
   - Garantir responsividade mobile limpa a partir de `390px` (`<= 768px`, `<= 640px`, `<= 480px`).
 - **Idioma e URLs:** textos em português brasileiro natural, direto e limpo (sem jargões internos desnecessários na UI pública). Não deixar hardcode de domínios legados (`agenda.ngtserver.com.br`); resolver URL pública dinamicamente via `APP_BASE_URL` (e `window.location.origin` no navegador).
+- **Paleta & hierarquia visual:** preservar a paleta quente creme/verde da marca VernaPsi (`color-scheme: light only` enquanto não houver tema escuro dedicado), restringindo cores semânticas (verde, âmbar, vermelho) apenas a estados/status e sem degradês decorativos.
+- **Tipografia numérica (`tabular-nums`):** aplicar `font-variant-numeric: tabular-nums` sobre a própria `Plus Jakarta Sans` em valores financeiros, contadores de KPIs, grades de horários da Agenda e tabelas do Financeiro/Pacientes (sem trocar para fonte monoespaçada na UI).
+- **Micro-visualizações sem bibliotecas externas:** preferir micro-visualizações em CSS puro (`conic-gradient`, `color-mix()`) usando os tokens do tema, evitando dependências externas pesadas de gráficos.
 
 ## 5. Workflow Padrão
 

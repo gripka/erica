@@ -1,5 +1,9 @@
-const CACHE_NAME = 'vernapsi-static-v1';
+const CACHE_NAME = 'vernapsi-static-v3';
 const STATIC_ASSET_ALLOWLIST = [
+  '/apple-touch-icon.png?v=3',
+  '/pwa-icon-192.png?v=3',
+  '/pwa-icon-512.png?v=3',
+  '/pwa-icon-512-maskable.png?v=3',
   '/vernapsilogo2.png?v=2',
   '/vernapsiicon.png?v=2',
   '/manifest.json',

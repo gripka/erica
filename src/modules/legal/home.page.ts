@@ -2,6 +2,7 @@ import { PublicSiteConfig, resolvePublicSiteConfig } from '../../config/public-u
 import {
   VERNAPSI_BASE_CSS,
   VERNAPSI_HEAD_ASSETS,
+  renderSocialMetaTags,
   renderVernaPsiFooter,
   renderVernaPsiHeader,
 } from './brand-theme';
@@ -14,9 +15,15 @@ export function renderHomePage(
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>(function(){try{if((window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true){window.location.replace('/painel');}}catch(e){}})();</script>
   <title>VernaPsi — Agendamento, Gestão Clínica e Prontuário</title>
-  <meta name="description" content="VernaPsi: plataforma de agendamento online, gestão de consultório e prontuário criptografado para profissionais de psicologia." />
-  <link rel="canonical" href="${site.baseUrl}/" />
+  <link rel="canonical" href="${site.baseUrl}/" />${renderSocialMetaTags({
+    title: 'VernaPsi — Agendamento, Gestão Clínica e Prontuário',
+    description:
+      'VernaPsi: plataforma de agendamento online, gestão de consultório e prontuário protegido para profissionais de psicologia.',
+    path: '/',
+    site,
+  })}
   ${VERNAPSI_HEAD_ASSETS}
   <style>
     ${VERNAPSI_BASE_CSS}

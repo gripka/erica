@@ -3,6 +3,7 @@ import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { AppEnv } from '../../config/env';
+import { MemoryRateLimiter } from '../../lib/rate-limit';
 import { AdminDomainError, ScheduleAdminService } from './schedule-admin.service';
 
 const timeStringSchema = z
@@ -64,12 +65,27 @@ export async function registerScheduleAdminRoutes(
   deps: {
     env: AppEnv;
     scheduleAdminService: ScheduleAdminService;
+    adminRateLimiter?: MemoryRateLimiter;
   },
 ): Promise<void> {
+  const adminRateLimiter =
+    deps.adminRateLimiter ??
+    new MemoryRateLimiter({ windowMs: 60_000, maxRequests: 30 });
+
   app.register(async (adminApp) => {
     adminApp.addHook(
       'preHandler',
       async (request: FastifyRequest, reply: FastifyReply) => {
+        const rate = adminRateLimiter.consume(`admin:${request.ip}`);
+        if (!rate.allowed) {
+          return reply
+            .header('retry-after', String(rate.retryAfterSeconds))
+            .status(429)
+            .send({
+              error: 'Limite de requisições administrativas excedido. Aguarde alguns segundos.',
+            });
+        }
+
         const providedKey = request.headers['x-api-key'];
         if (
           typeof providedKey !== 'string' ||

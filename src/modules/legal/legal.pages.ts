@@ -2,6 +2,7 @@ import { PublicSiteConfig, resolvePublicSiteConfig } from '../../config/public-u
 import {
   VERNAPSI_BASE_CSS,
   VERNAPSI_HEAD_ASSETS,
+  renderSocialMetaTags,
   renderVernaPsiFooter,
   renderVernaPsiHeader,
 } from './brand-theme';
@@ -33,7 +34,12 @@ function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${options.title} — VernaPsi</title>
-  <link rel="canonical" href="${options.site.baseUrl}${options.canonicalPath}" />
+  <link rel="canonical" href="${options.site.baseUrl}${options.canonicalPath}" />${renderSocialMetaTags({
+    title: `${options.title} — VernaPsi`,
+    description: options.subtitle,
+    path: options.canonicalPath,
+    site: options.site,
+  })}
   ${VERNAPSI_HEAD_ASSETS}
   <style>
     ${VERNAPSI_BASE_CSS}

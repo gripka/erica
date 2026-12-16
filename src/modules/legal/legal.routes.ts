@@ -78,6 +78,11 @@ export async function registerLegalRoutes(
   registerPublicPngRoute(app, '/vernapsilogo2.png', 'vernapsilogo2.png');
   registerPublicPngRoute(app, '/vernapsilogo.png', 'vernapsilogo.png');
   registerPublicPngRoute(app, '/vernapsiicon.png', 'vernapsiicon.png');
+  registerPublicPngRoute(app, '/apple-touch-icon.png', 'apple-touch-icon.png');
+  registerPublicPngRoute(app, '/pwa-icon-192.png', 'pwa-icon-192.png');
+  registerPublicPngRoute(app, '/pwa-icon-512.png', 'pwa-icon-512.png');
+  registerPublicPngRoute(app, '/pwa-icon-512-maskable.png', 'pwa-icon-512-maskable.png');
+  registerPublicPngRoute(app, '/og-vernapsi.png', 'og-vernapsi.png');
   registerPublicPngRoute(app, '/clarea.png', 'clarea.png');
 
   app.get('/manifest.json', async (_request, reply) => {

@@ -142,7 +142,21 @@ function createPrismaStub(options?: {
       findUnique: vi.fn().mockImplementation(async (args: { where: { professionalId_phone?: { phone: string } } }) => {
         const phone = args.where.professionalId_phone?.phone;
         const found = upsertedPatients.find((p) => p.phone === phone);
-        return found ? { email: found.email ?? null } : null;
+        return found ?? null;
+      }),
+      update: vi.fn().mockImplementation(async ({ where, data }: { where: { professionalId_phone?: { phone: string } }; data: Record<string, unknown> }) => {
+        const phone = where.professionalId_phone?.phone;
+        const existingIdx = upsertedPatients.findIndex((p) => p.phone === phone);
+        if (existingIdx < 0) {
+          throw new Error('Patient not found');
+        }
+        const merged = {
+          ...upsertedPatients[existingIdx],
+          ...data,
+          updatedAt: new Date(),
+        };
+        upsertedPatients[existingIdx] = merged;
+        return merged;
       }),
       upsert: vi.fn().mockImplementation(async ({ create, update }: { create: Record<string, unknown>; update: Record<string, unknown> }) => {
         const existingIdx = upsertedPatients.findIndex((p) => p.phone === create.phone);
@@ -365,9 +379,11 @@ describe('Public booking API & web page', () => {
     expect(okHtml.body).toContain('rel="preload" as="style"');
     expect(okHtml.body).not.toContain('vt-active');
     expect(okHtml.body).not.toContain('startViewTransition');
-    expect(okHtml.body).toContain('transform: translateY(4px);');
-    expect(okHtml.body).toContain('animation: bookingFadeSlide 200ms cubic-bezier(0.22, 1, 0.36, 1) both;');
-    expect(okHtml.body).toContain('slots-reveal');
+    expect(okHtml.body).toContain('transform: translateY(12px);');
+    expect(okHtml.body).toContain('animation: bookingFadeSlide 280ms cubic-bezier(0.16, 1, 0.3, 1) both;');
+    expect(okHtml.body).toContain('animateBookingEnter');
+    expect(okHtml.body).toContain('slot-stagger');
+    expect(okHtml.body).toContain('--stagger-delay');
     expect((okHtml.body.match(/class="bk-cal-sk-cell bk-shimmer"/g) ?? []).length).toBe(35);
 
     const notFoundHtml = await app.inject({
@@ -379,7 +395,7 @@ describe('Public booking API & web page', () => {
     expect(notFoundHtml.body).toContain('Agenda não encontrada');
   });
 
-  it('validates BR phone/email helpers, serves LGPD-safe patient-hint with rate limit, and handles IN_PERSON modality & email preservation', async () => {
+  it('validates BR phone/email helpers, removes patient-hint endpoint, prevents public overwrite, and enforces booking rate limit', async () => {
     expect(maskEmail('ga_gripka@gmail.com')).toBe('g***@gmail.com');
     expect(parseValidBrazilianPhone('+55 (11) 98888-7777')).toBe('5511988887777');
     expect(parseValidBrazilianPhone('12345')).toBeNull();
@@ -387,13 +403,12 @@ describe('Public booking API & web page', () => {
     const { prisma, targetDateIso, upsertedPatients } = createPrismaStub();
     const app = await buildApp({ env: buildTestEnv(), prisma });
 
-    // Unknown phone hint
-    const hintEmpty = await app.inject({
+    // Removed patient-hint endpoint returns 404 (prevents phone-based patient enumeration)
+    const hintRes = await app.inject({
       method: 'GET',
       url: '/api/public/professionals/psicologo-principal/patient-hint?phone=11999991234',
     });
-    expect(hintEmpty.statusCode).toBe(200);
-    expect(hintEmpty.json()).toEqual({ exists: false });
+    expect(hintRes.statusCode).toBe(404);
 
     // First booking IN_PERSON with email -> saves clinicAddress and email
     const firstBooking = await app.inject({
@@ -418,32 +433,22 @@ describe('Public booking API & web page', () => {
     expect(decodeURIComponent(firstBody.whatsappUrl)).toContain('Av. Paulista, 1000 - Conj. 42');
     expect(firstBody.googleCalendarUrl).toContain('location=Av.+Paulista');
 
-    // Hint now returns only exists + maskedEmail (never full email or name)
-    const hintFound = await app.inject({
-      method: 'GET',
-      url: '/api/public/professionals/psicologo-principal/patient-hint?phone=11988887777',
-    });
-    expect(hintFound.statusCode).toBe(200);
-    expect(hintFound.json()).toEqual({
-      exists: true,
-      maskedEmail: 'g***@gmail.com',
-    });
-
-    // Second booking by same phone with blank email preserves existing email
+    // Second booking by same phone with different name/email must NEVER overwrite registered patient name/email
     const secondBooking = await app.inject({
       method: 'POST',
       url: '/api/public/professionals/psicologo-principal/appointments',
       payload: {
         date: targetDateIso,
         time: '10:00',
-        name: 'Gabriel Silva',
+        name: 'Nome Alterado Anônimo',
         phone: '(11) 98888-7777',
-        email: '',
+        email: 'impostor@exemplo.com',
         modality: 'ONLINE',
         lgpdConsent: true,
       },
     });
     expect(secondBooking.statusCode).toBe(201);
+    expect(upsertedPatients[0]?.name).toBe('Gabriel Silva');
     expect(upsertedPatients[0]?.email).toBe('ga_gripka@gmail.com');
 
     // Invalid phone rejected with 400
@@ -459,6 +464,36 @@ describe('Public booking API & web page', () => {
       },
     });
     expect(badPhone.statusCode).toBe(400);
+
+    // Booking creation rate limit (10 per 10 min per IP+slug) returns 429 + retry-after
+    for (let i = 0; i < 8; i += 1) {
+      await app.inject({
+        method: 'POST',
+        url: '/api/public/professionals/psicologo-principal/appointments',
+        payload: {
+          date: targetDateIso,
+          time: '09:00',
+          name: 'Rate Limit Check',
+          phone: '11999998888',
+          modality: 'ONLINE',
+          lgpdConsent: true,
+        },
+      });
+    }
+    const rateLimited = await app.inject({
+      method: 'POST',
+      url: '/api/public/professionals/psicologo-principal/appointments',
+      payload: {
+        date: targetDateIso,
+        time: '09:00',
+        name: 'Rate Limit Blocked',
+        phone: '11999998888',
+        modality: 'ONLINE',
+        lgpdConsent: true,
+      },
+    });
+    expect(rateLimited.statusCode).toBe(429);
+    expect(rateLimited.headers['retry-after']).toBeDefined();
   });
 
   it('renders syntactically valid JS, all referenced DOM IDs, proper month casing, and lightweight HTML header load', async () => {
@@ -492,6 +527,7 @@ describe('Public booking API & web page', () => {
     expect(html).not.toContain('Entrar na sala (Google Meet)');
     expect(html).not.toContain('WhatsApp (com DDD)');
     expect(html).not.toContain('>Status<');
+    expect(html).not.toContain('patient-hint');
     expect(html).toContain('overflow-x: clip');
     expect(html).toContain('@media (max-width: 768px)');
     expect(html).toContain('@media (max-width: 480px)');
@@ -501,7 +537,7 @@ describe('Public booking API & web page', () => {
 
     // Extract and compile all <script> blocks
     const scripts = Array.from(
-      html.matchAll(/<script>([\s\S]*?)<\/script>/g),
+      html.matchAll(/<script(?:\s+nonce="[^"]+")?>([\s\S]*?)<\/script>/g),
     ).map((m) => m[1]!);
     expect(scripts.length).toBeGreaterThan(0);
     for (const scriptContent of scripts) {
@@ -541,6 +577,32 @@ describe('Public booking API & web page', () => {
     expect(html).not.toContain('&#10003;');
     expect(html).not.toContain('&#128197;');
     expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+
+    // SSR Open Graph & Twitter Card metadata with professional name and no sensitive data leak
+    expect(html).toContain('<meta name="description" content="');
+    expect(html).toContain('<meta property="og:type" content="website" />');
+    expect(html).toContain('<meta property="og:site_name" content="VernaPsi" />');
+    expect(html).toContain('<meta property="og:locale" content="pt_BR" />');
+    expect(html).toContain('<meta property="og:url" content="https://vernapsi.com.br/agendar/psicologo-principal" />');
+    expect(html).toContain('<meta property="og:title" content="Agendar consulta — Dra. Ana Silva | VernaPsi" />');
+    expect(html).toContain('<meta property="og:description" content="Escolha o melhor dia e horário para agendar sua consulta com Dra. Ana Silva');
+    expect(html).toContain('<meta property="og:image" content="https://vernapsi.com.br/og-vernapsi.png" />');
+    expect(html).toContain('<meta property="og:image:width" content="1200" />');
+    expect(html).toContain('<meta property="og:image:height" content="630" />');
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />');
+    expect(html).not.toContain('ana@exemplo.com');
+    expect(html).not.toContain('5511999990000');
+
+    // Non-existent slug falls back to generic VernaPsi Open Graph metadata
+    const notFoundRes = await app.inject({
+      method: 'GET',
+      url: '/agendar/slug-inexistente',
+    });
+    expect(notFoundRes.statusCode).toBe(404);
+    expect(notFoundRes.body).toContain('<meta property="og:title" content="VernaPsi — Agendamento Online para Psicólogos" />');
+    expect(notFoundRes.body).toContain('<meta property="og:image" content="https://vernapsi.com.br/og-vernapsi.png" />');
+    expect(notFoundRes.body).toContain('<meta name="twitter:card" content="summary_large_image" />');
+    expect(notFoundRes.body).not.toContain('Dra. Ana Silva');
   });
 
   it('creates PENDING booking without Meet and reserves slot when requireBookingApproval is true', async () => {

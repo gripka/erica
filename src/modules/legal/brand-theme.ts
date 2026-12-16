@@ -1,6 +1,82 @@
 import { PublicSiteConfig, resolvePublicSiteConfig } from '../../config/public-url';
 
+export const OG_IMAGE_PATH = '/og-vernapsi.png';
+export const OG_IMAGE_WIDTH = 1200;
+export const OG_IMAGE_HEIGHT = 630;
+export const OG_IMAGE_ALT =
+  'VernaPsi — Agendamento e gestão clínica para psicólogos';
+
+function escapeMetaAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function resolveOgBaseUrl(site?: PublicSiteConfig): string {
+  const base = (site?.baseUrl ?? '').trim().replace(/\/+$/, '');
+  if (!base) {
+    return 'https://vernapsi.com.br';
+  }
+  try {
+    const parsed = new URL(base);
+    const host = parsed.hostname.toLowerCase();
+    if (
+      !host ||
+      host === 'localhost' ||
+      host.endsWith('.local') ||
+      /^\d{1,3}(\.\d{1,3}){3}$/.test(host) ||
+      host.includes(':') ||
+      host.startsWith('[')
+    ) {
+      return 'https://vernapsi.com.br';
+    }
+    return `${parsed.protocol}//${parsed.host}`;
+  } catch {
+    return 'https://vernapsi.com.br';
+  }
+}
+
+export function renderSocialMetaTags(options: {
+  title: string;
+  description: string;
+  path: string;
+  site?: PublicSiteConfig;
+  imageAlt?: string;
+}): string {
+  const baseUrl = resolveOgBaseUrl(options.site);
+  const normalizedPath = options.path.startsWith('/')
+    ? options.path
+    : `/${options.path}`;
+  const fullUrl = `${baseUrl}${normalizedPath}`;
+  const imageUrl = `${baseUrl}${OG_IMAGE_PATH}`;
+  const title = escapeMetaAttr(options.title);
+  const description = escapeMetaAttr(options.description);
+  const imageAlt = escapeMetaAttr(options.imageAlt ?? OG_IMAGE_ALT);
+
+  return `
+  <meta name="description" content="${description}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="VernaPsi" />
+  <meta property="og:locale" content="pt_BR" />
+  <meta property="og:url" content="${escapeMetaAttr(fullUrl)}" />
+  <meta property="og:title" content="${title}" />
+  <meta property="og:description" content="${description}" />
+  <meta property="og:image" content="${escapeMetaAttr(imageUrl)}" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="${OG_IMAGE_WIDTH}" />
+  <meta property="og:image:height" content="${OG_IMAGE_HEIGHT}" />
+  <meta property="og:image:alt" content="${imageAlt}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${title}" />
+  <meta name="twitter:description" content="${description}" />
+  <meta name="twitter:image" content="${escapeMetaAttr(imageUrl)}" />`;
+}
+
 export const VERNAPSI_PWA_HEAD_TAGS = `
+  <meta name="color-scheme" content="light only" />
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#134a31" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -11,7 +87,7 @@ export const VERNAPSI_PWA_HEAD_TAGS = `
 
 export const VERNAPSI_HEAD_ASSETS = `
   <link rel="icon" type="image/png" href="/vernapsiicon.png?v=2" />
-  <link rel="apple-touch-icon" href="/vernapsiicon.png?v=2" />${VERNAPSI_PWA_HEAD_TAGS}
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />${VERNAPSI_PWA_HEAD_TAGS}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" />
@@ -20,7 +96,7 @@ export const VERNAPSI_HEAD_ASSETS = `
 
 export const VERNAPSI_APP_HEAD_ASSETS = `
   <link rel="icon" type="image/png" href="/vernapsiicon.png?v=2" />
-  <link rel="apple-touch-icon" href="/vernapsiicon.png?v=2" />${VERNAPSI_PWA_HEAD_TAGS}
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />${VERNAPSI_PWA_HEAD_TAGS}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
@@ -28,6 +104,7 @@ export const VERNAPSI_APP_HEAD_ASSETS = `
 `;
 
 export const VERNAPSI_APP_TOKENS = `
+      color-scheme: light only;
       --bg: #f8f7f3;
       --surface: #ffffff;
       --surface-muted: #f4f2ec;
@@ -62,6 +139,7 @@ export const VERNAPSI_BASE_CSS = `
     }
 
     :root {
+      color-scheme: light only;
       --paper: #f8f7f3;
       --paper-subtle: #f1efe8;
       --surface: #ffffff;
@@ -76,7 +154,10 @@ export const VERNAPSI_BASE_CSS = `
       --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     }
 
-    *, *::before, *::after { box-sizing: border-box; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
 
     html {
       scroll-behavior: smooth;
@@ -347,10 +428,24 @@ export const VERNAPSI_BASE_CSS = `
     .reveal-delay-3 { animation-delay: 135ms; }
     .reveal-delay-4 { animation-delay: 180ms; }
 
-    a:focus-visible,
-    button:focus-visible {
-      outline: 2px solid var(--leaf);
-      outline-offset: 3px;
+    button,
+    .btn-panel,
+    .btn-outline,
+    .nav-text-link,
+    .mobile-subnav-link,
+    summary {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    :focus:not(:focus-visible) {
+      outline: none !important;
+      box-shadow: none !important;
+    }
+
+    :focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(19, 74, 49, 0.30);
     }
 
     @media (max-width: 768px) {

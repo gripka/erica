@@ -21,11 +21,18 @@ import {
   GoogleCalendarListItem,
   GoogleReminderOverride,
   normalizeGoogleCalendarReminders,
+  resolveGoogleCalendarForegroundColor,
   SyncApprovedEventInput,
   TimeSlot,
   UpdateCalendarEventInput,
+  UpdateGoogleCalendarColorInput,
 } from './calendar.provider';
-import { GoogleBusyInterval } from './google-calendar.client';
+import {
+  GoogleBusyInterval,
+  GoogleCalendarNotFoundError,
+  isGoogleNotFoundError,
+} from './google-calendar.client';
+export { GoogleCalendarNotFoundError, isGoogleNotFoundError };
 import {
   LocalCalendarProvider,
   SlotUnavailableError,
@@ -78,6 +85,10 @@ export interface OAuthGoogleCalendarApi {
 
   createDedicatedCalendar?(
     params: CreateDedicatedGoogleCalendarInput,
+  ): Promise<GoogleCalendarListItem>;
+
+  updateCalendarColor?(
+    params: UpdateGoogleCalendarColorInput,
   ): Promise<GoogleCalendarListItem>;
 }
 
@@ -268,6 +279,12 @@ export function createPrismaOAuthCalendarApiFactory(params: {
         });
 
         const calendarEntry = response.data.calendars?.[input.calendarId];
+        const hasMissingError = (calendarEntry?.errors ?? []).some(
+          (item) => item?.reason === 'notFound' || item?.reason === 'deleted',
+        );
+        if (hasMissingError && input.calendarId !== 'primary') {
+          throw new GoogleCalendarNotFoundError(input.calendarId);
+        }
         const busyList = calendarEntry?.busy ?? [];
 
         return busyList
@@ -286,39 +303,47 @@ export function createPrismaOAuthCalendarApiFactory(params: {
           input.sendUpdates === 'all' && hasAttendees ? 'all' : 'none';
         const includeAttendees = sendUpdates === 'all' && hasAttendees;
 
-        const response = await calendar.events.insert({
-          calendarId: input.calendarId,
-          conferenceDataVersion: input.createGoogleMeet ? 1 : undefined,
-          sendUpdates,
-          requestBody: {
-            summary: input.summary,
-            description: input.description,
-            visibility: input.visibility ?? 'private',
-            ...(input.location ? { location: input.location } : {}),
-            start: {
-              dateTime: input.startsAt.toISOString(),
-              timeZone: input.timeZone,
-            },
-            end: {
-              dateTime: input.endsAt.toISOString(),
-              timeZone: input.timeZone,
-            },
-            ...(input.reminders ? { reminders: input.reminders } : {}),
-            ...(includeAttendees
-              ? { attendees: input.attendees }
-              : {}),
-            ...(input.createGoogleMeet
-              ? {
-                  conferenceData: {
-                    createRequest: {
-                      requestId: randomUUID(),
-                      conferenceSolutionKey: { type: 'hangoutsMeet' },
+        let response;
+        try {
+          response = await calendar.events.insert({
+            calendarId: input.calendarId,
+            conferenceDataVersion: input.createGoogleMeet ? 1 : undefined,
+            sendUpdates,
+            requestBody: {
+              summary: input.summary,
+              description: input.description,
+              visibility: input.visibility ?? 'private',
+              ...(input.location ? { location: input.location } : {}),
+              start: {
+                dateTime: input.startsAt.toISOString(),
+                timeZone: input.timeZone,
+              },
+              end: {
+                dateTime: input.endsAt.toISOString(),
+                timeZone: input.timeZone,
+              },
+              ...(input.reminders ? { reminders: input.reminders } : {}),
+              ...(includeAttendees
+                ? { attendees: input.attendees }
+                : {}),
+              ...(input.createGoogleMeet
+                ? {
+                    conferenceData: {
+                      createRequest: {
+                        requestId: randomUUID(),
+                        conferenceSolutionKey: { type: 'hangoutsMeet' },
+                      },
                     },
-                  },
-                }
-              : {}),
-          },
-        });
+                  }
+                : {}),
+            },
+          });
+        } catch (error) {
+          if (isGoogleNotFoundError(error) && input.calendarId !== 'primary') {
+            throw new GoogleCalendarNotFoundError(input.calendarId);
+          }
+          throw error;
+        }
 
         const eventId = response.data.id;
         if (!eventId) {
@@ -453,7 +478,9 @@ export function createPrismaOAuthCalendarApiFactory(params: {
               ...(input.backgroundColor
                 ? {
                     backgroundColor: input.backgroundColor,
-                    foregroundColor: input.foregroundColor ?? '#ffffff',
+                    foregroundColor:
+                      input.foregroundColor ??
+                      resolveGoogleCalendarForegroundColor(input.backgroundColor),
                   }
                 : {}),
               ...(input.defaultReminders
@@ -473,6 +500,40 @@ export function createPrismaOAuthCalendarApiFactory(params: {
         } catch (error) {
           if (isGoogleInsufficientScopeError(error)) {
             throw new GoogleCalendarScopeError();
+          }
+          throw error;
+        }
+      },
+
+      async updateCalendarColor(input) {
+        try {
+          const patched = await calendar.calendarList.patch({
+            calendarId: input.calendarId,
+            colorRgbFormat: true,
+            requestBody: {
+              backgroundColor: input.backgroundColor,
+              foregroundColor:
+                input.foregroundColor ??
+                resolveGoogleCalendarForegroundColor(input.backgroundColor),
+            },
+          });
+          return {
+            id: patched.data.id || input.calendarId,
+            summary: patched.data.summary || input.calendarId,
+            primary: Boolean(patched.data.primary),
+            backgroundColor:
+              patched.data.backgroundColor ?? input.backgroundColor ?? null,
+            accessRole:
+              patched.data.accessRole === 'writer' ? 'writer' : 'owner',
+          };
+        } catch (error) {
+          if (isGoogleInsufficientScopeError(error)) {
+            throw new GoogleCalendarScopeError(
+              'Sua conta Google conectada ainda não tem permissão para atualizar a cor desta agenda. Reconecte sua conta para autorizar o acesso completo ao Google Calendar.',
+            );
+          }
+          if (isGoogleNotFoundError(error)) {
+            throw new GoogleCalendarNotFoundError(input.calendarId);
           }
           throw error;
         }
@@ -505,6 +566,7 @@ interface FreeBusyCacheEntry {
 export class OAuthGoogleCalendarProvider implements CalendarProvider {
   private readonly logger: CalendarLogger;
   private readonly freeBusyCache = new Map<string, FreeBusyCacheEntry>();
+  private readonly missingCalendarByProfessionalId = new Map<string, string>();
   private readonly freeBusyCacheTtlMs: number;
   private readonly freeBusyTimeoutMs: number;
 
@@ -525,6 +587,20 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
 
   private getCalendarId(professional: Professional): string {
     return professional.googleCalendarId?.trim() || 'primary';
+  }
+
+  getMissingCalendarId(professionalId: string): string | null {
+    return this.missingCalendarByProfessionalId.get(professionalId) ?? null;
+  }
+
+  clearMissingCalendar(professionalId: string): void {
+    this.missingCalendarByProfessionalId.delete(professionalId);
+  }
+
+  markMissingCalendar(professionalId: string, calendarId: string): void {
+    const trimmed = calendarId.trim();
+    if (!trimmed || trimmed === 'primary') return;
+    this.missingCalendarByProfessionalId.set(professionalId, trimmed);
   }
 
   invalidateFreeBusyCache(professionalId?: string): void {
@@ -639,15 +715,30 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
       this.apiFactory(professional),
       'Tempo esgotado ao autenticar no Google Calendar',
     );
-    const periods = await this.runWithTimeout(
-      api.queryFreeBusy({
-        calendarId,
-        timeMin: range.timeMin,
-        timeMax: range.timeMax,
-        timeZone: professional.timezone,
-      }),
-      'Tempo esgotado ao consultar FreeBusy no Google Calendar',
-    );
+    let periods: GoogleBusyInterval[];
+    try {
+      periods = await this.runWithTimeout(
+        api.queryFreeBusy({
+          calendarId,
+          timeMin: range.timeMin,
+          timeMax: range.timeMax,
+          timeZone: professional.timezone,
+        }),
+        'Tempo esgotado ao consultar FreeBusy no Google Calendar',
+      );
+      if (calendarId !== 'primary') {
+        this.clearMissingCalendar(professional.id);
+      }
+    } catch (error) {
+      if (
+        (error instanceof GoogleCalendarNotFoundError ||
+          isGoogleNotFoundError(error)) &&
+        calendarId !== 'primary'
+      ) {
+        this.markMissingCalendar(professional.id, calendarId);
+      }
+      throw error;
+    }
 
     if (this.freeBusyCacheTtlMs > 0) {
       const cacheKey = `${professional.id}:${calendarId}:${timeMinMs}:${timeMaxMs}`;
@@ -788,9 +879,20 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
     }
     const selectedId = this.getCalendarId(professional);
     const items = await api.listCalendars();
-    return items.filter(
+    const visibleItems = items.filter(
       (item) => item.id === selectedId || !isGoogleFamilyCalendar(item.id),
     );
+    if (selectedId !== 'primary') {
+      const exists = visibleItems.some((item) => item.id === selectedId);
+      if (exists) {
+        this.clearMissingCalendar(professional.id);
+      } else {
+        this.markMissingCalendar(professional.id, selectedId);
+      }
+    } else {
+      this.clearMissingCalendar(professional.id);
+    }
+    return visibleItems;
   }
 
   async createDedicatedCalendar(
@@ -805,10 +907,51 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
       throw new Error('Criação de calendário dedicado indisponível neste provedor.');
     }
     try {
-      return await api.createDedicatedCalendar(input);
+      const created = await api.createDedicatedCalendar(input);
+      this.clearMissingCalendar(professional.id);
+      return created;
     } catch (error) {
       if (isGoogleInsufficientScopeError(error)) {
         throw new GoogleCalendarScopeError();
+      }
+      throw error;
+    }
+  }
+
+  async updateCalendarColor(
+    professional: Professional,
+    input: UpdateGoogleCalendarColorInput,
+  ): Promise<GoogleCalendarListItem> {
+    if (!professional.googleCalendarConnected) {
+      throw new Error('Conta Google não conectada.');
+    }
+    const api = await this.apiFactory(professional);
+    if (!api.updateCalendarColor) {
+      throw new Error('Atualização de cor indisponível neste provedor.');
+    }
+    try {
+      const updated = await api.updateCalendarColor(input);
+      if (input.calendarId === this.getCalendarId(professional)) {
+        this.clearMissingCalendar(professional.id);
+      }
+      return updated;
+    } catch (error) {
+      if (
+        error instanceof GoogleCalendarNotFoundError ||
+        isGoogleNotFoundError(error)
+      ) {
+        if (input.calendarId !== 'primary') {
+          this.markMissingCalendar(professional.id, input.calendarId);
+        }
+        if (error instanceof GoogleCalendarNotFoundError) {
+          throw error;
+        }
+        throw new GoogleCalendarNotFoundError(input.calendarId);
+      }
+      if (isGoogleInsufficientScopeError(error)) {
+        throw new GoogleCalendarScopeError(
+          'Sua conta Google conectada ainda não tem permissão para atualizar a cor desta agenda. Reconecte sua conta para autorizar o acesso completo ao Google Calendar.',
+        );
       }
       throw error;
     }
@@ -1089,6 +1232,13 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
       };
     } catch (error) {
       // Do NOT roll back local PostgreSQL booking if Google Calendar fails temporarily
+      if (
+        (error instanceof GoogleCalendarNotFoundError ||
+          isGoogleNotFoundError(error)) &&
+        insertPayload.calendarId !== 'primary'
+      ) {
+        this.markMissingCalendar(professional.id, insertPayload.calendarId);
+      }
       this.logger.error(
         {
           appointmentId: localEvent.appointmentId,
@@ -1140,6 +1290,13 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
         meetingUrl,
       };
     } catch (error) {
+      if (
+        (error instanceof GoogleCalendarNotFoundError ||
+          isGoogleNotFoundError(error)) &&
+        insertPayload.calendarId !== 'primary'
+      ) {
+        this.markMissingCalendar(professional.id, insertPayload.calendarId);
+      }
       this.logger.error(
         {
           appointmentId: input.appointmentId,
@@ -1196,6 +1353,12 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
       }
       return { googleEventId: input.googleEventId };
     } catch (error) {
+      if (
+        error instanceof GoogleCalendarNotFoundError &&
+        insertPayload.calendarId !== 'primary'
+      ) {
+        this.markMissingCalendar(professional.id, insertPayload.calendarId);
+      }
       this.logger.error(
         {
           appointmentId: input.appointmentId,

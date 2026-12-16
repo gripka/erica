@@ -6,13 +6,23 @@ import {
 } from '@prisma/client';
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { AppEnv } from '../../config/env';
 import {
   PANEL_SUBROUTES,
+  resolveAllowedOrigins,
+  resolvePublicSiteConfig,
   sanitizePanelReturnPath,
 } from '../../config/public-url';
-import { parseCookies } from '../../lib/cookies';
-import { createRequireProfessionalAuth } from '../auth/auth.middleware';
-import { AuthService, SESSION_COOKIE_NAME } from '../auth/auth.service';
+import {
+  isSecureCookieRequest,
+  parseCookies,
+  serializeCookie,
+} from '../../lib/cookies';
+import {
+  createCsrfProtectionHook,
+  createRequireProfessionalAuth,
+} from '../auth/auth.middleware';
+import { AuthError, AuthService, SESSION_COOKIE_NAME } from '../auth/auth.service';
 import { DOCUMENT_CATEGORIES } from '../clinical/document-templates';
 import { EVOLUTION_TEMPLATE_CATEGORIES } from '../clinical/evolution-templates';
 import { renderPanelPage, PanelInitialTab } from './panel.page';
@@ -120,6 +130,14 @@ const createDedicatedGoogleCalendarSchema = z.object({
     .trim()
     .regex(/^#[0-9a-fA-F]{6}$/, 'Selecione uma cor válida.')
     .optional(),
+});
+
+const updateGoogleCalendarColorSchema = z.object({
+  calendarId: z.string().trim().min(1).max(320).optional(),
+  backgroundColor: z
+    .string()
+    .trim()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'Selecione uma cor válida.'),
 });
 
 const updateAppointmentTranscriptSchema = z.object({
@@ -321,6 +339,8 @@ const patientsQuerySchema = z.object({
   status: patientStatusSchema.optional().or(z.literal('')),
   group: patientGroupSchema.optional().or(z.literal('')),
   waitingList: z.enum(['true', 'false']).optional(),
+  page: z.coerce.number().int().min(1).max(10000).optional(),
+  pageSize: z.coerce.number().int().min(1).max(100).optional(),
 });
 
 const uuidIdParamsSchema = z.object({
@@ -493,8 +513,14 @@ export async function registerPanelRoutes(
   deps: {
     authService: AuthService;
     panelService: PanelService;
+    env?: Pick<AppEnv, 'APP_BASE_URL' | 'PRIVACY_CONTACT_EMAIL' | 'NODE_ENV'>;
+    allowedOrigins?: Iterable<string>;
   },
 ): Promise<void> {
+  const site = resolvePublicSiteConfig(
+    deps.env?.APP_BASE_URL,
+    deps.env?.PRIVACY_CONTACT_EMAIL,
+  );
   app.get('/login', async (request, reply) => {
     const cookies = parseCookies(request.headers.cookie);
     const professional = await deps.authService.getAuthenticatedProfessional(
@@ -512,7 +538,7 @@ export async function registerPanelRoutes(
       .status(200)
       .header('content-type', 'text/html; charset=utf-8')
       .header('cache-control', 'no-store')
-      .send(renderPanelPage({ initialView: 'login' }));
+      .send(renderPanelPage({ initialView: 'login', site }));
   });
 
   app.get('/painel', async (request, reply) => {
@@ -569,11 +595,20 @@ export async function registerPanelRoutes(
   }
 
   app.register(async (panelApp) => {
+    const csrfProtect = createCsrfProtectionHook({
+      allowedOrigins:
+        deps.allowedOrigins ?? resolveAllowedOrigins(deps.env?.APP_BASE_URL),
+      requireOriginHeader: deps.env?.NODE_ENV !== 'test',
+    });
     const requireAuth = createRequireProfessionalAuth(deps.authService);
+    panelApp.addHook('preHandler', csrfProtect);
     panelApp.addHook('preHandler', requireAuth);
 
     panelApp.setErrorHandler((error, request, reply) => {
       if (error instanceof PanelError) {
+        return reply.status(error.statusCode).send({ error: error.message });
+      }
+      if (error instanceof AuthError) {
         return reply.status(error.statusCode).send({ error: error.message });
       }
       const safePath = (request.url.split('?')[0] ?? '/api/panel').slice(0, 120);
@@ -663,6 +698,26 @@ export async function registerPanelRoutes(
           body.data,
         );
         return reply.status(201).send(result);
+      },
+    );
+
+    panelApp.patch(
+      '/api/panel/google-calendar/color',
+      async (request, reply) => {
+        const body = updateGoogleCalendarColorSchema.safeParse(
+          request.body ?? {},
+        );
+        if (!body.success) {
+          const firstIssue = body.error.issues[0]?.message;
+          return reply.status(400).send({
+            error: firstIssue ?? 'Cor inválida para a agenda.',
+          });
+        }
+        const result = await deps.panelService.updateGoogleCalendarColor(
+          request.professional!.id,
+          body.data,
+        );
+        return reply.status(200).send(result);
       },
     );
 
@@ -1212,6 +1267,8 @@ export async function registerPanelRoutes(
               : query.data.waitingList === 'false'
                 ? false
                 : undefined,
+          page: query.data.page,
+          pageSize: query.data.pageSize,
         },
       );
       return reply.status(200).send(result);
@@ -1771,6 +1828,56 @@ export async function registerPanelRoutes(
       }
 
       return reply.status(200).send(report);
+    });
+
+    panelApp.get('/api/panel/sessions', async (request, reply) => {
+      const data = await deps.authService.listActiveSessions(
+        request.professional!.id,
+        request.sessionId ?? null,
+      );
+      return reply.status(200).send(data);
+    });
+
+    panelApp.delete('/api/panel/sessions/others', async (request, reply) => {
+      const result = await deps.authService.revokeOtherSessions(
+        request.professional!.id,
+        request.sessionId ?? null,
+      );
+      return reply.status(200).send(result);
+    });
+
+    panelApp.delete('/api/panel/sessions/:id', async (request, reply) => {
+      const params = appointmentParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.status(400).send({ error: 'Identificador de sessão inválido.' });
+      }
+      const result = await deps.authService.revokeSessionById(
+        request.professional!.id,
+        params.data.id,
+      );
+      const revokedCurrent = Boolean(
+        request.sessionId && request.sessionId === params.data.id,
+      );
+      if (revokedCurrent) {
+        const secure = deps.env
+          ? isSecureCookieRequest(
+              {
+                NODE_ENV: deps.env.NODE_ENV ?? 'production',
+                APP_BASE_URL: deps.env.APP_BASE_URL,
+              },
+              request,
+            )
+          : request.protocol === 'https';
+        const clearSessionCookie = serializeCookie(SESSION_COOKIE_NAME, '', {
+          httpOnly: true,
+          secure,
+          sameSite: 'Lax',
+          path: '/',
+          maxAgeSeconds: 0,
+        });
+        reply.header('set-cookie', clearSessionCookie);
+      }
+      return reply.status(200).send({ ...result, revokedCurrent });
     });
   });
 }
