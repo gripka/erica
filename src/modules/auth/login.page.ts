@@ -14,6 +14,7 @@ export function renderLoginPage(options?: {
       'Acesse o painel profissional da VernaPsi para gerenciar sua agenda, pacientes, prontuário e financeiro.',
     path: '/login',
     site: options?.site,
+    robots: 'noindex',
   });
 
   return `<!DOCTYPE html>

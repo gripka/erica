@@ -409,8 +409,8 @@ const updatePatientSchema = z.object({
 const documentCategorySchema = z.enum(DOCUMENT_CATEGORIES);
 
 const updateAnamnesisSchema = z.object({
-  anamnesisNotes: z.string().trim().max(10000).nullable().optional(),
-  clinicalHistory: z.string().trim().max(10000).nullable().optional(),
+  anamnesisNotes: z.string().trim().max(25000).nullable().optional(),
+  clinicalHistory: z.string().trim().max(25000).nullable().optional(),
 });
 
 const evolutionParamsSchema = z.object({
@@ -421,26 +421,26 @@ const createEvolutionSchema = z.object({
   sessionDate: dateIsoSchema,
   appointmentId: z.string().uuid().nullable().optional(),
   title: z.string().trim().max(160).nullable().optional(),
-  content: z.string().trim().min(1, 'Informe o conteúdo da evolução').max(10000),
+  content: z.string().trim().min(1, 'Informe o conteúdo da evolução').max(25000),
 });
 
 const updateEvolutionSchema = z.object({
   sessionDate: dateIsoSchema.optional(),
   appointmentId: z.string().uuid().nullable().optional(),
   title: z.string().trim().max(160).nullable().optional(),
-  content: z.string().trim().min(1, 'O conteúdo não pode ficar vazio').max(10000).optional(),
+  content: z.string().trim().min(1, 'O conteúdo não pode ficar vazio').max(25000).optional(),
 });
 
 const createDocumentTemplateSchema = z.object({
   title: z.string().trim().min(2, 'Informe o título do modelo').max(140),
   category: documentCategorySchema,
-  body: z.string().trim().min(1, 'Informe o corpo do modelo').max(20000),
+  body: z.string().trim().min(1, 'Informe o corpo do modelo').max(30000),
 });
 
 const updateDocumentTemplateSchema = z.object({
   title: z.string().trim().min(2, 'Informe o título do modelo').max(140).optional(),
   category: documentCategorySchema.optional(),
-  body: z.string().trim().min(1, 'O corpo do modelo não pode ficar vazio').max(20000).optional(),
+  body: z.string().trim().min(1, 'O corpo do modelo não pode ficar vazio').max(30000).optional(),
 });
 
 const documentParamsSchema = z.object({
@@ -451,7 +451,7 @@ const createPatientDocumentSchema = z.object({
   templateId: z.string().uuid().nullable().optional(),
   title: z.string().trim().min(2).max(160).optional(),
   category: documentCategorySchema.optional(),
-  content: z.string().trim().max(25000).optional(),
+  content: z.string().trim().max(45000).optional(),
 });
 
 const evolutionTemplateCategorySchema = z.enum(EVOLUTION_TEMPLATE_CATEGORIES);
@@ -539,6 +539,7 @@ export async function registerPanelRoutes(
       .status(200)
       .header('content-type', 'text/html; charset=utf-8')
       .header('cache-control', 'no-store')
+      .header('x-robots-tag', 'noindex, nofollow')
       .send(renderLoginPage({ site }));
   });
 
@@ -551,11 +552,19 @@ export async function registerPanelRoutes(
       return reply.redirect('/login');
     }
 
+    const bootstrapProfile = deps.panelService.formatPublicProfile(professional);
     return reply
       .status(200)
       .header('content-type', 'text/html; charset=utf-8')
       .header('cache-control', 'no-store')
-      .send(renderPanelPage({ initialTab: 'overview', initialView: 'app' }));
+      .header('x-robots-tag', 'noindex, nofollow')
+      .send(
+        renderPanelPage({
+          initialTab: 'overview',
+          initialView: 'app',
+          bootstrapProfile,
+        }),
+      );
   });
 
   app.get('/painel/meu-dia', async (_request, reply) => {
@@ -582,14 +591,17 @@ export async function registerPanelRoutes(
         return reply.redirect('/login?next=' + encodeURIComponent(subRoute));
       }
 
+      const bootstrapProfile = deps.panelService.formatPublicProfile(professional);
       return reply
         .status(200)
         .header('content-type', 'text/html; charset=utf-8')
         .header('cache-control', 'no-store')
+        .header('x-robots-tag', 'noindex, nofollow')
         .send(
           renderPanelPage({
             initialTab: subRouteToTab[subRoute] ?? 'overview',
             initialView: 'app',
+            bootstrapProfile,
           }),
         );
     });

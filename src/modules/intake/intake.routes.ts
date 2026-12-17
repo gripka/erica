@@ -60,6 +60,7 @@ export async function registerIntakeRoutes(
       .status(200)
       .header('content-type', 'text/html; charset=utf-8')
       .header('cache-control', 'no-store')
+      .header('x-robots-tag', 'noindex, nofollow')
       .send(renderIntakePage({ token: params.data.token, site }));
   });
 

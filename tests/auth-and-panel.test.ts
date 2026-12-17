@@ -925,7 +925,10 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(html).not.toContain('<datalist');
     expect(html).not.toContain('id="ov-reason-options"');
     expect(html).toContain('id="brand-home-btn"');
-    expect(html).toContain('class="brand-logo" src="/vernapsilogo2.png?v=2"');
+    expect(html).toContain('class="brand-icon-mini" src="/vernapsiicon.png?v=2"');
+    expect(html).toContain('<span class="brand-wordmark">VernaPsi</span>');
+    expect(html).toContain('data-tab="requests" href="/painel/pedidos" data-vm-tooltip="Pedidos de agendamento"');
+    expect(html).toContain('<span class="nav-label">Pedidos</span>');
     expect(html).toContain('class="login-logo" src="/vernapsilogo2.png?v=2"');
     expect(html).toContain('src="/vernapsiicon.png?v=2"');
     expect(html).toContain('Acesse seu consultório');
@@ -1090,7 +1093,7 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(html).toContain('<h1 id="top-name" class="prof-name">Meu Dia</h1>');
     expect(html).toContain('<a class="nav-item" data-tab="new-appointment" href="/painel/nova-consulta">');
     expect(html).toContain('<a class="nav-item" data-tab="agenda" href="/painel/agenda">');
-    expect(html).toContain('<a class="nav-item" data-tab="requests" href="/painel/pedidos">');
+    expect(html).toContain('<a class="nav-item" data-tab="requests" href="/painel/pedidos" data-vm-tooltip="Pedidos de agendamento" title="Pedidos de agendamento">');
     expect(html).toContain('<a class="nav-item" data-tab="patients" href="/painel/pacientes">');
     expect(html).toContain('<a class="nav-item" data-tab="finance" href="/painel/financeiro">');
     expect(html).toContain('<a class="nav-item" data-tab="availability" href="/painel/horarios">');
@@ -1309,6 +1312,23 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(loginBlockMatch?.[0]).toBeTruthy();
     expect(loginBlockMatch?.[0]).not.toContain('24 horas sem atividade');
 
+    expect(html).toContain('<html lang="pt-BR">');
+    expect(res.headers['content-language']).toBe('pt-BR');
+    expect(html).toContain('<link rel="stylesheet" href="/panel-editor.css?v=1" />');
+    expect(html).toMatch(/<script\s+nonce="[^"]+"\s+src="\/panel-editor\.js\?v=1"><\/script>/);
+    expect(html).toContain('<textarea id="rec-evo-content" rows="5" maxlength="25000" lang="pt-BR" spellcheck="true"');
+    expect(html).toContain('<textarea id="pdoc-content" rows="9" maxlength="45000" lang="pt-BR" spellcheck="true"');
+    expect(html).toContain('<textarea id="rec-anamnesis" rows="4" maxlength="25000" lang="pt-BR" spellcheck="true"');
+    expect(html).toContain('<textarea id="nc-notes" rows="3" maxlength="1000" lang="pt-BR" spellcheck="true"');
+    expect(html).toContain('<input id="pf-cpf" type="text" inputmode="numeric" spellcheck="false"');
+    expect(html).toContain('<input id="pf-email" type="email" spellcheck="false"');
+    expect(html).toContain('<input id="cfg-crp" type="text" maxlength="40" spellcheck="false"');
+    expect(html).toContain('<input id="cfg-slug" type="text" required minlength="3" maxlength="60" spellcheck="false"');
+    expect(html).toContain('<input id="cfg-pix-key" type="text" maxlength="140" spellcheck="false"');
+    expect(html).toContain('<input id="patient-search" type="text" spellcheck="false"');
+    expect(html).toContain('function setRichFieldValue(textareaEl, rawValue)');
+    expect(html).toContain('function renderRichContent(targetEl, rawValue)');
+
     const forbiddenPanelStrings = [
       'Bloqueio (BLOCK)',
       'Abertura extra (OPEN)',
@@ -1406,10 +1426,31 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(html).toContain('selectedCalendarMissing');
     expect(html).toContain('function syncGoogleCalendarMissingBanners()');
 
-    // Centralized motion engine (/panel-motion.css & /panel-motion.js) & static audit fixes
-    expect(html).toContain('href="/panel-motion.css?v=2"');
-    expect(html).toContain('src="/panel-motion.js?v=2"');
+    // Centralized motion engine (/panel-motion.css & /panel-motion.js), zero-pop F5 boot & SSR bootstrap
+    expect(html).toContain('href="/panel-motion.css?v=6"');
+    expect(html).toContain('src="/panel-motion.js?v=5"');
+    expect(html).toContain('width="32" height="32"');
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(html).toContain("docEl.classList.add('vm-booting')");
+    expect(html).toContain("docEl.classList.add('vm-sidebar-mini')");
+    expect(html).toContain("docEl.classList.add('vm-privacy-mode', 'privacy-mode')");
+    expect(html).toContain("docEl.classList.add('vm-agenda-side-collapsed')");
+    expect(html).toContain('function setPrivacySafeTitle(');
+    expect(html).toContain('function syncPrivacyTooltips(');
+    expect(html).toContain('data-privacy-full-title');
+    expect(html).toContain('data-privacy-safe-title');
+    expect(html).toMatch(/<head>[\s\S]*?<script\s+nonce="[^"]+">[\s\S]*?vm-booting[\s\S]*?<\/script>[\s\S]*?<\/head>/);
+    expect(html).toMatch(/<script\s+nonce="[^"]+"\s+id="vm-ssr-bootstrap"\s+type="application\/json">/);
+    expect(html).toContain('function consumeSsrBootstrap()');
+    expect(html).toContain('function scheduleSmartSkeleton(');
+    expect(html).toContain('var SKELETON_DELAY_MS = 150;');
     expect(html).toContain('window.VernaMotion');
+    expect(html).toContain('window.VernaMotion.scheduleSkeleton');
+    expect(html).toContain('window.VernaMotion.collapseAndRemove');
+    expect(html).toContain('window.VernaMotion.flashCopied');
+    expect(html).toContain('window.VernaMotion.pulseUpdated');
+    expect(html).toContain('window.VernaMotion.animateDirectionalSwap');
+    expect(html).toContain('class="agenda-side-inner"');
     expect(html).toContain('id="fin-status-tabs"');
     expect(html).toContain('agenda-mini-section');
     expect(html).toContain("setAttribute('data-agenda-view', state.agendaView)");
@@ -1417,50 +1458,130 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(html).toContain('<label for="ad-transcript-input"');
     expect(html).toContain('function attachModalBackdropClose(');
     expect(html).toContain('ensureBodyOverlayMount(el.slotQuickMenu)');
+    expect(html).toContain('.main-area > section[id^="tab-"]');
+    expect(html).toContain('.day-block, #overrides-list .item-card, .holiday-card');
+    expect(html).toContain('.form-block, .summary-sticky-card');
     expect(html).not.toMatch(/:focus:not\(:focus-visible\)\s*\{[^}]*box-shadow:\s*none/);
-    expect(html).not.toMatch(/\.sidebar\s*\{[^}]*transition:[^;]*\b(width|padding)\b/);
-    expect(html).not.toMatch(/\.ad-transcript-panel\s*\{[^}]*transition:[^;]*\b(grid-template-rows|margin-top)\b/);
-    expect(html).not.toMatch(/pt-mobile-accordion-cell\s*\{[^}]*transition:[^;]*\bgrid-template-rows\b/);
     expect(html).not.toMatch(/\.modal-backdrop(?:\.is-open)?\s*\{[^}]*transition:[^;]*backdrop-filter/);
     expect(html).not.toMatch(/\.color-swatch:hover\s*\{[^}]*transform:\s*scale\(/);
 
-    const motionCssRes = await app.inject({ method: 'GET', url: '/panel-motion.css' });
+    const motionCssRes = await app.inject({ method: 'GET', url: '/panel-motion.css?v=6' });
     expect(motionCssRes.statusCode).toBe(200);
     expect(motionCssRes.headers['content-type']).toContain('text/css');
+    expect(motionCssRes.headers['cache-control']).toBe('public, max-age=31536000, immutable');
     expect(motionCssRes.headers['etag']).toBeTruthy();
+    expect(motionCssRes.body).toContain('html.vm-booting *');
+    expect(motionCssRes.body).toContain('html.vm-sidebar-mini');
+    expect(motionCssRes.body).toContain('html.vm-privacy-mode .privacy-blur');
+    expect(motionCssRes.body).toContain('html.privacy-mode .privacy-blur');
+    expect(motionCssRes.body).toContain('[data-privacy-sensitive="true"]');
+    // Comprehensive Privacy Mode coverage across Meu Dia, Agenda, Pedidos, Pacientes/Prontuário/Docs, Financeiro/Pix & Configurações
+    for (const privacySelector of [
+      '#tab-overview .metric-value',
+      '#myday-patient-name',
+      '#myday-session-meta',
+      '#myday-evo-title',
+      '#myday-evo-content',
+      '.timeline-event .timeline-ev-title',
+      '.month-pill .pill-title',
+      '.appt-row-name',
+      '.appt-row-meta',
+      '#wl-body .waiting-list-item-main',
+      '#appt-detail-modal .ad-transcript-panel textarea',
+      '#nc-autocomplete .autocomplete-item',
+      '#tab-requests .appt-row-name',
+      '#tab-patients .pt-cell-field',
+      '#pf-title',
+      '#pf-cpf',
+      '#rec-anamnesis',
+      '#rec-evo-list .evo-content',
+      '#pdoc-content',
+      '#dv-doc-body',
+      '#pf-pane-records .ve-content',
+      '#tab-finance .metric-value',
+      '#px-summary',
+      '#px-brcode',
+      '#rc-patient-name',
+      '#rc-amount',
+      '#mc-brcode',
+      '#cfg-pix-key',
+    ]) {
+      expect(motionCssRes.body).toContain(privacySelector);
+    }
+    expect(motionCssRes.body).toContain('html.vm-agenda-side-collapsed');
     expect(motionCssRes.body).toContain('linear(');
-    expect(motionCssRes.body).toContain('translateY(28px)');
+    expect(motionCssRes.body).toContain('translateY(34px)');
+    expect(motionCssRes.body).toContain('scale(0.94)');
+    expect(motionCssRes.body).toContain('250ms var(--vm-spring-modal)');
+    expect(motionCssRes.body).toContain('270ms var(--vm-spring-sheet)');
+    expect(motionCssRes.body).toContain('280ms var(--vm-spring-enter)');
+    expect(motionCssRes.body).toContain('190ms var(--vm-ease-fluid)');
+    expect(motionCssRes.body).toContain('vmSectionEnter');
+    expect(motionCssRes.body).toContain('vmDirSwapPrev');
+    expect(motionCssRes.body).toContain('vmDirSwapNext');
+    expect(motionCssRes.body).toContain('.vm-row-collapsing');
     expect(motionCssRes.body).toContain('prefers-reduced-motion');
     expect(motionCssRes.body).toContain('.vm-pill-indicator');
+    expect(motionCssRes.body).not.toContain('.settings-nav.vm-segmented');
+    expect(motionCssRes.body).toContain('.settings-nav .settings-nav-btn::before');
     expect(motionCssRes.body).toContain('.vm-glide-bg');
     expect(motionCssRes.body).not.toMatch(/\.vm-glide-menu\s*\{[^}]*position:\s*relative/);
+    expect(motionCssRes.body).toMatch(/\.shell\.sidebar-mini\s+\.nav-item\s*\{[^}]*width:\s*44px[^}]*height:\s*44px[^}]*margin-inline:\s*auto[^}]*justify-content:\s*center/);
+    expect(motionCssRes.body).toMatch(/\.brand-icon-mini\s*\{[^}]*width:\s*32px[^}]*height:\s*32px/);
+    expect(motionCssRes.body).toContain('.brand-wordmark');
+    expect(motionCssRes.body).toContain('.main-area > section[id^="tab-"].hidden');
+    expect(motionCssRes.body).toContain('.settings-pane.hidden');
+    expect(motionCssRes.body).toContain('.pf-pane.hidden');
     expect(motionCssRes.body).toContain('.vm-alert-check-path');
     expect(motionCssRes.body).toContain('aria-busy="true"');
     expect(motionCssRes.body).toContain('#agenda-layout[data-agenda-view="month"] .agenda-mini-section');
     expect(motionCssRes.body).toContain('@media (hover: none), (pointer: coarse)');
+    expect(motionCssRes.body).toContain('width 220ms var(--vm-ease-fluid)');
+    expect(motionCssRes.body).toContain('.vm-sidebar-tooltip');
+    expect(motionCssRes.body).toContain('.agenda-side-inner');
+    expect(motionCssRes.body).toContain('grid-template-rows 220ms var(--vm-ease-fluid)');
+    expect(motionCssRes.body).toContain('.vm-toast-stack');
+    expect(motionCssRes.body).toContain('.vm-pulse-updated');
+    expect(motionCssRes.body).toContain('scale(0.975)');
+    expect(motionCssRes.body).toContain('#efeadd');
+    expect(motionCssRes.body).toContain('scrollbar-width: thin');
+    expect(motionCssRes.body).toContain('env(safe-area-inset-top');
+    expect(motionCssRes.body).toContain('.is-stuck');
     expect(motionCssRes.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
 
     const motionCss304 = await app.inject({
       method: 'GET',
-      url: '/panel-motion.css',
+      url: '/panel-motion.css?v=6',
       headers: { 'if-none-match': String(motionCssRes.headers['etag']) },
     });
     expect(motionCss304.statusCode).toBe(304);
+    expect(motionCss304.headers['cache-control']).toBe('public, max-age=31536000, immutable');
 
-    const motionJsRes = await app.inject({ method: 'GET', url: '/panel-motion.js' });
+    const motionJsRes = await app.inject({ method: 'GET', url: '/panel-motion.js?v=5' });
     expect(motionJsRes.statusCode).toBe(200);
     expect(motionJsRes.headers['content-type']).toContain('application/javascript');
+    expect(motionJsRes.headers['cache-control']).toBe('public, max-age=31536000, immutable');
     expect(motionJsRes.headers['etag']).toBeTruthy();
     expect(() => new Function(motionJsRes.body)).not.toThrow();
     expect(motionJsRes.body).toContain('VernaMotion');
     expect(motionJsRes.body).toContain('animateSectionEnter');
+    expect(motionJsRes.body).toContain('scheduleSkeleton');
+    expect(motionJsRes.body).toContain('collapseAndRemove');
+    expect(motionJsRes.body).toContain('animateDirectionalSwap');
     expect(motionJsRes.body).toContain('openOverlay');
     expect(motionJsRes.body).toContain('closeOverlay');
     expect(motionJsRes.body).toContain('animateMetricValue');
+    expect(motionJsRes.body).toContain('var duration = 340;');
     expect(motionJsRes.body).toContain('setButtonBusy');
     expect(motionJsRes.body).toContain('createAnimatedCheckSvg');
+    expect(motionJsRes.body).toContain('showToast');
+    expect(motionJsRes.body).toContain('flashCopied');
+    expect(motionJsRes.body).toContain('pulseUpdated');
+    expect(motionJsRes.body).toContain('initSidebarTooltips');
+    expect(motionJsRes.body).toContain('initStickyDepthObservers');
     expect(motionJsRes.body).toContain('initGlidingMenus');
     expect(motionJsRes.body).toContain('syncSegmentedControls');
+    expect(motionJsRes.body).not.toContain('.settings-nav');
     expect(motionJsRes.body).not.toContain('localStorage');
     expect(motionJsRes.body).not.toContain('sessionStorage');
     expect(motionJsRes.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
@@ -1598,7 +1719,9 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(loginRes.body).toContain('<meta property="og:locale" content="pt_BR" />');
     expect(loginRes.body).toContain('<meta property="og:url" content="https://vernapsi.com.br/login" />');
     expect(loginRes.body).toContain('<meta property="og:title" content="Entrar · VernaPsi" />');
-    expect(loginRes.body).toContain('<meta property="og:image" content="https://vernapsi.com.br/og-vernapsi.png" />');
+    expect(loginRes.body).toContain('<meta property="og:image" content="https://vernapsi.com.br/og-image.png" />');
+    expect(loginRes.body).toContain('<meta name="robots" content="noindex, nofollow" />');
+    expect(loginRes.headers['x-robots-tag']).toBe('noindex, nofollow');
     expect(loginRes.body).toContain('<meta property="og:image:width" content="1200" />');
     expect(loginRes.body).toContain('<meta property="og:image:height" content="630" />');
     expect(loginRes.body).toContain('<meta name="twitter:card" content="summary_large_image" />');

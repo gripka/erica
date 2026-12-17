@@ -38,6 +38,21 @@ async function getPublicPngAsset(filename: string): Promise<CachedAsset | null> 
   }
 }
 
+function resolveAssetCacheControl(
+  requestQuery: unknown,
+  defaultCacheControl: string,
+): string {
+  const query = requestQuery as Record<string, unknown> | undefined;
+  const versionParam = query?.v;
+  if (
+    (typeof versionParam === 'string' && versionParam.trim().length > 0) ||
+    (Array.isArray(versionParam) && versionParam.some((v) => typeof v === 'string' && v.trim().length > 0))
+  ) {
+    return 'public, max-age=31536000, immutable';
+  }
+  return defaultCacheControl;
+}
+
 function registerPublicStaticAssetRoute(
   app: FastifyInstance,
   routePath: string,
@@ -51,12 +66,13 @@ function registerPublicStaticAssetRoute(
       return reply.status(404).send({ error: 'Recurso estático não encontrado.' });
     }
 
+    const effectiveCacheControl = resolveAssetCacheControl(request.query, cacheControl);
     const ifNoneMatch = request.headers['if-none-match'];
     if (ifNoneMatch && ifNoneMatch === asset.etag) {
       return reply
         .status(304)
         .header('etag', asset.etag)
-        .header('cache-control', cacheControl)
+        .header('cache-control', effectiveCacheControl)
         .send();
     }
 
@@ -64,7 +80,7 @@ function registerPublicStaticAssetRoute(
       .status(200)
       .header('content-type', contentType)
       .header('etag', asset.etag)
-      .header('cache-control', cacheControl)
+      .header('cache-control', effectiveCacheControl)
       .send(asset.buffer);
   });
 }
@@ -73,8 +89,23 @@ function registerPublicPngRoute(
   app: FastifyInstance,
   routePath: string,
   filename: string,
+  cacheControl = 'public, max-age=86400',
 ): void {
-  registerPublicStaticAssetRoute(app, routePath, filename, 'image/png', 'public, max-age=86400');
+  registerPublicStaticAssetRoute(app, routePath, filename, 'image/png', cacheControl);
+}
+
+function registerPublicWebpRoute(
+  app: FastifyInstance,
+  routePath: string,
+  filename: string,
+): void {
+  registerPublicStaticAssetRoute(
+    app,
+    routePath,
+    filename,
+    'image/webp',
+    'public, max-age=31536000, immutable',
+  );
 }
 
 export async function registerLegalRoutes(
@@ -93,7 +124,50 @@ export async function registerLegalRoutes(
   registerPublicPngRoute(app, '/pwa-icon-512.png', 'pwa-icon-512.png');
   registerPublicPngRoute(app, '/pwa-icon-512-maskable.png', 'pwa-icon-512-maskable.png');
   registerPublicPngRoute(app, '/og-vernapsi.png', 'og-vernapsi.png');
+  registerPublicPngRoute(
+    app,
+    '/og-image.png',
+    'og-image.png',
+    'public, max-age=31536000, immutable',
+  );
   registerPublicPngRoute(app, '/clarea.png', 'clarea.png');
+
+  // Landing real screenshots (WebP, immutable)
+  registerPublicWebpRoute(
+    app,
+    '/images/landing/desktop-agenda.webp',
+    'images/landing/desktop-agenda.webp',
+  );
+  registerPublicWebpRoute(
+    app,
+    '/images/landing/desktop-pacientes.webp',
+    'images/landing/desktop-pacientes.webp',
+  );
+  registerPublicWebpRoute(
+    app,
+    '/images/landing/desktop-pacientes-privacidade.webp',
+    'images/landing/desktop-pacientes-privacidade.webp',
+  );
+  registerPublicWebpRoute(
+    app,
+    '/images/landing/desktop-financeiro.webp',
+    'images/landing/desktop-financeiro.webp',
+  );
+  registerPublicWebpRoute(
+    app,
+    '/images/landing/desktop-financeiro-privacidade.webp',
+    'images/landing/desktop-financeiro-privacidade.webp',
+  );
+  registerPublicWebpRoute(
+    app,
+    '/images/landing/mobile-agenda-mes.webp',
+    'images/landing/mobile-agenda-mes.webp',
+  );
+  registerPublicWebpRoute(
+    app,
+    '/images/landing/mobile-agenda-dia.webp',
+    'images/landing/mobile-agenda-dia.webp',
+  );
   registerPublicStaticAssetRoute(
     app,
     '/panel-motion.css',
@@ -107,6 +181,20 @@ export async function registerLegalRoutes(
     'panel-motion.js',
     'application/javascript; charset=utf-8',
     'public, max-age=86400',
+  );
+  registerPublicStaticAssetRoute(
+    app,
+    '/panel-editor.css',
+    'panel-editor.css',
+    'text/css; charset=utf-8',
+    'public, max-age=31536000, immutable',
+  );
+  registerPublicStaticAssetRoute(
+    app,
+    '/panel-editor.js',
+    'panel-editor.js',
+    'application/javascript; charset=utf-8',
+    'public, max-age=31536000, immutable',
   );
 
   app.get('/manifest.json', async (_request, reply) => {
@@ -140,6 +228,60 @@ export async function registerLegalRoutes(
     } catch {
       return reply.status(404).send({ error: 'Service worker não encontrado.' });
     }
+  });
+
+  app.get('/robots.txt', async (_request, reply) => {
+    const robotsTxt = [
+      'User-agent: *',
+      'Allow: /',
+      'Allow: /privacidade',
+      'Allow: /termos',
+      'Disallow: /painel',
+      'Disallow: /login',
+      'Disallow: /api/',
+      'Disallow: /auth/',
+      'Disallow: /anamnese/',
+      'Disallow: /agendar/',
+      '',
+      `Sitemap: ${site.baseUrl}/sitemap.xml`,
+      '',
+    ].join('\n');
+    return reply
+      .status(200)
+      .header('content-type', 'text/plain; charset=utf-8')
+      .header('cache-control', 'public, max-age=3600')
+      .send(robotsTxt);
+  });
+
+  app.get('/sitemap.xml', async (_request, reply) => {
+    const lastmod = '2026-12-16';
+    const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>${site.baseUrl}/</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>${site.baseUrl}/privacidade</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>${site.baseUrl}/termos</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+</urlset>
+`;
+    return reply
+      .status(200)
+      .header('content-type', 'application/xml; charset=utf-8')
+      .header('cache-control', 'public, max-age=3600')
+      .send(sitemapXml);
   });
 
   app.get('/', async (_request, reply) => {

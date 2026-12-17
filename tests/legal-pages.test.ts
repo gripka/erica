@@ -61,8 +61,8 @@ function makeProfessional(): Professional {
   };
 }
 
-describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernapsilogo.png, /privacidade, /termos) & Links', () => {
-  it('serves GET /vernapsilogo2.png, /vernapsiicon.png, and /vernapsilogo.png with image/png, Cache-Control, ETag, and 304 support', async () => {
+describe('Public Brand Pages (/, /privacidade, /termos, /robots.txt, /sitemap.xml, WebP/OG assets) & SEO', () => {
+  it('serves PNG, OG image (1200x630), and WebP landing screenshots with immutable Cache-Control, ETag, and 304 support', async () => {
     const prisma = {
       professional: {
         findFirst: vi.fn().mockResolvedValue(null),
@@ -75,6 +75,7 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
       '/vernapsilogo2.png',
       '/vernapsiicon.png',
       '/vernapsilogo.png',
+      '/og-image.png',
       '/og-vernapsi.png',
       '/apple-touch-icon.png',
       '/pwa-icon-192.png',
@@ -95,11 +96,14 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
       expect(payload[1]).toBe(0x50);
       expect(payload[2]).toBe(0x4e);
       expect(payload[3]).toBe(0x47);
-      if (assetUrl === '/og-vernapsi.png') {
+      if (assetUrl === '/og-image.png' || assetUrl === '/og-vernapsi.png') {
         expect(payload.length).toBeLessThan(300_000);
         // PNG IHDR chunk width (bytes 16..19) and height (bytes 20..23)
         expect(payload.readUInt32BE(16)).toBe(1200);
         expect(payload.readUInt32BE(20)).toBe(630);
+      }
+      if (assetUrl === '/og-image.png') {
+        expect(res.headers['cache-control']).toBe('public, max-age=31536000, immutable');
       }
 
       const cachedRes = await app.inject({
@@ -109,9 +113,119 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
       });
       expect(cachedRes.statusCode).toBe(304);
     }
+
+    for (const webpUrl of [
+      '/images/landing/desktop-agenda.webp',
+      '/images/landing/desktop-pacientes.webp',
+      '/images/landing/desktop-pacientes-privacidade.webp',
+      '/images/landing/desktop-financeiro.webp',
+      '/images/landing/desktop-financeiro-privacidade.webp',
+      '/images/landing/mobile-agenda-mes.webp',
+      '/images/landing/mobile-agenda-dia.webp',
+    ]) {
+      const res = await app.inject({ method: 'GET', url: `${webpUrl}?v=3` });
+      expect(res.statusCode).toBe(200);
+      expect(res.headers['content-type']).toContain('image/webp');
+      expect(res.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+      const etag = String(res.headers['etag'] || '');
+      expect(etag.length).toBeGreaterThan(4);
+
+      const payload = res.rawPayload;
+      expect(payload.length).toBeGreaterThan(5_000);
+      expect(payload.length).toBeLessThan(200_000);
+      // RIFF....WEBP magic header
+      expect(payload.subarray(0, 4).toString('ascii')).toBe('RIFF');
+      expect(payload.subarray(8, 12).toString('ascii')).toBe('WEBP');
+
+      const cachedRes = await app.inject({
+        method: 'GET',
+        url: webpUrl,
+        headers: { 'if-none-match': etag },
+      });
+      expect(cachedRes.statusCode).toBe(304);
+    }
   });
 
-  it('serves GET / publicly with VernaPsi editorial identity, real pillars, and legal links', async () => {
+  it('serves GET /robots.txt and GET /sitemap.xml with exact crawl policies and dynamic base URL', async () => {
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        findUnique: vi.fn().mockResolvedValue(null),
+      },
+    } as unknown as PrismaClient;
+
+    const app = await buildApp({ env: makeEnv(), prisma });
+
+    const robotsRes = await app.inject({ method: 'GET', url: '/robots.txt' });
+    expect(robotsRes.statusCode).toBe(200);
+    expect(robotsRes.headers['content-type']).toContain('text/plain');
+    expect(robotsRes.body).toContain('User-agent: *');
+    expect(robotsRes.body).toContain('Allow: /');
+    expect(robotsRes.body).toContain('Allow: /privacidade');
+    expect(robotsRes.body).toContain('Allow: /termos');
+    expect(robotsRes.body).toContain('Disallow: /painel');
+    expect(robotsRes.body).toContain('Disallow: /login');
+    expect(robotsRes.body).toContain('Disallow: /api/');
+    expect(robotsRes.body).toContain('Disallow: /auth/');
+    expect(robotsRes.body).toContain('Disallow: /anamnese/');
+    expect(robotsRes.body).toContain('Disallow: /agendar/');
+    expect(robotsRes.body).toContain('Sitemap: https://agenda.ngtserver.com.br/sitemap.xml');
+
+    const sitemapRes = await app.inject({ method: 'GET', url: '/sitemap.xml' });
+    expect(sitemapRes.statusCode).toBe(200);
+    expect(sitemapRes.headers['content-type']).toContain('application/xml');
+    expect(sitemapRes.body).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
+    expect(sitemapRes.body).toContain('<loc>https://agenda.ngtserver.com.br/</loc>');
+    expect(sitemapRes.body).toContain('<loc>https://agenda.ngtserver.com.br/privacidade</loc>');
+    expect(sitemapRes.body).toContain('<loc>https://agenda.ngtserver.com.br/termos</loc>');
+    expect(sitemapRes.body).toContain('<lastmod>2026-12-16</lastmod>');
+    expect(sitemapRes.body).not.toContain('/painel');
+    expect(sitemapRes.body).not.toContain('/login');
+  });
+
+function extractVisibleText(html: string): string {
+  return html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function parseJsonLdGraph(html: string, expectedNonce: string): Array<Record<string, unknown>> {
+  const matches = Array.from(
+    html.matchAll(/<script\s+nonce="([^"]+)"\s+type="application\/ld\+json">([\s\S]*?)<\/script>/g),
+  );
+  expect(matches.length).toBeGreaterThan(0);
+  const graph: Array<Record<string, unknown>> = [];
+  for (const [, scriptNonce, rawJson] of matches) {
+    expect(scriptNonce).toBe(expectedNonce);
+    const parsed = JSON.parse(rawJson) as { '@graph'?: Array<Record<string, unknown>> };
+    expect(Array.isArray(parsed['@graph'])).toBe(true);
+    graph.push(...(parsed['@graph'] ?? []));
+  }
+  return graph;
+}
+
+function assertNoInlineHandlersAndValidScripts(html: string, cspHeader: string | undefined): string {
+  const csp = String(cspHeader || '');
+  const nonceMatch = csp.match(/'nonce-([^']+)'/);
+  expect(nonceMatch).not.toBeNull();
+  const nonce = nonceMatch![1];
+
+  const htmlWithoutScripts = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+  expect(htmlWithoutScripts).not.toMatch(/\son(?:click|change|submit|input|keydown|keyup|focus|blur|load|error|mouseover|mouseout)\s*=/i);
+
+  const scriptMatches = Array.from(html.matchAll(/<script(?:\s+nonce="([^"]+)")?>([\s\S]*?)<\/script>/g));
+  expect(scriptMatches.length).toBeGreaterThan(0);
+  for (const [, scriptNonce, scriptBody] of scriptMatches) {
+    expect(scriptNonce).toBe(nonce);
+    expect(() => new Function(scriptBody)).not.toThrow();
+  }
+  return nonce;
+}
+
+  it('serves GET / publicly with real WebP screenshots, commercial human copy, lightbox, and full JSON-LD SEO', async () => {
     const prisma = {
       professional: {
         findFirst: vi.fn().mockResolvedValue(null),
@@ -125,14 +239,18 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toContain('text/html');
     const html = res.body;
+    const visibleText = extractVisibleText(html);
 
     expect(html).toContain('VernaPsi');
     expect(html).not.toContain('Clarea');
-    expect(html).toContain('class="brand-logo-img" src="/vernapsilogo2.png?v=2"');
+    expect((html.match(/<h1\b/gi) ?? []).length).toBe(1);
+    expect(html).toContain('<meta name="robots" content="index, follow, max-image-preview:large" />');
+    expect(html).toContain('<meta name="theme-color" content="#134a31" />');
+    expect(html).toContain('class="brand-icon-img" src="/vernapsiicon.png?v=2"');
+    expect(html).toContain('<span class="brand-wordmark">VernaPsi</span>');
     expect(html).toContain('class="footer-logo-img" src="/vernapsiicon.png?v=2"');
     expect(html).toContain('overflow-x: clip');
     expect(html).toContain('reveal-stagger');
-    expect(html).toContain('aspect-ratio: 121 / 68');
     expect(html).toContain('aspect-ratio: 1 / 1');
     expect(html).toContain('<link rel="icon" type="image/png" href="/vernapsiicon.png?v=2" />');
     expect(html).toContain('<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />');
@@ -142,14 +260,150 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
     expect(html).toContain('href="/privacidade"');
     expect(html).toContain('href="/termos"');
     expect(html).toContain('privacidade@ngtserver.com.br');
+
+    // Real optimized WebP screenshots, interactive Normal x Privacy comparator, lazy loading, dimensions, alt text, and zero-scroll lightbox
+    expect(html).toContain('/images/landing/desktop-agenda.webp?v=3');
+    expect(html).toContain('/images/landing/mobile-agenda-mes.webp?v=3');
+    expect(html).toContain('/images/landing/mobile-agenda-dia.webp?v=3');
+    expect(html).toContain('/images/landing/desktop-pacientes.webp?v=3');
+    expect(html).toContain('/images/landing/desktop-pacientes-privacidade.webp?v=3');
+    expect(html).toContain('/images/landing/desktop-financeiro.webp?v=3');
+    expect(html).toContain('/images/landing/desktop-financeiro-privacidade.webp?v=3');
+    expect(html).toContain('fetchpriority="high"');
+    expect(html).toContain('loading="lazy"');
+    expect(html).toContain('id="landing-lightbox"');
+    expect(html).toContain('id="lightbox-privacy-btn"');
+    expect(html).toContain('data-compare-id="pacientes"');
+    expect(html).toContain('data-compare-id="financeiro"');
+    expect(html).toContain('role="slider"');
+    expect(html).toContain('data-lightbox-privacy-src="/images/landing/desktop-pacientes-privacidade.webp?v=3"');
+    expect(html).toContain('data-lightbox-privacy-src="/images/landing/desktop-financeiro-privacidade.webp?v=3"');
+    const landingImgs = Array.from(html.matchAll(/<img\b[^>]*src="\/images\/landing\/[^"]+"[^>]*>/gi));
+    expect(landingImgs.length).toBeGreaterThanOrEqual(7);
+    for (const [imgTag] of landingImgs) {
+      expect(imgTag).toMatch(/\bwidth="\d+"/);
+      expect(imgTag).toMatch(/\bheight="\d+"/);
+      expect(imgTag).toMatch(/\balt="[^"]{20,}"/);
+    }
+
+    // Structural CSS & anti-regression integrity check (balanced braces + zero undefined CSS variables)
+    const styleMatch = html.match(/<style>([\s\S]*?)<\/style>/);
+    expect(styleMatch).not.toBeNull();
+    const css = styleMatch![1];
+    const openBraces = (css.match(/\{/g) ?? []).length;
+    const closeBraces = (css.match(/\}/g) ?? []).length;
+    expect(openBraces).toBe(closeBraces);
+    expect(openBraces).toBeGreaterThan(40);
+
+    const declaredVars = new Set(Array.from(css.matchAll(/(--[a-z0-9-]+)\s*:/gi), (m) => m[1]));
+    const referencedVars = Array.from(css.matchAll(/var\(\s*(--[a-z0-9-]+)/gi), (m) => m[1]);
+    const undefinedVars = referencedVars.filter(
+      (varName) => !declaredVars.has(varName) && varName !== '--reveal-delay',
+    );
+    expect(undefinedVars).toEqual([]);
+
+    for (const selector of [
+      '.container',
+      '.btn-primary',
+      '.btn-secondary',
+      '.cta-btn-light',
+      '.hero-grid',
+      '.hero-mobile-overlay',
+      '.showcase-row',
+      '.mobile-pair-grid',
+      '.phone-frame',
+      '.security-card',
+      '.faq-trigger',
+      '.faq-panel',
+      '.cta-box',
+      '.compare-card',
+      '.compare-stage',
+      '.compare-img-privacy',
+      '.compare-divider',
+      '.compare-handle',
+      '.compare-pill-btn',
+      '.compare-expand-btn',
+      '.lightbox-backdrop',
+      '.lightbox-privacy-btn',
+      '.mobile-menu-btn',
+      '.site-mobile-subnav',
+      '.mobile-subnav-cta',
+    ]) {
+      expect(css).toContain(selector);
+    }
+
+    // Comparator clip-path & touch-action + zero-scroll, zero-crop Lightbox CSS guarantees
+    expect(css).toContain('clip-path: inset(0 0 0 var(--split, 50%))');
+    expect(css).toContain('touch-action: pan-y');
+    expect(css).toMatch(/\.lightbox-backdrop\s*\{[^}]*overflow:\s*hidden/);
+    expect(css).toMatch(/\.lightbox-dialog\s*\{[^}]*width:\s*fit-content[^}]*overflow:\s*hidden/);
+    expect(css).toMatch(/\.lightbox-stage\s*\{[^}]*min-height:\s*0[^}]*overflow:\s*hidden/);
+    expect(css).not.toMatch(/\.lightbox-stage\s*\{[^}]*overflow:\s*auto/);
+    expect(css).toMatch(/\.lightbox-img\s*\{[^}]*max-width:\s*100%[^}]*max-height:\s*calc\(100dvh - 120px\)[^}]*object-fit:\s*contain/);
+
+    // Mobile menu drawer completeness & self-contained JS wiring (no ReferenceError)
+    const subnavMatch = html.match(/<div id="site-mobile-subnav"[\s\S]*?<\/div>\s*<\/header>/);
+    expect(subnavMatch).not.toBeNull();
+    const subnavHtml = subnavMatch![0];
+    expect(subnavHtml).toContain('href="#fluxo"');
+    expect(subnavHtml).toContain('href="#seguranca"');
+    expect(subnavHtml).toContain('href="#faq"');
+    expect(subnavHtml).toContain('href="/privacidade"');
+    expect(subnavHtml).toContain('href="/termos"');
+    expect(subnavHtml).toContain('class="mobile-subnav-cta" href="/painel"');
+    expect(html).toContain('chromeReduceMotion');
+    expect(html).toContain('headerEl.contains(target)');
+    expect(html).toContain('aria-expanded');
+
+    // Standardized public header across /, /privacidade, and /termos + non-overridden mobile hide rule
+    for (const publicPath of ['/', '/privacidade', '/termos']) {
+      const pageRes = publicPath === '/' ? res : await app.inject({ method: 'GET', url: publicPath });
+      expect(pageRes.statusCode).toBe(200);
+      const pageStyleMatch = pageRes.body.match(/<style>([\s\S]*?)<\/style>/);
+      expect(pageStyleMatch).not.toBeNull();
+      const pageCss = pageStyleMatch![1];
+
+      expect(pageCss).toMatch(/\.wrap,\s*\.container\s*\{[^}]*max-width:\s*1180px[^}]*padding-inline:\s*clamp\(20px,\s*4vw,\s*32px\)/);
+      expect(pageCss).toMatch(/\.site-header-inner\s*\{[^}]*align-items:\s*center[^}]*justify-content:\s*space-between[^}]*flex-wrap:\s*nowrap/);
+      expect(pageCss).toMatch(/\.brand-link\s*\{[^}]*flex-shrink:\s*0[^}]*white-space:\s*nowrap[^}]*padding:\s*4px 0/);
+      expect(pageCss).toContain('.nav-text-link.active::after');
+      expect(pageCss).toMatch(/@media \(max-width:\s*860px\)\s*\{[\s\S]*?\.nav-text-link\.nav-desktop-only\s*\{\s*display:\s*none\s*!important;\s*\}/);
+      expect(pageCss).toMatch(/@media \(max-width:\s*860px\)\s*\{[\s\S]*?\.has-mobile-menu-toggle \.mobile-menu-btn\s*\{\s*display:\s*inline-flex;\s*\}/);
+      // Ensure @media (max-width: 768px) never re-applies display: inline-flex to .nav-text-link
+      const mq768 = pageCss.match(/@media \(max-width:\s*768px\)\s*\{([\s\S]*?)\n    \}/);
+      expect(mq768).not.toBeNull();
+      expect(mq768![1]).not.toContain('.nav-text-link');
+      expect(pageRes.body).toContain('id="site-mobile-menu-btn"');
+      expect(pageRes.body).toContain('id="site-mobile-subnav"');
+    }
+
+    // Concrete product sections & commercial copy
+    expect(html).toContain('id="fluxo"');
+    expect(html).toContain('id="seguranca"');
+    expect(html).toContain('id="faq"');
     expect(html).toContain('Modo Privacidade');
-    expect(html).toContain('CFP 06/2019');
+    expect(html).toContain('Resolução CFP nº 06/2019');
+    expect(html).toContain('Google Limited Use');
     expect(html).toContain('Pix');
     expect(html).toContain('Google Calendar');
     expect(html).toContain('Google Meet');
-    expect(html).not.toContain('AES-256-GCM');
+    expect(html).toContain('tabular-nums');
+
+    // Zero AI clichés and zero internal dev jargon in visible copy
+    const lowerVisible = visibleText.toLowerCase();
+    expect(lowerVisible).not.toContain('revolucione');
+    expect(lowerVisible).not.toContain('potencialize');
+    expect(lowerVisible).not.toContain('transforme sua rotina');
+    expect(lowerVisible).not.toContain('tudo em um só lugar');
+    expect(lowerVisible).not.toContain('simples e intuitivo');
+    expect(visibleText).not.toMatch(/\b(FreeBusy|localStorage|sessionStorage|PWA|24h|CSP|nonce|OAuth|PKCE|GCM|AES-256)\b/i);
+    expect(visibleText).not.toContain('em Configurações');
     expect(html).not.toContain('professional_id');
     expect(html).not.toContain('Bloqueio automático de feriados nacionais');
+
+    // Motion, responsive & accessibility rules
+    expect(html).toContain('grid-template-rows: 0fr');
+    expect(html).toContain('site-header.is-scrolled');
     expect(html).toContain('@media (max-width: 768px)');
     expect(html).toContain('@media (max-width: 640px)');
     expect(html).toContain('@media (max-width: 480px)');
@@ -167,12 +421,27 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
     expect(html).toContain('id="site-mobile-subnav"');
     expect(html).toContain('@media (hover: hover) and (pointer: fine)');
     expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
-    const homeScriptMatch = html.match(/<script(?:\s+nonce="[^"]+")?>([\s\S]*?)<\/script>/);
-    expect(homeScriptMatch).not.toBeNull();
-    expect(() => new Function(homeScriptMatch![1])).not.toThrow();
+    const nonce = assertNoInlineHandlersAndValidScripts(html, String(res.headers['content-security-policy'] || ''));
+
+    // Structured data @graph (Organization, WebSite, SoftwareApplication, FAQPage synced 1:1 with visible FAQ)
+    const graph = parseJsonLdGraph(html, nonce);
+    const types = new Set(graph.map((node) => node['@type']));
+    expect(types.has('Organization')).toBe(true);
+    expect(types.has('WebSite')).toBe(true);
+    expect(types.has('SoftwareApplication')).toBe(true);
+    expect(types.has('FAQPage')).toBe(true);
+    const faqNode = graph.find((node) => node['@type'] === 'FAQPage') as {
+      mainEntity?: Array<{ name: string; acceptedAnswer?: { text: string } }>;
+    };
+    const visibleFaqSummaries = Array.from(
+      html.matchAll(/<button class="faq-trigger"[^>]*>\s*<span>([^<]+)<\/span>/g),
+      (m) => m[1],
+    );
+    expect(faqNode.mainEntity?.length).toBe(visibleFaqSummaries.length);
+    expect(faqNode.mainEntity?.map((q) => q.name)).toEqual(visibleFaqSummaries);
   });
 
-  it('serves GET /privacidade publicly with VernaPsi identity, LGPD, encryption, and Google API Limited Use disclosures', async () => {
+  it('serves GET /privacidade publicly with LGPD roles, CFP retention, Limited Use, BreadcrumbList JSON-LD, and clean technical-legal wording', async () => {
     const prisma = {
       professional: {
         findFirst: vi.fn().mockResolvedValue(null),
@@ -188,29 +457,51 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
     const html = res.body;
 
     expect(html).toContain('Política de Privacidade');
+    expect(html).toContain('16 de dezembro de 2026');
+    expect(html).toContain('<meta name="robots" content="index, follow, max-image-preview:large" />');
     expect(html).toContain('VernaPsi');
     expect(html).not.toContain('Clarea');
-    expect(html).toContain('class="brand-logo-img" src="/vernapsilogo2.png?v=2"');
+    expect(html).toContain('class="brand-icon-img" src="/vernapsiicon.png?v=2"');
+    expect(html).toContain('<span class="brand-wordmark">VernaPsi</span>');
     expect(html).toContain('class="footer-logo-img" src="/vernapsiicon.png?v=2"');
     expect(html).toContain('overflow-x: clip');
     expect(html).toContain('reveal-stagger');
-    expect(html).toContain('aspect-ratio: 121 / 68');
     expect(html).toContain('aspect-ratio: 1 / 1');
     expect(html).toContain('<link rel="icon" type="image/png" href="/vernapsiicon.png?v=2" />');
     expect(html).toContain('Cormorant Garamond');
     expect(html).toContain('Plus Jakarta Sans');
     expect(html).toContain('href="/"');
     expect(html).toContain('agenda.ngtserver.com.br');
+
+    // Legal & technical rigor with clean technical-legal wording
     expect(html).toContain('LGPD');
     expect(html).toContain('13.709/2018');
-    expect(html).toContain('Criptografia');
-    expect(html).not.toContain('AES-256-GCM');
+    expect(html).toContain('Controlador');
+    expect(html).toContain('Operador');
+    expect(html).toContain('arts. 5º, II');
+    expect(html).toContain('Criptografia forte em repouso');
+    expect(html).toContain('verificação de disponibilidade');
+    expect(html).toContain('armazenamento local do navegador');
+    expect(html).toContain('expiração automática por inatividade');
+    expect(html).toContain('proteções técnicas contra acessos e scripts não autorizados');
+    expect(html).not.toContain('FreeBusy');
+    expect(html).not.toContain('localStorage');
+    expect(html).not.toContain('sessionStorage');
+    expect(html).not.toContain('CSP com nonce');
+    expect(html).not.toContain('24 horas');
     expect(html).not.toContain('professional_id');
     expect(html).toContain('Google API Services User Data Policy');
     expect(html).toContain('Limited Use');
     expect(html).toContain('https://myaccount.google.com/permissions');
+    expect(html).toContain('art. 33 da LGPD');
+    expect(html).toContain('Resolução CFP nº 01/2009');
+    expect(html).toContain('art. 18 da LGPD');
+    expect(html).toContain('art. 48 da LGPD');
+    expect(html).toContain('DPO');
     expect(html).toContain('href="/termos"');
     expect(html).toContain('href="/painel"');
+
+    // Layout, TOC & CSP
     expect(html).toContain('@media (max-width: 768px)');
     expect(html).toContain('@media (max-width: 480px)');
     expect(html).toContain('padding-inline: 20px');
@@ -222,9 +513,14 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
     expect(html).toContain('rel="preload" as="style"');
     expect(html).toContain('@media (hover: hover) and (pointer: fine)');
     expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+    const nonce = assertNoInlineHandlersAndValidScripts(html, String(res.headers['content-security-policy'] || ''));
+
+    const graph = parseJsonLdGraph(html, nonce);
+    expect(graph.some((n) => n['@type'] === 'WebPage')).toBe(true);
+    expect(graph.some((n) => n['@type'] === 'BreadcrumbList')).toBe(true);
   });
 
-  it('serves GET /termos publicly with CFP obligations, consent, backups, and responsibility limits', async () => {
+  it('serves GET /termos publicly with Termos de Uso, CRP/CFP obligations, ownership, backups, CDC limits, and BreadcrumbList JSON-LD', async () => {
     const prisma = {
       professional: {
         findFirst: vi.fn().mockResolvedValue(null),
@@ -239,27 +535,44 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
     expect(res.headers['content-type']).toContain('text/html');
     const html = res.body;
 
-    expect(html).toContain('Termos de Serviço');
+    expect(html).toContain('Termos de Uso');
+    expect(html).toContain('16 de dezembro de 2026');
+    expect(html).toContain('<meta name="robots" content="index, follow, max-image-preview:large" />');
     expect(html).toContain('VernaPsi');
     expect(html).not.toContain('Clarea');
-    expect(html).toContain('class="brand-logo-img" src="/vernapsilogo2.png?v=2"');
+    expect(html).toContain('class="brand-icon-img" src="/vernapsiicon.png?v=2"');
+    expect(html).toContain('<span class="brand-wordmark">VernaPsi</span>');
     expect(html).toContain('class="footer-logo-img" src="/vernapsiicon.png?v=2"');
     expect(html).toContain('overflow-x: clip');
     expect(html).toContain('reveal-stagger');
-    expect(html).toContain('aspect-ratio: 121 / 68');
     expect(html).toContain('aspect-ratio: 1 / 1');
     expect(html).toContain('<link rel="icon" type="image/png" href="/vernapsiicon.png?v=2" />');
     expect(html).toContain('Cormorant Garamond');
     expect(html).toContain('Plus Jakarta Sans');
     expect(html).toContain('href="/"');
     expect(html).toContain('agenda.ngtserver.com.br');
+
+    // Legal clauses
+    expect(html).toContain('não presta serviços psicológicos');
+    expect(html).toContain('Conselho Regional de Psicologia (CRP)');
     expect(html).toContain('Conselho Federal de Psicologia (CFP)');
-    expect(html).toContain('06/2019');
+    expect(html).toContain('Resolução CFP nº 01/2009');
+    expect(html).toContain('Resolução CFP nº 06/2019');
+    expect(html).toContain('pessoal e intransferível');
+    expect(html).toContain('pertencem integralmente ao profissional');
+    expect(html).toContain('30 (trinta) dias');
     expect(html).toContain('transcrições');
     expect(html).toContain('backup');
-    expect(html).toContain('Limitações de Responsabilidade');
+    expect(html).toContain('Limitação de Responsabilidade');
+    expect(html).toContain('Código de Defesa do Consumidor');
+    expect(html).toContain('foro');
     expect(html).toContain('href="/privacidade"');
     expect(html).toContain('href="/painel"');
+    expect(html).not.toContain('FreeBusy');
+    expect(html).not.toContain('localStorage');
+    expect(html).not.toContain('nas Configurações');
+
+    // Layout, TOC & CSP
     expect(html).toContain('@media (max-width: 768px)');
     expect(html).toContain('@media (max-width: 480px)');
     expect(html).toContain('padding-inline: 20px');
@@ -270,6 +583,11 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
     expect(html).toContain('rel="preload" as="style"');
     expect(html).toContain('@media (hover: hover) and (pointer: fine)');
     expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+    const nonce = assertNoInlineHandlersAndValidScripts(html, String(res.headers['content-security-policy'] || ''));
+
+    const graph = parseJsonLdGraph(html, nonce);
+    expect(graph.some((n) => n['@type'] === 'WebPage')).toBe(true);
+    expect(graph.some((n) => n['@type'] === 'BreadcrumbList')).toBe(true);
   });
 
   it('includes VernaPsi favicon/logo, legal links, valid script syntax, and intact DOM IDs on /login, /painel, and /agendar/:slug', async () => {
@@ -297,6 +615,8 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
     // Dedicated lightweight /login SSR page
     const loginRes = await app.inject({ method: 'GET', url: '/login' });
     expect(loginRes.statusCode).toBe(200);
+    expect(loginRes.headers['x-robots-tag']).toBe('noindex, nofollow');
+    expect(loginRes.body).toContain('<meta name="robots" content="noindex, nofollow" />');
     expect(loginRes.body.length).toBeLessThan(20_000);
     expect(loginRes.body).toContain('@view-transition');
     expect(loginRes.body).toContain('rel="preload" as="style"');
@@ -337,13 +657,16 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
       headers: { cookie: sessionCookie },
     });
     expect(panelRes.statusCode).toBe(200);
+    expect(panelRes.headers['x-robots-tag']).toBe('noindex, nofollow');
+    expect(panelRes.body).toContain('<meta name="robots" content="noindex, nofollow" />');
     expect(loginRes.body.length).toBeLessThan(panelRes.body.length / 10);
     expect(panelRes.body).toContain('@view-transition');
     expect(panelRes.body).toContain('rel="preload" as="style"');
     expect(panelRes.body).toContain('<link rel="icon" type="image/png" href="/vernapsiicon.png?v=2" />');
     expect(panelRes.body).toContain('<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />');
     expect(panelRes.body).toContain('class="login-logo" src="/vernapsilogo2.png?v=2"');
-    expect(panelRes.body).toContain('class="brand-logo" src="/vernapsilogo2.png?v=2"');
+    expect(panelRes.body).toContain('class="brand-icon-mini" src="/vernapsiicon.png?v=2"');
+    expect(panelRes.body).toContain('<span class="brand-wordmark">VernaPsi</span>');
     expect(panelRes.body).toContain('Acesse seu consultório');
     expect(panelRes.body).not.toContain('Clarea');
     expect(panelRes.body).not.toContain('Agenda Psico');
@@ -376,6 +699,8 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
       url: '/agendar/psicologo-principal',
     });
     expect(bookingRes.statusCode).toBe(200);
+    expect(bookingRes.headers['x-robots-tag']).toBe('noindex, nofollow');
+    expect(bookingRes.body).toContain('<meta name="robots" content="noindex, nofollow" />');
     expect(bookingRes.body).toContain('<link rel="icon" type="image/png" href="/vernapsiicon.png?v=2" />');
     expect(bookingRes.body).toContain('<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />');
     expect(bookingRes.body).toContain('class="booking-header-logo" src="/vernapsilogo2.png?v=2"');
@@ -404,6 +729,8 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
       url: '/agendar/inexistente-vernapsi-test',
     });
     expect(notFoundBookingRes.statusCode).toBe(404);
+    expect(notFoundBookingRes.headers['x-robots-tag']).toBe('noindex, nofollow');
+    expect(notFoundBookingRes.body).toContain('<meta name="robots" content="noindex, nofollow" />');
     expect(notFoundBookingRes.body).toContain('Agenda não encontrada');
     expect(notFoundBookingRes.body).toContain('/vernapsilogo2.png?v=2');
     expect(notFoundBookingRes.body).not.toContain('Clarea');
@@ -439,7 +766,8 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
       expect(res.body).toContain(`href="https://vernapsi.com.br${routePath}"`);
       expect(res.body).not.toContain('ngtserver');
 
-      // Open Graph & Twitter Card tags
+      // Open Graph, Twitter Card, and indexable SEO tags
+      expect(res.body).toContain('<meta name="robots" content="index, follow, max-image-preview:large" />');
       expect(res.body).toContain('<meta name="description" content="');
       expect(res.body).toContain('<meta property="og:type" content="website" />');
       expect(res.body).toContain('<meta property="og:site_name" content="VernaPsi" />');
@@ -447,11 +775,21 @@ describe('Public Brand Pages (/, /vernapsilogo2.png, /vernapsiicon.png, /vernaps
       expect(res.body).toContain(`<meta property="og:url" content="https://vernapsi.com.br${routePath}" />`);
       expect(res.body).toContain('<meta property="og:title" content="');
       expect(res.body).toContain('<meta property="og:description" content="');
-      expect(res.body).toContain('<meta property="og:image" content="https://vernapsi.com.br/og-vernapsi.png" />');
+      expect(res.body).toContain('<meta property="og:image" content="https://vernapsi.com.br/og-image.png" />');
       expect(res.body).toContain('<meta property="og:image:width" content="1200" />');
       expect(res.body).toContain('<meta property="og:image:height" content="630" />');
       expect(res.body).toContain('<meta name="twitter:card" content="summary_large_image" />');
-      expect(res.body).toContain('<meta name="twitter:image" content="https://vernapsi.com.br/og-vernapsi.png" />');
+      expect(res.body).toContain('<meta name="twitter:image" content="https://vernapsi.com.br/og-image.png" />');
     }
+
+    const robotsRes = await app.inject({ method: 'GET', url: '/robots.txt' });
+    expect(robotsRes.statusCode).toBe(200);
+    expect(robotsRes.body).toContain('Sitemap: https://vernapsi.com.br/sitemap.xml');
+
+    const sitemapRes = await app.inject({ method: 'GET', url: '/sitemap.xml' });
+    expect(sitemapRes.statusCode).toBe(200);
+    expect(sitemapRes.body).toContain('<loc>https://vernapsi.com.br/</loc>');
+    expect(sitemapRes.body).toContain('<loc>https://vernapsi.com.br/privacidade</loc>');
+    expect(sitemapRes.body).toContain('<loc>https://vernapsi.com.br/termos</loc>');
   });
 });

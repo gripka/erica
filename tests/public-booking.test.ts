@@ -591,9 +591,10 @@ describe('Public booking API & web page', () => {
     expect(html).toContain('<meta property="og:site_name" content="VernaPsi" />');
     expect(html).toContain('<meta property="og:locale" content="pt_BR" />');
     expect(html).toContain('<meta property="og:url" content="https://vernapsi.com.br/agendar/psicologo-principal" />');
-    expect(html).toContain('<meta property="og:title" content="Agendar consulta — Dra. Ana Silva | VernaPsi" />');
+    expect(html).toContain('<meta name="robots" content="noindex, nofollow" />');
+    expect(html).toContain('<meta property="og:title" content="Agendar consulta · Dra. Ana Silva | VernaPsi" />');
     expect(html).toContain('<meta property="og:description" content="Escolha o melhor dia e horário para agendar sua consulta com Dra. Ana Silva');
-    expect(html).toContain('<meta property="og:image" content="https://vernapsi.com.br/og-vernapsi.png" />');
+    expect(html).toContain('<meta property="og:image" content="https://vernapsi.com.br/og-image.png" />');
     expect(html).toContain('<meta property="og:image:width" content="1200" />');
     expect(html).toContain('<meta property="og:image:height" content="630" />');
     expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />');
@@ -606,8 +607,10 @@ describe('Public booking API & web page', () => {
       url: '/agendar/slug-inexistente',
     });
     expect(notFoundRes.statusCode).toBe(404);
-    expect(notFoundRes.body).toContain('<meta property="og:title" content="VernaPsi — Agendamento Online para Psicólogos" />');
-    expect(notFoundRes.body).toContain('<meta property="og:image" content="https://vernapsi.com.br/og-vernapsi.png" />');
+    expect(notFoundRes.headers['x-robots-tag']).toBe('noindex, nofollow');
+    expect(notFoundRes.body).toContain('<meta name="robots" content="noindex, nofollow" />');
+    expect(notFoundRes.body).toContain('<meta property="og:title" content="VernaPsi: Agendamento online para psicólogos" />');
+    expect(notFoundRes.body).toContain('<meta property="og:image" content="https://vernapsi.com.br/og-image.png" />');
     expect(notFoundRes.body).toContain('<meta name="twitter:card" content="summary_large_image" />');
     expect(notFoundRes.body).not.toContain('Dra. Ana Silva');
   });

@@ -29,23 +29,25 @@ export function renderPublicBookingPage(options: {
   const rawProfName = options.professionalName?.trim();
   const socialMetaTags = options.notFound
     ? renderSocialMetaTags({
-        title: 'VernaPsi — Agendamento Online para Psicólogos',
+        title: 'VernaPsi: Agendamento online para psicólogos',
         description:
           'Agende sua consulta psicológica online ou presencial de forma prática e segura pelo VernaPsi.',
         path: '/',
         site: options.site,
+        robots: 'noindex',
       })
     : renderSocialMetaTags({
         title: rawProfName
-          ? `Agendar consulta — ${rawProfName} | VernaPsi`
-          : 'Agendar consulta — VernaPsi',
+          ? `Agendar consulta · ${rawProfName} | VernaPsi`
+          : 'Agendar consulta · VernaPsi',
         description: rawProfName
-          ? `Escolha o melhor dia e horário para agendar sua consulta com ${rawProfName} de forma rápida e segura pelo VernaPsi.`
-          : 'Escolha o melhor dia e horário para agendar sua consulta de forma rápida e segura pelo VernaPsi.',
+          ? `Escolha o melhor dia e horário para agendar sua consulta com ${rawProfName} pelo VernaPsi.`
+          : 'Escolha o melhor dia e horário para agendar sua consulta pelo VernaPsi.',
         path: `/agendar/${encodeURIComponent(options.slug)}`,
         site: options.site,
+        robots: 'noindex',
         imageAlt: rawProfName
-          ? `Agendar consulta — ${rawProfName} | VernaPsi`
+          ? `Agendar consulta com ${rawProfName} no VernaPsi`
           : undefined,
       });
   const serializedSlug = JSON.stringify(options.slug).replace(/</g, '\\u003c');
@@ -859,6 +861,9 @@ ${VERNAPSI_APP_TOKENS}
     }
 
     @media (max-width: 768px) {
+      .field input, .field textarea, .field select {
+        font-size: 16px;
+      }
       .icon-btn {
         width: 44px;
         height: 44px;
@@ -1217,15 +1222,15 @@ ${VERNAPSI_APP_TOKENS}
           <form id="booking-form">
             <div class="field">
               <label for="patient-name">Nome completo *</label>
-              <input id="patient-name" name="name" type="text" required minlength="2" maxlength="120" autocomplete="name" placeholder="Seu nome completo" />
+              <input id="patient-name" name="name" type="text" required minlength="2" maxlength="120" autocomplete="name" lang="pt-BR" spellcheck="false" placeholder="Seu nome completo" />
             </div>
             <div class="field">
               <label for="patient-phone">WhatsApp com DDD *</label>
-              <input id="patient-phone" name="phone" type="tel" required inputmode="numeric" autocomplete="tel" placeholder="(11) 99999-8888" />
+              <input id="patient-phone" name="phone" type="tel" required inputmode="numeric" autocomplete="tel" spellcheck="false" placeholder="(11) 99999-8888" />
             </div>
             <div class="field">
               <label for="patient-email">E-mail (opcional)</label>
-              <input id="patient-email" name="email" type="email" autocomplete="email" placeholder="voce@exemplo.com" />
+              <input id="patient-email" name="email" type="email" autocomplete="email" spellcheck="false" placeholder="voce@exemplo.com" />
             </div>
             <div id="modality-field" class="field">
               <label>Modalidade do atendimento *</label>

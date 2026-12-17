@@ -171,6 +171,7 @@ export async function registerPublicBookingRoutes(
           .status(404)
           .header('content-type', 'text/html; charset=utf-8')
           .header('cache-control', 'no-store')
+          .header('x-robots-tag', 'noindex, nofollow')
           .send(renderPublicBookingPage({ slug: '', notFound: true, site }));
       }
 
@@ -183,6 +184,7 @@ export async function registerPublicBookingRoutes(
           .status(200)
           .header('content-type', 'text/html; charset=utf-8')
           .header('cache-control', 'no-store')
+          .header('x-robots-tag', 'noindex, nofollow')
           .send(
             renderPublicBookingPage({
               slug: professional.slug,
@@ -196,6 +198,7 @@ export async function registerPublicBookingRoutes(
             .status(404)
             .header('content-type', 'text/html; charset=utf-8')
             .header('cache-control', 'no-store')
+            .header('x-robots-tag', 'noindex, nofollow')
             .send(
               renderPublicBookingPage({
                 slug: params.data.slug,

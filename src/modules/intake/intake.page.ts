@@ -12,7 +12,8 @@ export function renderIntakePage(options: {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Pré-cadastro e Anamnese — VernaPsi</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Pré-cadastro e Anamnese · VernaPsi</title>
   ${VERNAPSI_APP_HEAD_ASSETS}
   <style>
     :root {
@@ -97,6 +98,9 @@ ${VERNAPSI_APP_TOKENS}
     }
     .field input, .field textarea {
       width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
       padding: 10px 12px;
       border: 1px solid var(--border-strong);
       border-radius: 9px;
@@ -106,6 +110,12 @@ ${VERNAPSI_APP_TOKENS}
       color: var(--text);
       caret-color: var(--primary);
       transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+    .field textarea {
+      resize: vertical;
+      min-height: 120px;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
     }
     .field input[inputmode="numeric"] {
       font-variant-numeric: tabular-nums;
@@ -265,6 +275,9 @@ ${VERNAPSI_APP_TOKENS}
       .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
       .footer-links a:hover { color: var(--primary); text-decoration: underline; }
     }
+    @media (max-width: 768px) {
+      .field input, .field textarea, .field select { font-size: 16px; }
+    }
     @media (max-width: 640px) {
       .intake-card { padding: 18px 16px; }
       .grid-2 { grid-template-columns: 1fr; }
@@ -319,11 +332,11 @@ ${VERNAPSI_APP_TOKENS}
           <div class="grid-2">
             <div class="field">
               <label for="in-cpf">CPF</label>
-              <input id="in-cpf" type="text" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off" />
+              <input id="in-cpf" type="text" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off" spellcheck="false" />
             </div>
             <div class="field">
               <label for="in-birth">Data de nascimento</label>
-              <input id="in-birth" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="bday" />
+              <input id="in-birth" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="bday" spellcheck="false" />
             </div>
           </div>
         </div>
@@ -333,31 +346,31 @@ ${VERNAPSI_APP_TOKENS}
           <div class="grid-2">
             <div class="field">
               <label for="in-zip">CEP</label>
-              <input id="in-zip" type="text" inputmode="numeric" maxlength="9" placeholder="00000-000" />
+              <input id="in-zip" type="text" inputmode="numeric" maxlength="9" placeholder="00000-000" spellcheck="false" />
             </div>
             <div class="field">
               <label for="in-street">Rua / Logradouro</label>
-              <input id="in-street" type="text" maxlength="160" />
+              <input id="in-street" type="text" maxlength="160" lang="pt-BR" spellcheck="true" />
             </div>
             <div class="field">
               <label for="in-number">Número</label>
-              <input id="in-number" type="text" maxlength="30" />
+              <input id="in-number" type="text" maxlength="30" spellcheck="false" />
             </div>
             <div class="field">
               <label for="in-complement">Complemento</label>
-              <input id="in-complement" type="text" maxlength="100" />
+              <input id="in-complement" type="text" maxlength="100" lang="pt-BR" spellcheck="true" />
             </div>
             <div class="field">
               <label for="in-neighborhood">Bairro</label>
-              <input id="in-neighborhood" type="text" maxlength="100" />
+              <input id="in-neighborhood" type="text" maxlength="100" lang="pt-BR" spellcheck="true" />
             </div>
             <div class="field">
               <label for="in-city">Cidade</label>
-              <input id="in-city" type="text" maxlength="100" />
+              <input id="in-city" type="text" maxlength="100" lang="pt-BR" spellcheck="true" />
             </div>
             <div class="field">
               <label for="in-state">UF</label>
-              <input id="in-state" type="text" maxlength="2" placeholder="SP" style="text-transform:uppercase;" />
+              <input id="in-state" type="text" maxlength="2" placeholder="SP" style="text-transform:uppercase;" spellcheck="false" />
             </div>
           </div>
         </div>
@@ -375,7 +388,7 @@ ${VERNAPSI_APP_TOKENS}
             </div>
             <div class="field">
               <label for="in-emg-phone">Telefone com DDD</label>
-              <input id="in-emg-phone" type="tel" inputmode="numeric" maxlength="20" placeholder="(11) 99999-8888" />
+              <input id="in-emg-phone" type="tel" inputmode="numeric" maxlength="20" placeholder="(11) 99999-8888" spellcheck="false" />
             </div>
           </div>
         </div>
@@ -384,7 +397,7 @@ ${VERNAPSI_APP_TOKENS}
           <h2 class="section-label">Anamnese inicial</h2>
           <div class="field">
             <label for="in-anamnesis">Motivo da busca, queixa principal e informações que considere importantes</label>
-            <textarea id="in-anamnesis" rows="5" maxlength="10000" placeholder="Conte brevemente o que motivou o acompanhamento psicológico neste momento..."></textarea>
+            <textarea id="in-anamnesis" rows="5" maxlength="10000" lang="pt-BR" spellcheck="true" placeholder="Conte brevemente o que motivou o acompanhamento psicológico neste momento..."></textarea>
           </div>
         </div>
 

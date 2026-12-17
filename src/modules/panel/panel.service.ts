@@ -45,6 +45,11 @@ import {
 import { SlotUnavailableError } from '../../providers/calendar/local-calendar.provider';
 import { AppointmentConfirmationEmailService } from '../../providers/email/appointment-confirmation-email';
 import {
+  extractPlainClinicalText,
+  sanitizeClinicalHtml,
+  sanitizeClinicalNullable,
+} from '../../shared/rich-text';
+import {
   DEFAULT_CFP_DOCUMENT_TEMPLATES,
   DOCUMENT_CATEGORIES,
   DocumentCategory,
@@ -468,6 +473,10 @@ export class PanelService {
       missingGoogleCalendarId,
       publicBookingPath: `/agendar/${professional.slug}`,
     };
+  }
+
+  formatPublicProfile(professional: Professional) {
+    return this.toPublicProfile(professional);
   }
 
   async getProfile(professionalId: string) {
@@ -2935,7 +2944,9 @@ export class PanelService {
 
     const decryptedExcerpt = latestEvolution
       ? extractLastLinesExcerpt(
-          this.decryptClinicalRequired(latestEvolution.content, professionalId),
+          extractPlainClinicalText(
+            this.decryptClinicalRequired(latestEvolution.content, professionalId),
+          ),
           2,
           240,
         )
@@ -4295,7 +4306,7 @@ export class PanelService {
         ...(input.anamnesisNotes !== undefined
           ? {
               anamnesisNotes: this.encryptClinicalNullable(
-                input.anamnesisNotes,
+                sanitizeClinicalNullable(input.anamnesisNotes),
                 professionalId,
               ),
             }
@@ -4303,7 +4314,7 @@ export class PanelService {
         ...(input.clinicalHistory !== undefined
           ? {
               clinicalHistory: this.encryptClinicalNullable(
-                input.clinicalHistory,
+                sanitizeClinicalNullable(input.clinicalHistory),
                 professionalId,
               ),
             }
@@ -4399,7 +4410,7 @@ export class PanelService {
       throw new PanelError('Paciente não encontrado.', 404);
     }
 
-    const content = input.content.trim();
+    const content = sanitizeClinicalHtml(input.content);
     if (!content) {
       throw new PanelError('Descreva o conteúdo da evolução clínica.', 400);
     }
@@ -4453,7 +4464,11 @@ export class PanelService {
       throw new PanelError('Evolução clínica não encontrada.', 404);
     }
 
-    if (input.content !== undefined && input.content.trim().length === 0) {
+    const sanitizedContent =
+      input.content !== undefined
+        ? sanitizeClinicalHtml(input.content)
+        : undefined;
+    if (sanitizedContent !== undefined && sanitizedContent.length === 0) {
       throw new PanelError('O conteúdo da evolução não pode ficar em branco.', 400);
     }
 
@@ -4491,10 +4506,10 @@ export class PanelService {
               title: this.encryptClinicalNullable(input.title, professionalId),
             }
           : {}),
-        ...(input.content !== undefined
+        ...(sanitizedContent !== undefined
           ? {
               content: this.encryptClinicalRequired(
-                input.content,
+                sanitizedContent,
                 professionalId,
               ),
             }
@@ -4584,7 +4599,7 @@ export class PanelService {
   ) {
     await this.findProfessionalOrThrow(professionalId);
     const title = input.title.trim();
-    const body = input.body.trim();
+    const body = sanitizeClinicalHtml(input.body);
     if (title.length < 2 || !body) {
       throw new PanelError('Informe o título e o texto do modelo.', 400);
     }
@@ -4623,7 +4638,9 @@ export class PanelService {
     if (input.title !== undefined && input.title.trim().length < 2) {
       throw new PanelError('Informe um título válido para o modelo.', 400);
     }
-    if (input.body !== undefined && input.body.trim().length === 0) {
+    const sanitizedBody =
+      input.body !== undefined ? sanitizeClinicalHtml(input.body) : undefined;
+    if (sanitizedBody !== undefined && sanitizedBody.length === 0) {
       throw new PanelError('O corpo do modelo não pode ficar vazio.', 400);
     }
 
@@ -4634,7 +4651,7 @@ export class PanelService {
         ...(input.category !== undefined
           ? { category: this.normalizeDocumentCategory(input.category) }
           : {}),
-        ...(input.body !== undefined ? { body: input.body.trim() } : {}),
+        ...(sanitizedBody !== undefined ? { body: sanitizedBody } : {}),
       },
     });
 
@@ -4763,14 +4780,19 @@ export class PanelService {
       throw new PanelError('Informe o conteúdo do documento antes de emitir.', 400);
     }
 
-    const renderedContent = renderDocumentVariables(rawBody, {
-      patientName: patient.name ?? 'Paciente',
-      patientCpf: this.decryptClinicalNullable(patient.cpf, professionalId),
-      patientBirthDate: patient.birthDate,
-      professionalName: professional.name,
-      professionalCrp: professional.crp,
-      timezone: professional.timezone,
-    });
+    const renderedContent = sanitizeClinicalHtml(
+      renderDocumentVariables(rawBody, {
+        patientName: patient.name ?? 'Paciente',
+        patientCpf: this.decryptClinicalNullable(patient.cpf, professionalId),
+        patientBirthDate: patient.birthDate,
+        professionalName: professional.name,
+        professionalCrp: professional.crp,
+        timezone: professional.timezone,
+      }),
+    );
+    if (!renderedContent) {
+      throw new PanelError('Informe o conteúdo do documento antes de emitir.', 400);
+    }
 
     const created = await this.prisma.issuedDocument.create({
       data: {
@@ -5921,7 +5943,8 @@ export class PanelService {
       });
       for (const evo of evolutions) {
         if (lastEvoMap.has(evo.patientId)) continue;
-        const plain = this.decryptClinicalRequired(evo.content, professional.id);
+        const decrypted = this.decryptClinicalRequired(evo.content, professional.id);
+        const plain = extractPlainClinicalText(decrypted);
         lastEvoMap.set(evo.patientId, {
           id: evo.id,
           sessionDate: toDateOnlyIso(evo.sessionDate),

@@ -37,13 +37,29 @@ const PANEL_MOBILE_TITLES: Record<PanelInitialTab, string> = {
   settings: 'Configurações',
 };
 
+function serializeSafeSsrBootstrapJson(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
 export function renderPanelPage(options?: {
   initialTab?: PanelInitialTab;
   initialView?: 'login' | 'app';
   site?: PublicSiteConfig;
+  bootstrapProfile?: Record<string, unknown>;
 }): string {
   const activeTab: PanelInitialTab = options?.initialTab ?? 'overview';
   const initialView = options?.initialView;
+  const ssrBootstrapTag =
+    initialView === 'app' && options?.bootstrapProfile
+      ? `\n  <script id="vm-ssr-bootstrap" type="application/json">${serializeSafeSsrBootstrapJson({
+          profile: options.bootstrapProfile,
+        })}</script>`
+      : '';
   const initialTitle =
     initialView === 'login' ? 'Entrar · VernaPsi' : PANEL_SSR_TITLES[activeTab];
   const initialMobileTitle = PANEL_MOBILE_TITLES[activeTab];
@@ -73,6 +89,7 @@ export function renderPanelPage(options?: {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
   <title>${initialTitle}</title>${loginMetaTags}
   ${VERNAPSI_APP_HEAD_ASSETS}
   <style>
@@ -2686,9 +2703,15 @@ ${VERNAPSI_APP_TOKENS}
       transition: filter 150ms ease;
     }
 
-    body.privacy-mode .privacy-blur {
-      filter: blur(5px);
+    html.privacy-mode .privacy-blur,
+    html.vm-privacy-mode .privacy-blur,
+    body.privacy-mode .privacy-blur,
+    html.privacy-mode [data-privacy-sensitive="true"],
+    html.vm-privacy-mode [data-privacy-sensitive="true"],
+    body.privacy-mode [data-privacy-sensitive="true"] {
+      filter: blur(6px);
       user-select: none;
+      -webkit-user-select: none;
     }
 
     .week-col-head {
@@ -7443,7 +7466,41 @@ ${VERNAPSI_APP_TOKENS}
       .no-print { display: none !important; }
     }
   </style>
-  <link rel="stylesheet" href="/panel-motion.css?v=2" />
+  <link rel="stylesheet" href="/panel-motion.css?v=6" />
+  <link rel="stylesheet" href="/panel-editor.css?v=1" />
+  <script>
+    (function () {
+      var docEl = document.documentElement;
+      if (!docEl || !docEl.classList) return;
+      docEl.classList.add('vm-booting');
+      var SIDEBAR_MINI_STORAGE_KEY = 'vernapsi_sidebar_mini_v1';
+      var PRIVACY_MODE_STORAGE_KEY = 'agenda_psico_privacy_mode_v1';
+      var AGENDA_SIDEBAR_STORAGE_KEY = 'vernapsi_agenda_sidebar_open_v1';
+      try {
+        if (window.localStorage.getItem(SIDEBAR_MINI_STORAGE_KEY) === '1') {
+          docEl.classList.add('vm-sidebar-mini');
+        }
+        if (window.localStorage.getItem(PRIVACY_MODE_STORAGE_KEY) === '1') {
+          docEl.classList.add('vm-privacy-mode', 'privacy-mode');
+        }
+        if (window.localStorage.getItem(AGENDA_SIDEBAR_STORAGE_KEY) === '0') {
+          docEl.classList.add('vm-agenda-side-collapsed');
+        }
+      } catch (_err) {
+        // ignore storage errors
+      }
+      function finishBoot() {
+        docEl.classList.remove('vm-booting');
+      }
+      if (typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(function () {
+          window.requestAnimationFrame(finishBoot);
+        });
+      } else {
+        setTimeout(finishBoot, 0);
+      }
+    })();
+  </script>
 </head>
 <body>
   <section id="login-view" class="login-wrap${initialView === 'login' ? '' : ' hidden'}">
@@ -7477,8 +7534,8 @@ ${VERNAPSI_APP_TOKENS}
     <aside id="sidebar" class="sidebar">
       <div class="brand">
         <a id="brand-home-btn" class="brand-home-btn brand-title" href="/painel" aria-label="VernaPsi — Ir para Meu Dia">
-          <img class="brand-logo" src="/vernapsilogo2.png?v=2" width="222" height="92" decoding="async" alt="VernaPsi" />
-          <img class="brand-icon-mini" src="/vernapsiicon.png?v=2" width="34" height="34" decoding="async" alt="VernaPsi" />
+          <img class="brand-icon-mini" src="/vernapsiicon.png?v=2" width="32" height="32" decoding="async" alt="" aria-hidden="true" />
+          <span class="brand-wordmark">VernaPsi</span>
         </a>
         <button id="sidebar-collapse-btn" class="sidebar-collapse-btn" type="button" aria-label="Recolher menu lateral" aria-pressed="false" title="Recolher menu lateral">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
@@ -7498,9 +7555,9 @@ ${VERNAPSI_APP_TOKENS}
           <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           <span class="nav-label">Agenda</span>
         </a>
-        <a class="${navCls('requests')}" data-tab="requests" href="/painel/pedidos">
+        <a class="${navCls('requests')}" data-tab="requests" href="/painel/pedidos" data-vm-tooltip="Pedidos de agendamento" title="Pedidos de agendamento">
           <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
-          <span class="nav-label">Pedidos de agendamento</span>
+          <span class="nav-label">Pedidos</span>
           <span id="nav-requests-badge" class="nav-badge hidden">0</span>
         </a>
         <a class="${navCls('patients')}" data-tab="patients" href="/painel/pacientes">
@@ -7688,11 +7745,11 @@ ${VERNAPSI_APP_TOKENS}
                     <div id="myday-evo-msg" class="alert"></div>
                     <div class="field" style="margin-bottom:8px;">
                       <label for="myday-evo-title">Tema ou título (opcional)</label>
-                      <input id="myday-evo-title" type="text" maxlength="160" placeholder="Ex.: Sessão de acompanhamento" />
+                      <input id="myday-evo-title" type="text" maxlength="160" lang="pt-BR" spellcheck="true" placeholder="Ex.: Sessão de acompanhamento" />
                     </div>
                     <div class="field" style="margin-bottom:10px;">
                       <label for="myday-evo-content">Registro da sessão *</label>
-                      <textarea id="myday-evo-content" class="privacy-blur" rows="5" maxlength="10000" placeholder="Anote os pontos principais da sessão..."></textarea>
+                      <textarea id="myday-evo-content" class="privacy-blur" rows="5" maxlength="10000" lang="pt-BR" spellcheck="true" placeholder="Anote os pontos principais da sessão..."></textarea>
                     </div>
                     <div style="display:flex;justify-content:flex-end;">
                       <button id="myday-evo-save-btn" class="btn btn-primary btn-sm" type="button">Salvar evolução</button>
@@ -7742,7 +7799,7 @@ ${VERNAPSI_APP_TOKENS}
               </div>
               <div id="nc-existing-box" class="field">
                 <label for="nc-patient-search">Buscar paciente cadastrado *</label>
-                <input id="nc-patient-search" type="text" placeholder="Digite nome, telefone ou CPF..." autocomplete="off" />
+                <input id="nc-patient-search" type="text" spellcheck="false" placeholder="Digite nome, telefone ou CPF..." autocomplete="off" />
                 <div id="nc-autocomplete" class="autocomplete-box hidden"></div>
                 <div id="nc-selected-patient" class="item-meta" style="margin-top:6px;"></div>
               </div>
@@ -7754,12 +7811,12 @@ ${VERNAPSI_APP_TOKENS}
                   </div>
                   <div class="field">
                     <label for="nc-new-phone">WhatsApp *</label>
-                    <input id="nc-new-phone" type="tel" inputmode="numeric" placeholder="(11) 99999-8888" />
+                    <input id="nc-new-phone" type="tel" inputmode="numeric" spellcheck="false" placeholder="(11) 99999-8888" />
                   </div>
                 </div>
                 <div class="field" style="margin-top:10px;">
                   <label for="nc-new-email">E-mail (opcional)</label>
-                  <input id="nc-new-email" type="email" placeholder="paciente@exemplo.com" />
+                  <input id="nc-new-email" type="email" spellcheck="false" placeholder="paciente@exemplo.com" />
                 </div>
               </div>
             </div>
@@ -7770,7 +7827,7 @@ ${VERNAPSI_APP_TOKENS}
                 <div class="field">
                   <label for="nc-date">Data *</label>
                   <div class="date-field-wrap">
-                    <input id="nc-date" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" required autocomplete="off" />
+                    <input id="nc-date" type="text" inputmode="numeric" maxlength="10" spellcheck="false" placeholder="dd/mm/aaaa" required autocomplete="off" />
                     <button class="date-cal-btn" type="button" data-date-btn="nc-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
                   </div>
                 </div>
@@ -7778,7 +7835,7 @@ ${VERNAPSI_APP_TOKENS}
                   <div class="field">
                     <label for="nc-start">Início *</label>
                     <div class="time-control">
-                      <input id="nc-start" type="text" class="time-input" inputmode="numeric" maxlength="5" placeholder="09:00" autocomplete="off" required />
+                      <input id="nc-start" type="text" class="time-input" inputmode="numeric" maxlength="5" spellcheck="false" placeholder="09:00" autocomplete="off" required />
                       <select id="nc-start-ampm" class="time-ampm-select hidden" aria-label="Período do horário inicial">
                         <option value="AM">AM</option>
                         <option value="PM">PM</option>
@@ -7788,7 +7845,7 @@ ${VERNAPSI_APP_TOKENS}
                   <div class="field">
                     <label for="nc-end">Término *</label>
                     <div class="time-control">
-                      <input id="nc-end" type="text" class="time-input" inputmode="numeric" maxlength="5" placeholder="09:50" autocomplete="off" required />
+                      <input id="nc-end" type="text" class="time-input" inputmode="numeric" maxlength="5" spellcheck="false" placeholder="09:50" autocomplete="off" required />
                       <select id="nc-end-ampm" class="time-ampm-select hidden" aria-label="Período do horário final">
                         <option value="AM">AM</option>
                         <option value="PM">PM</option>
@@ -7846,13 +7903,13 @@ ${VERNAPSI_APP_TOKENS}
                 </div>
                 <div class="field">
                   <label for="nc-price">Valor da sessão</label>
-                  <input id="nc-price" type="text" inputmode="numeric" placeholder="0,00" />
+                  <input id="nc-price" type="text" inputmode="numeric" spellcheck="false" placeholder="0,00" />
                   <div id="nc-price-hint" class="price-hint"></div>
                 </div>
               </div>
               <div class="field" style="margin-top:10px;">
                 <label for="nc-notes">Observações da sessão</label>
-                <textarea id="nc-notes" rows="3" maxlength="1000" placeholder="Ex.: Primeira entrevista ou lembrete logístico. Evite dados clínicos sensíveis."></textarea>
+                <textarea id="nc-notes" rows="3" maxlength="1000" lang="pt-BR" spellcheck="true" placeholder="Ex.: Primeira entrevista ou lembrete logístico. Evite dados clínicos sensíveis."></textarea>
               </div>
             </div>
           </form>
@@ -8031,6 +8088,7 @@ ${VERNAPSI_APP_TOKENS}
 
         <div id="agenda-layout" class="agenda-layout">
           <aside id="agenda-side-panel" class="agenda-side-panel" aria-label="Painel auxiliar da agenda">
+            <div class="agenda-side-inner">
             <div class="agenda-side-section agenda-mini-section">
               <div class="agenda-mini-head">
                 <span id="agenda-mini-month-label" class="agenda-mini-month-label"></span>
@@ -8073,6 +8131,7 @@ ${VERNAPSI_APP_TOKENS}
                   </div>
                 </div>
               </div>
+            </div>
             </div>
           </aside>
 
@@ -8144,14 +8203,14 @@ ${VERNAPSI_APP_TOKENS}
             <div class="field">
               <label for="filter-from">De</label>
               <div class="date-field-wrap">
-                <input id="filter-from" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" />
+                <input id="filter-from" type="text" inputmode="numeric" maxlength="10" spellcheck="false" placeholder="dd/mm/aaaa" autocomplete="off" />
                 <button class="date-cal-btn" type="button" data-date-btn="filter-from" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
               </div>
             </div>
             <div class="field">
               <label for="filter-to">Até</label>
               <div class="date-field-wrap">
-                <input id="filter-to" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" />
+                <input id="filter-to" type="text" inputmode="numeric" maxlength="10" spellcheck="false" placeholder="dd/mm/aaaa" autocomplete="off" />
                 <button class="date-cal-btn" type="button" data-date-btn="filter-to" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
               </div>
             </div>
@@ -8196,7 +8255,7 @@ ${VERNAPSI_APP_TOKENS}
         <div class="patients-toolbar">
           <div class="patients-search-wrap">
             <label for="patient-search" class="sr-only">Buscar pacientes por nome, e-mail, telefone ou CPF</label>
-            <input id="patient-search" type="text" aria-label="Buscar pacientes por nome, e-mail, telefone ou CPF" placeholder="Buscar por nome, e-mail, telefone ou CPF..." />
+            <input id="patient-search" type="text" spellcheck="false" aria-label="Buscar pacientes por nome, e-mail, telefone ou CPF" placeholder="Buscar por nome, e-mail, telefone ou CPF..." />
           </div>
           <select id="patient-filter-status">
             <option value="">Todas as situações</option>
@@ -8406,23 +8465,23 @@ ${VERNAPSI_APP_TOKENS}
                 <div class="grid-2">
                   <div class="field">
                     <label for="pf-email">E-mail (opcional)</label>
-                    <input id="pf-email" type="email" placeholder="paciente@exemplo.com" />
+                    <input id="pf-email" type="email" spellcheck="false" placeholder="paciente@exemplo.com" />
                   </div>
                   <div class="field">
                     <label for="pf-phone">Celular / WhatsApp *</label>
-                    <input id="pf-phone" type="tel" required inputmode="numeric" placeholder="(11) 99999-8888" />
+                    <input id="pf-phone" type="tel" required inputmode="numeric" spellcheck="false" placeholder="(11) 99999-8888" />
                   </div>
                   <div class="field">
                     <label for="pf-secondary-phone">Telefone secundário (opcional)</label>
-                    <input id="pf-secondary-phone" type="tel" inputmode="numeric" placeholder="(11) 99999-8888" />
+                    <input id="pf-secondary-phone" type="tel" inputmode="numeric" spellcheck="false" placeholder="(11) 99999-8888" />
                   </div>
                   <div class="field">
                     <label for="pf-cpf">CPF (opcional)</label>
-                    <input id="pf-cpf" type="text" inputmode="numeric" placeholder="000.000.000-00" />
+                    <input id="pf-cpf" type="text" inputmode="numeric" spellcheck="false" placeholder="000.000.000-00" />
                   </div>
                   <div class="field">
                     <label for="pf-rg">RG (opcional)</label>
-                    <input id="pf-rg" type="text" maxlength="30" placeholder="00.000.000-0" />
+                    <input id="pf-rg" type="text" maxlength="30" spellcheck="false" placeholder="00.000.000-0" />
                   </div>
                   <div class="field">
                     <label for="pf-gender">Gênero</label>
@@ -8437,7 +8496,7 @@ ${VERNAPSI_APP_TOKENS}
                   <div class="field">
                     <label for="pf-birth">Data de nascimento (opcional)</label>
                     <div class="date-field-wrap">
-                      <input id="pf-birth" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" />
+                      <input id="pf-birth" type="text" inputmode="numeric" maxlength="10" spellcheck="false" placeholder="dd/mm/aaaa" autocomplete="off" />
                       <button class="date-cal-btn" type="button" data-date-btn="pf-birth" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
                     </div>
                   </div>
@@ -8449,7 +8508,7 @@ ${VERNAPSI_APP_TOKENS}
 
                 <div class="field" style="margin-top:12px;">
                   <label for="pf-notes">Observações administrativas (opcional)</label>
-                  <textarea id="pf-notes" rows="3" maxlength="2000" placeholder="Preferências de contato ou horário. Evite dados clínicos sensíveis."></textarea>
+                  <textarea id="pf-notes" rows="3" maxlength="2000" lang="pt-BR" spellcheck="true" placeholder="Preferências de contato ou horário. Evite dados clínicos sensíveis."></textarea>
                 </div>
 
                 <label class="check-row" style="margin-top:12px;">
@@ -8464,7 +8523,7 @@ ${VERNAPSI_APP_TOKENS}
                   <div class="field">
                     <label for="pf-zip">CEP (opcional)</label>
                     <div class="inline-input-row">
-                      <input id="pf-zip" type="text" inputmode="numeric" maxlength="9" placeholder="00000-000" />
+                      <input id="pf-zip" type="text" inputmode="numeric" maxlength="9" spellcheck="false" placeholder="00000-000" />
                       <button id="pf-zip-search-btn" class="btn btn-secondary btn-sm" type="button">Buscar CEP</button>
                     </div>
                     <div id="pf-zip-hint" class="item-meta" style="font-size:0.78rem;"></div>
@@ -8491,7 +8550,7 @@ ${VERNAPSI_APP_TOKENS}
                   </div>
                   <div class="field">
                     <label for="pf-state">Estado</label>
-                    <input id="pf-state" type="text" maxlength="2" placeholder="SP" style="text-transform:uppercase;" />
+                    <input id="pf-state" type="text" maxlength="2" spellcheck="false" placeholder="SP" style="text-transform:uppercase;" />
                   </div>
                 </div>
               </div>
@@ -8509,15 +8568,15 @@ ${VERNAPSI_APP_TOKENS}
                   </div>
                   <div class="field">
                     <label for="pf-guardian-phone">Telefone</label>
-                    <input id="pf-guardian-phone" type="tel" inputmode="numeric" placeholder="(11) 99999-8888" />
+                    <input id="pf-guardian-phone" type="tel" inputmode="numeric" spellcheck="false" placeholder="(11) 99999-8888" />
                   </div>
                   <div class="field">
                     <label for="pf-guardian-cpf">CPF do responsável / emergência</label>
-                    <input id="pf-guardian-cpf" type="text" inputmode="numeric" placeholder="000.000.000-00" />
+                    <input id="pf-guardian-cpf" type="text" inputmode="numeric" spellcheck="false" placeholder="000.000.000-00" />
                   </div>
                   <div class="field" style="grid-column:1 / -1;">
                     <label for="pf-fin-resp-cpf">CPF do responsável financeiro — Receita Saúde / Carnê-Leão (opcional)</label>
-                    <input id="pf-fin-resp-cpf" type="text" inputmode="numeric" placeholder="000.000.000-00 (preencher apenas se o pagador for diferente do paciente)" />
+                    <input id="pf-fin-resp-cpf" type="text" inputmode="numeric" spellcheck="false" placeholder="000.000.000-00 (preencher apenas se o pagador for diferente do paciente)" />
                   </div>
                 </div>
               </div>
@@ -8544,7 +8603,7 @@ ${VERNAPSI_APP_TOKENS}
                   </div>
                   <div class="field">
                     <label for="pf-custom-price">Valor personalizado em R$ (opcional)</label>
-                    <input id="pf-custom-price" type="text" inputmode="numeric" placeholder="Padrão do consultório" />
+                    <input id="pf-custom-price" type="text" inputmode="numeric" spellcheck="false" placeholder="Padrão do consultório" />
                   </div>
                 </div>
 
@@ -8605,7 +8664,7 @@ ${VERNAPSI_APP_TOKENS}
                     </div>
                     <div class="field">
                       <label for="pf-pkg-price">Valor total (R$)</label>
-                      <input id="pf-pkg-price" type="text" inputmode="numeric" placeholder="Ex.: 600,00" />
+                      <input id="pf-pkg-price" type="text" inputmode="numeric" spellcheck="false" placeholder="Ex.: 600,00" />
                     </div>
                   </div>
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
@@ -8637,11 +8696,11 @@ ${VERNAPSI_APP_TOKENS}
                 <div id="rec-anamnesis-msg" class="alert"></div>
                 <div class="field" style="margin-bottom:12px;">
                   <label for="rec-anamnesis">Anamnese e queixa inicial</label>
-                  <textarea id="rec-anamnesis" rows="4" maxlength="10000" placeholder="Demanda principal, contexto familiar, encaminhamento e objetivos terapêuticos..."></textarea>
+                  <textarea id="rec-anamnesis" rows="4" maxlength="25000" lang="pt-BR" spellcheck="true" placeholder="Demanda principal, contexto familiar, encaminhamento e objetivos terapêuticos..."></textarea>
                 </div>
                 <div class="field">
                   <label for="rec-history">Histórico relevante</label>
-                  <textarea id="rec-history" rows="3" maxlength="10000" placeholder="Antecedentes clínicos, acompanhamentos anteriores ou observações contínuas..."></textarea>
+                  <textarea id="rec-history" rows="3" maxlength="25000" lang="pt-BR" spellcheck="true" placeholder="Antecedentes clínicos, acompanhamentos anteriores ou observações contínuas..."></textarea>
                 </div>
               </div>
 
@@ -8661,7 +8720,7 @@ ${VERNAPSI_APP_TOKENS}
                     <div class="field">
                       <label for="rec-evo-date">Data da sessão *</label>
                       <div class="date-field-wrap">
-                        <input id="rec-evo-date" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" />
+                        <input id="rec-evo-date" type="text" inputmode="numeric" maxlength="10" spellcheck="false" placeholder="dd/mm/aaaa" autocomplete="off" />
                         <button class="date-cal-btn" type="button" data-date-btn="rec-evo-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
                       </div>
                     </div>
@@ -8674,7 +8733,7 @@ ${VERNAPSI_APP_TOKENS}
                   </div>
                   <div class="field" style="margin-bottom:10px;">
                     <label for="rec-evo-title">Título ou tema (opcional)</label>
-                    <input id="rec-evo-title" type="text" maxlength="160" placeholder="Ex.: Sessão 4 — manejo de ansiedade" />
+                    <input id="rec-evo-title" type="text" maxlength="160" lang="pt-BR" spellcheck="true" placeholder="Ex.: Sessão 4 — manejo de ansiedade" />
                   </div>
                   <div class="field" style="margin-bottom:10px;">
                     <label for="rec-evo-template">Aplicar modelo</label>
@@ -8684,7 +8743,7 @@ ${VERNAPSI_APP_TOKENS}
                   </div>
                   <div class="field" style="margin-bottom:12px;">
                     <label for="rec-evo-content">Registro da evolução *</label>
-                    <textarea id="rec-evo-content" rows="5" maxlength="10000" placeholder="Descreva os aspectos clínicos observados, intervenções realizadas e encaminhamentos..."></textarea>
+                    <textarea id="rec-evo-content" rows="5" maxlength="25000" lang="pt-BR" spellcheck="true" placeholder="Descreva os aspectos clínicos observados, intervenções realizadas e encaminhamentos..."></textarea>
                   </div>
                   <div class="modal-actions">
                     <button id="rec-evo-cancel-btn" class="btn btn-secondary btn-sm" type="button">Cancelar</button>
@@ -8721,11 +8780,11 @@ ${VERNAPSI_APP_TOKENS}
                 </div>
                 <div class="field" style="margin-bottom:10px;">
                   <label for="pdoc-title">Título do documento *</label>
-                  <input id="pdoc-title" type="text" maxlength="160" placeholder="Ex.: Declaração de comparecimento" />
+                  <input id="pdoc-title" type="text" maxlength="160" lang="pt-BR" spellcheck="true" placeholder="Ex.: Declaração de comparecimento" />
                 </div>
                 <div class="field" style="margin-bottom:12px;">
                   <label for="pdoc-content">Texto final do documento *</label>
-                  <textarea id="pdoc-content" rows="9" maxlength="25000" placeholder="Selecione um modelo acima para preencher automaticamente com os dados do paciente e do profissional..."></textarea>
+                  <textarea id="pdoc-content" rows="9" maxlength="45000" lang="pt-BR" spellcheck="true" placeholder="Selecione um modelo acima para preencher automaticamente com os dados do paciente e do profissional..."></textarea>
                   <div class="doc-var-chips">
                     <span class="item-meta" style="font-size:0.76rem;align-self:center;">Inserir variável:</span>
                     <button class="doc-var-btn" type="button" data-pdoc-var="{{paciente_nome}}">Nome do paciente</button>
@@ -8774,7 +8833,7 @@ ${VERNAPSI_APP_TOKENS}
           <div class="field">
             <label for="ov-date">Data</label>
             <div class="date-field-wrap">
-              <input id="ov-date" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" />
+              <input id="ov-date" type="text" inputmode="numeric" maxlength="10" spellcheck="false" placeholder="dd/mm/aaaa" autocomplete="off" />
               <button class="date-cal-btn" type="button" data-date-btn="ov-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
             </div>
           </div>
@@ -8789,7 +8848,7 @@ ${VERNAPSI_APP_TOKENS}
             <div class="field">
               <label for="ov-start">Início</label>
               <div class="time-control">
-                <input id="ov-start" type="text" class="time-input" inputmode="numeric" maxlength="5" placeholder="08:00" autocomplete="off" />
+                <input id="ov-start" type="text" class="time-input" inputmode="numeric" maxlength="5" spellcheck="false" placeholder="08:00" autocomplete="off" />
                 <select id="ov-start-ampm" class="time-ampm-select hidden" aria-label="Período inicial AM ou PM">
                   <option value="AM">AM</option>
                   <option value="PM">PM</option>
@@ -8799,7 +8858,7 @@ ${VERNAPSI_APP_TOKENS}
             <div class="field">
               <label for="ov-end">Fim</label>
               <div class="time-control">
-                <input id="ov-end" type="text" class="time-input" inputmode="numeric" maxlength="5" placeholder="12:00" autocomplete="off" />
+                <input id="ov-end" type="text" class="time-input" inputmode="numeric" maxlength="5" spellcheck="false" placeholder="12:00" autocomplete="off" />
                 <select id="ov-end-ampm" class="time-ampm-select hidden" aria-label="Período final AM ou PM">
                   <option value="AM">AM</option>
                   <option value="PM">PM</option>
@@ -8809,7 +8868,7 @@ ${VERNAPSI_APP_TOKENS}
           </div>
           <div class="field" style="flex:1;min-width:210px;">
             <label for="ov-reason">Motivo (opcional)</label>
-            <input id="ov-reason" type="text" maxlength="120" placeholder="Digite o motivo ou escolha um atalho abaixo..." autocomplete="off" />
+            <input id="ov-reason" type="text" maxlength="120" lang="pt-BR" spellcheck="true" placeholder="Digite o motivo ou escolha um atalho abaixo..." autocomplete="off" />
           </div>
           <button id="add-override-btn" class="btn btn-secondary" type="button">Adicionar</button>
         </div>
@@ -8878,15 +8937,15 @@ ${VERNAPSI_APP_TOKENS}
                 </div>
                 <div class="field">
                   <label for="cfg-crp">CRP (opcional)</label>
-                  <input id="cfg-crp" type="text" maxlength="40" placeholder="Ex.: 06/123456" />
+                  <input id="cfg-crp" type="text" maxlength="40" spellcheck="false" placeholder="Ex.: 06/123456" />
                 </div>
                 <div class="field">
                   <label for="cfg-phone">WhatsApp do consultório</label>
-                  <input id="cfg-phone" type="tel" inputmode="numeric" placeholder="(11) 99999-8888" />
+                  <input id="cfg-phone" type="tel" inputmode="numeric" spellcheck="false" placeholder="(11) 99999-8888" />
                 </div>
                 <div class="field" style="grid-column:1 / -1;">
                   <label for="cfg-address">Endereço do consultório</label>
-                  <input id="cfg-address" type="text" maxlength="255" placeholder="Rua Exemplo, 123 - Sala 45" />
+                  <input id="cfg-address" type="text" maxlength="255" lang="pt-BR" spellcheck="true" placeholder="Rua Exemplo, 123 - Sala 45" />
                 </div>
               </div>
             </div>
@@ -8896,7 +8955,7 @@ ${VERNAPSI_APP_TOKENS}
               <p class="item-meta" style="margin:0 0 12px;">Compartilhe este endereço para que pacientes solicitem ou agendem horários diretamente pela internet.</p>
               <div class="field">
                 <label for="cfg-slug">Identificador do endereço público</label>
-                <input id="cfg-slug" type="text" required minlength="3" maxlength="60" placeholder="ex.: seu-nome" autocomplete="off" />
+                <input id="cfg-slug" type="text" required minlength="3" maxlength="60" spellcheck="false" placeholder="ex.: seu-nome" autocomplete="off" />
                 <div id="cfg-slug-error" class="field-error hidden" role="alert"></div>
               </div>
               <div class="settings-link-preview">
@@ -8950,7 +9009,7 @@ ${VERNAPSI_APP_TOKENS}
                 <div class="field">
                   <label for="cfg-until">Aceitar agendamentos até (opcional)</label>
                   <div class="date-field-wrap">
-                    <input id="cfg-until" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" />
+                    <input id="cfg-until" type="text" inputmode="numeric" maxlength="10" spellcheck="false" placeholder="dd/mm/aaaa" autocomplete="off" />
                     <button class="date-cal-btn" type="button" data-date-btn="cfg-until" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
                   </div>
                 </div>
@@ -9091,7 +9150,7 @@ ${VERNAPSI_APP_TOKENS}
               <div class="grid-2">
                 <div class="field">
                   <label for="cfg-default-price">Valor padrão da sessão em R$</label>
-                  <input id="cfg-default-price" type="text" inputmode="numeric" placeholder="Ex.: 150,00" />
+                  <input id="cfg-default-price" type="text" inputmode="numeric" spellcheck="false" placeholder="Ex.: 150,00" />
                 </div>
                 <div class="field">
                   <label for="cfg-pix-key-type">Tipo de chave Pix</label>
@@ -9106,7 +9165,7 @@ ${VERNAPSI_APP_TOKENS}
                 </div>
                 <div class="field">
                   <label for="cfg-pix-key">Chave Pix</label>
-                  <input id="cfg-pix-key" type="text" maxlength="140" placeholder="Digite sua chave Pix" />
+                  <input id="cfg-pix-key" type="text" maxlength="140" spellcheck="false" placeholder="Digite sua chave Pix" />
                 </div>
                 <div class="field">
                   <label for="cfg-pix-name">Nome do recebedor</label>
@@ -9233,7 +9292,7 @@ ${VERNAPSI_APP_TOKENS}
               <input id="ad-transcript-file" class="hidden" type="file" accept=".txt,.vtt,text/plain,text/vtt" />
             </div>
             <label for="ad-transcript-input" class="ad-transcript-label">Transcrição ou notas da sessão</label>
-            <textarea id="ad-transcript-input" class="ad-transcript-textarea privacy-blur" rows="6" maxlength="120000" placeholder="Cole aqui a transcrição ou notas brutas desta sessão..."></textarea>
+            <textarea id="ad-transcript-input" class="ad-transcript-textarea privacy-blur" rows="6" maxlength="120000" lang="pt-BR" spellcheck="true" placeholder="Cole aqui a transcrição ou notas brutas desta sessão..."></textarea>
             <div id="ad-transcript-msg" class="alert" style="margin-bottom:0;"></div>
             <div class="ad-actions-row">
               <button id="ad-transcript-save-btn" class="btn btn-primary btn-sm" type="button">Salvar transcrição</button>
@@ -9257,7 +9316,7 @@ ${VERNAPSI_APP_TOKENS}
       <p id="cm-desc" class="item-meta" style="margin:0 0 12px;"></p>
       <div id="cm-reason-wrap" class="field hidden" style="margin-bottom:14px;">
         <label for="cm-reason">Motivo da recusa (opcional)</label>
-        <textarea id="cm-reason" rows="2" maxlength="300" placeholder="Ex.: Imprevisto neste horário, escolha outro dia pelo link."></textarea>
+        <textarea id="cm-reason" rows="2" maxlength="300" lang="pt-BR" spellcheck="true" placeholder="Ex.: Imprevisto neste horário, escolha outro dia pelo link."></textarea>
       </div>
       <div class="modal-actions" style="margin-top:14px;">
         <button id="cm-cancel-btn" class="btn btn-secondary" type="button">Cancelar</button>
@@ -9279,7 +9338,7 @@ ${VERNAPSI_APP_TOKENS}
       <div class="pix-qr-box">
         <img id="px-qr-img" class="pix-qr-img" width="220" height="220" decoding="async" alt="QR Code Pix" />
         <label for="px-brcode" style="font-size:0.82rem;font-weight:700;color:var(--muted);align-self:flex-start;">Código Pix Copia e Cola</label>
-        <textarea id="px-brcode" class="pix-code-box" rows="3" readonly></textarea>
+        <textarea id="px-brcode" class="pix-code-box" rows="3" spellcheck="false" readonly></textarea>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;">
         <button id="px-copy-btn" class="btn btn-primary" type="button">Copiar código Pix</button>
@@ -9309,7 +9368,7 @@ ${VERNAPSI_APP_TOKENS}
       </div>
       <div class="field" style="margin-bottom:14px;">
         <label for="pay-notes">Observação (opcional)</label>
-        <textarea id="pay-notes" rows="2" maxlength="300" placeholder="Ex.: Comprovante recebido pelo WhatsApp."></textarea>
+        <textarea id="pay-notes" rows="2" maxlength="300" lang="pt-BR" spellcheck="true" placeholder="Ex.: Comprovante recebido pelo WhatsApp."></textarea>
       </div>
       <div class="modal-actions">
         <button id="pay-cancel-btn" class="btn btn-secondary" type="button">Cancelar</button>
@@ -9357,7 +9416,7 @@ ${VERNAPSI_APP_TOKENS}
       <div class="grid-2" style="margin-bottom:12px;">
         <div class="field">
           <label for="dtpl-title">Título do modelo *</label>
-          <input id="dtpl-title" type="text" maxlength="140" placeholder="Ex.: Declaração de comparecimento" />
+          <input id="dtpl-title" type="text" maxlength="140" lang="pt-BR" spellcheck="true" placeholder="Ex.: Declaração de comparecimento" />
         </div>
         <div class="field">
           <label for="dtpl-category">Categoria</label>
@@ -9373,7 +9432,7 @@ ${VERNAPSI_APP_TOKENS}
       </div>
       <div class="field" style="margin-bottom:12px;">
         <label for="dtpl-body">Texto-base do documento *</label>
-        <textarea id="dtpl-body" rows="10" maxlength="20000" placeholder="Escreva o texto do modelo usando as variáveis abaixo..."></textarea>
+        <textarea id="dtpl-body" rows="10" maxlength="30000" lang="pt-BR" spellcheck="true" placeholder="Escreva o texto do modelo usando as variáveis abaixo..."></textarea>
         <div class="doc-var-chips">
           <span class="item-meta" style="font-size:0.76rem;align-self:center;">Inserir variável:</span>
           <button class="doc-var-btn" type="button" data-insert-var="{{paciente_nome}}">Nome do paciente</button>
@@ -9429,7 +9488,7 @@ ${VERNAPSI_APP_TOKENS}
       <p class="item-meta" style="margin:0 0 12px;">Envie este link único ao paciente para preenchimento seguro de CPF, endereço, contato de emergência e anamnese inicial. <span id="il-expires">Expira em 7 dias.</span></p>
       <div class="field" style="margin-bottom:12px;">
         <label for="il-url">Link exclusivo</label>
-        <input id="il-url" type="text" readonly />
+        <input id="il-url" type="text" spellcheck="false" readonly />
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;">
         <button id="il-copy-btn" class="btn btn-primary" type="button">Copiar link</button>
@@ -9486,7 +9545,7 @@ ${VERNAPSI_APP_TOKENS}
         <div class="pix-qr-box">
           <img id="mc-qr-img" class="pix-qr-img" width="200" height="200" decoding="async" alt="QR Code Pix Consolidado" />
           <label for="mc-brcode" style="font-size:0.82rem;font-weight:700;color:var(--muted);align-self:flex-start;">Pix Copia e Cola</label>
-          <textarea id="mc-brcode" class="pix-code-box" rows="3" readonly></textarea>
+          <textarea id="mc-brcode" class="pix-code-box" rows="3" spellcheck="false" readonly></textarea>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;">
           <button id="mc-copy-btn" class="btn btn-secondary" type="button">Copiar código Pix</button>
@@ -9508,7 +9567,7 @@ ${VERNAPSI_APP_TOKENS}
       <div class="grid-2" style="margin-bottom:12px;">
         <div class="field">
           <label for="etpl-title">Título do modelo *</label>
-          <input id="etpl-title" type="text" maxlength="140" placeholder="Ex.: SOAP adaptado" />
+          <input id="etpl-title" type="text" maxlength="140" lang="pt-BR" spellcheck="true" placeholder="Ex.: SOAP adaptado" />
         </div>
         <div class="field">
           <label for="etpl-category">Categoria</label>
@@ -9522,7 +9581,7 @@ ${VERNAPSI_APP_TOKENS}
       </div>
       <div class="field" style="margin-bottom:12px;">
         <label for="etpl-body">Estrutura do modelo *</label>
-        <textarea id="etpl-body" rows="8" maxlength="15000" placeholder="Escreva os tópicos que deseja reutilizar nas evoluções..."></textarea>
+        <textarea id="etpl-body" rows="8" maxlength="15000" lang="pt-BR" spellcheck="true" placeholder="Escreva os tópicos que deseja reutilizar nas evoluções..."></textarea>
       </div>
       <div class="modal-actions">
         <button id="etpl-cancel-btn" class="btn btn-secondary" type="button">Cancelar</button>
@@ -9542,7 +9601,7 @@ ${VERNAPSI_APP_TOKENS}
       <form id="ai-form" class="list">
         <div class="field">
           <label for="ai-title">Título *</label>
-          <input id="ai-title" type="text" required maxlength="160" placeholder="Ex.: Supervisão clínica, Almoço, Emitir notas" />
+          <input id="ai-title" type="text" required maxlength="160" lang="pt-BR" spellcheck="true" placeholder="Ex.: Supervisão clínica, Almoço, Emitir notas" />
         </div>
         <div class="grid-2">
           <div class="field">
@@ -9556,7 +9615,7 @@ ${VERNAPSI_APP_TOKENS}
           <div class="field">
             <label for="ai-date">Data *</label>
             <div class="date-field-wrap">
-              <input id="ai-date" type="text" inputmode="numeric" maxlength="10" required placeholder="dd/mm/aaaa" autocomplete="off" />
+              <input id="ai-date" type="text" inputmode="numeric" maxlength="10" required spellcheck="false" placeholder="dd/mm/aaaa" autocomplete="off" />
               <button class="date-cal-btn" type="button" data-date-btn="ai-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
             </div>
           </div>
@@ -9569,7 +9628,7 @@ ${VERNAPSI_APP_TOKENS}
           <div class="field">
             <label for="ai-start">Início *</label>
             <div class="time-control">
-              <input id="ai-start" class="time-input" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM" autocomplete="off" />
+              <input id="ai-start" class="time-input" type="text" inputmode="numeric" maxlength="5" spellcheck="false" placeholder="HH:MM" autocomplete="off" />
               <select id="ai-start-ampm" class="ampm-select hidden" aria-label="Período início">
                 <option value="AM">AM</option>
                 <option value="PM">PM</option>
@@ -9579,7 +9638,7 @@ ${VERNAPSI_APP_TOKENS}
           <div class="field">
             <label for="ai-end">Término *</label>
             <div class="time-control">
-              <input id="ai-end" class="time-input" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM" autocomplete="off" />
+              <input id="ai-end" class="time-input" type="text" inputmode="numeric" maxlength="5" spellcheck="false" placeholder="HH:MM" autocomplete="off" />
               <select id="ai-end-ampm" class="ampm-select hidden" aria-label="Período término">
                 <option value="AM">AM</option>
                 <option value="PM">PM</option>
@@ -9602,7 +9661,7 @@ ${VERNAPSI_APP_TOKENS}
         </div>
         <div class="field">
           <label for="ai-notes">Anotações (criptografadas)</label>
-          <textarea id="ai-notes" class="privacy-blur" rows="3" maxlength="10000" placeholder="Notas pessoais ou lembretes deste compromisso..."></textarea>
+          <textarea id="ai-notes" class="privacy-blur" rows="3" maxlength="10000" lang="pt-BR" spellcheck="true" placeholder="Notas pessoais ou lembretes deste compromisso..."></textarea>
         </div>
         <div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:6px;">
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -9631,7 +9690,7 @@ ${VERNAPSI_APP_TOKENS}
         <div class="field">
           <label for="rs-date">Nova data *</label>
           <div class="date-field-wrap">
-            <input id="rs-date" type="text" inputmode="numeric" maxlength="10" required placeholder="dd/mm/aaaa" autocomplete="off" />
+            <input id="rs-date" type="text" inputmode="numeric" maxlength="10" required spellcheck="false" placeholder="dd/mm/aaaa" autocomplete="off" />
             <button class="date-cal-btn" type="button" data-date-btn="rs-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
           </div>
         </div>
@@ -9639,7 +9698,7 @@ ${VERNAPSI_APP_TOKENS}
           <div class="field">
             <label for="rs-start">Novo início *</label>
             <div class="time-control">
-              <input id="rs-start" class="time-input" type="text" inputmode="numeric" maxlength="5" required placeholder="HH:MM" autocomplete="off" />
+              <input id="rs-start" class="time-input" type="text" inputmode="numeric" maxlength="5" required spellcheck="false" placeholder="HH:MM" autocomplete="off" />
               <select id="rs-start-ampm" class="ampm-select hidden" aria-label="Período início">
                 <option value="AM">AM</option>
                 <option value="PM">PM</option>
@@ -9649,7 +9708,7 @@ ${VERNAPSI_APP_TOKENS}
           <div class="field">
             <label for="rs-end">Novo término *</label>
             <div class="time-control">
-              <input id="rs-end" class="time-input" type="text" inputmode="numeric" maxlength="5" required placeholder="HH:MM" autocomplete="off" />
+              <input id="rs-end" class="time-input" type="text" inputmode="numeric" maxlength="5" required spellcheck="false" placeholder="HH:MM" autocomplete="off" />
               <select id="rs-end-ampm" class="ampm-select hidden" aria-label="Período término">
                 <option value="AM">AM</option>
                 <option value="PM">PM</option>
@@ -9690,21 +9749,21 @@ ${VERNAPSI_APP_TOKENS}
           <div class="field">
             <label for="br-start-date">Data inicial *</label>
             <div class="date-field-wrap">
-              <input id="br-start-date" type="text" inputmode="numeric" maxlength="10" required placeholder="dd/mm/aaaa" autocomplete="off" />
+              <input id="br-start-date" type="text" inputmode="numeric" maxlength="10" required spellcheck="false" placeholder="dd/mm/aaaa" autocomplete="off" />
               <button class="date-cal-btn" type="button" data-date-btn="br-start-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
             </div>
           </div>
           <div class="field">
             <label for="br-end-date">Data final *</label>
             <div class="date-field-wrap">
-              <input id="br-end-date" type="text" inputmode="numeric" maxlength="10" required placeholder="dd/mm/aaaa" autocomplete="off" />
+              <input id="br-end-date" type="text" inputmode="numeric" maxlength="10" required spellcheck="false" placeholder="dd/mm/aaaa" autocomplete="off" />
               <button class="date-cal-btn" type="button" data-date-btn="br-end-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
             </div>
           </div>
         </div>
         <div class="field">
           <label for="br-reason">Motivo (opcional)</label>
-          <input id="br-reason" type="text" maxlength="120" placeholder="Ex.: Férias, Recesso, Congresso" />
+          <input id="br-reason" type="text" maxlength="120" lang="pt-BR" spellcheck="true" placeholder="Ex.: Férias, Recesso, Congresso" />
           <div class="doc-var-chips" style="margin-top:6px;">
             <button class="doc-var-btn" type="button" data-br-reason="Férias">Férias</button>
             <button class="doc-var-btn" type="button" data-br-reason="Recesso">Recesso</button>
@@ -9737,7 +9796,7 @@ ${VERNAPSI_APP_TOKENS}
         <div class="field">
           <label for="be-date">Data *</label>
           <div class="date-field-wrap">
-            <input id="be-date" type="text" inputmode="numeric" maxlength="10" required placeholder="dd/mm/aaaa" autocomplete="off" />
+            <input id="be-date" type="text" inputmode="numeric" maxlength="10" required spellcheck="false" placeholder="dd/mm/aaaa" autocomplete="off" />
             <button class="date-cal-btn" type="button" data-date-btn="be-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
           </div>
         </div>
@@ -9749,7 +9808,7 @@ ${VERNAPSI_APP_TOKENS}
           <div class="field">
             <label for="be-start">Início *</label>
             <div class="time-control">
-              <input id="be-start" class="time-input" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM" autocomplete="off" />
+              <input id="be-start" class="time-input" type="text" inputmode="numeric" maxlength="5" spellcheck="false" placeholder="HH:MM" autocomplete="off" />
               <select id="be-start-ampm" class="ampm-select hidden" aria-label="Período início">
                 <option value="AM">AM</option>
                 <option value="PM">PM</option>
@@ -9759,7 +9818,7 @@ ${VERNAPSI_APP_TOKENS}
           <div class="field">
             <label for="be-end">Término *</label>
             <div class="time-control">
-              <input id="be-end" class="time-input" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM" autocomplete="off" />
+              <input id="be-end" class="time-input" type="text" inputmode="numeric" maxlength="5" spellcheck="false" placeholder="HH:MM" autocomplete="off" />
               <select id="be-end-ampm" class="ampm-select hidden" aria-label="Período término">
                 <option value="AM">AM</option>
                 <option value="PM">PM</option>
@@ -9769,7 +9828,7 @@ ${VERNAPSI_APP_TOKENS}
         </div>
         <div class="field">
           <label for="be-reason">Motivo (opcional)</label>
-          <input id="be-reason" type="text" maxlength="120" placeholder="Ex.: Almoço, Supervisão, Reunião" />
+          <input id="be-reason" type="text" maxlength="120" lang="pt-BR" spellcheck="true" placeholder="Ex.: Almoço, Supervisão, Reunião" />
         </div>
         <div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:6px;">
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -9859,9 +9918,10 @@ ${VERNAPSI_APP_TOKENS}
         <button id="cal-pop-close" class="btn btn-secondary btn-sm" type="button">Fechar</button>
       </div>
     </div>
-  </div>
+  </div>${ssrBootstrapTag}
 
-  <script src="/panel-motion.js?v=2"></script>
+  <script src="/panel-motion.js?v=5"></script>
+  <script src="/panel-editor.js?v=1"></script>
   <script>
     (function () {
       var MONTHS_PT = [
@@ -11515,11 +11575,17 @@ ${VERNAPSI_APP_TOKENS}
         ev.stopPropagation();
         state.pickerMonthIso = addMonthsIso(state.pickerMonthIso, -1);
         renderPickerPopover(true);
+        if (window.VernaMotion && typeof window.VernaMotion.animateDirectionalSwap === 'function') {
+          window.VernaMotion.animateDirectionalSwap(el.calPopGrid, 'prev');
+        }
       });
       el.calPopNext.addEventListener('click', function (ev) {
         ev.stopPropagation();
         state.pickerMonthIso = addMonthsIso(state.pickerMonthIso, 1);
         renderPickerPopover(true);
+        if (window.VernaMotion && typeof window.VernaMotion.animateDirectionalSwap === 'function') {
+          window.VernaMotion.animateDirectionalSwap(el.calPopGrid, 'next');
+        }
       });
       el.calPopToday.addEventListener('click', function (ev) {
         ev.stopPropagation();
@@ -11635,8 +11701,41 @@ ${VERNAPSI_APP_TOKENS}
       var AGENDA_WINDOW_CACHE_PREFIX = 'agenda-window:';
       var AGENDA_WINDOW_STALE_MS = 60000;
       var AGENDA_WINDOW_MAX_MS = 300000;
-      var SKELETON_DELAY_MS = 140;
+      var SKELETON_DELAY_MS = 150;
       var SKELETON_MIN_SHOW_MS = 220;
+
+      function scheduleSmartSkeleton(container, renderFn, delayMs) {
+        var waitMs = typeof delayMs === 'number' ? delayMs : SKELETON_DELAY_MS;
+        if (window.VernaMotion && typeof window.VernaMotion.scheduleSkeleton === 'function') {
+          return window.VernaMotion.scheduleSkeleton(container, renderFn, waitMs);
+        }
+        var shownAt = 0;
+        var cancelled = false;
+        var timer = typeof renderFn === 'function'
+          ? setTimeout(function () {
+              timer = null;
+              if (cancelled) return;
+              shownAt = Date.now();
+              renderFn();
+            }, waitMs)
+          : null;
+        return {
+          cancel: function () {
+            cancelled = true;
+            if (timer) {
+              clearTimeout(timer);
+              timer = null;
+            }
+          },
+          wasShown: function () { return shownAt > 0; },
+          waitMinDisplay: function (minMs) {
+            if (!shownAt) return Promise.resolve();
+            var remaining = (typeof minMs === 'number' ? minMs : SKELETON_MIN_SHOW_MS) - (Date.now() - shownAt);
+            if (remaining <= 0) return Promise.resolve();
+            return new Promise(function (resolve) { setTimeout(resolve, remaining); });
+          }
+        };
+      }
       var panelMemoryCache = new Map();
       var panelInFlightGet = new Map();
 
@@ -11946,42 +12045,28 @@ ${VERNAPSI_APP_TOKENS}
         }
 
         var win = computeAgendaWindowRange(fromIso, toIso);
-        var skeletonTimer = null;
-        var skeletonShownAt = 0;
-        if (typeof opts.onLoading === 'function') {
-          skeletonTimer = setTimeout(function () {
-            skeletonTimer = null;
-            if (isStaleCheck()) return;
-            skeletonShownAt = Date.now();
-            opts.onLoading();
-          }, SKELETON_DELAY_MS);
-        }
+        var skHandle = typeof opts.onLoading === 'function'
+          ? scheduleSmartSkeleton(opts.revealEl || el.agendaLayout, function () {
+              if (isStaleCheck()) return;
+              opts.onLoading();
+            }, SKELETON_DELAY_MS)
+          : null;
         try {
           var payload = await fetchAgendaWindowData(win.from, win.to);
-          if (skeletonTimer) {
-            clearTimeout(skeletonTimer);
-            skeletonTimer = null;
-          }
-          if (skeletonShownAt > 0 && !isStaleCheck()) {
-            var elapsed = Date.now() - skeletonShownAt;
-            var remaining = SKELETON_MIN_SHOW_MS - elapsed;
-            if (remaining > 0) {
-              await new Promise(function (resolve) { setTimeout(resolve, remaining); });
-            }
+          if (skHandle) skHandle.cancel();
+          if (skHandle && skHandle.wasShown() && !isStaleCheck()) {
+            await skHandle.waitMinDisplay(SKELETON_MIN_SHOW_MS);
           }
           var slice = sliceAgendaWindowPayload(payload, fromIso, toIso);
           if (!isStaleCheck()) {
             onRender(slice, false);
-            if (skeletonShownAt > 0 && opts.revealEl) {
+            if (skHandle && skHandle.wasShown() && opts.revealEl) {
               triggerContentReveal(opts.revealEl, opts.revealStagger);
             }
           }
           return slice;
         } finally {
-          if (skeletonTimer) {
-            clearTimeout(skeletonTimer);
-            skeletonTimer = null;
-          }
+          if (skHandle) skHandle.cancel();
         }
       }
 
@@ -12110,6 +12195,9 @@ ${VERNAPSI_APP_TOKENS}
         var cached = !force ? getCachedEntry(url) : null;
         if (cached) {
           onRender(cached.data, true);
+          if (opts.alwaysReveal && opts.revealEl) {
+            triggerContentReveal(opts.revealEl, opts.revealStagger, { source: 'nav', force: true });
+          }
           fetchDedupedGet(url)
             .then(function (fresh) {
               if (isStale()) return;
@@ -12120,41 +12208,30 @@ ${VERNAPSI_APP_TOKENS}
             .catch(function () {});
           return cached.data;
         }
-        var skeletonTimer = null;
-        var skeletonShownAt = 0;
-        if (typeof opts.onLoading === 'function') {
-          skeletonTimer = setTimeout(function () {
-            skeletonTimer = null;
-            if (isStale()) return;
-            skeletonShownAt = Date.now();
-            opts.onLoading();
-          }, SKELETON_DELAY_MS);
-        }
+        var skHandle = typeof opts.onLoading === 'function'
+          ? scheduleSmartSkeleton(opts.revealEl || null, function () {
+              if (isStale()) return;
+              opts.onLoading();
+            }, SKELETON_DELAY_MS)
+          : null;
         try {
           var fresh = await fetchDedupedGet(url);
-          if (skeletonTimer) {
-            clearTimeout(skeletonTimer);
-            skeletonTimer = null;
-          }
-          if (skeletonShownAt > 0 && !isStale()) {
-            var elapsed = Date.now() - skeletonShownAt;
-            var remaining = SKELETON_MIN_SHOW_MS - elapsed;
-            if (remaining > 0) {
-              await new Promise(function (resolve) { setTimeout(resolve, remaining); });
-            }
+          if (skHandle) skHandle.cancel();
+          if (skHandle && skHandle.wasShown() && !isStale()) {
+            await skHandle.waitMinDisplay(SKELETON_MIN_SHOW_MS);
           }
           if (!isStale()) {
             onRender(fresh, false);
-            if (skeletonShownAt > 0 && opts.revealEl) {
-              triggerContentReveal(opts.revealEl, opts.revealStagger, { source: 'skeleton' });
+            if (((skHandle && skHandle.wasShown()) || opts.alwaysReveal) && opts.revealEl) {
+              triggerContentReveal(opts.revealEl, opts.revealStagger, {
+                source: skHandle && skHandle.wasShown() ? 'skeleton' : 'nav',
+                force: Boolean(opts.alwaysReveal)
+              });
             }
           }
           return fresh;
         } finally {
-          if (skeletonTimer) {
-            clearTimeout(skeletonTimer);
-            skeletonTimer = null;
-          }
+          if (skHandle) skHandle.cancel();
         }
       }
 
@@ -12168,6 +12245,9 @@ ${VERNAPSI_APP_TOKENS}
           var cachedDatas = cachedEntries.map(function (e) { return e.data; });
           var combinedHash = cachedEntries.map(function (e) { return e.hash; }).join('|');
           onRender(cachedDatas, true);
+          if (opts.alwaysReveal && opts.revealEl) {
+            triggerContentReveal(opts.revealEl, opts.revealStagger, { source: 'nav', force: true });
+          }
           Promise.all(urls.map(function (u) { return fetchDedupedGet(u); }))
             .then(function (freshDatas) {
               if (isStale()) return;
@@ -12179,41 +12259,30 @@ ${VERNAPSI_APP_TOKENS}
             .catch(function () {});
           return cachedDatas;
         }
-        var skeletonTimer = null;
-        var skeletonShownAt = 0;
-        if (typeof opts.onLoading === 'function') {
-          skeletonTimer = setTimeout(function () {
-            skeletonTimer = null;
-            if (isStale()) return;
-            skeletonShownAt = Date.now();
-            opts.onLoading();
-          }, SKELETON_DELAY_MS);
-        }
+        var skHandle = typeof opts.onLoading === 'function'
+          ? scheduleSmartSkeleton(opts.revealEl || null, function () {
+              if (isStale()) return;
+              opts.onLoading();
+            }, SKELETON_DELAY_MS)
+          : null;
         try {
           var freshDatas = await Promise.all(urls.map(function (u) { return fetchDedupedGet(u); }));
-          if (skeletonTimer) {
-            clearTimeout(skeletonTimer);
-            skeletonTimer = null;
-          }
-          if (skeletonShownAt > 0 && !isStale()) {
-            var elapsed = Date.now() - skeletonShownAt;
-            var remaining = SKELETON_MIN_SHOW_MS - elapsed;
-            if (remaining > 0) {
-              await new Promise(function (resolve) { setTimeout(resolve, remaining); });
-            }
+          if (skHandle) skHandle.cancel();
+          if (skHandle && skHandle.wasShown() && !isStale()) {
+            await skHandle.waitMinDisplay(SKELETON_MIN_SHOW_MS);
           }
           if (!isStale()) {
             onRender(freshDatas, false);
-            if (skeletonShownAt > 0 && opts.revealEl) {
-              triggerContentReveal(opts.revealEl, opts.revealStagger);
+            if (((skHandle && skHandle.wasShown()) || opts.alwaysReveal) && opts.revealEl) {
+              triggerContentReveal(opts.revealEl, opts.revealStagger, {
+                source: skHandle && skHandle.wasShown() ? 'skeleton' : 'nav',
+                force: Boolean(opts.alwaysReveal)
+              });
             }
           }
           return freshDatas;
         } finally {
-          if (skeletonTimer) {
-            clearTimeout(skeletonTimer);
-            skeletonTimer = null;
-          }
+          if (skHandle) skHandle.cancel();
         }
       }
 
@@ -12648,10 +12717,20 @@ ${VERNAPSI_APP_TOKENS}
         var validPane = ['profile', 'link', 'schedule', 'gcal', 'finance', 'evo-templates', 'documents', 'sessions'].includes(pane) ? pane : 'profile';
         var prevPane = state.settingsPane;
         state.settingsPane = validPane;
-        ['profile', 'link', 'schedule', 'gcal', 'finance', 'evo-templates', 'documents', 'sessions'].forEach(function (name) {
+        var paneNames = ['profile', 'link', 'schedule', 'gcal', 'finance', 'evo-templates', 'documents', 'sessions'];
+        // Pass 1: immediately hide every inactive settings pane & cancel pending animations
+        paneNames.forEach(function (name) {
           var paneEl = document.getElementById('cfg-pane-' + name);
           var navEl = document.getElementById('cfg-nav-' + name);
-          if (paneEl) paneEl.classList.toggle('hidden', name !== validPane);
+          if (paneEl && name !== validPane) {
+            if (paneEl._enterTimer) {
+              clearTimeout(paneEl._enterTimer);
+              paneEl._enterTimer = null;
+            }
+            paneEl.classList.remove('ui-enter', 'content-enter-active', 'content-reveal');
+            paneEl.classList.add('hidden');
+            paneEl.setAttribute('aria-hidden', 'true');
+          }
           if (navEl) {
             navEl.classList.toggle('active', name === validPane);
             if (name === validPane && typeof navEl.scrollIntoView === 'function') {
@@ -12659,13 +12738,18 @@ ${VERNAPSI_APP_TOKENS}
             }
           }
         });
+        // Pass 2: show target settings pane
+        var activePaneEl = document.getElementById('cfg-pane-' + validPane);
+        if (activePaneEl) {
+          activePaneEl.classList.remove('hidden');
+          activePaneEl.setAttribute('aria-hidden', 'false');
+        }
         el.settingsFooter.classList.toggle('hidden', validPane === 'documents' || validPane === 'evo-templates' || validPane === 'sessions');
         if (prevPane !== validPane) {
           if (window.VernaMotion && typeof window.VernaMotion.markNavigation === 'function') {
             window.VernaMotion.markNavigation('cfg:' + validPane);
           }
-          var activePaneEl = document.getElementById('cfg-pane-' + validPane);
-          if (activePaneEl) animateSectionEnter(activePaneEl, '.form-block');
+          if (activePaneEl) animateSectionEnter(activePaneEl, '.form-block', { force: true });
         }
         if (window.VernaMotion && typeof window.VernaMotion.syncSegmentedControls === 'function') {
           window.VernaMotion.syncSegmentedControls(false);
@@ -13033,6 +13117,17 @@ ${VERNAPSI_APP_TOKENS}
         }
       });
 
+      function pulseEntityById(entityId) {
+        if (!entityId || !window.VernaMotion || typeof window.VernaMotion.pulseUpdated !== 'function') return;
+        var targetId = String(entityId);
+        var nodes = document.querySelectorAll('[data-entity-id]');
+        for (var i = 0; i < nodes.length; i++) {
+          if (nodes[i].getAttribute('data-entity-id') === targetId) {
+            window.VernaMotion.pulseUpdated(nodes[i]);
+          }
+        }
+      }
+
       function requestStatusChange(appt, nextStatus, onRefresh) {
         if (nextStatus === 'CONFIRMED' && appt.status === 'PENDING') {
           openConfirmModal({
@@ -13050,6 +13145,7 @@ ${VERNAPSI_APP_TOKENS}
               });
               showAlert('Pedido aprovado e consulta confirmada.', 'ok');
               if (onRefresh) await onRefresh(res, 'approve');
+              pulseEntityById(appt.id);
             }
           });
           return;
@@ -13079,6 +13175,7 @@ ${VERNAPSI_APP_TOKENS}
                 showAlert('Sessão marcada como realizada.', 'ok');
               }
               if (onRefresh) await onRefresh();
+              pulseEntityById(appt.id);
             }
           });
           return;
@@ -13106,6 +13203,7 @@ ${VERNAPSI_APP_TOKENS}
                 showAlert('Falta registrada com sucesso.', 'ok');
               }
               if (onRefresh) await onRefresh();
+              pulseEntityById(appt.id);
             }
           });
           return;
@@ -13158,6 +13256,7 @@ ${VERNAPSI_APP_TOKENS}
             });
             showAlert('Consulta confirmada.', 'ok');
             if (onRefresh) await onRefresh();
+            pulseEntityById(appt.id);
           }
         });
       }
@@ -13268,6 +13367,7 @@ ${VERNAPSI_APP_TOKENS}
       function applyAgendaSidebarOpen(open, persist) {
         state.agendaSidebarOpen = Boolean(open);
         if (persist) saveAgendaSidebarOpen(state.agendaSidebarOpen);
+        document.documentElement.classList.toggle('vm-agenda-side-collapsed', !state.agendaSidebarOpen);
         if (el.agendaLayout) {
           el.agendaLayout.classList.toggle('is-side-collapsed', !state.agendaSidebarOpen);
         }
@@ -13570,6 +13670,7 @@ ${VERNAPSI_APP_TOKENS}
         if (!node || !appt) return node;
         node.setAttribute('data-agenda-layer', appt.status === 'PENDING' ? 'pending' : 'session');
         node.setAttribute('data-gcal', appt.googleEventId ? '1' : '0');
+        if (appt.id) node.setAttribute('data-entity-id', String(appt.id));
         return node;
       }
 
@@ -13699,6 +13800,7 @@ ${VERNAPSI_APP_TOKENS}
         } else {
           await loadAgenda();
         }
+        pulseEntityById(item && item.id);
       }
 
       async function refreshAgendaCounters(forceRefresh) {
@@ -13973,7 +14075,12 @@ ${VERNAPSI_APP_TOKENS}
         }
 
         if (appt.notes) {
-          meta.appendChild(document.createTextNode(' • Obs.: ' + appt.notes));
+          meta.appendChild(document.createTextNode(' • Obs.: '));
+          var notesSpan = document.createElement('span');
+          notesSpan.className = 'privacy-blur';
+          notesSpan.setAttribute('data-privacy-sensitive', 'true');
+          notesSpan.textContent = appt.notes;
+          meta.appendChild(notesSpan);
         }
         patientCol.appendChild(meta);
 
@@ -14139,7 +14246,12 @@ ${VERNAPSI_APP_TOKENS}
         if (appt.notes) {
           var noteEl = document.createElement('div');
           noteEl.className = 'ad-summary-meta';
-          noteEl.textContent = 'Obs.: ' + appt.notes;
+          noteEl.appendChild(document.createTextNode('Obs.: '));
+          var noteVal = document.createElement('span');
+          noteVal.className = 'privacy-blur';
+          noteVal.setAttribute('data-privacy-sensitive', 'true');
+          noteVal.textContent = appt.notes;
+          noteEl.appendChild(noteVal);
           container.appendChild(noteEl);
         }
       }
@@ -15244,6 +15356,7 @@ ${VERNAPSI_APP_TOKENS}
         var row = document.createElement('div');
         row.className = 'agenda-task-row cat-' + (item.category || 'PERSONAL');
         row.setAttribute('data-agenda-layer', 'task');
+        if (item && item.id) row.setAttribute('data-entity-id', String(item.id));
         row.style.cursor = 'pointer';
         row.addEventListener('contextmenu', function (ev) {
           openAgendaContextMenu(ev, { kind: 'task', data: item, onRefresh: opts.onUpdated || loadAgenda });
@@ -16534,7 +16647,11 @@ ${VERNAPSI_APP_TOKENS}
 
           box.className = 'timeline-event timeline-event-' + density + (isRichCard ? ' timeline-event-rich' : '') + ' status-' + appt.status;
           tagApptLayerElement(box, appt);
-          box.title = timeRangeTxt + ' · ' + patientNameTxt + ' · ' + modalityLabel + ' · ' + statusLabel + (appt.status !== 'CANCELLED' ? ' · ' + payLabel : '');
+          setPrivacySafeTitle(
+            box,
+            timeRangeTxt + ' · ' + patientNameTxt + ' · ' + modalityLabel + ' · ' + statusLabel + (appt.status !== 'CANCELLED' ? ' · ' + payLabel : ''),
+            timeRangeTxt + ' · ' + modalityLabel + ' · ' + statusLabel + (appt.status !== 'CANCELLED' ? ' · ' + payLabel : '')
+          );
 
           if (isRichCard) {
             var richTop = document.createElement('div');
@@ -16669,7 +16786,12 @@ ${VERNAPSI_APP_TOKENS}
 
           box.className = 'timeline-event timeline-event-' + density + ' is-task cat-' + (task.category || 'PERSONAL') + (task.completed ? ' is-completed' : '');
           box.setAttribute('data-agenda-layer', 'task');
-          box.title = taskTimeTxt + ' · ' + task.title + ' · ' + taskCatTxt + (task.completed ? ' · Concluída' : '');
+          if (task && task.id) box.setAttribute('data-entity-id', String(task.id));
+          setPrivacySafeTitle(
+            box,
+            taskTimeTxt + ' · ' + task.title + ' · ' + taskCatTxt + (task.completed ? ' · Concluída' : ''),
+            taskTimeTxt + ' · ' + taskCatTxt + (task.completed ? ' · Concluída' : '')
+          );
 
           if (density === 'short') {
             var tsRow = document.createElement('div');
@@ -17546,7 +17668,11 @@ ${VERNAPSI_APP_TOKENS}
                     pDot.setAttribute('aria-hidden', 'true');
                     pill.appendChild(pDot);
                     var pillTimeLabel = formatTimeDisplay(appt.time);
-                    pill.title = pillTimeLabel + ' • ' + appt.patient.name + ' • Pagamento: ' + (PAYMENT_STATUS_LABELS[paySt] || 'Pendente');
+                    setPrivacySafeTitle(
+                      pill,
+                      pillTimeLabel + ' • ' + appt.patient.name + ' • Pagamento: ' + (PAYMENT_STATUS_LABELS[paySt] || 'Pendente'),
+                      pillTimeLabel + ' • Sessão • Pagamento: ' + (PAYMENT_STATUS_LABELS[paySt] || 'Pendente')
+                    );
                   }
                   var pillTxt = document.createElement('span');
                   pillTxt.className = 'pill-title';
@@ -17573,7 +17699,11 @@ ${VERNAPSI_APP_TOKENS}
                   tPill.setAttribute('data-agenda-layer', 'task');
                   tPill.setAttribute('role', 'button');
                   tPill.setAttribute('tabindex', '0');
-                  tPill.title = (task.allDay ? 'Dia inteiro' : formatTimeDisplay(task.startTime)) + ' · ' + task.title;
+                  setPrivacySafeTitle(
+                    tPill,
+                    (task.allDay ? 'Dia inteiro' : formatTimeDisplay(task.startTime)) + ' · ' + task.title,
+                    task.allDay ? 'Dia inteiro · Tarefa' : formatTimeDisplay(task.startTime) + ' · Tarefa'
+                  );
                   tPill.appendChild(createTaskQuickCheckButton(task, loadAgenda));
                   var tTxt = document.createElement('span');
                   tTxt.className = 'pill-title';
@@ -18425,7 +18555,7 @@ ${VERNAPSI_APP_TOKENS}
             }
 
             state.requests.forEach(function (appt) {
-              el.requestsList.appendChild(buildAppointmentRow(appt, {
+              var reqRow = buildAppointmentRow(appt, {
                 showDate: true,
                 mode: 'request',
                 onRefresh: async function (actionRes, actionKind) {
@@ -18439,16 +18569,20 @@ ${VERNAPSI_APP_TOKENS}
                   } else {
                     el.requestsWaBanner.classList.remove('visible');
                   }
+                  if (window.VernaMotion && typeof window.VernaMotion.collapseAndRemove === 'function' && reqRow) {
+                    await window.VernaMotion.collapseAndRemove(reqRow, { keepInDom: true });
+                  }
                   await loadBookingRequests(true);
                 }
-              }));
+              });
+              el.requestsList.appendChild(reqRow);
             });
           },
           {
             force: forceRefresh === true,
             alwaysReveal: forceRefresh === true,
             revealEl: el.requestsList,
-            revealStagger: '.item-card',
+            revealStagger: '.appt-row, .item-card',
             isStale: function () { return reqSeq !== state.requestsLoadSeq; },
             onLoading: function () {
               renderCardListSkeleton(el.requestsList, 3);
@@ -18609,9 +18743,13 @@ ${VERNAPSI_APP_TOKENS}
               setTimeInputValue(endInput, rule.endTime);
 
               var rmBtn = createIconRemoveButton('Remover turno');
-              rmBtn.addEventListener('click', function () {
+              rmBtn.addEventListener('click', async function () {
                 var idx = state.rules.indexOf(rule);
                 if (idx >= 0) {
+                  rmBtn.disabled = true;
+                  if (window.VernaMotion && typeof window.VernaMotion.collapseAndRemove === 'function') {
+                    await window.VernaMotion.collapseAndRemove(row, { keepInDom: true });
+                  }
                   state.rules.splice(idx, 1);
                   state.rulesDirty = true;
                   renderAvailabilityEditor({ animateDay: wd.day });
@@ -18630,7 +18768,7 @@ ${VERNAPSI_APP_TOKENS}
         });
 
         if (animatedDayBox) {
-          animateSectionEnter(animatedDayBox, '.shift-row');
+          animateSectionEnter(animatedDayBox, '.shift-row', { force: true });
         }
 
         el.overridesList.textContent = '';
@@ -18640,7 +18778,7 @@ ${VERNAPSI_APP_TOKENS}
           empty.textContent = 'Nenhum bloqueio ou abertura extra futura cadastrada.';
           el.overridesList.appendChild(empty);
           if (animOpts.animateOverrides) {
-            animateSectionEnter(el.overridesList);
+            animateSectionEnter(el.overridesList, null, { force: true });
           }
           return;
         }
@@ -18675,7 +18813,7 @@ ${VERNAPSI_APP_TOKENS}
             var nextOverrides = state.savedOverrides.filter(function (_item, i) { return i !== index; });
             rmBtn.disabled = true;
             try {
-              await persistOverrides(nextOverrides, 'Bloqueio/abertura removido com sucesso.');
+              await persistOverrides(nextOverrides, 'Bloqueio/abertura removido com sucesso.', card);
             } finally {
               rmBtn.disabled = false;
             }
@@ -18686,11 +18824,11 @@ ${VERNAPSI_APP_TOKENS}
           el.overridesList.appendChild(card);
         });
         if (animOpts.animateOverrides) {
-          animateSectionEnter(el.overridesList, '.item-card');
+          animateSectionEnter(el.overridesList, '.item-card', { force: true });
         }
       }
 
-      async function persistOverrides(nextOverrides, successMessage) {
+      async function persistOverrides(nextOverrides, successMessage, removingCardEl) {
         state.availabilitySaving = true;
         try {
           var data = await apiFetch('/api/panel/availability', {
@@ -18701,6 +18839,9 @@ ${VERNAPSI_APP_TOKENS}
               overrides: serializeOverrides(nextOverrides)
             })
           });
+          if (removingCardEl && window.VernaMotion && typeof window.VernaMotion.collapseAndRemove === 'function') {
+            await window.VernaMotion.collapseAndRemove(removingCardEl, { keepInDom: true });
+          }
           state.savedRules = cloneList(data.rules || []);
           if (!state.rulesDirty) {
             state.rules = cloneList(data.rules || []);
@@ -18876,37 +19017,24 @@ ${VERNAPSI_APP_TOKENS}
       async function loadHolidays(forceRefresh) {
         syncHolidaysYearOptions(state.holidayAvailableYears);
         var yearVal = el.holidaysYearSelect ? Number(el.holidaysYearSelect.value) : computeDefaultHolidayYears()[0];
-        var skTimer = null;
-        var skShownAt = 0;
-        if (!Array.isArray(state.holidaysByYear[yearVal]) && el.holidaysList) {
-          skTimer = setTimeout(function () {
-            skTimer = null;
-            skShownAt = Date.now();
-            renderCardListSkeleton(el.holidaysList, 4);
-          }, SKELETON_DELAY_MS);
-        }
+        var skHandle = (!Array.isArray(state.holidaysByYear[yearVal]) && el.holidaysList)
+          ? scheduleSmartSkeleton(el.holidaysList, function () {
+              renderCardListSkeleton(el.holidaysList, 4);
+            }, SKELETON_DELAY_MS)
+          : null;
         try {
           await ensureHolidaysLoadedForYears([yearVal], forceRefresh !== false);
-          if (skTimer) {
-            clearTimeout(skTimer);
-            skTimer = null;
-          }
-          if (skShownAt > 0) {
-            var remaining = SKELETON_MIN_SHOW_MS - (Date.now() - skShownAt);
-            if (remaining > 0) {
-              await new Promise(function (resolve) { setTimeout(resolve, remaining); });
-            }
+          if (skHandle) skHandle.cancel();
+          if (skHandle && skHandle.wasShown()) {
+            await skHandle.waitMinDisplay(SKELETON_MIN_SHOW_MS);
           }
           syncHolidaysYearOptions(state.holidayAvailableYears, yearVal);
           renderHolidaysList(state.holidaysByYear[yearVal] || []);
-          if (skShownAt > 0 && el.holidaysList) {
-            triggerContentReveal(el.holidaysList, '.item-card');
+          if (skHandle && skHandle.wasShown() && el.holidaysList) {
+            triggerContentReveal(el.holidaysList, '.holiday-card, .item-card');
           }
         } finally {
-          if (skTimer) {
-            clearTimeout(skTimer);
-            skTimer = null;
-          }
+          if (skHandle) skHandle.cancel();
         }
       }
 
@@ -18924,6 +19052,8 @@ ${VERNAPSI_APP_TOKENS}
           },
           {
             force: forceRefresh === true,
+            revealEl: el.weeklyEditor,
+            revealStagger: '.day-block',
             isStale: function () { return reqSeq !== state.availabilityLoadSeq; },
             onLoading: function () {
               if (el.weeklyEditor) renderCardListSkeleton(el.weeklyEditor, 5);
@@ -19283,12 +19413,27 @@ ${VERNAPSI_APP_TOKENS}
         var prevPane = state.pfPane;
         state.pfPane = pane;
         var panes = ['personal', 'address', 'guardian', 'extra', 'sessions', 'records', 'documents'];
+        // Pass 1: immediately hide every inactive patient pane & cancel pending animations
         panes.forEach(function (name) {
           var paneEl = document.getElementById('pf-pane-' + name);
           var navEl = document.getElementById('pf-nav-' + name);
-          if (paneEl) paneEl.classList.toggle('hidden', name !== pane);
+          if (paneEl && name !== pane) {
+            if (paneEl._enterTimer) {
+              clearTimeout(paneEl._enterTimer);
+              paneEl._enterTimer = null;
+            }
+            paneEl.classList.remove('ui-enter', 'content-enter-active', 'content-reveal');
+            paneEl.classList.add('hidden');
+            paneEl.setAttribute('aria-hidden', 'true');
+          }
           if (navEl) navEl.classList.toggle('active', name === pane);
         });
+        // Pass 2: reveal exclusively the target patient pane
+        var activePfPaneEl = document.getElementById('pf-pane-' + pane);
+        if (activePfPaneEl) {
+          activePfPaneEl.classList.remove('hidden');
+          activePfPaneEl.setAttribute('aria-hidden', 'false');
+        }
         var hideFormActions = pane === 'sessions' || pane === 'records' || pane === 'documents';
         el.pfActionsBar.classList.toggle('hidden', hideFormActions);
         el.pfSaveTopBtn.classList.toggle('hidden', hideFormActions);
@@ -19296,8 +19441,7 @@ ${VERNAPSI_APP_TOKENS}
           if (window.VernaMotion && typeof window.VernaMotion.markNavigation === 'function') {
             window.VernaMotion.markNavigation('pf:' + pane);
           }
-          var activePfPaneEl = document.getElementById('pf-pane-' + pane);
-          if (activePfPaneEl) animateSectionEnter(activePfPaneEl, '.item-card, .evo-card, .form-block');
+          if (activePfPaneEl) animateSectionEnter(activePfPaneEl, '.item-card, .evo-card, .form-block', { force: true });
         }
         if (window.VernaMotion && typeof window.VernaMotion.syncSegmentedControls === 'function') {
           window.VernaMotion.syncSegmentedControls(false);
@@ -19500,8 +19644,8 @@ ${VERNAPSI_APP_TOKENS}
         el.pfNavSessions.classList.remove('hidden');
         el.pfNavRecords.classList.remove('hidden');
         el.pfNavDocuments.classList.remove('hidden');
-        el.recAnamnesis.value = p.anamnesisNotes || '';
-        el.recHistory.value = p.clinicalHistory || '';
+        setRichFieldValue(el.recAnamnesis, p.anamnesisNotes || '');
+        setRichFieldValue(el.recHistory, p.clinicalHistory || '');
         el.recAnamnesisMsg.className = 'alert';
         el.recAnamnesisMsg.textContent = '';
         el.recEvoFormBox.classList.add('hidden');
@@ -19509,7 +19653,7 @@ ${VERNAPSI_APP_TOKENS}
         el.pdocError.className = 'alert alert-error';
         el.pdocError.textContent = '';
         el.pdocTitle.value = '';
-        el.pdocContent.value = '';
+        setRichFieldValue(el.pdocContent, '');
         el.pfSessionsList.textContent = '';
         if (!data.appointments || data.appointments.length === 0) {
           el.pfSessionsList.appendChild(
@@ -19537,8 +19681,47 @@ ${VERNAPSI_APP_TOKENS}
       }
 
       /* ---------- Prontuário & Documentos (CFP 06/2019) ---------- */
+      function setRichFieldValue(textareaEl, rawValue) {
+        if (!textareaEl) return;
+        if (window.VernaEditor && typeof window.VernaEditor.setValue === 'function') {
+          window.VernaEditor.setValue(textareaEl, rawValue || '');
+        } else {
+          textareaEl.value = rawValue || '';
+        }
+      }
+
+      function getRichFieldValue(textareaEl) {
+        if (!textareaEl) return '';
+        if (window.VernaEditor && typeof window.VernaEditor.getValue === 'function') {
+          return window.VernaEditor.getValue(textareaEl);
+        }
+        return (textareaEl.value || '').trim();
+      }
+
+      function focusRichField(textareaEl) {
+        if (!textareaEl) return;
+        if (window.VernaEditor && typeof window.VernaEditor.focus === 'function') {
+          window.VernaEditor.focus(textareaEl);
+        } else {
+          textareaEl.focus();
+        }
+      }
+
+      function renderRichContent(targetEl, rawValue) {
+        if (!targetEl) return;
+        targetEl.classList.add('rich-clinical-body');
+        if (window.VernaEditor && typeof window.VernaEditor.setSafeHtml === 'function') {
+          window.VernaEditor.setSafeHtml(targetEl, rawValue || '');
+        } else {
+          targetEl.textContent = rawValue || '';
+        }
+      }
+
       function insertTextAtCursor(textareaEl, text) {
         if (!textareaEl) return;
+        if (window.VernaEditor && typeof window.VernaEditor.insertText === 'function' && window.VernaEditor.insertText(textareaEl, text)) {
+          return;
+        }
         var start = typeof textareaEl.selectionStart === 'number' ? textareaEl.selectionStart : textareaEl.value.length;
         var end = typeof textareaEl.selectionEnd === 'number' ? textareaEl.selectionEnd : textareaEl.value.length;
         var before = textareaEl.value.slice(0, start);
@@ -19632,8 +19815,8 @@ ${VERNAPSI_APP_TOKENS}
           }
 
           var body = document.createElement('div');
-          body.className = 'evo-content';
-          body.textContent = evo.content;
+          body.className = 'evo-content rich-clinical-body';
+          renderRichContent(body, evo.content || '');
 
           main.appendChild(title);
           main.appendChild(body);
@@ -19675,17 +19858,17 @@ ${VERNAPSI_APP_TOKENS}
           setDateIso(el.recEvoDate, evo.sessionDate, false);
           el.recEvoAppt.value = evo.appointmentId || '';
           el.recEvoTitle.value = evo.title || '';
-          el.recEvoContent.value = evo.content || '';
+          setRichFieldValue(el.recEvoContent, evo.content || '');
         } else {
           state.editingEvolutionId = null;
           el.recEvoFormTitle.textContent = 'Nova evolução clínica';
           setDateIso(el.recEvoDate, (prefill && prefill.sessionDate) || getLocalTodayIso(), false);
           el.recEvoAppt.value = (prefill && prefill.appointmentId) || '';
           el.recEvoTitle.value = (prefill && prefill.title) || '';
-          el.recEvoContent.value = (prefill && prefill.content) || '';
+          setRichFieldValue(el.recEvoContent, (prefill && prefill.content) || '');
         }
         el.recEvoFormBox.classList.remove('hidden');
-        el.recEvoContent.focus();
+        focusRichField(el.recEvoContent);
       }
 
       function requestDeleteEvolution(evo) {
@@ -19813,19 +19996,19 @@ ${VERNAPSI_APP_TOKENS}
           el.dtplModalTitle.textContent = 'Editar modelo de documento';
           el.dtplTitle.value = tpl.title || '';
           el.dtplCategory.value = tpl.category || 'OUTRO';
-          el.dtplBody.value = tpl.body || '';
+          setRichFieldValue(el.dtplBody, tpl.body || '');
         } else if (tpl && asDuplicate) {
           state.editingTemplateId = null;
           el.dtplModalTitle.textContent = 'Duplicar modelo de documento';
           el.dtplTitle.value = (tpl.title || 'Modelo') + ' (Cópia)';
           el.dtplCategory.value = tpl.category || 'OUTRO';
-          el.dtplBody.value = tpl.body || '';
+          setRichFieldValue(el.dtplBody, tpl.body || '');
         } else {
           state.editingTemplateId = null;
           el.dtplModalTitle.textContent = 'Novo modelo de documento';
           el.dtplTitle.value = '';
           el.dtplCategory.value = 'ATESTADO';
-          el.dtplBody.value = '';
+          setRichFieldValue(el.dtplBody, '');
         }
         openOverlay(el.docTemplateModal);
         el.dtplTitle.focus();
@@ -19884,7 +20067,8 @@ ${VERNAPSI_APP_TOKENS}
         el.dvProfCrp.textContent = prof.crp ? 'CRP: ' + prof.crp : '';
         el.dvDocTitle.textContent = doc.title;
         el.dvDocCat.textContent = DOC_CATEGORY_LABELS[doc.category] || doc.category;
-        el.dvDocBody.textContent = doc.content;
+        el.dvDocBody.className = 'doc-print-body rich-clinical-body';
+        renderRichContent(el.dvDocBody, doc.content || '');
         el.dvIssuedDate.textContent = doc.issuedDateBr || formatDateBr((doc.issuedAt || '').slice(0, 10));
         el.dvSignName.textContent = prof.name || 'Profissional';
         el.dvSignCrp.textContent = prof.crp ? 'Psicólogo(a) — CRP ' + prof.crp : 'Psicólogo(a)';
@@ -19983,7 +20167,7 @@ ${VERNAPSI_APP_TOKENS}
 
         if (shouldAnimate) {
           var finMetricsGrid = document.querySelector('#tab-finance .metrics-grid');
-          if (finMetricsGrid) animateSectionEnter(finMetricsGrid, '.metric-card');
+          if (finMetricsGrid) animateSectionEnter(finMetricsGrid, '.metric-card', { force: true });
         }
 
         var qs = new URLSearchParams({
@@ -20015,6 +20199,7 @@ ${VERNAPSI_APP_TOKENS}
               state.financeItems.forEach(function (item) {
                 var tr = document.createElement('tr');
                 tr.style.cursor = 'default';
+                if (item && item.id) tr.setAttribute('data-entity-id', String(item.id));
 
                 var tdPat = document.createElement('td');
                 tdPat.className = 'fin-cell-patient';
@@ -20316,11 +20501,31 @@ ${VERNAPSI_APP_TOKENS}
       }
 
       function applyTabVisibilityDom(tabName) {
+        var prevTab = state.activeTab;
         state.activeTab = tabName;
         if (tabName === 'agenda') {
           state.lastTimelineAutoScrollKey = '';
         }
         toggleMobileSidebar(false);
+        if (window.VernaMotion && typeof window.VernaMotion.hideSidebarTooltip === 'function') {
+          window.VernaMotion.hideSidebarTooltip();
+        }
+        [
+          el.ptbrCalPopover,
+          el.ptbrCalBackdrop,
+          el.agendaContextMenu,
+          el.slotQuickMenu,
+          el.agendaFiltersPopover,
+          el.agendaDayOptsPopover,
+          el.agendaNewMenu
+        ].forEach(function (ovNode) {
+          if (ovNode && !ovNode.classList.contains('hidden')) {
+            closeOverlay(ovNode, true);
+          }
+        });
+        document.querySelectorAll('.cols-popover.is-open, .cols-popover:not(.hidden)').forEach(function (popEl) {
+          closeOverlay(popEl, true);
+        });
         var activeNavTab = tabName === 'patient-form' ? 'patients' : tabName;
         document.querySelectorAll('.nav-item').forEach(function (linkEl) {
           linkEl.classList.toggle('active', linkEl.getAttribute('data-tab') === activeNavTab);
@@ -20341,9 +20546,30 @@ ${VERNAPSI_APP_TOKENS}
         if (el.mobileQuickAddBtn) {
           el.mobileQuickAddBtn.classList.toggle('hidden', tabName === 'new-appointment');
         }
-        ['overview', 'new-appointment', 'agenda', 'requests', 'patients', 'finance', 'patient-form', 'availability', 'settings'].forEach(function (name) {
-          document.getElementById('tab-' + name).classList.toggle('hidden', name !== tabName);
-        });
+        // Pass 1: immediately hide every inactive tab panel & cancel any in-flight entrance before showing the target tab
+        var targetId = 'tab-' + tabName;
+        var allTabSections = document.querySelectorAll('.main-area > section[id^="tab-"]');
+        for (var i = 0; i < allTabSections.length; i += 1) {
+          var sec = allTabSections[i];
+          if (sec.id !== targetId) {
+            if (sec._enterTimer) {
+              clearTimeout(sec._enterTimer);
+              sec._enterTimer = null;
+            }
+            sec.classList.remove('ui-enter', 'content-enter-active', 'content-reveal', 'vm-dir-prev', 'vm-dir-next');
+            sec.classList.add('hidden');
+            sec.setAttribute('aria-hidden', 'true');
+          }
+        }
+        // Pass 2: reveal exclusively the active tab
+        var nextSec = document.getElementById(targetId);
+        if (nextSec) {
+          nextSec.classList.remove('hidden');
+          nextSec.setAttribute('aria-hidden', 'false');
+        }
+        if (prevTab && prevTab !== tabName && typeof window.scrollTo === 'function') {
+          window.scrollTo(0, 0);
+        }
       }
 
       function loadTabData(tabName, skipAutoInit) {
@@ -20383,11 +20609,23 @@ ${VERNAPSI_APP_TOKENS}
           }
           var tabStagger = tabName === 'overview'
             ? '.metric-card, .ovw-unified-grid > *'
-            : (tabName === 'settings'
-                ? '.settings-pane:not(.hidden) .form-block'
-                : (tabName === 'patient-form'
-                    ? '.pf-pane:not(.hidden) .form-block'
-                    : '.panel-card, .form-block'));
+            : (tabName === 'new-appointment'
+                ? '.form-block, .summary-sticky-card'
+                : (tabName === 'agenda'
+                    ? null
+                    : (tabName === 'requests'
+                        ? '.appt-row, .item-card'
+                        : (tabName === 'patients'
+                            ? '.patients-table tbody tr, .patient-card'
+                            : (tabName === 'finance'
+                                ? '.metric-card, .finance-table tbody tr'
+                                : (tabName === 'availability'
+                                    ? '.day-block, #overrides-list .item-card, .holiday-card'
+                                    : (tabName === 'settings'
+                                        ? '.settings-pane:not(.hidden) .form-block'
+                                        : (tabName === 'patient-form'
+                                            ? '.pf-pane:not(.hidden) .form-block, .pf-pane:not(.hidden) .item-card, .pf-pane:not(.hidden) .evo-card'
+                                            : '.panel-card, .form-block'))))))));
           animateSectionEnter(activeSection, tabStagger);
         }
         if (window.VernaMotion && typeof window.VernaMotion.syncSegmentedControls === 'function') {
@@ -20440,6 +20678,10 @@ ${VERNAPSI_APP_TOKENS}
 
       function flashButtonCopied(btn, copiedText, defaultText) {
         if (!btn) return;
+        if (window.VernaMotion && typeof window.VernaMotion.flashCopied === 'function') {
+          window.VernaMotion.flashCopied(btn, copiedText, defaultText, 1600);
+          return;
+        }
         if (btn._copyTimer) clearTimeout(btn._copyTimer);
         var labelTarget = btn.querySelector('span') || btn;
         labelTarget.textContent = copiedText;
@@ -20448,7 +20690,7 @@ ${VERNAPSI_APP_TOKENS}
           labelTarget.textContent = defaultText;
           btn.classList.remove('is-copied');
           btn._copyTimer = null;
-        }, 1800);
+        }, 1600);
       }
 
       el.copyLinkBtn.addEventListener('click', async function () {
@@ -20737,6 +20979,9 @@ ${VERNAPSI_APP_TOKENS}
           var baseMonth = state.agendaMiniMonthIso || (state.agendaCursorIso || getLocalTodayIso()).slice(0, 7);
           state.agendaMiniMonthIso = addMonthsIso(baseMonth, -1);
           renderAgendaMiniCalendar();
+          if (window.VernaMotion && typeof window.VernaMotion.animateDirectionalSwap === 'function') {
+            window.VernaMotion.animateDirectionalSwap(el.agendaMiniGrid, 'prev');
+          }
         });
       }
       if (el.agendaMiniNext) {
@@ -20744,6 +20989,9 @@ ${VERNAPSI_APP_TOKENS}
           var baseMonth = state.agendaMiniMonthIso || (state.agendaCursorIso || getLocalTodayIso()).slice(0, 7);
           state.agendaMiniMonthIso = addMonthsIso(baseMonth, 1);
           renderAgendaMiniCalendar();
+          if (window.VernaMotion && typeof window.VernaMotion.animateDirectionalSwap === 'function') {
+            window.VernaMotion.animateDirectionalSwap(el.agendaMiniGrid, 'next');
+          }
         });
       }
       [
@@ -21511,7 +21759,12 @@ ${VERNAPSI_APP_TOKENS}
           state.agendaCursorIso = addDaysIso(state.agendaCursorIso, -stepPrev);
         }
         state.agendaMiniMonthIso = state.agendaCursorIso.slice(0, 7);
-        loadAgenda({ skipAnim: true }).catch(function (e) { showAlert(e.message, 'error'); });
+        loadAgenda({ skipAnim: true }).then(function () {
+          if (window.VernaMotion && typeof window.VernaMotion.animateDirectionalSwap === 'function') {
+            var dirPane = state.agendaView === 'year' ? el.agendaYearPane : (state.agendaView === 'month' ? el.agendaMonthPane : (state.agendaView === 'week' ? el.agendaWeekPane : el.agendaDayPane));
+            window.VernaMotion.animateDirectionalSwap(dirPane, 'prev');
+          }
+        }).catch(function (e) { showAlert(e.message, 'error'); });
       });
       el.calNextBtn.addEventListener('click', function () {
         if (state.agendaView === 'year') {
@@ -21529,7 +21782,12 @@ ${VERNAPSI_APP_TOKENS}
           state.agendaCursorIso = addDaysIso(state.agendaCursorIso, stepNext);
         }
         state.agendaMiniMonthIso = state.agendaCursorIso.slice(0, 7);
-        loadAgenda({ skipAnim: true }).catch(function (e) { showAlert(e.message, 'error'); });
+        loadAgenda({ skipAnim: true }).then(function () {
+          if (window.VernaMotion && typeof window.VernaMotion.animateDirectionalSwap === 'function') {
+            var dirPane = state.agendaView === 'year' ? el.agendaYearPane : (state.agendaView === 'month' ? el.agendaMonthPane : (state.agendaView === 'week' ? el.agendaWeekPane : el.agendaDayPane));
+            window.VernaMotion.animateDirectionalSwap(dirPane, 'next');
+          }
+        }).catch(function (e) { showAlert(e.message, 'error'); });
       });
       el.monthSelectedOpenDayBtn.addEventListener('click', function () {
         state.agendaCursorIso = state.monthSelectedDateIso || state.agendaCursorIso || getLocalTodayIso();
@@ -22084,9 +22342,11 @@ ${VERNAPSI_APP_TOKENS}
               paymentNotes: el.payNotes.value.trim() || null
             })
           });
+          var paidApptId = state.payCurrentApptId;
           closeOverlay(el.payModal);
           showAlert('Pagamento registrado com sucesso.', 'ok');
           await refreshAfterPaymentChange();
+          pulseEntityById(paidApptId);
         } catch (err) {
           showBoxError(el.payError, err.message);
         } finally {
@@ -22467,8 +22727,8 @@ ${VERNAPSI_APP_TOKENS}
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              anamnesisNotes: el.recAnamnesis.value.trim() || null,
-              clinicalHistory: el.recHistory.value.trim() || null
+              anamnesisNotes: getRichFieldValue(el.recAnamnesis) || null,
+              clinicalHistory: getRichFieldValue(el.recHistory) || null
             })
           });
           if (state.currentPatientDetail) {
@@ -22502,10 +22762,10 @@ ${VERNAPSI_APP_TOKENS}
           el.recEvoDate.focus();
           return;
         }
-        var content = el.recEvoContent.value.trim();
+        var content = getRichFieldValue(el.recEvoContent);
         if (!content) {
           showBoxError(el.recEvoError, 'Descreva o conteúdo da evolução clínica.');
-          el.recEvoContent.focus();
+          focusRichField(el.recEvoContent);
           return;
         }
         el.recEvoSaveBtn.disabled = true;
@@ -22558,7 +22818,7 @@ ${VERNAPSI_APP_TOKENS}
       el.dtplSaveBtn.addEventListener('click', async function () {
         showBoxError(el.dtplError, '');
         var title = el.dtplTitle.value.trim();
-        var body = el.dtplBody.value.trim();
+        var body = getRichFieldValue(el.dtplBody);
         if (title.length < 2) {
           showBoxError(el.dtplError, 'Informe o título do modelo com pelo menos 2 caracteres.');
           el.dtplTitle.focus();
@@ -22566,7 +22826,7 @@ ${VERNAPSI_APP_TOKENS}
         }
         if (!body) {
           showBoxError(el.dtplError, 'Informe o texto-base do modelo.');
-          el.dtplBody.focus();
+          focusRichField(el.dtplBody);
           return;
         }
         el.dtplSaveBtn.disabled = true;
@@ -22611,7 +22871,7 @@ ${VERNAPSI_APP_TOKENS}
         if (!tpl) return;
         el.pdocTitle.value = tpl.title || '';
         el.pdocCategory.value = tpl.category || 'OUTRO';
-        el.pdocContent.value = computeDocVarsPreview(tpl.body || '');
+        setRichFieldValue(el.pdocContent, computeDocVarsPreview(tpl.body || ''));
       });
       document.querySelectorAll('[data-pdoc-var]').forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -22623,7 +22883,7 @@ ${VERNAPSI_APP_TOKENS}
         if (!state.currentPatientId) return;
         showBoxError(el.pdocError, '');
         var title = el.pdocTitle.value.trim();
-        var content = el.pdocContent.value.trim();
+        var content = getRichFieldValue(el.pdocContent);
         if (title.length < 2) {
           showBoxError(el.pdocError, 'Informe o título do documento.');
           el.pdocTitle.focus();
@@ -22631,7 +22891,7 @@ ${VERNAPSI_APP_TOKENS}
         }
         if (!content) {
           showBoxError(el.pdocError, 'Informe o texto final do documento.');
-          el.pdocContent.focus();
+          focusRichField(el.pdocContent);
           return;
         }
         el.pdocIssueBtn.disabled = true;
@@ -23168,10 +23428,52 @@ ${VERNAPSI_APP_TOKENS}
         }
       });
 
+      function setPrivacySafeTitle(node, fullTitle, safeTitle) {
+        if (!node) return;
+        node.setAttribute('data-privacy-full-title', String(fullTitle || ''));
+        node.setAttribute('data-privacy-safe-title', String(safeTitle || ''));
+        if (state.privacyMode) {
+          if (safeTitle) {
+            node.setAttribute('title', String(safeTitle));
+          } else {
+            node.removeAttribute('title');
+          }
+        } else if (fullTitle) {
+          node.setAttribute('title', String(fullTitle));
+        } else {
+          node.removeAttribute('title');
+        }
+      }
+
+      function syncPrivacyTooltips(active) {
+        var nodes = document.querySelectorAll('[data-privacy-full-title]');
+        for (var i = 0; i < nodes.length; i++) {
+          var node = nodes[i];
+          if (active) {
+            var safe = node.getAttribute('data-privacy-safe-title') || '';
+            if (safe) {
+              node.setAttribute('title', safe);
+            } else {
+              node.removeAttribute('title');
+            }
+          } else {
+            var full = node.getAttribute('data-privacy-full-title') || '';
+            if (full) {
+              node.setAttribute('title', full);
+            } else {
+              node.removeAttribute('title');
+            }
+          }
+        }
+      }
+
       function applyPrivacyMode(enabled, persist) {
         var active = Boolean(enabled);
         state.privacyMode = active;
+        document.documentElement.classList.toggle('vm-privacy-mode', active);
+        document.documentElement.classList.toggle('privacy-mode', active);
         document.body.classList.toggle('privacy-mode', active);
+        syncPrivacyTooltips(active);
         if (el.privacyToggleBtn) {
           el.privacyToggleBtn.classList.toggle('is-active', active);
           el.privacyToggleBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
@@ -23215,6 +23517,7 @@ ${VERNAPSI_APP_TOKENS}
 
       function applySidebarMini(mini, persist) {
         var isMini = Boolean(mini);
+        document.documentElement.classList.toggle('vm-sidebar-mini', isMini);
         if (el.appView) el.appView.classList.toggle('sidebar-mini', isMini);
         if (el.sidebar) el.sidebar.classList.toggle('sidebar-mini', isMini);
         if (el.sidebarCollapseBtn) {
@@ -23224,10 +23527,11 @@ ${VERNAPSI_APP_TOKENS}
         }
         document.querySelectorAll('.nav-item').forEach(function (linkEl) {
           var labelEl = linkEl.querySelector('.nav-label');
-          var text = labelEl ? labelEl.textContent.trim() : '';
-          if (isMini && text) {
-            linkEl.setAttribute('title', text);
-          } else {
+          var fallbackText = labelEl ? labelEl.textContent.trim() : '';
+          var tipText = linkEl.getAttribute('data-vm-tooltip') || fallbackText;
+          if (isMini && tipText) {
+            linkEl.setAttribute('title', tipText);
+          } else if (!linkEl.getAttribute('data-vm-tooltip')) {
             linkEl.removeAttribute('title');
           }
         });
@@ -23406,7 +23710,7 @@ ${VERNAPSI_APP_TOKENS}
           selectEl.value = '';
           return;
         }
-        if (textareaEl.value.trim().length > 0) {
+        if (getRichFieldValue(textareaEl).length > 0) {
           openConfirmModal({
             title: 'Sobrescrever texto atual?',
             patientName: tpl.title,
@@ -23416,17 +23720,17 @@ ${VERNAPSI_APP_TOKENS}
             confirmBtnClass: 'btn-primary',
             showReason: false,
             onConfirm: async function () {
-              textareaEl.value = tpl.body || '';
+              setRichFieldValue(textareaEl, tpl.body || '');
               selectEl.value = '';
-              textareaEl.focus();
+              focusRichField(textareaEl);
             }
           });
           selectEl.value = '';
           return;
         }
-        textareaEl.value = tpl.body || '';
+        setRichFieldValue(textareaEl, tpl.body || '');
         selectEl.value = '';
-        textareaEl.focus();
+        focusRichField(textareaEl);
       }
 
       if (el.recEvoTemplate) {
@@ -23557,6 +23861,7 @@ ${VERNAPSI_APP_TOKENS}
         list.forEach(function (pkg) {
           var card = document.createElement('div');
           card.className = 'pkg-card';
+          if (pkg && pkg.id) card.setAttribute('data-entity-id', String(pkg.id));
 
           var left = document.createElement('div');
           var titleRow = document.createElement('div');
@@ -23612,6 +23917,7 @@ ${VERNAPSI_APP_TOKENS}
               });
               showAlert('Pacote marcado como pago.', 'ok');
               await refreshCurrentPatientPackages();
+              pulseEntityById(pkg.id);
             });
             actions.appendChild(markPaidBtn);
           }
@@ -23957,7 +24263,7 @@ ${VERNAPSI_APP_TOKENS}
         el.mydayEvoMsg.className = 'alert';
         el.mydayEvoMsg.textContent = '';
         el.mydayEvoTitle.value = 'Sessão de ' + formatDateBr(appt.dateIso);
-        el.mydayEvoContent.value = '';
+        setRichFieldValue(el.mydayEvoContent, '');
         if (el.mydayEvoTemplate) el.mydayEvoTemplate.value = '';
       }
 
@@ -23990,11 +24296,11 @@ ${VERNAPSI_APP_TOKENS}
         el.mydayEvoSaveBtn.addEventListener('click', async function () {
           var appt = getSelectedMyDayAppt();
           if (!appt || !appt.patient || !appt.patient.id) return;
-          var content = el.mydayEvoContent.value.trim();
+          var content = getRichFieldValue(el.mydayEvoContent);
           if (!content) {
             el.mydayEvoMsg.className = 'alert alert-error visible';
             el.mydayEvoMsg.textContent = 'Escreva o registro da evolução antes de salvar.';
-            el.mydayEvoContent.focus();
+            focusRichField(el.mydayEvoContent);
             return;
           }
           el.mydayEvoSaveBtn.disabled = true;
@@ -24011,7 +24317,7 @@ ${VERNAPSI_APP_TOKENS}
             });
             el.mydayEvoMsg.className = 'alert alert-ok visible';
             el.mydayEvoMsg.textContent = 'Evolução salva no prontuário com sigilo.';
-            el.mydayEvoContent.value = '';
+            setRichFieldValue(el.mydayEvoContent, '');
             await loadOverview(true);
           } catch (err) {
             el.mydayEvoMsg.className = 'alert alert-error visible';
@@ -24043,6 +24349,31 @@ ${VERNAPSI_APP_TOKENS}
         });
       }
 
+      function consumeSsrBootstrap() {
+        var bootNode = document.getElementById('vm-ssr-bootstrap');
+        if (!bootNode) return null;
+        var parsed = null;
+        try {
+          var raw = bootNode.textContent || '';
+          if (raw.trim()) {
+            parsed = JSON.parse(raw);
+          }
+        } catch (_err) {
+          parsed = null;
+        }
+        if (bootNode.parentNode) {
+          bootNode.parentNode.removeChild(bootNode);
+        }
+        if (parsed && parsed.profile && typeof parsed.profile === 'object') {
+          panelMemoryCache.set('/api/panel/me', {
+            data: parsed.profile,
+            hash: stableJsonFingerprint(parsed.profile),
+            updatedAt: Date.now()
+          });
+        }
+        return parsed;
+      }
+
       async function init() {
         enforcePwaStandaloneNav();
         applyPrivacyMode(loadPrivacyMode(), false);
@@ -24066,10 +24397,21 @@ ${VERNAPSI_APP_TOKENS}
 
         if (el.appView && !el.appView.classList.contains('hidden')) {
           syncRouteForTab(initialTab, 'replace');
+          var ssrBoot = consumeSsrBootstrap();
           if (initialTab !== 'overview') {
             apiFetch('/api/panel/booking-requests?status=PENDING').then(function (data) {
               updatePendingBadges((data && data.requests ? data.requests.length : 0) || 0);
             }).catch(function () {});
+          }
+          if (ssrBoot && ssrBoot.profile) {
+            state.profile = ssrBoot.profile;
+            renderProfileHeader();
+            try {
+              await loadTabData(initialTab, false);
+            } catch (bootTabErr) {
+              showAlert(bootTabErr && bootTabErr.message ? bootTabErr.message : 'Erro ao carregar visão geral do painel.', 'error');
+            }
+            return;
           }
           var settled = await Promise.allSettled([
             apiFetch('/api/panel/me'),

@@ -1562,6 +1562,8 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
     const ssrChecks = [
       { url: '/', headers: {} },
       { url: '/login', headers: {} },
+      { url: '/', headers: {} },
+      { url: '/login', headers: {} },
       { url: '/painel', headers: { cookie: cookieA } },
       { url: '/agendar/dra-helena', headers: {} },
       { url: '/privacidade', headers: {} },
@@ -1576,6 +1578,8 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
         headers: target.headers,
       });
       expect(res.statusCode).toBe(200);
+      expect(res.headers['content-language']).toBe('pt-BR');
+      expect(res.body).toContain('<html lang="pt-BR">');
       const csp = String(res.headers['content-security-policy'] ?? '');
       expect(csp).toContain("default-src 'self'");
       expect(csp).toContain("connect-src 'self' https://viacep.com.br");
@@ -1600,7 +1604,64 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
       expect(markupWithoutScripts).not.toMatch(/\son[a-z]+\s*=/i);
       expect(res.body).not.toMatch(/\b(onclick|onchange|onsubmit|oninput)\s*=/i);
       expect(res.body).not.toMatch(/javascript\s*:/i);
+
+      if (target.url === '/login' || target.url === '/painel' || target.url === '/agendar/dra-helena') {
+        expect(res.headers['x-robots-tag']).toBe('noindex, nofollow');
+        expect(res.body).toContain('<meta name="robots" content="noindex, nofollow" />');
+      }
+
+      if (target.url === '/painel') {
+        expect(res.headers['cache-control']).toBe('no-store');
+        expect(res.body).toContain(`nonce="${nonce}"`);
+        expect(res.body).toContain("docEl.classList.add('vm-booting')");
+        const bootJsonMatch = res.body.match(
+          /<script\s+nonce="[^"]+"\s+id="vm-ssr-bootstrap"\s+type="application\/json">([\s\S]*?)<\/script>/,
+        );
+        expect(bootJsonMatch).not.toBeNull();
+        const bootPayload = JSON.parse(bootJsonMatch![1]!);
+        expect(bootPayload.profile?.id).toBe(prof.id);
+        expect(bootPayload.profile?.googleAccessTokenEnc).toBeUndefined();
+        expect(bootPayload.profile?.googleRefreshTokenEnc).toBeUndefined();
+        expect(bootJsonMatch![1]).not.toContain('</script>');
+      }
     }
+
+    // Versioned static assets return immutable long-lived Cache-Control
+    const versionedCss = await disabledApp.inject({ method: 'GET', url: '/panel-motion.css?v=5' });
+    expect(versionedCss.statusCode).toBe(200);
+    expect(versionedCss.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    const versionedJs = await disabledApp.inject({ method: 'GET', url: '/panel-motion.js?v=5' });
+    expect(versionedJs.statusCode).toBe(200);
+    expect(versionedJs.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+
+    const editorCss = await disabledApp.inject({ method: 'GET', url: '/panel-editor.css?v=1' });
+    expect(editorCss.statusCode).toBe(200);
+    expect(editorCss.headers['content-type']).toContain('text/css');
+    expect(editorCss.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(String(editorCss.headers['etag'] || '').length).toBeGreaterThan(4);
+    expect(editorCss.body).toContain('resize: vertical');
+    expect(editorCss.body).toContain('max-height: calc(100dvh - 32px)');
+    expect(editorCss.body).toContain('font-size: 16px');
+    expect(editorCss.body).toContain('@media print');
+    expect(editorCss.body).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(editorCss.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+
+    const editorJs = await disabledApp.inject({ method: 'GET', url: '/panel-editor.js?v=1' });
+    expect(editorJs.statusCode).toBe(200);
+    expect(editorJs.headers['content-type']).toContain('application/javascript');
+    expect(editorJs.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(String(editorJs.headers['etag'] || '').length).toBeGreaterThan(4);
+    expect(() => new Function(editorJs.body)).not.toThrow();
+    expect(editorJs.body).toContain('window.VernaEditor');
+    expect(editorJs.body).not.toContain('localStorage');
+    expect(editorJs.body).not.toContain('sessionStorage');
+    expect(editorJs.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+    const editorJsCached = await disabledApp.inject({
+      method: 'GET',
+      url: '/panel-editor.js?v=1',
+      headers: { 'if-none-match': String(editorJs.headers['etag'] || '') },
+    });
+    expect(editorJsCached.statusCode).toBe(304);
 
     // 5. Audit rendered /anamnese/:token HTML for absence of inline handlers, focus-visible ring, motion, and JS integrity
     const intakeHtml = renderIntakePage({
@@ -1614,6 +1675,7 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
     expect(intakeMarkupWithoutScripts).not.toMatch(/\son[a-z]+\s*=/i);
     expect(intakeHtml).not.toMatch(/\b(onclick|onchange|onsubmit|oninput)\s*=/i);
     expect(intakeHtml).not.toMatch(/javascript\s*:/i);
+    expect(intakeHtml).toContain('<meta name="robots" content="noindex, nofollow" />');
     expect(intakeHtml).toContain(':focus-visible');
     expect(intakeHtml).toContain('outline: 2px solid var(--primary)');
     expect(intakeHtml).not.toMatch(/\.field input:focus,\s*\.field textarea:focus\s*\{\s*outline:\s*none/);

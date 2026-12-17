@@ -1,30 +1,43 @@
-/* VernaPsi Panel Motion Engine — GPU-only springs, sliding pills, gliding menus & live feedback */
+/* VernaPsi Panel Motion Engine v5 — Zero-pop F5 boot, smart 150ms skeleton, expressive GPU springs, centered sidebar-mini & clean settings-nav */
 :root {
   --vm-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --vm-ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
   --vm-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --vm-spring-enter: cubic-bezier(0.16, 1, 0.3, 1);
   --vm-spring-modal: cubic-bezier(0.16, 1, 0.3, 1);
   --vm-spring-sheet: cubic-bezier(0.16, 1, 0.3, 1);
   --vm-spring-popover: cubic-bezier(0.16, 1, 0.3, 1);
   --vm-spring-pill: cubic-bezier(0.16, 1, 0.3, 1);
   --vm-spring-glide: cubic-bezier(0.22, 1, 0.36, 1);
+  --vm-hairline: rgba(19, 74, 49, 0.09);
+  --vm-popover-border: rgba(19, 74, 49, 0.14);
+  --vm-shadow-card: 0 1px 2px rgba(19, 32, 24, 0.04);
+  --vm-shadow-card-hover: 0 6px 16px rgba(19, 32, 24, 0.07), 0 1px 3px rgba(19, 32, 24, 0.05);
+  --vm-shadow-popover: 0 2px 6px rgba(19, 32, 24, 0.07), 0 14px 32px rgba(19, 32, 24, 0.14);
+  --vm-focus-soft: 0 0 0 3px rgba(19, 74, 49, 0.16);
 }
 
 @supports (animation-timing-function: linear(0, 1)) {
   :root {
+    --vm-spring-enter: linear(
+      0, 0.011 1.1%, 0.044 2.3%, 0.18 5.2%, 0.54 12.2%,
+      0.768 18.2%, 0.91 24.6%, 0.982 31.6%, 1.008 40%,
+      1.006 54%, 1.001 74%, 1
+    );
     --vm-spring-modal: linear(
-      0, 0.012 1.2%, 0.049 2.5%, 0.194 5.6%, 0.562 12.8%,
-      0.779 18.4%, 0.916 24.3%, 0.985 30.8%, 1.012 38%,
-      1.013 46.5%, 1.003 63%, 1
+      0, 0.014 1.1%, 0.058 2.4%, 0.224 5.4%, 0.618 12.4%,
+      0.836 18.2%, 0.962 24.4%, 1.022 31.8%, 1.028 40%,
+      1.012 52%, 1.002 70%, 1
     );
     --vm-spring-sheet: linear(
-      0, 0.01 1.1%, 0.042 2.4%, 0.175 5.4%, 0.528 12.5%,
-      0.755 18.2%, 0.903 24.6%, 0.979 31.8%, 1.007 40%,
-      1.006 52%, 1.001 70%, 1
+      0, 0.012 1.1%, 0.048 2.4%, 0.196 5.4%, 0.562 12.4%,
+      0.786 18.2%, 0.928 24.6%, 0.996 32%, 1.014 41%,
+      1.007 54%, 1.001 72%, 1
     );
     --vm-spring-popover: linear(
-      0, 0.016 1.2%, 0.065 2.6%, 0.24 5.8%, 0.635 13%,
-      0.84 18.8%, 0.955 25%, 1.004 33%, 1.01 44%,
-      1.002 64%, 1
+      0, 0.018 1.2%, 0.072 2.6%, 0.262 5.7%, 0.668 12.8%,
+      0.872 18.6%, 0.982 25%, 1.022 33%, 1.014 45%,
+      1.003 65%, 1
     );
     --vm-spring-pill: linear(
       0, 0.014 1.2%, 0.056 2.5%, 0.215 5.6%, 0.598 12.8%,
@@ -32,6 +45,158 @@
       1.003 62%, 1
     );
   }
+}
+
+/* ---------- 0a. Frame-Zero Boot Guard (.vm-booting) & Zero-Pop HTML Flags ---------- */
+html.vm-booting *,
+html.vm-booting *::before,
+html.vm-booting *::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+html.privacy-mode .privacy-blur,
+html.vm-privacy-mode .privacy-blur,
+body.privacy-mode .privacy-blur,
+html.privacy-mode [data-privacy-sensitive="true"],
+html.vm-privacy-mode [data-privacy-sensitive="true"],
+body.privacy-mode [data-privacy-sensitive="true"] {
+  filter: blur(6px);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Comprehensive Privacy Mode shield across all /painel screens & modals (zero flash on F5, buttons & status icons remain crisp) */
+:is(html.privacy-mode, html.vm-privacy-mode, body.privacy-mode) :is(
+  /* 1. Meu Dia */
+  #tab-overview .metric-value,
+  #ovw-month-overdue,
+  #myday-patient-name,
+  #myday-session-meta,
+  #myday-last-evo-body,
+  #myday-evo-title,
+  #myday-evo-content,
+  #tab-overview .ve-content,
+  #myday-tasks-list .birthday-row > span,
+  #ovw-birthdays-list .birthday-row > span,
+  #ovw-birthdays-list strong,
+
+  /* 2. Agenda (Dia, Multi-dia, Semana, Mês, Lista, Ano, Google Calendar, Pedidos, Lista de espera) */
+  .timeline-event .timeline-ev-title,
+  .timeline-event .timeline-ev-inline strong,
+  .timeline-event .task-title,
+  .month-pill .pill-title,
+  .allday-pill .pill-title,
+  .week-slot-name,
+  .agenda-task-row .task-title,
+  .appt-row-name,
+  .appt-row-meta,
+  #wl-body .waiting-list-item-main,
+  #agenda-side-summary-sessions,
+
+  /* 3. Modais e formulários da Agenda / Nova consulta */
+  #appt-detail-modal .ad-summary-name,
+  #appt-detail-modal .ad-summary-meta,
+  #appt-detail-modal .presession-excerpt,
+  #appt-detail-modal .ad-transcript-panel textarea,
+  #appt-detail-modal .ad-transcript-panel pre,
+  #appt-detail-modal .ad-transcript-textarea,
+  #agenda-move-confirm-modal #amc-item-title,
+  #confirm-action-modal #cm-summary,
+  #confirm-action-modal #cm-reason,
+  #agenda-item-modal #ai-title,
+  #agenda-item-modal #ai-patient,
+  #agenda-item-modal #ai-notes,
+  #nc-patient-search,
+  #nc-autocomplete .autocomplete-item,
+  #nc-selected-patient,
+  #nc-new-name,
+  #nc-new-phone,
+  #nc-new-email,
+  #nc-price,
+  #nc-price-hint,
+  #nc-notes,
+  #nc-sum-patient,
+  #nc-sum-price,
+
+  /* 4. Pedidos */
+  #tab-requests .appt-row-name,
+  #tab-requests .appt-row-meta,
+  #requests-wa-text,
+
+  /* 5. Pacientes, Ficha, Prontuário, Anamnese, Evoluções, Documentos (CFP 06/2019) e Pacotes */
+  #tab-patients .pt-cell-field,
+  #tab-patients .pt-acc-row > span:last-child,
+  #patient-search,
+  #pf-title,
+  #pf-name,
+  #pf-social-name,
+  #pf-email,
+  #pf-phone,
+  #pf-secondary-phone,
+  #pf-cpf,
+  #pf-rg,
+  #pf-birth,
+  #pf-age,
+  #pf-notes,
+  #pf-zip,
+  #pf-street,
+  #pf-number,
+  #pf-complement,
+  #pf-neighborhood,
+  #pf-city,
+  #pf-state,
+  #pf-guardian-name,
+  #pf-guardian-rel,
+  #pf-guardian-phone,
+  #pf-guardian-cpf,
+  #pf-fin-resp-cpf,
+  #pf-custom-price,
+  #pf-waiting-list-pref,
+  #pf-tags-list .tag-chip,
+  #pf-pkg-name,
+  #pf-pkg-price,
+  #pf-pkg-list .item-title,
+  #pf-pkg-list .item-meta,
+  #rec-anamnesis,
+  #rec-history,
+  #rec-evo-title,
+  #rec-evo-content,
+  #pf-pane-records .ve-content,
+  #rec-evo-list .evo-content,
+  #rec-evo-list .item-title > span:not(.badge),
+  #pdoc-title,
+  #pdoc-content,
+  #pf-pane-documents .ve-content,
+  #pdoc-list .item-title > span:not(.badge),
+  #dv-doc-title,
+  #dv-doc-body,
+  #il-url,
+
+  /* 6. Financeiro, Fechamento mensal, Pix e Recibo */
+  #tab-finance .metric-value,
+  #fin-tbody .fin-cell-value,
+  #px-summary,
+  #px-brcode,
+  #pay-summary,
+  #pay-notes,
+  #rc-patient-name,
+  #rc-patient-cpf,
+  #rc-amount,
+  #mc-patient,
+  #mc-summary,
+  #mc-brcode,
+
+  /* 7. Busca / Filtros e Configurações financeiras */
+  #af-patient,
+  #cfg-default-price,
+  #cfg-pix-key,
+  #cfg-pix-name,
+  #cfg-pix-city
+) {
+  filter: blur(6px);
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* Visually hidden accessible label helper */
@@ -55,7 +220,625 @@
   margin-bottom: -4px;
 }
 
-/* ---------- 1. Desktop Modals (scale 0.96 -> 1, 220ms in / 150ms out, GPU-only backdrop fade) ---------- */
+/* ---------- 0. Global Tactile Polish, Surface Hierarchy & Focus ---------- */
+button,
+a,
+input,
+select,
+textarea,
+label,
+summary,
+.btn,
+.nav-item,
+.mbn-item,
+.ovw-action-chip,
+.subbar-chip,
+.agenda-side-toggle-btn,
+.sidebar-collapse-btn,
+[role="button"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn,
+.nav-item,
+.ovw-action-chip,
+.subbar-chip,
+.agenda-side-toggle-btn,
+.sidebar-collapse-btn,
+.agenda-mini-nav button,
+.day-opts-grid button,
+.scale-opts-row button,
+.fin-status-tab-btn,
+.pf-nav-btn,
+.settings-nav-btn {
+  transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease, box-shadow 130ms ease, transform 90ms ease;
+}
+
+.btn:not(:disabled):active,
+.nav-item:active,
+.mbn-item:active,
+.ovw-action-chip:active,
+.subbar-chip:active,
+.agenda-side-toggle-btn:active,
+.sidebar-collapse-btn:active,
+.agenda-mini-nav button:active,
+.day-opts-grid button:active,
+.scale-opts-row button:active,
+.fin-status-tab-btn:active,
+.mobile-quick-add-btn:active,
+.doc-var-btn:active,
+.btn-icon-remove:active,
+.settings-nav-btn:active {
+  transform: scale(0.975);
+}
+
+/* Expressive desktop hover lift (mouse/trackpad only) */
+@media (hover: hover) and (pointer: fine) {
+  .metric-card,
+  .item-card.clickable,
+  .myday-queue-item,
+  .year-month-card,
+  .holiday-card,
+  .ovw-action-chip {
+    transition: transform 160ms var(--vm-ease-fluid), box-shadow 160ms ease, border-color 150ms ease, background-color 150ms ease;
+  }
+
+  .btn-primary:not(:disabled):hover {
+    transform: translateY(-1px);
+    box-shadow: 0 5px 14px rgba(19, 74, 49, 0.22), 0 1px 2px rgba(19, 74, 49, 0.14);
+  }
+
+  .btn-primary:not(:disabled):active {
+    transform: translateY(0) scale(0.975);
+  }
+
+  .metric-card:hover,
+  .item-card.clickable:hover,
+  .myday-queue-item:hover,
+  .year-month-card:hover,
+  .holiday-card:hover,
+  .ovw-action-chip:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--vm-shadow-card-hover);
+  }
+}
+
+/* Strictly prevent inactive tab & sub-tab panels from bleeding through */
+.main-area > section[id^="tab-"].hidden,
+.settings-pane.hidden,
+.pf-pane.hidden {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.main-area > section[id^="tab-"]:not(.hidden) {
+  isolation: isolate;
+}
+
+/* Expressive page & tab entrance (280ms spring, 35ms stagger up to 8 items) */
+@keyframes vmSectionEnter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ui-enter,
+.content-enter-active,
+.content-reveal {
+  animation: vmSectionEnter 280ms var(--vm-spring-enter) both;
+  will-change: transform, opacity;
+}
+
+.ui-enter-item,
+.stagger-enter-item {
+  animation: vmSectionEnter 280ms var(--vm-spring-enter) both;
+  animation-delay: var(--stagger-delay, 0ms);
+  will-change: transform, opacity;
+}
+
+/* Smooth row/card collapse on approve, reject, or removal */
+.vm-row-collapsing {
+  overflow: hidden !important;
+  pointer-events: none !important;
+  transition:
+    opacity 160ms ease-out,
+    transform 180ms var(--vm-ease-fluid),
+    max-height 210ms var(--vm-ease-fluid),
+    margin 210ms var(--vm-ease-fluid),
+    padding 210ms var(--vm-ease-fluid),
+    border-width 180ms ease-out !important;
+}
+
+/* Directional period/month swap (Agenda & Datepicker < / > in 190ms) */
+@keyframes vmDirSwapPrev {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes vmDirSwapNext {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.vm-dir-prev {
+  animation: vmDirSwapPrev 190ms var(--vm-ease-fluid) both;
+  will-change: transform, opacity;
+}
+
+.vm-dir-next {
+  animation: vmDirSwapNext 190ms var(--vm-ease-fluid) both;
+  will-change: transform, opacity;
+}
+
+/* Hairline surface elevation on cream/green palette */
+.panel-card,
+.metric-card,
+.form-block,
+.topbar {
+  border-color: var(--vm-hairline);
+  box-shadow: var(--vm-shadow-card);
+}
+
+.ptbr-cal-popover,
+.cols-popover,
+.agenda-filters-popover,
+.agenda-day-opts-popover,
+.agenda-new-menu,
+.slot-quick-menu,
+.agenda-context-menu {
+  border-color: var(--vm-popover-border);
+  box-shadow: var(--vm-shadow-popover);
+}
+
+/* Soft focus-visible ring across interactive controls (preserves sidebar active bar) */
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible,
+summary:focus-visible {
+  outline: none;
+  box-shadow: var(--vm-focus-soft);
+}
+
+.nav-item.active:focus-visible {
+  box-shadow: inset 3px 0 0 var(--primary), var(--vm-focus-soft);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: var(--vm-focus-soft);
+}
+
+input[type="checkbox"] {
+  transition: transform 110ms ease, box-shadow 130ms ease;
+}
+
+input[type="checkbox"]:active {
+  transform: scale(0.94);
+}
+
+/* Warm cream skeleton shimmer (#efeadd -> #f8f7f3 -> #efeadd, 1.6s) */
+@keyframes vmWarmShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.sk-block,
+.sk-line,
+.sk-bar,
+.sk-pill,
+.skeleton,
+.metric-card.is-loading .metric-value {
+  background-image: linear-gradient(90deg, #efeadd 20%, #f8f7f3 50%, #efeadd 80%);
+  background-size: 220% 100%;
+  animation: vmWarmShimmer 1.6s ease-in-out infinite;
+}
+
+/* Targeted subtle green pulse for updated rows/cards */
+@keyframes vmPulseUpdated {
+  0% {
+    background-color: rgba(19, 74, 49, 0.13);
+    box-shadow: 0 0 0 2px rgba(19, 74, 49, 0.18);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 0 rgba(19, 74, 49, 0);
+  }
+}
+
+.vm-pulse-updated {
+  animation: vmPulseUpdated 650ms var(--vm-ease-out) both;
+}
+
+/* ---------- 1. Brand Wordmark & Fluid Desktop Main Sidebar (.sidebar <-> .sidebar-mini) ---------- */
+.brand {
+  height: auto;
+  min-height: 58px;
+  padding: 2px 2px 14px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.brand-home-btn {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 42px;
+  padding: 0 4px;
+  border-radius: 10px;
+}
+
+.brand-icon-mini {
+  display: block;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.brand-wordmark {
+  display: block;
+  font-size: 1.2rem;
+  font-weight: 760;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  color: var(--primary);
+  white-space: nowrap;
+  overflow: hidden;
+  max-width: 150px;
+  opacity: 1;
+  transform: translateX(0);
+  transition:
+    opacity 150ms ease 60ms,
+    transform 160ms var(--vm-ease-fluid) 60ms,
+    max-width 200ms var(--vm-ease-fluid);
+}
+
+@media (min-width: 861px) {
+  .sidebar {
+    width: 262px;
+    padding: 20px 10px;
+    overflow-x: hidden;
+    transition: width 220ms var(--vm-ease-fluid), padding 220ms var(--vm-ease-fluid);
+  }
+
+  .sidebar-collapse-btn {
+    position: static;
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+  }
+
+  .sidebar-collapse-btn svg {
+    transition: transform 220ms var(--vm-ease-fluid);
+  }
+
+  .nav-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .nav-item {
+    justify-content: flex-start;
+    padding: 10px 14px;
+    gap: 10px;
+    overflow: hidden;
+  }
+
+  .nav-item-icon {
+    flex-shrink: 0;
+  }
+
+  .nav-item .nav-label {
+    display: block;
+    white-space: nowrap;
+    max-width: 185px;
+    opacity: 1;
+    transform: translateX(0);
+    transition: opacity 150ms ease 60ms, transform 150ms var(--vm-ease-fluid) 60ms, max-width 200ms var(--vm-ease-fluid);
+  }
+
+  .sidebar-footer {
+    max-height: 220px;
+    opacity: 1;
+    overflow: hidden;
+    transition: opacity 150ms ease 50ms, max-height 220ms var(--vm-ease-fluid), padding 220ms var(--vm-ease-fluid), border-color 150ms ease;
+  }
+
+  /* Collapsed Sidebar (.sidebar-mini & frame-zero html.vm-sidebar-mini): exact single vertical axis centering */
+  .shell.sidebar-mini .sidebar,
+  html.vm-sidebar-mini .shell .sidebar {
+    width: 72px;
+    padding: 16px 10px;
+  }
+
+  .shell.sidebar-mini .brand,
+  html.vm-sidebar-mini .shell .brand {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 84px;
+    padding: 2px 0 14px;
+  }
+
+  .shell.sidebar-mini .brand-home-btn,
+  html.vm-sidebar-mini .shell .brand-home-btn {
+    width: 44px;
+    height: 44px;
+    flex: 0 0 auto;
+    margin-inline: auto;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+  }
+
+  .shell.sidebar-mini .brand-wordmark,
+  html.vm-sidebar-mini .shell .brand-wordmark {
+    width: 0;
+    max-width: 0;
+    margin: 0;
+    padding: 0;
+    opacity: 0;
+    transform: translateX(-4px);
+    pointer-events: none;
+    transition: opacity 90ms ease, transform 90ms ease, max-width 160ms var(--vm-ease-fluid), width 160ms var(--vm-ease-fluid);
+  }
+
+  .shell.sidebar-mini .sidebar-collapse-btn,
+  html.vm-sidebar-mini .shell .sidebar-collapse-btn {
+    position: static;
+    width: 44px;
+    height: 36px;
+    margin-inline: auto;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .shell.sidebar-mini .sidebar-collapse-btn svg,
+  html.vm-sidebar-mini .shell .sidebar-collapse-btn svg {
+    transform: rotate(180deg);
+  }
+
+  .shell.sidebar-mini .nav-list,
+  html.vm-sidebar-mini .shell .nav-list {
+    align-items: center;
+  }
+
+  html.vm-sidebar-mini .shell .nav-item,
+  .shell.sidebar-mini .nav-item {
+    width: 44px;
+    height: 44px;
+    margin-inline: auto;
+    padding: 0;
+    justify-content: center;
+    align-items: center;
+    gap: 0;
+    border-radius: 12px;
+  }
+
+  .shell.sidebar-mini .nav-item.active,
+  html.vm-sidebar-mini .shell .nav-item.active {
+    box-shadow: none;
+  }
+
+  .shell.sidebar-mini .nav-item.active:focus-visible,
+  html.vm-sidebar-mini .shell .nav-item.active:focus-visible {
+    box-shadow: var(--vm-focus-soft);
+  }
+
+  .shell.sidebar-mini .nav-item .nav-label,
+  html.vm-sidebar-mini .shell .nav-item .nav-label {
+    display: block;
+    width: 0;
+    max-width: 0;
+    height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    opacity: 0;
+    transform: none;
+    pointer-events: none;
+    transition: opacity 90ms ease, max-width 160ms var(--vm-ease-fluid), width 160ms var(--vm-ease-fluid);
+  }
+
+  .shell.sidebar-mini .sidebar-footer,
+  html.vm-sidebar-mini .shell .sidebar-footer {
+    display: block;
+    max-height: 0;
+    opacity: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-color: transparent;
+    pointer-events: none;
+    transition: opacity 90ms ease, max-height 200ms var(--vm-ease-fluid), padding 200ms var(--vm-ease-fluid), border-color 90ms ease;
+  }
+}
+
+/* Floating Tooltip for .sidebar-mini (mounted on body, never clipped by sidebar overflow) */
+.vm-sidebar-tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 96;
+  pointer-events: none;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #12231b;
+  color: #f8f7f3;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(18, 35, 27, 0.16), 0 8px 20px rgba(18, 35, 27, 0.2);
+  opacity: 0;
+  transform: translateX(-4px) scale(0.97);
+  transition: opacity 130ms var(--vm-ease-fluid), transform 130ms var(--vm-ease-fluid);
+  will-change: transform, opacity;
+}
+
+.vm-sidebar-tooltip.is-open {
+  opacity: 1;
+  transform: translateX(0) scale(1);
+}
+
+/* ---------- 2. Retractable Agenda Side Panel (Desktop > 1024px) ---------- */
+@media (min-width: 1025px) {
+  .agenda-layout,
+  .agenda-layout.is-side-collapsed {
+    display: flex;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .agenda-main-col {
+    flex: 1 1 0%;
+    min-width: 0;
+  }
+
+  .agenda-side-panel {
+    display: block;
+    flex: 0 0 236px;
+    width: 236px;
+    margin-right: 16px;
+    padding: 0;
+    overflow: hidden;
+    opacity: 1;
+    border-color: var(--vm-hairline);
+    box-shadow: var(--vm-shadow-card);
+    transition:
+      flex-basis 220ms var(--vm-ease-fluid),
+      width 220ms var(--vm-ease-fluid),
+      margin-right 220ms var(--vm-ease-fluid),
+      opacity 180ms ease-out,
+      border-color 180ms ease-out;
+  }
+
+  .agenda-side-inner {
+    width: 236px;
+    padding: 12px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    opacity: 1;
+    transform: translateX(0);
+    transition: opacity 160ms ease-out 50ms, transform 220ms var(--vm-ease-fluid);
+  }
+
+  .agenda-layout.is-side-collapsed .agenda-side-panel,
+  html.vm-agenda-side-collapsed .agenda-layout .agenda-side-panel {
+    display: block;
+    flex-basis: 0;
+    width: 0;
+    margin-right: 0;
+    opacity: 0;
+    border-color: transparent;
+    box-shadow: none;
+    pointer-events: none;
+  }
+
+  .agenda-layout.is-side-collapsed .agenda-side-inner,
+  html.vm-agenda-side-collapsed .agenda-layout .agenda-side-inner {
+    opacity: 0;
+    transform: translateX(-8px);
+    transition: opacity 90ms ease-out, transform 180ms ease-out;
+  }
+}
+
+/* ---------- 3. Fluid Accordions & Expandable Regions ---------- */
+.ad-transcript-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  margin-top: 0;
+  transform: none;
+  pointer-events: none;
+  transition: grid-template-rows 220ms var(--vm-ease-fluid), opacity 180ms ease-out, margin-top 220ms var(--vm-ease-fluid);
+}
+
+.ad-transcript-panel.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin-top: 8px;
+  pointer-events: auto;
+}
+
+.ad-transcript-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+@media (max-width: 768px) {
+  #tab-patients .patients-table tbody tr td.pt-mobile-accordion-cell {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transform: none;
+    pointer-events: none;
+    transition: grid-template-rows 220ms var(--vm-ease-fluid), opacity 180ms ease-out;
+  }
+
+  #tab-patients .patients-table tbody tr.is-expanded td.pt-mobile-accordion-cell {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .pt-accordion-inner {
+    overflow: hidden;
+    min-height: 0;
+  }
+}
+
+.vm-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  transition: grid-template-rows 220ms var(--vm-ease-fluid), opacity 180ms ease-out;
+}
+
+.vm-accordion.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.vm-accordion-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* ---------- 4. Desktop Modals (scale 0.94 -> 1, 250ms lively spring in / 150ms out, GPU-only backdrop fade) ---------- */
 .modal-backdrop {
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
@@ -65,12 +848,12 @@
 
 .modal-backdrop.is-open {
   opacity: 1;
-  transition: opacity 220ms ease-out;
+  transition: opacity 230ms ease-out;
 }
 
 .modal-card {
   opacity: 0;
-  transform: translateY(8px) scale(0.96);
+  transform: translateY(8px) scale(0.94);
   transition: opacity 150ms ease-out, transform 150ms ease-out;
   will-change: transform, opacity;
 }
@@ -78,10 +861,10 @@
 .modal-backdrop.is-open .modal-card {
   opacity: 1;
   transform: translateY(0) scale(1);
-  transition: opacity 200ms ease-out, transform 220ms var(--vm-spring-modal);
+  transition: opacity 200ms ease-out, transform 250ms var(--vm-spring-modal);
 }
 
-/* ---------- 2. Anchored Popovers (180ms in / 130ms out, respecting dynamic transform-origin) ---------- */
+/* ---------- 5. Anchored Popovers (210ms lively spring in / 130ms out, respecting dynamic transform-origin) ---------- */
 .ptbr-cal-popover,
 .cols-popover,
 .agenda-filters-popover,
@@ -90,7 +873,7 @@
 .slot-quick-menu,
 .agenda-context-menu {
   opacity: 0;
-  transform: translateY(-5px) scale(0.96);
+  transform: translateY(-7px) scale(0.95);
   transition: opacity 130ms ease-out, transform 130ms ease-out;
   will-change: transform, opacity;
 }
@@ -99,7 +882,7 @@
 .agenda-filters-popover.is-flipped,
 .agenda-day-opts-popover.is-flipped,
 .slot-quick-menu.is-flipped {
-  transform: translateY(5px) scale(0.96);
+  transform: translateY(7px) scale(0.95);
 }
 
 .ptbr-cal-popover.is-open,
@@ -111,12 +894,13 @@
 .agenda-context-menu.is-open {
   opacity: 1;
   transform: translateY(0) scale(1);
-  transition: opacity 160ms ease-out, transform 180ms var(--vm-spring-popover);
+  transition: opacity 170ms ease-out, transform 210ms var(--vm-spring-popover);
 }
 
-/* ---------- 3. Mobile Bottom Sheets, Drawer "Mais" & Mobile Datepicker (translateY 28px -> 0, 240ms in / 170ms out) ---------- */
+/* ---------- 6. Mobile Bottom Sheets, Drawer "Mais", Bottom Nav & Mobile Datepicker ---------- */
 @media (max-width: 860px) {
   .sidebar {
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
     transition: transform 170ms ease-out;
     will-change: transform;
   }
@@ -129,6 +913,15 @@
   .sidebar-backdrop.is-open,
   .sidebar-backdrop.open {
     transition: opacity 240ms ease-out;
+  }
+  .mbn-icon-wrap {
+    transition: background-color 160ms var(--vm-ease-fluid), color 160ms var(--vm-ease-fluid), transform 160ms var(--vm-ease-fluid);
+  }
+  .mbn-item.active .mbn-icon-wrap {
+    transform: scale(1.03);
+  }
+  .mbn-item:active .mbn-icon-wrap {
+    transform: scale(0.94);
   }
 }
 
@@ -146,20 +939,20 @@
     border-radius: 18px 18px 0 0;
     border-bottom: none;
     padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-    transform: translateY(28px);
-    transition: opacity 170ms ease-out, transform 170ms ease-out;
+    transform: translateY(34px);
+    transition: opacity 165ms ease-out, transform 165ms ease-out;
   }
   .modal-backdrop.is-open .modal-card {
     opacity: 1;
     transform: translateY(0);
-    transition: opacity 210ms ease-out, transform 240ms var(--vm-spring-sheet);
+    transition: opacity 210ms ease-out, transform 270ms var(--vm-spring-sheet);
   }
 
   .ptbr-cal-backdrop {
-    transition: opacity 170ms ease-out;
+    transition: opacity 165ms ease-out;
   }
   .ptbr-cal-backdrop.is-open {
-    transition: opacity 240ms ease-out;
+    transition: opacity 230ms ease-out;
   }
   .ptbr-cal-popover,
   .ptbr-cal-popover.is-flipped {
@@ -173,14 +966,14 @@
     border-radius: 18px 18px 0 0;
     border-bottom: none;
     padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
-    transform: translateY(28px);
+    transform: translateY(34px);
     transform-origin: bottom center !important;
-    transition: opacity 170ms ease-out, transform 170ms ease-out;
+    transition: opacity 165ms ease-out, transform 165ms ease-out;
   }
   .ptbr-cal-popover.is-open {
     opacity: 1;
     transform: translateY(0);
-    transition: opacity 200ms ease-out, transform 240ms var(--vm-spring-sheet);
+    transition: opacity 210ms ease-out, transform 270ms var(--vm-spring-sheet);
   }
   .ptbr-cal-nav-btn,
   .ptbr-cal-select,
@@ -190,7 +983,7 @@
   }
 }
 
-/* ---------- 4. Sliding Pill Indicator (Segmented Controls & Sub-tabs) ---------- */
+/* ---------- 7. Sliding Pill Indicator (Segmented Controls & Sub-tabs) ---------- */
 .vm-segmented {
   position: relative;
   isolation: isolate;
@@ -221,7 +1014,6 @@
   z-index: 1;
 }
 
-/* Agenda view toggle pill */
 .view-toggle.vm-segmented > .vm-pill-indicator {
   background: var(--primary);
 }
@@ -231,7 +1023,6 @@
   color: #ffffff;
 }
 
-/* Finance status segmented bar */
 .fin-status-tabs {
   display: inline-flex;
   align-items: center;
@@ -254,7 +1045,6 @@
   font-weight: 650;
   color: var(--muted);
   cursor: pointer;
-  transition: color 150ms ease;
 }
 
 .fin-status-tab-btn.active {
@@ -271,7 +1061,6 @@
   color: #ffffff;
 }
 
-/* Patient profile & Settings sub-tabs pill */
 .pf-nav.vm-segmented > .vm-pill-indicator {
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--primary-border), 0 1px 2px rgba(15, 25, 21, 0.05);
@@ -283,18 +1072,53 @@
   color: var(--primary);
 }
 
-.settings-nav.vm-segmented > .vm-pill-indicator {
+/* Clean per-item active state for .settings-nav (never uses sliding pill over group headings) */
+.settings-nav .settings-nav-btn {
+  position: relative;
+  overflow: hidden;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 90ms ease;
+}
+
+.settings-nav .settings-nav-btn::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--primary);
+  opacity: 0;
+  transform: scaleY(0);
+  transform-origin: center;
+  transition: transform 200ms var(--vm-ease-fluid), opacity 160ms ease;
+  pointer-events: none;
+}
+
+.settings-nav .settings-nav-btn.active {
   background: var(--primary-soft);
-  box-shadow: inset 0 0 0 1px var(--primary-border);
-}
-
-.settings-nav.vm-segmented.vm-pill-ready .settings-nav-btn.active {
-  background: transparent;
-  border-color: transparent;
   color: var(--primary);
+  border-color: var(--primary-border);
+  font-weight: 700;
 }
 
-/* ---------- 5. Continuous Gliding Highlight for Menus ---------- */
+.settings-nav .settings-nav-btn.active::before {
+  opacity: 1;
+  transform: scaleY(1);
+}
+
+@media (max-width: 860px) {
+  .settings-nav .settings-nav-btn::before {
+    display: none;
+  }
+  .settings-nav .settings-nav-btn.active {
+    background: var(--primary);
+    color: #ffffff;
+    border-color: var(--primary);
+  }
+}
+
+/* ---------- 8. Continuous Gliding Highlight for Floating Menus ---------- */
 /* Preserve existing fixed/absolute positioning on floating menus — never override with position: relative */
 .vm-glide-menu {
   isolation: isolate;
@@ -336,7 +1160,117 @@
   }
 }
 
-/* ---------- 6. Alerts, Toasts, Banners & Empty States + Animated SVG Checkmark ---------- */
+/* ---------- 9. Floating Stackable Toasts & Inline Form Alerts + Animated Checkmark ---------- */
+.vm-toast-stack {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 95;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.vm-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 12px 11px 14px;
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--text);
+  border: 1px solid var(--vm-popover-border);
+  box-shadow: var(--vm-shadow-popover);
+  font-size: 0.87rem;
+  font-weight: 550;
+  line-height: 1.38;
+  opacity: 0;
+  transform: translateY(10px) scale(0.97);
+  transition: opacity 180ms ease-out, transform 220ms var(--vm-spring-popover);
+  will-change: transform, opacity;
+}
+
+.vm-toast.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.vm-toast.is-leaving {
+  opacity: 0;
+  transform: translateY(6px) scale(0.97);
+  pointer-events: none;
+  transition: opacity 140ms ease-out, transform 140ms ease-out;
+}
+
+.vm-toast-ok {
+  border-left: 3px solid var(--primary);
+}
+
+.vm-toast-warn {
+  border-left: 3px solid #b45309;
+  background: #fffdf7;
+}
+
+.vm-toast-error {
+  border-left: 3px solid #b91c1c;
+  background: #fffafa;
+}
+
+.vm-toast-msg {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.vm-toast-close {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  flex: 0 0 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 130ms ease, color 130ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vm-toast-close:hover {
+    background: var(--surface-muted);
+    color: var(--text);
+  }
+}
+
+@media (max-width: 768px) {
+  .vm-toast-stack {
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+    left: 12px;
+    right: 12px;
+    max-width: none;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .vm-toast {
+    transform: translateY(-10px) scale(0.98);
+  }
+
+  .vm-toast.is-leaving {
+    transform: translateY(-8px) scale(0.98);
+  }
+}
+
 .alert {
   display: none;
   opacity: 0;
@@ -391,6 +1325,24 @@
   }
 }
 
+/* Copy button checkmark transition */
+.btn.is-copied .vm-copy-check {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  color: currentColor;
+}
+
+.btn.is-copied .vm-copy-check path {
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: vmCheckDraw 240ms var(--vm-ease-out) forwards;
+}
+
 /* Smooth animated banners (GCal missing, conflicts, waiting list) */
 .vm-banner {
   opacity: 0;
@@ -420,7 +1372,7 @@
   }
 }
 
-/* ---------- 7. Refined Button Loading State (aria-busy="true", stable width, zero jolt) ---------- */
+/* ---------- 10. Refined Button Loading State (aria-busy="true", stable width, zero jolt) ---------- */
 .btn[aria-busy="true"],
 button[aria-busy="true"] {
   position: relative;
@@ -446,7 +1398,47 @@ button[aria-busy="true"] .vm-btn-spinner {
   }
 }
 
-/* ---------- 8. Agenda Protection & Desktop Mini-Calendar Auto-Hide in Month/Year Views ---------- */
+/* ---------- 11. Desktop-Only Thin Scrollbars & Sticky Scroll Depth ---------- */
+@media (hover: hover) and (pointer: fine) {
+  html,
+  body,
+  .sidebar,
+  .timeline-wrap,
+  .modal-card,
+  .patients-table-wrap,
+  .agenda-side-panel {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(19, 74, 49, 0.22) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: rgba(19, 74, 49, 0.2);
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(19, 74, 49, 0.36);
+  }
+}
+
+.topbar.is-stuck,
+.timeline-head.is-stuck,
+.patients-table thead.is-stuck {
+  box-shadow: 0 4px 12px rgba(19, 32, 24, 0.06);
+}
+
+/* ---------- 12. Agenda Protection & Desktop Mini-Calendar Auto-Hide in Month/Year Views ---------- */
 #agenda-layout[data-agenda-view="month"] .agenda-mini-section,
 #agenda-layout[data-agenda-view="year"] .agenda-mini-section {
   display: none;
@@ -464,7 +1456,7 @@ button[aria-busy="true"] .vm-btn-spinner {
   animation-duration: 0ms !important;
 }
 
-/* ---------- 9. Touch / Coarse Pointer Guard (Prevent Sticky :hover on Mobile) ---------- */
+/* ---------- 13. Touch / Coarse Pointer Guard (Prevent Sticky :hover on Mobile) ---------- */
 @media (hover: none), (pointer: coarse) {
   .btn-primary:hover { background: var(--primary); box-shadow: 0 1px 2px rgba(12, 51, 33, 0.18); }
   .btn-secondary:hover { background: var(--surface); border-color: var(--border); }
@@ -472,7 +1464,7 @@ button[aria-busy="true"] .vm-btn-spinner {
   .btn-danger:hover { background: transparent; }
   .btn-danger-solid:hover { background: var(--danger-solid); }
   .btn-warn-solid:hover { background: var(--warn-solid); }
-  .metric-card:hover { border-color: var(--border); box-shadow: var(--shadow-xs); }
+  .metric-card:hover { border-color: var(--vm-hairline); box-shadow: var(--vm-shadow-card); }
   .item-card.clickable:hover { border-color: var(--border); }
   .appt-row.clickable:hover { background: transparent; }
   .patients-table tbody tr:hover { background: transparent; }
@@ -480,11 +1472,26 @@ button[aria-busy="true"] .vm-btn-spinner {
   .myday-queue-item:hover { border-color: var(--border); background: var(--surface); }
   .agenda-mini-day:hover:not(.is-selected) { background: transparent; }
   .ptbr-cal-day:hover:not(:disabled):not(.is-selected) { background: transparent; }
-  .vm-glide-bg { display: none !important; }
+  .vm-glide-bg,
+  .vm-sidebar-tooltip { display: none !important; }
 }
 
-/* ---------- 10. Strict prefers-reduced-motion Compliance ---------- */
+/* ---------- 14. Strict prefers-reduced-motion Compliance ---------- */
 @media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .sidebar-collapse-btn svg,
+  .brand-wordmark,
+  .nav-item,
+  .nav-item .nav-label,
+  .sidebar-footer,
+  .vm-sidebar-tooltip,
+  .agenda-side-panel,
+  .agenda-side-inner,
+  .ad-transcript-panel,
+  #tab-patients .patients-table tbody tr td.pt-mobile-accordion-cell,
+  .vm-accordion,
+  .settings-nav .settings-nav-btn,
+  .settings-nav .settings-nav-btn::before,
   .modal-backdrop,
   .modal-card,
   .ptbr-cal-backdrop,
@@ -495,22 +1502,60 @@ button[aria-busy="true"] .vm-btn-spinner {
   .agenda-new-menu,
   .slot-quick-menu,
   .agenda-context-menu,
-  .sidebar,
   .sidebar-backdrop,
+  .mbn-icon-wrap,
   .vm-segmented > .vm-pill-indicator,
   .vm-glide-bg,
+  .vm-toast,
   .alert,
-  .vm-banner {
+  .vm-banner,
+  .ui-enter,
+  .ui-enter-item,
+  .stagger-enter-item,
+  .content-enter-active,
+  .content-reveal,
+  .vm-dir-prev,
+  .vm-dir-next,
+  .vm-row-collapsing {
     transition: none !important;
     animation: none !important;
   }
 
-  .vm-alert-check-path {
+  .btn:not(:disabled):active,
+  .btn-primary:not(:disabled):hover,
+  .metric-card:hover,
+  .item-card.clickable:hover,
+  .myday-queue-item:hover,
+  .year-month-card:hover,
+  .holiday-card:hover,
+  .ovw-action-chip:hover,
+  .nav-item:active,
+  .mbn-item:active,
+  .mbn-item.active .mbn-icon-wrap,
+  .mbn-item:active .mbn-icon-wrap,
+  .ovw-action-chip:active,
+  .subbar-chip:active,
+  .agenda-side-toggle-btn:active,
+  .sidebar-collapse-btn:active,
+  .settings-nav-btn:active,
+  input[type="checkbox"]:active {
+    transform: none !important;
+  }
+
+  .vm-alert-check-path,
+  .btn.is-copied .vm-copy-check path {
     stroke-dashoffset: 0 !important;
     animation: none !important;
   }
 
-  .empty-state:not(.hidden) {
+  .sk-block,
+  .sk-line,
+  .sk-bar,
+  .sk-pill,
+  .skeleton,
+  .metric-card.is-loading .metric-value,
+  .empty-state:not(.hidden),
+  .vm-pulse-updated {
     animation: none !important;
   }
 

@@ -159,6 +159,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
 
     const contentType = String(reply.getHeader('content-type') ?? '').toLowerCase();
     if (contentType.includes('text/html')) {
+      reply.header('content-language', 'pt-BR');
       const nonce = request.cspNonce || randomBytes(16).toString('base64');
       reply.header(
         'content-security-policy',
