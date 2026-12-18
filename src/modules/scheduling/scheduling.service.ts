@@ -2,6 +2,7 @@ import { AppointmentModality, AppointmentStatus, Patient, PrismaClient, Professi
 import { MAX_OFFERED_DAYS } from '../../config/constants';
 import { normalizePhone } from '../../lib/phone';
 import { CalendarProviderFactory } from '../../providers/calendar/calendar.factory';
+import { isAccountActive } from '../auth/auth.middleware';
 import {
   AvailableDay,
   CreatedCalendarEvent,
@@ -24,9 +25,13 @@ export class SchedulingService {
   ) {}
 
   async getProfessionalBySlug(slug: string): Promise<Professional | null> {
-    return this.prisma.professional.findFirst({
+    const professional = await this.prisma.professional.findFirst({
       where: { slug, isActive: true },
     });
+    if (!professional || !isAccountActive(professional)) {
+      return null;
+    }
+    return professional;
   }
 
   async getProfessionalByInstance(instance?: string): Promise<Professional | null> {
@@ -34,17 +39,19 @@ export class SchedulingService {
       const byInstance = await this.prisma.professional.findFirst({
         where: { whatsappInstance: instance.trim(), isActive: true },
       });
-      if (byInstance) {
+      if (byInstance && isAccountActive(byInstance)) {
         return byInstance;
       }
     }
 
     // Fallback when only 1 active professional is configured (single-tenant MVP)
-    const activeProfessionals = await this.prisma.professional.findMany({
-      where: { isActive: true },
-      take: 2,
-      orderBy: { createdAt: 'asc' },
-    });
+    const activeProfessionals = (
+      await this.prisma.professional.findMany({
+        where: { isActive: true },
+        take: 10,
+        orderBy: { createdAt: 'asc' },
+      })
+    ).filter((p) => isAccountActive(p));
 
     if (activeProfessionals.length === 1) {
       return activeProfessionals[0] ?? null;

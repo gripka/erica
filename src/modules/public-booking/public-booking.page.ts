@@ -87,40 +87,70 @@ export function renderPublicBookingPage(options: {
     }
     body {
       margin: 0;
+      min-height: 100svh;
       min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 24px 20px;
       font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #f8f7f3;
+      font-variant-numeric: tabular-nums;
+      background:
+        radial-gradient(640px 320px at 50% 0%, rgba(19, 74, 49, 0.045), transparent 72%),
+        #f8f7f3;
       color: #12231b;
+      -webkit-font-smoothing: antialiased;
+    }
+    @keyframes notFoundEnter {
+      from { opacity: 0; transform: translateY(14px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
     }
     .card {
       width: 100%;
       max-width: 440px;
       background: #ffffff;
-      border: 1px solid #e2e4dc;
-      border-radius: 14px;
-      padding: 32px 24px;
+      border: 1px solid rgba(19, 74, 49, 0.09);
+      border-radius: 20px;
+      padding: 36px 28px;
       text-align: center;
-      box-shadow: 0 1px 3px rgba(15, 35, 28, 0.05);
+      box-shadow:
+        0 20px 44px -16px rgba(18, 35, 27, 0.08),
+        0 2px 6px rgba(18, 35, 27, 0.04);
+      animation: notFoundEnter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
-    .not-found-logo {
+    .not-found-brand {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      margin: 0 auto 18px;
+    }
+    .not-found-icon {
       display: block;
-      height: 74px;
-      width: auto;
-      max-width: 100%;
-      margin: 0 auto 12px;
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
       object-fit: contain;
     }
-    h1 { margin: 0 0 10px; font-size: 1.35rem; }
-    p { margin: 0; color: #485b51; line-height: 1.5; }
+    .not-found-wordmark {
+      font-size: 1.28rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: #134a31;
+    }
+    h1 { margin: 0 0 10px; font-size: 1.32rem; letter-spacing: -0.02em; }
+    p { margin: 0; color: #485b51; line-height: 1.6; font-size: 0.94rem; }
+    @media (prefers-reduced-motion: reduce) {
+      .card { animation: none !important; }
+    }
   </style>
 </head>
 <body>
   <main class="card">
-    <img class="not-found-logo" src="/vernapsilogo2.png?v=2" width="132" height="74" decoding="async" alt="VernaPsi" />
+    <div class="not-found-brand">
+      <img class="not-found-icon" src="/vernapsiicon.png?v=2" width="34" height="34" decoding="async" alt="" aria-hidden="true" />
+      <span class="not-found-wordmark">VernaPsi</span>
+    </div>
     <h1>Agenda não encontrada</h1>
     <p>O link informado não corresponde a um profissional ativo no momento. Verifique o endereço com o consultório.</p>
   </main>
@@ -148,6 +178,10 @@ export function renderPublicBookingPage(options: {
 
     :root {
 ${VERNAPSI_APP_TOKENS}
+      --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+      --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+      --hairline: rgba(19, 74, 49, 0.09);
       --whatsapp: #15803d;
       --whatsapp-hover: #166534;
       --danger-bg: #fef2f2;
@@ -175,7 +209,10 @@ ${VERNAPSI_APP_TOKENS}
       min-height: 100vh;
       overflow-x: clip;
       font-family: var(--font-sans);
-      background: var(--bg);
+      font-variant-numeric: tabular-nums;
+      background:
+        radial-gradient(720px 360px at 50% 0%, rgba(19, 74, 49, 0.042), transparent 72%),
+        var(--bg);
       color: var(--text);
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
@@ -185,20 +222,22 @@ ${VERNAPSI_APP_TOKENS}
       width: 100%;
       max-width: 560px;
       margin: 0 auto;
-      padding: 20px 16px 40px;
+      padding: 28px 16px 44px;
     }
 
     .card {
       background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      box-shadow: var(--shadow-sm);
+      border: 1px solid var(--hairline);
+      border-radius: 20px;
+      box-shadow:
+        0 20px 44px -16px rgba(18, 35, 27, 0.08),
+        0 2px 6px rgba(18, 35, 27, 0.04);
       overflow: hidden;
     }
 
     .header {
-      padding: 20px 22px 18px;
-      border-bottom: 1px solid var(--border);
+      padding: 22px 24px 18px;
+      border-bottom: 1px solid var(--hairline);
       background: var(--surface);
     }
 
@@ -241,19 +280,60 @@ ${VERNAPSI_APP_TOKENS}
     }
 
     .prof-avatar {
-      width: 58px;
-      height: 58px;
+      width: 64px;
+      height: 64px;
       aspect-ratio: 1 / 1;
       border-radius: 999px;
       object-fit: cover;
-      border: 2px solid var(--primary-soft);
+      border: 1.5px solid rgba(19, 74, 49, 0.16);
       flex-shrink: 0;
-      background: var(--surface-muted);
+      background: #e6efe9;
+      box-shadow: 0 2px 8px rgba(18, 35, 27, 0.06);
     }
 
-    .prof-avatar.prof-avatar-brand {
-      object-fit: contain;
-      padding: 8px;
+    .prof-avatar.hidden,
+    .prof-avatar-initials.hidden,
+    .prof-headline.hidden,
+    .prof-bio.hidden {
+      display: none;
+    }
+
+    .prof-avatar-initials {
+      width: 64px;
+      height: 64px;
+      aspect-ratio: 1 / 1;
+      border-radius: 999px;
+      background: #e6efe9;
+      color: #134a31;
+      border: 1px solid rgba(19, 74, 49, 0.18);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.18rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      flex-shrink: 0;
+      user-select: none;
+    }
+
+    .prof-headline {
+      margin: 2px 0 4px;
+      color: var(--text);
+      font-size: 0.92rem;
+      font-weight: 500;
+      line-height: 1.4;
+      overflow-wrap: anywhere;
+    }
+
+    .prof-bio {
+      margin: 14px 0 0;
+      padding-top: 12px;
+      border-top: 1px solid rgba(19, 74, 49, 0.09);
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.6;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
     }
 
     .prof-crp {
@@ -265,7 +345,7 @@ ${VERNAPSI_APP_TOKENS}
     }
 
     .prof-crp.is-empty {
-      visibility: hidden;
+      display: none;
     }
 
     .badge {
@@ -298,9 +378,9 @@ ${VERNAPSI_APP_TOKENS}
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
-      padding: 14px 22px;
+      padding: 12px 24px;
       background: var(--surface-muted);
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--hairline);
     }
 
     .step-pill {
@@ -309,6 +389,7 @@ ${VERNAPSI_APP_TOKENS}
       border-radius: 10px;
       font-size: 0.8rem;
       font-weight: 600;
+      font-variant-numeric: tabular-nums;
       color: var(--muted);
       border: 1px solid transparent;
     }
@@ -316,8 +397,8 @@ ${VERNAPSI_APP_TOKENS}
     .step-pill.active {
       background: var(--surface);
       color: var(--primary);
-      border-color: var(--border);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+      border-color: var(--hairline);
+      box-shadow: 0 2px 6px -2px rgba(18, 35, 27, 0.08), 0 1px 2px rgba(18, 35, 27, 0.04);
     }
 
     .step-pill.done {
@@ -325,8 +406,32 @@ ${VERNAPSI_APP_TOKENS}
     }
 
     .content {
-      padding: 22px;
+      padding: 24px;
       min-height: 360px;
+      overflow-x: clip;
+    }
+
+    .empty-state-box {
+      padding: 20px 18px;
+      border-radius: 14px;
+      border: 1px solid var(--hairline);
+      background: var(--surface-muted);
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .empty-state-box p {
+      margin: 0 0 12px;
+      font-size: 0.9rem;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .empty-state-box .btn-secondary {
+      width: auto;
+      padding: 10px 16px;
+      min-height: 44px;
+      font-size: 0.88rem;
     }
 
     .section-title {
@@ -411,7 +516,7 @@ ${VERNAPSI_APP_TOKENS}
       appearance: none;
       border: 1px solid transparent;
       background: transparent;
-      border-radius: 10px;
+      border-radius: 11px;
       height: 44px;
       min-width: 0;
       font-size: 0.92rem;
@@ -419,7 +524,12 @@ ${VERNAPSI_APP_TOKENS}
       font-variant-numeric: tabular-nums;
       color: #b0bdb7;
       cursor: default;
-      transition: background-color 160ms var(--ease-ui), border-color 160ms var(--ease-ui), color 160ms var(--ease-ui);
+      transition:
+        background-color 160ms var(--ease-out-expo),
+        border-color 160ms var(--ease-out-expo),
+        color 160ms var(--ease-out-expo),
+        box-shadow 160ms var(--ease-out-expo),
+        transform 180ms var(--ease-spring);
     }
 
     .cal-day.available {
@@ -434,6 +544,8 @@ ${VERNAPSI_APP_TOKENS}
       background: var(--primary);
       color: #ffffff;
       border-color: var(--primary);
+      box-shadow: 0 4px 12px -4px rgba(19, 74, 49, 0.36);
+      animation: bkDaySelect 240ms var(--ease-spring) both;
     }
 
     .slots-grid {
@@ -493,7 +605,7 @@ ${VERNAPSI_APP_TOKENS}
       border-radius: 12px;
     }
 
-    @media (max-width: 400px) {
+    @media (max-width: 420px) {
       .slots-grid,
       .bk-slots-skeleton {
         grid-template-columns: repeat(2, 1fr);
@@ -506,18 +618,25 @@ ${VERNAPSI_APP_TOKENS}
       background: var(--surface);
       color: var(--text);
       border-radius: 12px;
-      padding: 12px 10px;
-      font-size: 0.96rem;
+      min-height: 46px;
+      padding: 11px 10px;
+      font-size: 0.95rem;
       font-weight: 600;
       font-variant-numeric: tabular-nums;
       cursor: pointer;
-      transition: background-color 160ms var(--ease-ui), border-color 160ms var(--ease-ui), color 160ms var(--ease-ui), box-shadow 160ms var(--ease-ui);
+      transition:
+        background-color 160ms var(--ease-out-expo),
+        border-color 160ms var(--ease-out-expo),
+        color 160ms var(--ease-out-expo),
+        box-shadow 160ms var(--ease-out-expo),
+        transform 140ms var(--ease-spring);
     }
 
     .slot-btn.selected {
       background: var(--primary);
       border-color: var(--primary);
       color: #ffffff;
+      box-shadow: 0 4px 12px -4px rgba(19, 74, 49, 0.34);
     }
 
     .summary-chip {
@@ -528,11 +647,21 @@ ${VERNAPSI_APP_TOKENS}
       gap: 8px;
       padding: 12px 14px;
       background: var(--surface-muted);
-      border: 1px solid var(--border);
+      border: 1px solid var(--hairline);
       border-radius: 12px;
       margin-bottom: 16px;
       font-size: 0.9rem;
       font-variant-numeric: tabular-nums;
+    }
+
+    .summary-chip-sticky {
+      position: sticky;
+      top: 8px;
+      z-index: 4;
+      background: rgba(244, 242, 236, 0.94);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 4px 14px -8px rgba(18, 35, 27, 0.14);
     }
 
     .link-btn {
@@ -577,6 +706,17 @@ ${VERNAPSI_APP_TOKENS}
       outline-offset: 1px;
       box-shadow: var(--ring-focus);
       border-color: var(--primary);
+    }
+
+    .field input.is-invalid,
+    .lgpd-box.is-invalid {
+      border-color: var(--danger-border);
+      background: #fffafa;
+      box-shadow: 0 0 0 3px rgba(153, 27, 27, 0.12);
+    }
+
+    .field-shake {
+      animation: bkFieldShake 240ms var(--ease-out-expo) both;
     }
 
     .hint-text {
@@ -703,11 +843,12 @@ ${VERNAPSI_APP_TOKENS}
     }
 
     .success-icon {
-      width: 52px;
-      height: 52px;
+      width: 58px;
+      height: 58px;
       border-radius: 999px;
       background: var(--primary-soft);
       color: var(--primary);
+      border: 1px solid var(--primary-border);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -717,7 +858,7 @@ ${VERNAPSI_APP_TOKENS}
     }
 
     .success-icon.is-animated {
-      animation: bkSuccessPop 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      animation: bkSuccessPop 340ms var(--ease-spring) both;
     }
 
     .bk-check-path {
@@ -726,7 +867,7 @@ ${VERNAPSI_APP_TOKENS}
     }
 
     .success-icon.is-animated .bk-check-path {
-      animation: bkCheckDraw 340ms cubic-bezier(0.16, 1, 0.3, 1) 70ms both;
+      animation: bkCheckDraw 400ms var(--ease-out-expo) 110ms both;
     }
 
     .success-icon.pending {
@@ -950,15 +1091,90 @@ ${VERNAPSI_APP_TOKENS}
       }
     }
 
-    @keyframes bkMonthFade {
+    @keyframes bkCardReveal {
       0% {
         opacity: 0;
-        transform: translateY(4px);
+        transform: translateY(16px) scale(0.988);
       }
       100% {
         opacity: 1;
-        transform: translateY(0);
+        transform: translateY(0) scale(1);
       }
+    }
+
+    @keyframes bkMonthSlideNext {
+      0% {
+        opacity: 0;
+        transform: translateX(16px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes bkMonthSlidePrev {
+      0% {
+        opacity: 0;
+        transform: translateX(-16px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes bkStepForward {
+      0% {
+        opacity: 0;
+        transform: translateX(16px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes bkStepBack {
+      0% {
+        opacity: 0;
+        transform: translateX(-16px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes bkDaySelect {
+      0% {
+        transform: scale(0.92);
+      }
+      65% {
+        transform: scale(1.05);
+      }
+      100% {
+        transform: scale(1);
+      }
+    }
+
+    @keyframes bkSlotEnter {
+      0% {
+        opacity: 0;
+        transform: translateY(8px) scale(0.97);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes bkFieldShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-5px); }
+      45% { transform: translateX(4px); }
+      70% { transform: translateX(-3px); }
+      88% { transform: translateX(2px); }
     }
 
     @keyframes bkSpin {
@@ -970,7 +1186,7 @@ ${VERNAPSI_APP_TOKENS}
     @keyframes bkSuccessPop {
       0% {
         opacity: 0;
-        transform: scale(0.92);
+        transform: scale(0.82);
       }
       100% {
         opacity: 1;
@@ -987,27 +1203,42 @@ ${VERNAPSI_APP_TOKENS}
       }
     }
 
-    .cal-grid.month-switching {
-      animation: bkMonthFade 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    .cal-grid.month-switching.month-next {
+      animation: bkMonthSlideNext 220ms var(--ease-out-expo) both;
+    }
+
+    .cal-grid.month-switching.month-prev {
+      animation: bkMonthSlidePrev 220ms var(--ease-out-expo) both;
     }
 
     .booking-reveal {
-      animation: bookingFadeSlide 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      animation: bkCardReveal 320ms var(--ease-out-expo) both;
     }
 
-    .booking-delay-1 { animation-delay: 45ms; }
-    .booking-delay-2 { animation-delay: 95ms; }
-    .booking-delay-3 { animation-delay: 145ms; }
+    .booking-delay-1 { animation-delay: 40ms; }
+    .booking-delay-2 { animation-delay: 85ms; }
+    .booking-delay-3 { animation-delay: 130ms; }
 
     .step-enter,
     .slots-grid.slots-reveal,
-    .alert.visible,
     .hint-text:not(.hidden) {
-      animation: bookingFadeSlide 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      animation: bookingFadeSlide 240ms var(--ease-out-expo) both;
+    }
+
+    .step-enter-forward {
+      animation: bkStepForward 240ms var(--ease-out-expo) both;
+    }
+
+    .step-enter-back {
+      animation: bkStepBack 240ms var(--ease-out-expo) both;
+    }
+
+    .alert.visible {
+      animation: bkFieldShake 240ms var(--ease-out-expo) both;
     }
 
     .slot-stagger {
-      animation: bookingFadeSlide 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      animation: bkSlotEnter 220ms var(--ease-out-expo) both;
       animation-delay: var(--stagger-delay, 0ms);
     }
 
@@ -1019,13 +1250,23 @@ ${VERNAPSI_APP_TOKENS}
     .btn,
     .link-btn,
     .field input {
-      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+      transition:
+        background-color 160ms var(--ease-out-expo),
+        border-color 160ms var(--ease-out-expo),
+        color 160ms var(--ease-out-expo),
+        box-shadow 160ms var(--ease-out-expo),
+        transform 120ms var(--ease-out-expo);
     }
 
     .btn:not(:disabled):active,
+    .icon-btn:not(:disabled):active,
+    .modality-opt:active {
+      transform: scale(0.98);
+    }
+
     .slot-btn:active,
     .cal-day.available:active {
-      transform: translateY(1px);
+      transform: scale(0.95);
     }
 
     button,
@@ -1114,6 +1355,8 @@ ${VERNAPSI_APP_TOKENS}
         scroll-behavior: auto !important;
       }
       .btn:not(:disabled):active,
+      .icon-btn:not(:disabled):active,
+      .modality-opt:active,
       .slot-btn:active,
       .cal-day.available:active {
         transform: none !important;
@@ -1128,6 +1371,12 @@ ${VERNAPSI_APP_TOKENS}
       }
       .bk-btn-spinner,
       .cal-grid.month-switching,
+      .cal-day.selected,
+      .step-enter,
+      .step-enter-forward,
+      .step-enter-back,
+      .field-shake,
+      .alert.visible,
       .success-icon.is-animated {
         animation: none !important;
       }
@@ -1145,13 +1394,16 @@ ${VERNAPSI_APP_TOKENS}
           </a>
         </div>
         <div class="prof-row">
-          <img id="prof-avatar" class="prof-avatar prof-avatar-brand" src="/vernapsiicon.png?v=2" width="58" height="58" decoding="async" alt="Foto do profissional" referrerpolicy="no-referrer" />
-          <div>
+          <img id="prof-avatar" class="prof-avatar hidden" src="" width="64" height="64" decoding="async" alt="Foto do profissional" referrerpolicy="no-referrer" />
+          <span id="prof-avatar-initials" class="prof-avatar-initials" aria-hidden="true">${safeName.slice(0, 2).toUpperCase()}</span>
+          <div style="min-width:0;flex:1;">
             <h1 id="prof-name">${safeName}</h1>
+            <p id="prof-headline" class="prof-headline hidden"></p>
             <p id="prof-crp" class="prof-crp is-empty"></p>
             <p id="prof-meta" class="meta">Carregando disponibilidade...</p>
           </div>
         </div>
+        <p id="prof-bio" class="prof-bio hidden"></p>
       </header>
 
       <nav class="steps booking-reveal booking-delay-2" aria-label="Etapas do agendamento">
@@ -1175,8 +1427,10 @@ ${VERNAPSI_APP_TOKENS}
         </div>
 
         <section id="closed-state" class="hidden">
-          <h2 class="section-title">Agenda temporariamente fechada</h2>
-          <p class="section-sub">Não há novos horários disponíveis para agendamento online no momento. Tente novamente mais tarde ou entre em contato com o consultório.</p>
+          <div class="empty-state-box">
+            <h2 class="section-title">Agenda temporariamente fechada</h2>
+            <p>Não há novos horários disponíveis para agendamento online no momento. Tente novamente mais tarde ou entre em contato com o consultório.</p>
+          </div>
         </section>
 
         <section id="step-1" class="hidden">
@@ -1208,12 +1462,15 @@ ${VERNAPSI_APP_TOKENS}
             <div class="bk-slot-sk-pill bk-shimmer"></div>
             <div class="bk-slot-sk-pill bk-shimmer"></div>
           </div>
-          <div id="slots-empty" class="section-sub hidden">Nenhum horário livre para esta data. Escolha outro dia.</div>
+          <div id="slots-empty" class="empty-state-box hidden">
+            <p>Nenhum horário livre para esta data. Escolha outro dia disponível no calendário.</p>
+            <button id="empty-back-to-date" class="btn btn-secondary" type="button">Escolher outra data</button>
+          </div>
           <div id="slots-grid" class="slots-grid"></div>
         </section>
 
         <section id="step-3" class="hidden">
-          <div class="summary-chip">
+          <div class="summary-chip summary-chip-sticky">
             <span><strong id="summary-date-time"></strong></span>
             <button id="back-to-time" class="link-btn" type="button">Alterar horário</button>
           </div>
@@ -1358,13 +1615,17 @@ ${VERNAPSI_APP_TOKENS}
         selectedDate: null,
         selectedTime: null,
         selectedModality: 'ONLINE',
+        currentStep: null,
         isSubmitting: false,
       };
 
       const el = {
         profAvatar: document.getElementById('prof-avatar'),
+        profAvatarInitials: document.getElementById('prof-avatar-initials'),
         profName: document.getElementById('prof-name'),
+        profHeadline: document.getElementById('prof-headline'),
         profCrp: document.getElementById('prof-crp'),
+        profBio: document.getElementById('prof-bio'),
         profMeta: document.getElementById('prof-meta'),
         errorBox: document.getElementById('error-box'),
         loadingState: document.getElementById('loading-state'),
@@ -1382,6 +1643,7 @@ ${VERNAPSI_APP_TOKENS}
         calGrid: document.getElementById('cal-grid'),
         selectedDateText: document.getElementById('selected-date-text'),
         backToDate: document.getElementById('back-to-date'),
+        emptyBackToDate: document.getElementById('empty-back-to-date'),
         slotsLoading: document.getElementById('slots-loading'),
         slotsEmpty: document.getElementById('slots-empty'),
         slotsGrid: document.getElementById('slots-grid'),
@@ -1426,6 +1688,10 @@ ${VERNAPSI_APP_TOKENS}
         newBookingBtn: document.getElementById('new-booking-btn'),
       };
 
+      function prefersReducedMotion() {
+        return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      }
+
       function showError(message) {
         if (!message) {
           el.errorBox.textContent = '';
@@ -1433,51 +1699,96 @@ ${VERNAPSI_APP_TOKENS}
           return;
         }
         el.errorBox.textContent = message;
+        el.errorBox.classList.remove('visible');
+        void el.errorBox.offsetWidth;
         el.errorBox.classList.add('visible');
       }
 
-      function animateBookingEnter(node, staggerSelector) {
+      function focusInvalidField(target, shakeContainer) {
+        if (!target) return;
+        var box = shakeContainer || target;
+        if (box && box.classList) {
+          box.classList.add('is-invalid');
+          if (!prefersReducedMotion()) {
+            box.classList.remove('field-shake');
+            void box.offsetWidth;
+            box.classList.add('field-shake');
+            setTimeout(function () { box.classList.remove('field-shake'); }, 280);
+          }
+        }
+        if (typeof target.scrollIntoView === 'function') {
+          target.scrollIntoView({
+            behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+            block: 'center',
+          });
+        }
+        if (typeof target.focus === 'function') {
+          target.focus({ preventScroll: true });
+        }
+      }
+
+      function animateBookingEnter(node, staggerSelector, direction) {
         if (!node || !node.classList) return;
-        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        if (prefersReducedMotion()) return;
         if (node._enterTimer) {
           clearTimeout(node._enterTimer);
           node._enterTimer = null;
         }
-        node.classList.remove('step-enter', 'slots-reveal');
+        node.classList.remove('step-enter', 'step-enter-forward', 'step-enter-back', 'slots-reveal');
         var targets = [];
         if (staggerSelector && typeof node.querySelectorAll === 'function') {
           var found = node.querySelectorAll(staggerSelector);
-          for (var i = 0; i < found.length && i < 5; i += 1) {
+          for (var i = 0; i < found.length && i < 12; i += 1) {
             found[i].classList.remove('slot-stagger');
             found[i].style.removeProperty('--stagger-delay');
             targets.push(found[i]);
           }
         }
         void node.offsetWidth;
+        var enterClass = direction === 'forward'
+          ? 'step-enter-forward'
+          : (direction === 'back' ? 'step-enter-back' : 'step-enter');
         var raf = typeof window.requestAnimationFrame === 'function'
           ? window.requestAnimationFrame
           : function (cb) { return setTimeout(cb, 0); };
         raf(function () {
           if (targets.length > 0) {
             for (var j = 0; j < targets.length; j += 1) {
-              targets[j].style.setProperty('--stagger-delay', (j * 35) + 'ms');
+              targets[j].style.setProperty('--stagger-delay', (j * 25) + 'ms');
               targets[j].classList.add('slot-stagger');
             }
           } else {
-            node.classList.add('step-enter');
+            node.classList.add(enterClass);
           }
+          var cleanupMs = targets.length > 0 ? Math.max(420, targets.length * 25 + 260) : 340;
           node._enterTimer = setTimeout(function () {
-            node.classList.remove('step-enter');
+            node.classList.remove('step-enter', 'step-enter-forward', 'step-enter-back');
             for (var k = 0; k < targets.length; k += 1) {
               targets[k].classList.remove('slot-stagger');
               targets[k].style.removeProperty('--stagger-delay');
             }
             node._enterTimer = null;
-          }, 440);
+          }, cleanupMs);
         });
       }
 
+      function getStepOrder(step) {
+        if (step === 1) return 1;
+        if (step === 2) return 2;
+        if (step === 3) return 3;
+        if (step === 'success') return 4;
+        return 0;
+      }
+
       function showStep(step) {
+        var prevOrder = state.currentStep === null ? null : getStepOrder(state.currentStep);
+        var nextOrder = getStepOrder(step);
+        var direction = 'fade';
+        if (prevOrder !== null && nextOrder > 0 && prevOrder > 0 && prevOrder !== nextOrder) {
+          direction = nextOrder > prevOrder ? 'forward' : 'back';
+        }
+        state.currentStep = step;
+
         el.loadingState.classList.add('hidden');
         el.closedState.classList.add('hidden');
         el.step1.classList.add('hidden');
@@ -1515,10 +1826,10 @@ ${VERNAPSI_APP_TOKENS}
           el.pill3.classList.add('done');
           activeEl = el.stepSuccess;
         }
-        if (activeEl) animateBookingEnter(activeEl);
+        if (activeEl) animateBookingEnter(activeEl, null, direction);
       }
 
-      function renderCalendar(animateMonthSwitch) {
+      function renderCalendar(monthDirection) {
         const currentMonth = state.months[state.monthIndex];
         if (!currentMonth) return;
 
@@ -1561,6 +1872,9 @@ ${VERNAPSI_APP_TOKENS}
             }
             btn.setAttribute('aria-label', dayInfo.label + ' - ' + dayInfo.slotsCount + ' horários');
             btn.addEventListener('click', function () {
+              var prevSel = el.calGrid.querySelector('.cal-day.selected');
+              if (prevSel && prevSel !== btn) prevSel.classList.remove('selected');
+              btn.classList.add('selected');
               selectDate(iso);
             });
           } else {
@@ -1570,10 +1884,11 @@ ${VERNAPSI_APP_TOKENS}
           el.calGrid.appendChild(btn);
         }
 
-        if (animateMonthSwitch && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-          el.calGrid.classList.remove('month-switching');
+        if (monthDirection && !prefersReducedMotion()) {
+          var dirClass = monthDirection === 'prev' ? 'month-prev' : 'month-next';
+          el.calGrid.classList.remove('month-switching', 'month-next', 'month-prev');
           void el.calGrid.offsetWidth;
-          el.calGrid.classList.add('month-switching');
+          el.calGrid.classList.add('month-switching', dirClass);
         }
       }
 
@@ -1614,6 +1929,7 @@ ${VERNAPSI_APP_TOKENS}
           if (slots.length === 0) {
             el.slotsGrid.classList.add('hidden');
             el.slotsEmpty.classList.remove('hidden');
+            animateBookingEnter(el.slotsEmpty);
             return 0;
           }
 
@@ -1668,22 +1984,53 @@ ${VERNAPSI_APP_TOKENS}
           }
 
           state.professional = data;
-          el.profName.textContent = data.name;
+          var displayName = (data.displayName || data.name || '').trim();
+          el.profName.textContent = displayName;
+          var fallbackInitials = (data.initials || displayName.slice(0, 2) || 'VP').toUpperCase();
+          if (el.profAvatarInitials) {
+            el.profAvatarInitials.textContent = fallbackInitials;
+          }
+          function showInitialsFallback() {
+            el.profAvatar.classList.add('hidden');
+            el.profAvatar.removeAttribute('src');
+            if (el.profAvatarInitials) {
+              el.profAvatarInitials.classList.remove('hidden');
+            }
+          }
           if (data.avatarUrl) {
-            el.profAvatar.src = data.avatarUrl;
-            el.profAvatar.alt = data.name;
-            el.profAvatar.classList.remove('prof-avatar-brand');
             el.profAvatar.onerror = function () {
               el.profAvatar.onerror = null;
-              el.profAvatar.src = '/vernapsiicon.png?v=2';
-              el.profAvatar.classList.add('prof-avatar-brand');
+              showInitialsFallback();
             };
+            el.profAvatar.src = data.avatarUrl;
+            el.profAvatar.alt = 'Foto de ' + displayName;
+            el.profAvatar.classList.remove('hidden');
+            if (el.profAvatarInitials) {
+              el.profAvatarInitials.classList.add('hidden');
+            }
           } else {
-            el.profAvatar.src = '/vernapsiicon.png?v=2';
-            el.profAvatar.classList.add('prof-avatar-brand');
+            showInitialsFallback();
+          }
+          if (el.profHeadline) {
+            if (data.headline && String(data.headline).trim()) {
+              el.profHeadline.textContent = String(data.headline).trim();
+              el.profHeadline.classList.remove('hidden');
+            } else {
+              el.profHeadline.textContent = '';
+              el.profHeadline.classList.add('hidden');
+            }
+          }
+          if (el.profBio) {
+            if (data.bio && String(data.bio).trim()) {
+              el.profBio.textContent = String(data.bio).trim();
+              el.profBio.classList.remove('hidden');
+            } else {
+              el.profBio.textContent = '';
+              el.profBio.classList.add('hidden');
+            }
           }
           if (data.crp) {
-            el.profCrp.textContent = 'CRP: ' + data.crp;
+            el.profCrp.textContent = 'CRP ' + data.crp;
             el.profCrp.classList.remove('is-empty');
           } else {
             el.profCrp.textContent = '';
@@ -1720,22 +2067,27 @@ ${VERNAPSI_APP_TOKENS}
       el.prevMonth.addEventListener('click', function () {
         if (state.monthIndex > 0) {
           state.monthIndex -= 1;
-          renderCalendar(true);
+          renderCalendar('prev');
         }
       });
 
       el.nextMonth.addEventListener('click', function () {
         if (state.monthIndex < state.months.length - 1) {
           state.monthIndex += 1;
-          renderCalendar(true);
+          renderCalendar('next');
         }
       });
 
-      el.backToDate.addEventListener('click', function () {
+      function goBackToDate() {
         showError('');
         renderCalendar();
         showStep(1);
-      });
+      }
+
+      el.backToDate.addEventListener('click', goBackToDate);
+      if (el.emptyBackToDate) {
+        el.emptyBackToDate.addEventListener('click', goBackToDate);
+      }
 
       el.backToTime.addEventListener('click', function () {
         showError('');
@@ -1869,9 +2221,23 @@ ${VERNAPSI_APP_TOKENS}
         }
       });
 
+      el.patientName.addEventListener('input', function () {
+        el.patientName.classList.remove('is-invalid');
+      });
+
       el.patientPhone.addEventListener('input', function () {
+        el.patientPhone.classList.remove('is-invalid');
         var digits = extractBrPhoneDigits(el.patientPhone.value);
         el.patientPhone.value = formatBrPhone(digits);
+      });
+
+      el.patientEmail.addEventListener('input', function () {
+        el.patientEmail.classList.remove('is-invalid');
+      });
+
+      el.lgpdConsent.addEventListener('change', function () {
+        var box = el.lgpdConsent.closest('.lgpd-box');
+        if (box) box.classList.remove('is-invalid');
       });
 
       el.bookingForm.addEventListener('submit', async function (event) {
@@ -1888,27 +2254,27 @@ ${VERNAPSI_APP_TOKENS}
         var trimmedName = el.patientName.value.trim();
         if (trimmedName.length < 2) {
           showError('Informe seu nome completo.');
-          el.patientName.focus();
+          focusInvalidField(el.patientName);
           return;
         }
 
         var phoneDigits = extractBrPhoneDigits(el.patientPhone.value);
         if (phoneDigits.length !== 10 && phoneDigits.length !== 11) {
           showError('Informe um número de WhatsApp válido com DDD e 10 ou 11 dígitos.');
-          el.patientPhone.focus();
+          focusInvalidField(el.patientPhone);
           return;
         }
 
         var emailVal = el.patientEmail.value.trim();
         if (emailVal && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(emailVal)) {
           showError('Informe um endereço de e-mail válido ou deixe o campo em branco.');
-          el.patientEmail.focus();
+          focusInvalidField(el.patientEmail);
           return;
         }
 
         if (!el.lgpdConsent.checked) {
           showError('Aceite o aviso de privacidade para continuar.');
-          el.lgpdConsent.focus();
+          focusInvalidField(el.lgpdConsent, el.lgpdConsent.closest('.lgpd-box'));
           return;
         }
 

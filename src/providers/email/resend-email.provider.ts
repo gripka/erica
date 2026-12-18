@@ -1,4 +1,9 @@
-import { EmailProvider, SendEmailInput, SendEmailResult } from './email.provider';
+import {
+  EmailProvider,
+  SendEmailInput,
+  SendEmailResult,
+  formatEmailFromAddress,
+} from './email.provider';
 
 export interface ResendEmailConfig {
   apiKey: string;
@@ -30,7 +35,7 @@ export class ResendEmailProvider implements EmailProvider {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            from: this.config.from,
+            from: formatEmailFromAddress(this.config.from, input.fromName),
             to: [input.to],
             ...(input.replyTo ? { reply_to: input.replyTo } : {}),
             subject: input.subject,

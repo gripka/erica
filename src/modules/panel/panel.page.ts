@@ -51,9 +51,14 @@ export function renderPanelPage(options?: {
   initialView?: 'login' | 'app';
   site?: PublicSiteConfig;
   bootstrapProfile?: Record<string, unknown>;
+  isAdmin?: boolean;
 }): string {
   const activeTab: PanelInitialTab = options?.initialTab ?? 'overview';
   const initialView = options?.initialView;
+  const adminShortcutMarkup =
+    initialView === 'app' && options?.isAdmin === true
+      ? `\n        <a class="nav-ext-link" href="/admin">\n          <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>\n          <span class="nav-label">Administração</span>\n        </a>`
+      : '';
   const ssrBootstrapTag =
     initialView === 'app' && options?.bootstrapProfile
       ? `\n  <script id="vm-ssr-bootstrap" type="application/json">${serializeSafeSsrBootstrapJson({
@@ -471,7 +476,8 @@ ${VERNAPSI_APP_TOKENS}
       gap: 5px;
     }
 
-    .nav-item {
+    .nav-item,
+    .nav-ext-link {
       appearance: none;
       width: 100%;
       text-align: left;
@@ -489,6 +495,28 @@ ${VERNAPSI_APP_TOKENS}
       text-decoration: none;
       box-sizing: border-box;
       position: relative;
+      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+
+    .nav-ext-link {
+      margin-top: 6px;
+      border-top: 1px solid var(--border);
+      border-top-left-radius: 0;
+      border-top-right-radius: 0;
+      padding-top: 12px;
+    }
+
+    .nav-ext-link:hover {
+      background: var(--surface-hover);
+      color: var(--primary);
+      border-radius: 12px;
+      border-top-color: transparent;
+    }
+
+    .nav-ext-link:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+      border-radius: 12px;
     }
 
     .nav-item-icon {
@@ -533,14 +561,16 @@ ${VERNAPSI_APP_TOKENS}
       .shell.sidebar-mini .sidebar-collapse-btn svg {
         transform: rotate(180deg);
       }
-      .shell.sidebar-mini .nav-item {
+      .shell.sidebar-mini .nav-item,
+      .shell.sidebar-mini .nav-ext-link {
         justify-content: center;
         padding: 10px;
       }
       .shell.sidebar-mini .nav-item.active {
         box-shadow: none;
       }
-      .shell.sidebar-mini .nav-item .nav-label {
+      .shell.sidebar-mini .nav-item .nav-label,
+      .shell.sidebar-mini .nav-ext-link .nav-label {
         display: none;
       }
       .shell.sidebar-mini .nav-badge {
@@ -7466,7 +7496,7 @@ ${VERNAPSI_APP_TOKENS}
       .no-print { display: none !important; }
     }
   </style>
-  <link rel="stylesheet" href="/panel-motion.css?v=6" />
+  <link rel="stylesheet" href="/panel-motion.css?v=8" />
   <link rel="stylesheet" href="/panel-editor.css?v=1" />
   <script>
     (function () {
@@ -7575,7 +7605,7 @@ ${VERNAPSI_APP_TOKENS}
         <a class="${navCls('settings')}" data-tab="settings" href="/painel/configuracoes">
           <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           <span class="nav-label">Configurações</span>
-        </a>
+        </a>${adminShortcutMarkup}
       </nav>
       <div class="sidebar-mobile-controls">
         <span id="mobile-gcal-badge" class="badge">Google Calendar</span>
@@ -7601,6 +7631,7 @@ ${VERNAPSI_APP_TOKENS}
           <img class="topbar-mobile-icon" src="/vernapsiicon.png?v=2" width="28" height="28" decoding="async" alt="VernaPsi" />
           <span id="mobile-screen-title" class="mobile-screen-title">${initialMobileTitle}</span>
           <img id="top-avatar" src="/vernapsiicon.png?v=2" class="avatar avatar-brand-icon" width="44" height="44" decoding="async" alt="Foto do profissional" referrerpolicy="no-referrer" />
+          <span id="top-avatar-initials" class="avatar-initials hidden" aria-hidden="true">VP</span>
           <div>
             <h1 id="top-name" class="prof-name">Meu Dia</h1>
             <p id="top-sub" class="prof-sub"></p>
@@ -8929,15 +8960,56 @@ ${VERNAPSI_APP_TOKENS}
 
           <form id="settings-form" novalidate>
             <div id="cfg-pane-profile" class="form-block" style="margin-bottom:0;">
-              <h3 class="form-block-title">Perfil e endereço</h3>
+              <h3 class="form-block-title">Perfil profissional e consultório</h3>
+              <p class="item-meta" style="margin:0 0 14px;">Defina como seu nome, foto e apresentação aparecem para pacientes no link público, anamnese, documentos e e-mails — independente da conta Google usada para login.</p>
+
+              <div class="cfg-profile-photo-box">
+                <div class="cfg-avatar-frame">
+                  <img id="cfg-avatar-img" class="cfg-avatar-img hidden" src="" width="72" height="72" decoding="async" referrerpolicy="no-referrer" alt="Pré-visualização da foto profissional" />
+                  <span id="cfg-avatar-initials" class="cfg-avatar-initials" aria-hidden="true">VP</span>
+                </div>
+                <div class="cfg-avatar-controls">
+                  <div class="cfg-avatar-actions-row">
+                    <input id="cfg-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+                    <button id="cfg-avatar-upload-btn" class="btn btn-secondary btn-sm" type="button">Enviar foto</button>
+                    <button id="cfg-avatar-remove-btn" class="btn btn-secondary btn-sm hidden" type="button">Remover foto</button>
+                  </div>
+                  <div class="cfg-avatar-pills" role="group" aria-label="Origem da foto do perfil">
+                    <button id="cfg-avatar-mode-custom" class="cfg-avatar-pill" data-avatar-mode="custom" type="button">Foto própria</button>
+                    <button id="cfg-avatar-mode-google" class="cfg-avatar-pill" data-avatar-mode="google" type="button">Foto do Google</button>
+                    <button id="cfg-avatar-mode-initials" class="cfg-avatar-pill" data-avatar-mode="initials" type="button">Iniciais</button>
+                  </div>
+                  <div id="cfg-avatar-status" class="item-meta" style="font-size:0.77rem;">JPEG, PNG ou WebP até 5 MB. Recorte quadrado automático sem metadados EXIF.</div>
+                </div>
+              </div>
+
               <div class="grid-2">
                 <div class="field">
-                  <label for="cfg-name">Nome de exibição *</label>
-                  <input id="cfg-name" type="text" required minlength="2" maxlength="120" />
+                  <label for="cfg-name">Nome profissional *</label>
+                  <input id="cfg-name" type="text" required minlength="2" maxlength="120" lang="pt-BR" spellcheck="true" placeholder="Ex.: Dra. Helena Martins" />
                 </div>
                 <div class="field">
                   <label for="cfg-crp">CRP (opcional)</label>
                   <input id="cfg-crp" type="text" maxlength="40" spellcheck="false" placeholder="Ex.: 06/123456" />
+                </div>
+                <div class="field" style="grid-column:1 / -1;">
+                  <div class="cfg-field-head">
+                    <label for="cfg-headline">Subtítulo / Abordagem (opcional)</label>
+                    <span id="cfg-headline-count" class="cfg-char-count">0/120</span>
+                  </div>
+                  <input id="cfg-headline" type="text" maxlength="120" lang="pt-BR" spellcheck="true" placeholder="Ex.: Psicóloga Clínica • Terapia Cognitivo-Comportamental" />
+                </div>
+                <div class="field" style="grid-column:1 / -1;">
+                  <div class="cfg-field-head">
+                    <label for="cfg-bio">Apresentação curta para pacientes (opcional)</label>
+                    <span id="cfg-bio-count" class="cfg-char-count">0/400</span>
+                  </div>
+                  <textarea id="cfg-bio" rows="3" maxlength="400" lang="pt-BR" spellcheck="true" placeholder="Conte brevemente sua experiência, público atendido ou como funciona o primeiro atendimento..."></textarea>
+                </div>
+                <div class="field">
+                  <label for="cfg-public-email">E-mail profissional para respostas (opcional)</label>
+                  <input id="cfg-public-email" type="email" maxlength="160" spellcheck="false" placeholder="contato@seuconsultorio.com.br" />
+                  <div id="cfg-public-email-hint" class="item-meta" style="font-size:0.75rem;">Usado no Reply-To dos e-mails enviados aos pacientes sem expor seu e-mail pessoal do Google.</div>
                 </div>
                 <div class="field">
                   <label for="cfg-phone">WhatsApp do consultório</label>
@@ -8946,6 +9018,30 @@ ${VERNAPSI_APP_TOKENS}
                 <div class="field" style="grid-column:1 / -1;">
                   <label for="cfg-address">Endereço do consultório</label>
                   <input id="cfg-address" type="text" maxlength="255" lang="pt-BR" spellcheck="true" placeholder="Rua Exemplo, 123 - Sala 45" />
+                </div>
+              </div>
+
+              <div class="cfg-patient-preview-wrap">
+                <div class="cfg-patient-preview-label">
+                  <span>Como o paciente vê</span>
+                  <span style="font-weight:500;text-transform:none;letter-spacing:0;">Prévia do cabeçalho de /agendar</span>
+                </div>
+                <div class="cfg-patient-preview-card">
+                  <div class="cfg-pv-top">
+                    <span class="cfg-pv-badge">Agendamento Online</span>
+                    <span id="cfg-pv-url" class="cfg-pv-url"></span>
+                  </div>
+                  <div class="cfg-pv-row">
+                    <img id="cfg-pv-avatar" class="cfg-pv-avatar hidden" src="" width="54" height="54" decoding="async" referrerpolicy="no-referrer" alt="Prévia da foto no agendamento" />
+                    <span id="cfg-pv-initials" class="cfg-pv-initials" aria-hidden="true">VP</span>
+                    <div class="cfg-pv-info">
+                      <p id="cfg-pv-name" class="cfg-pv-name">Seu nome profissional</p>
+                      <p id="cfg-pv-headline" class="cfg-pv-headline hidden"></p>
+                      <p id="cfg-pv-crp" class="cfg-pv-crp hidden"></p>
+                      <p id="cfg-pv-meta" class="cfg-pv-meta">Sessão de 50 min • Horário de Brasília</p>
+                    </div>
+                  </div>
+                  <p id="cfg-pv-bio" class="cfg-pv-bio hidden"></p>
                 </div>
               </div>
             </div>
@@ -9866,6 +9962,34 @@ ${VERNAPSI_APP_TOKENS}
   </div>
 
   <!-- MODAL: CONFIRMAR REMARCAÇÃO / ALTERAÇÃO NA AGENDA -->
+  <div id="avatar-crop-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="avatar-crop-title">
+    <div class="modal-card" style="max-width:420px;">
+      <div class="modal-head">
+        <h3 id="avatar-crop-title">Ajustar foto de perfil</h3>
+        <button id="avatar-crop-close" class="btn btn-secondary btn-sm" type="button">Fechar</button>
+      </div>
+      <div class="modal-body">
+        <div id="avatar-crop-error" class="alert alert-error"></div>
+        <div class="avatar-crop-stage-wrap">
+          <p class="item-meta" style="margin:0;text-align:center;">Arraste a foto para centralizar o rosto e ajuste o zoom se desejar.</p>
+          <div id="avatar-crop-stage" class="avatar-crop-stage">
+            <img id="avatar-crop-img" class="avatar-crop-img" src="" alt="Prévia para recorte" />
+            <div class="avatar-crop-circle" aria-hidden="true"></div>
+          </div>
+          <label class="avatar-crop-zoom-row" for="avatar-crop-zoom">
+            <span>Zoom</span>
+            <input id="avatar-crop-zoom" type="range" min="1" max="3" step="0.05" value="1" />
+            <span id="avatar-crop-zoom-val" class="avatar-crop-zoom-val">1.0x</span>
+          </label>
+        </div>
+        <div class="form-actions" style="justify-content:flex-end;margin-top:16px;">
+          <button id="avatar-crop-cancel" class="btn btn-secondary" type="button">Cancelar</button>
+          <button id="avatar-crop-save" class="btn btn-primary" type="button">Salvar foto</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="agenda-move-confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="amc-modal-title">
     <div class="modal-card compact">
       <div class="section-header" style="margin-bottom:10px;">
@@ -9920,7 +10044,7 @@ ${VERNAPSI_APP_TOKENS}
     </div>
   </div>${ssrBootstrapTag}
 
-  <script src="/panel-motion.js?v=5"></script>
+  <script src="/panel-motion.js?v=6"></script>
   <script src="/panel-editor.js?v=1"></script>
   <script>
     (function () {
@@ -10689,6 +10813,7 @@ ${VERNAPSI_APP_TOKENS}
         globalAlert: document.getElementById('global-alert'),
         waitingListBanner: document.getElementById('waiting-list-banner'),
         topAvatar: document.getElementById('top-avatar'),
+        topAvatarInitials: document.getElementById('top-avatar-initials'),
         mobileScreenTitle: document.getElementById('mobile-screen-title'),
         mobileQuickAddBtn: document.getElementById('mobile-quick-add-btn'),
         mobileBottomNav: document.getElementById('mobile-bottom-nav'),
@@ -11056,6 +11181,38 @@ ${VERNAPSI_APP_TOKENS}
         cfgOpenLinkBtn: document.getElementById('cfg-open-link-btn'),
         cfgName: document.getElementById('cfg-name'),
         cfgCrp: document.getElementById('cfg-crp'),
+        cfgHeadline: document.getElementById('cfg-headline'),
+        cfgHeadlineCount: document.getElementById('cfg-headline-count'),
+        cfgBio: document.getElementById('cfg-bio'),
+        cfgBioCount: document.getElementById('cfg-bio-count'),
+        cfgPublicEmail: document.getElementById('cfg-public-email'),
+        cfgPublicEmailHint: document.getElementById('cfg-public-email-hint'),
+        cfgAvatarImg: document.getElementById('cfg-avatar-img'),
+        cfgAvatarInitials: document.getElementById('cfg-avatar-initials'),
+        cfgAvatarFile: document.getElementById('cfg-avatar-file'),
+        cfgAvatarUploadBtn: document.getElementById('cfg-avatar-upload-btn'),
+        cfgAvatarRemoveBtn: document.getElementById('cfg-avatar-remove-btn'),
+        cfgAvatarModeCustom: document.getElementById('cfg-avatar-mode-custom'),
+        cfgAvatarModeGoogle: document.getElementById('cfg-avatar-mode-google'),
+        cfgAvatarModeInitials: document.getElementById('cfg-avatar-mode-initials'),
+        cfgAvatarStatus: document.getElementById('cfg-avatar-status'),
+        cfgPvUrl: document.getElementById('cfg-pv-url'),
+        cfgPvAvatar: document.getElementById('cfg-pv-avatar'),
+        cfgPvInitials: document.getElementById('cfg-pv-initials'),
+        cfgPvName: document.getElementById('cfg-pv-name'),
+        cfgPvHeadline: document.getElementById('cfg-pv-headline'),
+        cfgPvCrp: document.getElementById('cfg-pv-crp'),
+        cfgPvMeta: document.getElementById('cfg-pv-meta'),
+        cfgPvBio: document.getElementById('cfg-pv-bio'),
+        avatarCropModal: document.getElementById('avatar-crop-modal'),
+        avatarCropClose: document.getElementById('avatar-crop-close'),
+        avatarCropCancel: document.getElementById('avatar-crop-cancel'),
+        avatarCropSave: document.getElementById('avatar-crop-save'),
+        avatarCropError: document.getElementById('avatar-crop-error'),
+        avatarCropStage: document.getElementById('avatar-crop-stage'),
+        avatarCropImg: document.getElementById('avatar-crop-img'),
+        avatarCropZoom: document.getElementById('avatar-crop-zoom'),
+        avatarCropZoomVal: document.getElementById('avatar-crop-zoom-val'),
         cfgPhone: document.getElementById('cfg-phone'),
         cfgSlug: document.getElementById('cfg-slug'),
         cfgSlugError: document.getElementById('cfg-slug-error'),
@@ -11681,10 +11838,10 @@ ${VERNAPSI_APP_TOKENS}
         node.textContent = String(valueText == null ? '' : valueText);
       }
 
-      function setActionButtonBusy(btn, busy, loadingLabel) {
+      function setActionButtonBusy(btn, busy, loadingLabel, options) {
         if (!btn) return;
         if (window.VernaMotion && typeof window.VernaMotion.setButtonBusy === 'function') {
-          window.VernaMotion.setButtonBusy(btn, busy, loadingLabel);
+          window.VernaMotion.setButtonBusy(btn, busy, loadingLabel, options);
           return;
         }
         btn.disabled = Boolean(busy);
@@ -12550,12 +12707,19 @@ ${VERNAPSI_APP_TOKENS}
 
       function updatePendingBadges(count) {
         var n = Number(count || 0);
+        var prevCount = Number(el.navRequestsBadge.dataset.lastCount || -1);
+        el.navRequestsBadge.dataset.lastCount = String(n);
         el.navRequestsBadge.textContent = String(n);
         el.navRequestsBadge.classList.toggle('hidden', n <= 0);
         el.agendaRequestsBadge.textContent = String(n);
         el.agendaRequestsBadge.classList.toggle('hidden', n <= 0);
         if (el.mbnMoreBadge) {
           el.mbnMoreBadge.classList.toggle('hidden', n <= 0);
+        }
+        if (prevCount >= 0 && prevCount !== n && n > 0 && window.VernaMotion && typeof window.VernaMotion.bumpBadge === 'function') {
+          window.VernaMotion.bumpBadge(el.navRequestsBadge);
+          window.VernaMotion.bumpBadge(el.agendaRequestsBadge);
+          if (el.mbnMoreBadge) window.VernaMotion.bumpBadge(el.mbnMoreBadge);
         }
         syncAgendaMobileMoreBadge();
         el.ovwPendingCard.classList.toggle('metric-card-alert', n > 0);
@@ -12602,32 +12766,151 @@ ${VERNAPSI_APP_TOKENS}
         }
       }
 
+      function computeProfileInitials(name) {
+        var raw = String(name || '').trim();
+        if (!raw) return 'VP';
+        var honorifics = { 'dr': 1, 'dr.': 1, 'dra': 1, 'dra.': 1, 'psi': 1, 'psi.': 1, 'prof': 1, 'prof.': 1, 'profa': 1, 'profa.': 1 };
+        var parts = raw.split(/\s+/).filter(Boolean);
+        if (parts.length > 1 && honorifics[parts[0].toLowerCase()]) {
+          parts = parts.slice(1);
+        }
+        var clean = function (w) { return String(w || '').replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g, '').toUpperCase(); };
+        if (parts.length >= 2) {
+          var a = clean(parts[0]).charAt(0);
+          var b = clean(parts[parts.length - 1]).charAt(0);
+          if (a && b) return a + b;
+        }
+        var single = clean(parts[0] || raw);
+        return single.slice(0, 2) || 'VP';
+      }
+
+      function applyAvatarSlot(imgEl, initialsEl, url, initials, altText) {
+        if (initialsEl) {
+          initialsEl.textContent = initials || 'VP';
+        }
+        if (!imgEl) {
+          if (initialsEl) initialsEl.classList.remove('hidden');
+          return;
+        }
+        if (url) {
+          imgEl.onerror = function () {
+            imgEl.onerror = null;
+            imgEl.classList.add('hidden');
+            imgEl.removeAttribute('src');
+            if (initialsEl) initialsEl.classList.remove('hidden');
+          };
+          imgEl.src = url;
+          imgEl.alt = altText || 'Foto do profissional';
+          imgEl.classList.remove('hidden', 'avatar-brand-icon');
+          if (initialsEl) initialsEl.classList.add('hidden');
+        } else {
+          imgEl.onerror = null;
+          imgEl.classList.add('hidden');
+          imgEl.removeAttribute('src');
+          if (initialsEl) initialsEl.classList.remove('hidden');
+        }
+      }
+
+      function updateProfileCharCounters() {
+        if (el.cfgHeadline && el.cfgHeadlineCount) {
+          var hlLen = el.cfgHeadline.value.length;
+          el.cfgHeadlineCount.textContent = hlLen + '/120';
+          el.cfgHeadlineCount.classList.toggle('is-near-limit', hlLen >= 100);
+        }
+        if (el.cfgBio && el.cfgBioCount) {
+          var bioLen = el.cfgBio.value.length;
+          el.cfgBioCount.textContent = bioLen + '/400';
+          el.cfgBioCount.classList.toggle('is-near-limit', bioLen >= 340);
+        }
+      }
+
+      function updateProfilePatientPreview() {
+        var p = state.profile || {};
+        var nameVal = (el.cfgName && el.cfgName.value.trim()) || p.displayName || p.name || 'Seu nome profissional';
+        var crpVal = (el.cfgCrp && el.cfgCrp.value.trim()) || '';
+        var headlineVal = (el.cfgHeadline && el.cfgHeadline.value.trim()) || '';
+        var bioVal = (el.cfgBio && el.cfgBio.value.trim()) || '';
+        var slugVal = (el.cfgSlug && normalizeSlugClient(el.cfgSlug.value)) || p.slug || 'seu-link';
+        var initials = computeProfileInitials(nameVal);
+
+        applyAvatarSlot(el.cfgAvatarImg, el.cfgAvatarInitials, p.avatarUrl || null, initials, 'Foto de ' + nameVal);
+        applyAvatarSlot(el.cfgPvAvatar, el.cfgPvInitials, p.avatarUrl || null, initials, 'Foto de ' + nameVal);
+
+        if (el.cfgPvName) el.cfgPvName.textContent = nameVal;
+        if (el.cfgPvHeadline) {
+          el.cfgPvHeadline.textContent = headlineVal;
+          el.cfgPvHeadline.classList.toggle('hidden', !headlineVal);
+        }
+        if (el.cfgPvCrp) {
+          el.cfgPvCrp.textContent = crpVal ? ('CRP ' + crpVal) : '';
+          el.cfgPvCrp.classList.toggle('hidden', !crpVal);
+        }
+        if (el.cfgPvBio) {
+          el.cfgPvBio.textContent = bioVal;
+          el.cfgPvBio.classList.toggle('hidden', !bioVal);
+        }
+        if (el.cfgPvMeta) {
+          var dur = (el.cfgDuration && Number(el.cfgDuration.value)) || p.sessionDurationMinutes || 50;
+          var tzLabel = (!p.timezone || p.timezone === 'America/Sao_Paulo') ? 'Horário de Brasília' : p.timezone;
+          el.cfgPvMeta.textContent = 'Sessão de ' + dur + ' min • ' + tzLabel;
+        }
+        if (el.cfgPvUrl) {
+          el.cfgPvUrl.textContent = '/agendar/' + slugVal;
+        }
+      }
+
+      function renderAvatarModeControls() {
+        var p = state.profile || {};
+        var mode = p.avatarMode || (p.avatarUrl ? 'google' : 'initials');
+        var hasGoogle = Boolean(p.googleAvatarUrl);
+        var hasCustom = Boolean(p.hasCustomAvatar || mode === 'custom');
+
+        if (el.cfgAvatarModeCustom) {
+          el.cfgAvatarModeCustom.classList.toggle('active', mode === 'custom');
+          el.cfgAvatarModeCustom.setAttribute('aria-pressed', mode === 'custom' ? 'true' : 'false');
+        }
+        if (el.cfgAvatarModeGoogle) {
+          el.cfgAvatarModeGoogle.classList.toggle('active', mode === 'google');
+          el.cfgAvatarModeGoogle.setAttribute('aria-pressed', mode === 'google' ? 'true' : 'false');
+          el.cfgAvatarModeGoogle.disabled = !hasGoogle;
+          el.cfgAvatarModeGoogle.title = hasGoogle ? 'Usar foto da conta Google' : 'Sua conta Google não possui foto disponível';
+        }
+        if (el.cfgAvatarModeInitials) {
+          el.cfgAvatarModeInitials.classList.toggle('active', mode === 'initials');
+          el.cfgAvatarModeInitials.setAttribute('aria-pressed', mode === 'initials' ? 'true' : 'false');
+        }
+        if (el.cfgAvatarRemoveBtn) {
+          el.cfgAvatarRemoveBtn.classList.toggle('hidden', !hasCustom);
+        }
+        if (el.cfgAvatarStatus) {
+          if (mode === 'custom') {
+            el.cfgAvatarStatus.textContent = 'Usando foto própria otimizada (WebP 320×320, sem metadados EXIF).';
+          } else if (mode === 'google' && hasGoogle) {
+            el.cfgAvatarStatus.textContent = 'Usando foto da conta Google. Você pode enviar uma foto própria ou usar iniciais.';
+          } else {
+            el.cfgAvatarStatus.textContent = 'Exibindo monograma tipográfico com suas iniciais no painel e nas páginas públicas.';
+          }
+        }
+      }
+
       function updateOverviewGreeting() {
         if (!el.ovwGreeting) return;
-        var rawName = (state.profile && state.profile.name) ? String(state.profile.name).trim() : '';
+        var rawName = (state.profile && (state.profile.displayName || state.profile.name))
+          ? String(state.profile.displayName || state.profile.name).trim()
+          : '';
         var firstName = rawName ? rawName.split(/\s+/)[0] : '';
         el.ovwGreeting.textContent = firstName ? ('Olá, ' + firstName + '!') : 'Olá!';
       }
 
       function renderProfileHeader() {
         var p = state.profile;
-        el.topName.textContent = p.name;
+        var displayName = (p.displayName || p.name || 'Profissional').trim();
+        var initials = p.initials || computeProfileInitials(displayName);
+        el.topName.textContent = displayName;
         updateOverviewGreeting();
-        el.topSub.textContent = (p.email || '') + (p.crp ? ' • CRP ' + p.crp : '');
-        if (p.avatarUrl) {
-          el.topAvatar.src = p.avatarUrl;
-          el.topAvatar.classList.remove('hidden', 'avatar-brand-icon');
-          el.topAvatar.onerror = function () {
-            el.topAvatar.onerror = null;
-            el.topAvatar.src = '/vernapsiicon.png?v=2';
-            el.topAvatar.classList.remove('hidden');
-            el.topAvatar.classList.add('avatar-brand-icon');
-          };
-        } else {
-          el.topAvatar.src = '/vernapsiicon.png?v=2';
-          el.topAvatar.classList.remove('hidden');
-          el.topAvatar.classList.add('avatar-brand-icon');
-        }
+        var topSubPrimary = p.headline || p.publicEmail || p.email || '';
+        el.topSub.textContent = topSubPrimary + (p.crp ? (topSubPrimary ? ' • ' : '') + 'CRP ' + p.crp : '');
+        applyAvatarSlot(el.topAvatar, el.topAvatarInitials, p.avatarUrl || null, initials, 'Foto de ' + displayName);
 
         if (p.googleCalendarConnected) {
           el.gcalBadge.textContent = 'Google Calendar: Conectado';
@@ -12649,8 +12932,16 @@ ${VERNAPSI_APP_TOKENS}
         el.publicLink.href = fullPublicUrl;
         el.publicLink.textContent = fullPublicUrl;
 
-        el.cfgName.value = p.name || '';
+        el.cfgName.value = displayName;
         el.cfgCrp.value = p.crp || '';
+        if (el.cfgHeadline) el.cfgHeadline.value = p.headline || '';
+        if (el.cfgBio) el.cfgBio.value = p.bio || '';
+        if (el.cfgPublicEmail) el.cfgPublicEmail.value = p.publicEmail || '';
+        if (el.cfgPublicEmailHint) {
+          el.cfgPublicEmailHint.textContent = p.publicEmail
+            ? 'Pacientes responderão para este e-mail profissional. Sua conta Google (' + (p.email || 'login') + ') permanece privada.'
+            : 'Usado no Reply-To dos e-mails enviados aos pacientes sem expor seu e-mail pessoal do Google.';
+        }
         el.cfgPhone.value = formatBrPhone(extractBrPhoneDigits(p.phone || ''));
         el.cfgSlug.value = p.slug || '';
         el.cfgSlug.classList.remove('is-invalid');
@@ -12682,6 +12973,10 @@ ${VERNAPSI_APP_TOKENS}
         if (el.cfgChargeNoShow) {
           el.cfgChargeNoShow.checked = Boolean(p.chargeNoShowByDefault);
         }
+
+        updateProfileCharCounters();
+        renderAvatarModeControls();
+        updateProfilePatientPreview();
 
         var rem = p.googleCalendarReminders || { useDefault: true, overrides: [] };
         state.remUseDefault = rem.useDefault !== false;
@@ -18661,7 +18956,7 @@ ${VERNAPSI_APP_TOKENS}
               isActive: true
             });
             state.rulesDirty = true;
-            renderAvailabilityEditor({ animateDay: wd.day });
+            renderAvailabilityEditor({ animateDay: wd.day, insertedShiftDay: wd.day });
           });
 
           head.appendChild(headLeft);
@@ -18768,7 +19063,15 @@ ${VERNAPSI_APP_TOKENS}
         });
 
         if (animatedDayBox) {
-          animateSectionEnter(animatedDayBox, '.shift-row', { force: true });
+          if (animOpts.insertedShiftDay != null && window.VernaMotion && typeof window.VernaMotion.animateInsert === 'function') {
+            var shiftRows = animatedDayBox.querySelectorAll('.shift-row');
+            var newestShift = shiftRows.length > 0 ? shiftRows[shiftRows.length - 1] : null;
+            if (newestShift) {
+              window.VernaMotion.animateInsert(newestShift);
+            }
+          } else {
+            animateSectionEnter(animatedDayBox, '.shift-row', { force: true });
+          }
         }
 
         el.overridesList.textContent = '';
@@ -18824,7 +19127,11 @@ ${VERNAPSI_APP_TOKENS}
           el.overridesList.appendChild(card);
         });
         if (animOpts.animateOverrides) {
-          animateSectionEnter(el.overridesList, '.item-card', { force: true });
+          if (animOpts.insertedOverride && window.VernaMotion && typeof window.VernaMotion.animateInsert === 'function' && el.overridesList.lastElementChild) {
+            window.VernaMotion.animateInsert(el.overridesList.lastElementChild);
+          } else {
+            animateSectionEnter(el.overridesList, '.item-card', { force: true });
+          }
         }
       }
 
@@ -18848,7 +19155,7 @@ ${VERNAPSI_APP_TOKENS}
           }
           state.savedOverrides = cloneList(data.overrides || []);
           state.overrides = cloneList(data.overrides || []);
-          renderAvailabilityEditor({ animateOverrides: true });
+          renderAvailabilityEditor({ animateOverrides: true, insertedOverride: !removingCardEl });
           ensureHolidaysLoadedForYears(Object.keys(state.holidaysByYear).map(Number), true).then(function () {
             if (state.activeTab === 'availability') {
               renderHolidaysList(state.holidaysByYear[Number(el.holidaysYearSelect ? el.holidaysYearSelect.value : 0)] || []);
@@ -20537,6 +20844,9 @@ ${VERNAPSI_APP_TOKENS}
           var isMoreTab = activeNavTab === 'new-appointment' || activeNavTab === 'requests' || activeNavTab === 'availability' || activeNavTab === 'settings';
           el.mbnMoreBtn.classList.toggle('active', isMoreTab);
         }
+        if (window.VernaMotion && typeof window.VernaMotion.syncNavIndicators === 'function') {
+          window.VernaMotion.syncNavIndicators(false);
+        }
         if (el.mobileScreenTitle) {
           el.mobileScreenTitle.textContent = TAB_MOBILE_TITLES[tabName] || 'Meu Dia';
         }
@@ -20556,7 +20866,7 @@ ${VERNAPSI_APP_TOKENS}
               clearTimeout(sec._enterTimer);
               sec._enterTimer = null;
             }
-            sec.classList.remove('ui-enter', 'content-enter-active', 'content-reveal', 'vm-dir-prev', 'vm-dir-next');
+            sec.classList.remove('ui-enter', 'content-enter-active', 'content-reveal', 'vm-dir-prev', 'vm-dir-next', 'vm-drill-forward', 'vm-drill-back');
             sec.classList.add('hidden');
             sec.setAttribute('aria-hidden', 'true');
           }
@@ -20626,7 +20936,23 @@ ${VERNAPSI_APP_TOKENS}
                                         : (tabName === 'patient-form'
                                             ? '.pf-pane:not(.hidden) .form-block, .pf-pane:not(.hidden) .item-card, .pf-pane:not(.hidden) .evo-card'
                                             : '.panel-card, .form-block'))))))));
-          animateSectionEnter(activeSection, tabStagger);
+          if (
+            prevTab === 'patients' &&
+            tabName === 'patient-form' &&
+            window.VernaMotion &&
+            typeof window.VernaMotion.animateDirectionalDrill === 'function'
+          ) {
+            window.VernaMotion.animateDirectionalDrill(activeSection, 'forward');
+          } else if (
+            prevTab === 'patient-form' &&
+            tabName === 'patients' &&
+            window.VernaMotion &&
+            typeof window.VernaMotion.animateDirectionalDrill === 'function'
+          ) {
+            window.VernaMotion.animateDirectionalDrill(activeSection, 'back');
+          } else {
+            animateSectionEnter(activeSection, tabStagger);
+          }
         }
         if (window.VernaMotion && typeof window.VernaMotion.syncSegmentedControls === 'function') {
           window.VernaMotion.syncSegmentedControls(true);
@@ -21862,6 +22188,8 @@ ${VERNAPSI_APP_TOKENS}
         var dateIso = getDateIso(el.ncDate);
         if (!dateIso) {
           showBoxError(el.ncError, 'Informe uma data válida no formato dd/mm/aaaa.');
+          if (window.VernaMotion && typeof window.VernaMotion.shakeField === 'function') window.VernaMotion.shakeField(el.ncDate);
+          el.ncDate.focus();
           return;
         }
         var startVal = getTimeInput24h(el.ncStart);
@@ -21870,6 +22198,8 @@ ${VERNAPSI_APP_TOKENS}
         var eMins = toMins(endVal);
         if (sMins === null || eMins === null || eMins <= sMins) {
           showBoxError(el.ncError, 'O horário de término deve ser maior que o início.');
+          if (window.VernaMotion && typeof window.VernaMotion.shakeField === 'function') window.VernaMotion.shakeField(el.ncEnd);
+          el.ncEnd.focus();
           return;
         }
 
@@ -21886,6 +22216,8 @@ ${VERNAPSI_APP_TOKENS}
         if (!state.ncNewPatientMode) {
           if (!state.ncSelectedPatient) {
             showBoxError(el.ncError, 'Selecione um paciente na busca ou clique em "+ Novo paciente".');
+            if (window.VernaMotion && typeof window.VernaMotion.shakeField === 'function') window.VernaMotion.shakeField(el.ncPatientSearch);
+            el.ncPatientSearch.focus();
             return;
           }
           body.patientId = state.ncSelectedPatient.id;
@@ -21893,12 +22225,14 @@ ${VERNAPSI_APP_TOKENS}
           var newName = el.ncNewName.value.trim();
           if (newName.length < 2) {
             showBoxError(el.ncError, 'Informe o nome completo do paciente.');
+            if (window.VernaMotion && typeof window.VernaMotion.shakeField === 'function') window.VernaMotion.shakeField(el.ncNewName);
             el.ncNewName.focus();
             return;
           }
           var phoneDigits = extractBrPhoneDigits(el.ncNewPhone.value);
           if (phoneDigits.length !== 10 && phoneDigits.length !== 11) {
             showBoxError(el.ncError, 'Informe um WhatsApp válido com DDD e 10 ou 11 dígitos.');
+            if (window.VernaMotion && typeof window.VernaMotion.shakeField === 'function') window.VernaMotion.shakeField(el.ncNewPhone);
             el.ncNewPhone.focus();
             return;
           }
@@ -22332,7 +22666,8 @@ ${VERNAPSI_APP_TOKENS}
       el.payConfirmBtn.addEventListener('click', async function () {
         if (!state.payCurrentApptId) return;
         showBoxError(el.payError, '');
-        el.payConfirmBtn.disabled = true;
+        var paySavedOk = false;
+        setActionButtonBusy(el.payConfirmBtn, true, 'Confirmando...');
         try {
           await apiFetch('/api/panel/appointments/' + encodeURIComponent(state.payCurrentApptId) + '/pay', {
             method: 'POST',
@@ -22342,6 +22677,7 @@ ${VERNAPSI_APP_TOKENS}
               paymentNotes: el.payNotes.value.trim() || null
             })
           });
+          paySavedOk = true;
           var paidApptId = state.payCurrentApptId;
           closeOverlay(el.payModal);
           showAlert('Pagamento registrado com sucesso.', 'ok');
@@ -22350,7 +22686,7 @@ ${VERNAPSI_APP_TOKENS}
         } catch (err) {
           showBoxError(el.payError, err.message);
         } finally {
-          el.payConfirmBtn.disabled = false;
+          setActionButtonBusy(el.payConfirmBtn, false, null, paySavedOk ? { successLabel: 'Pago' } : undefined);
         }
       });
 
@@ -22759,16 +23095,20 @@ ${VERNAPSI_APP_TOKENS}
         var sessionDateIso = getDateIso(el.recEvoDate);
         if (!sessionDateIso) {
           showBoxError(el.recEvoError, 'Informe a data da sessão no formato dd/mm/aaaa.');
+          if (window.VernaMotion && typeof window.VernaMotion.shakeField === 'function') window.VernaMotion.shakeField(el.recEvoDate);
           el.recEvoDate.focus();
           return;
         }
         var content = getRichFieldValue(el.recEvoContent);
         if (!content) {
           showBoxError(el.recEvoError, 'Descreva o conteúdo da evolução clínica.');
+          if (window.VernaMotion && typeof window.VernaMotion.shakeField === 'function') window.VernaMotion.shakeField(el.recEvoContent);
           focusRichField(el.recEvoContent);
           return;
         }
-        el.recEvoSaveBtn.disabled = true;
+        var wasNewEvolution = !state.editingEvolutionId;
+        var evoSavedOk = false;
+        setActionButtonBusy(el.recEvoSaveBtn, true, 'Salvando...');
         try {
           var payload = {
             sessionDate: sessionDateIso,
@@ -22791,13 +23131,17 @@ ${VERNAPSI_APP_TOKENS}
             });
             showAlert('Evolução registrada com sucesso.', 'ok');
           }
+          evoSavedOk = true;
           el.recEvoFormBox.classList.add('hidden');
           state.editingEvolutionId = null;
           await loadPatientEvolutions();
+          if (wasNewEvolution && el.recEvoList && el.recEvoList.firstElementChild && window.VernaMotion && typeof window.VernaMotion.animateInsert === 'function') {
+            window.VernaMotion.animateInsert(el.recEvoList.firstElementChild);
+          }
         } catch (err) {
           showBoxError(el.recEvoError, err.message);
         } finally {
-          el.recEvoSaveBtn.disabled = false;
+          setActionButtonBusy(el.recEvoSaveBtn, false, null, evoSavedOk ? { successLabel: 'Salva' } : undefined);
         }
       });
 
@@ -23251,12 +23595,19 @@ ${VERNAPSI_APP_TOKENS}
         if (inputEl && typeof inputEl.focus === 'function') {
           inputEl.focus();
         }
+        if (inputEl && window.VernaMotion && typeof window.VernaMotion.shakeField === 'function') {
+          window.VernaMotion.shakeField(inputEl);
+        }
         showAlert(message, 'error');
       }
 
       function resolveServerSettingsErrorTarget(err) {
         var fieldTargetMap = {
           name: { pane: 'profile', inputEl: el.cfgName },
+          displayName: { pane: 'profile', inputEl: el.cfgName },
+          headline: { pane: 'profile', inputEl: el.cfgHeadline },
+          bio: { pane: 'profile', inputEl: el.cfgBio },
+          publicEmail: { pane: 'profile', inputEl: el.cfgPublicEmail },
           crp: { pane: 'profile', inputEl: el.cfgCrp },
           phone: { pane: 'profile', inputEl: el.cfgPhone },
           clinicAddress: { pane: 'profile', inputEl: el.cfgAddress },
@@ -23299,6 +23650,7 @@ ${VERNAPSI_APP_TOKENS}
           return fieldTargetMap.slug;
         }
         if (msg.includes('slug') || msg.includes('link')) return fieldTargetMap.slug;
+        if (msg.includes('e-mail') || msg.includes('email')) return fieldTargetMap.publicEmail;
         if (msg.includes('nome')) return fieldTargetMap.name;
         if (msg.includes('telefone') || msg.includes('whatsapp')) return fieldTargetMap.phone;
         if (msg.includes('endereço do consultório')) return fieldTargetMap.clinicAddress;
@@ -23320,6 +23672,11 @@ ${VERNAPSI_APP_TOKENS}
         var trimmedName = el.cfgName.value.trim();
         if (trimmedName.length < 2 || trimmedName.length > 120) {
           focusSettingsValidationError('profile', el.cfgName, 'Informe o nome de exibição com pelo menos 2 caracteres.');
+          return;
+        }
+        var publicEmailVal = el.cfgPublicEmail ? el.cfgPublicEmail.value.trim() : '';
+        if (publicEmailVal && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(publicEmailVal)) {
+          focusSettingsValidationError('profile', el.cfgPublicEmail, 'Informe um e-mail profissional válido ou deixe o campo em branco.');
           return;
         }
         var phoneDigits = extractBrPhoneDigits(el.cfgPhone.value);
@@ -23364,13 +23721,18 @@ ${VERNAPSI_APP_TOKENS}
           return;
         }
 
-        setActionButtonBusy(el.saveSettingsBtn, true);
+        var settingsSavedOk = false;
+        setActionButtonBusy(el.saveSettingsBtn, true, 'Salvando...');
         try {
           var updated = await apiFetch('/api/panel/me', {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               name: trimmedName,
+              displayName: trimmedName,
+              headline: el.cfgHeadline ? (el.cfgHeadline.value.trim() || null) : undefined,
+              bio: el.cfgBio ? (el.cfgBio.value.trim() || null) : undefined,
+              publicEmail: el.cfgPublicEmail ? (publicEmailVal || null) : undefined,
               crp: el.cfgCrp.value.trim() || null,
               phone: phoneDigits || null,
               slug: slugVal,
@@ -23415,6 +23777,7 @@ ${VERNAPSI_APP_TOKENS}
           }
           renderProfileHeader();
           refreshTimeFormatDisplays();
+          settingsSavedOk = true;
           showAlert('Configurações atualizadas com sucesso.', 'ok');
         } catch (err) {
           var target = resolveServerSettingsErrorTarget(err);
@@ -23424,9 +23787,267 @@ ${VERNAPSI_APP_TOKENS}
             showAlert(err.message, 'error');
           }
         } finally {
-          setActionButtonBusy(el.saveSettingsBtn, false);
+          setActionButtonBusy(el.saveSettingsBtn, false, null, settingsSavedOk ? { successLabel: 'Salvo' } : undefined);
         }
       });
+
+      // Live profile preview, avatar mode switching, upload cropper & removal
+      ['cfgName', 'cfgCrp', 'cfgHeadline', 'cfgBio', 'cfgSlug', 'cfgDuration'].forEach(function (key) {
+        var inputNode = el[key];
+        if (!inputNode) return;
+        inputNode.addEventListener('input', function () {
+          updateProfileCharCounters();
+          updateProfilePatientPreview();
+        });
+      });
+
+      var avatarCropState = {
+        file: null,
+        natW: 0,
+        natH: 0,
+        stageSize: 260,
+        zoom: 1,
+        offsetX: 0,
+        offsetY: 0,
+        dragging: false,
+        startX: 0,
+        startY: 0,
+        origX: 0,
+        origY: 0
+      };
+
+      function showAvatarCropError(msg) {
+        if (!el.avatarCropError) return;
+        el.avatarCropError.textContent = msg || '';
+        el.avatarCropError.classList.toggle('show', Boolean(msg));
+      }
+
+      function clampAndApplyAvatarCrop() {
+        if (!el.avatarCropImg || !avatarCropState.natW || !avatarCropState.natH) return;
+        var stage = avatarCropState.stageSize || 260;
+        var baseScale = stage / Math.min(avatarCropState.natW, avatarCropState.natH);
+        var scale = baseScale * avatarCropState.zoom;
+        var dispW = avatarCropState.natW * scale;
+        var dispH = avatarCropState.natH * scale;
+        var minX = Math.min(0, stage - dispW);
+        var minY = Math.min(0, stage - dispH);
+        avatarCropState.offsetX = Math.max(minX, Math.min(0, avatarCropState.offsetX));
+        avatarCropState.offsetY = Math.max(minY, Math.min(0, avatarCropState.offsetY));
+        el.avatarCropImg.style.width = dispW + 'px';
+        el.avatarCropImg.style.height = dispH + 'px';
+        el.avatarCropImg.style.transform = 'translate3d(' + avatarCropState.offsetX + 'px,' + avatarCropState.offsetY + 'px,0)';
+        if (el.avatarCropZoomVal) {
+          el.avatarCropZoomVal.textContent = avatarCropState.zoom.toFixed(1) + 'x';
+        }
+      }
+
+      function closeAvatarCropModal() {
+        if (!el.avatarCropModal) return;
+        el.avatarCropModal.classList.add('hidden');
+        avatarCropState.file = null;
+        avatarCropState.dragging = false;
+        if (el.cfgAvatarFile) el.cfgAvatarFile.value = '';
+        showAvatarCropError('');
+      }
+
+      function openAvatarCropModal(file) {
+        if (!file) return;
+        var allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+        if (file.type && allowedTypes.indexOf(file.type.toLowerCase()) === -1) {
+          showAlert('Formato inválido. Escolha uma imagem JPEG, PNG ou WebP.', 'error');
+          if (el.cfgAvatarFile) el.cfgAvatarFile.value = '';
+          return;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+          showAlert('A imagem selecionada excede o limite de 5 MB.', 'error');
+          if (el.cfgAvatarFile) el.cfgAvatarFile.value = '';
+          return;
+        }
+        var reader = new FileReader();
+        reader.onload = function () {
+          var dataUrl = String(reader.result || '');
+          if (!dataUrl || !el.avatarCropImg || !el.avatarCropModal) return;
+          avatarCropState.file = file;
+          avatarCropState.zoom = 1;
+          if (el.avatarCropZoom) el.avatarCropZoom.value = '1';
+          showAvatarCropError('');
+          el.avatarCropImg.onload = function () {
+            avatarCropState.natW = el.avatarCropImg.naturalWidth || 320;
+            avatarCropState.natH = el.avatarCropImg.naturalHeight || 320;
+            var stageRect = el.avatarCropStage ? el.avatarCropStage.getBoundingClientRect() : null;
+            var stage = (stageRect && stageRect.width > 100) ? stageRect.width : 260;
+            avatarCropState.stageSize = stage;
+            var baseScale = stage / Math.min(avatarCropState.natW, avatarCropState.natH);
+            avatarCropState.offsetX = (stage - avatarCropState.natW * baseScale) / 2;
+            avatarCropState.offsetY = (stage - avatarCropState.natH * baseScale) / 2;
+            clampAndApplyAvatarCrop();
+          };
+          el.avatarCropImg.src = dataUrl;
+          el.avatarCropModal.classList.remove('hidden');
+          if (el.avatarCropStage) {
+            var r = el.avatarCropStage.getBoundingClientRect();
+            if (r.width > 100) avatarCropState.stageSize = r.width;
+          }
+        };
+        reader.readAsDataURL(file);
+      }
+
+      if (el.cfgAvatarUploadBtn && el.cfgAvatarFile) {
+        el.cfgAvatarUploadBtn.addEventListener('click', function () {
+          el.cfgAvatarFile.click();
+        });
+        el.cfgAvatarFile.addEventListener('change', function () {
+          var f = el.cfgAvatarFile.files && el.cfgAvatarFile.files[0];
+          if (f) openAvatarCropModal(f);
+        });
+      }
+
+      if (el.avatarCropClose) el.avatarCropClose.addEventListener('click', closeAvatarCropModal);
+      if (el.avatarCropCancel) el.avatarCropCancel.addEventListener('click', closeAvatarCropModal);
+      if (el.avatarCropModal) {
+        el.avatarCropModal.addEventListener('click', function (ev) {
+          if (ev.target === el.avatarCropModal) closeAvatarCropModal();
+        });
+      }
+
+      if (el.avatarCropZoom) {
+        el.avatarCropZoom.addEventListener('input', function () {
+          var prevZoom = avatarCropState.zoom || 1;
+          var nextZoom = Math.max(1, Math.min(3, Number(el.avatarCropZoom.value) || 1));
+          var stage = avatarCropState.stageSize || 260;
+          var centerX = (stage / 2 - avatarCropState.offsetX) / prevZoom;
+          var centerY = (stage / 2 - avatarCropState.offsetY) / prevZoom;
+          avatarCropState.zoom = nextZoom;
+          avatarCropState.offsetX = stage / 2 - centerX * nextZoom;
+          avatarCropState.offsetY = stage / 2 - centerY * nextZoom;
+          clampAndApplyAvatarCrop();
+        });
+      }
+
+      if (el.avatarCropStage) {
+        el.avatarCropStage.addEventListener('pointerdown', function (ev) {
+          avatarCropState.dragging = true;
+          avatarCropState.startX = ev.clientX;
+          avatarCropState.startY = ev.clientY;
+          avatarCropState.origX = avatarCropState.offsetX;
+          avatarCropState.origY = avatarCropState.offsetY;
+          el.avatarCropStage.classList.add('is-dragging');
+          if (el.avatarCropStage.setPointerCapture) {
+            try { el.avatarCropStage.setPointerCapture(ev.pointerId); } catch (_e) {}
+          }
+        });
+        el.avatarCropStage.addEventListener('pointermove', function (ev) {
+          if (!avatarCropState.dragging) return;
+          avatarCropState.offsetX = avatarCropState.origX + (ev.clientX - avatarCropState.startX);
+          avatarCropState.offsetY = avatarCropState.origY + (ev.clientY - avatarCropState.startY);
+          clampAndApplyAvatarCrop();
+        });
+        var stopCropDrag = function () {
+          avatarCropState.dragging = false;
+          el.avatarCropStage.classList.remove('is-dragging');
+        };
+        el.avatarCropStage.addEventListener('pointerup', stopCropDrag);
+        el.avatarCropStage.addEventListener('pointercancel', stopCropDrag);
+      }
+
+      if (el.avatarCropSave) {
+        el.avatarCropSave.addEventListener('click', async function () {
+          if (!avatarCropState.file) return;
+          showAvatarCropError('');
+          var stage = avatarCropState.stageSize || 260;
+          var baseScale = stage / Math.min(avatarCropState.natW || 320, avatarCropState.natH || 320);
+          var scale = baseScale * (avatarCropState.zoom || 1);
+          var dispW = (avatarCropState.natW || 320) * scale;
+          var dispH = (avatarCropState.natH || 320) * scale;
+          var cropX = Math.max(0, Math.min(1, (-avatarCropState.offsetX) / dispW));
+          var cropY = Math.max(0, Math.min(1, (-avatarCropState.offsetY) / dispH));
+          var cropSize = Math.max(0.05, Math.min(1, 1 / (avatarCropState.zoom || 1)));
+
+          var formData = new FormData();
+          formData.append('file', avatarCropState.file);
+          formData.append('cropX', cropX.toFixed(6));
+          formData.append('cropY', cropY.toFixed(6));
+          formData.append('cropSize', cropSize.toFixed(6));
+
+          var savedOk = false;
+          setActionButtonBusy(el.avatarCropSave, true, 'Enviando...');
+          try {
+            var res = await fetch('/api/profile/avatar', {
+              method: 'POST',
+              credentials: 'same-origin',
+              body: formData
+            });
+            var data = await res.json().catch(function () { return {}; });
+            if (!res.ok) {
+              throw new Error(data.error || 'Não foi possível enviar a foto.');
+            }
+            state.profile = data;
+            renderProfileHeader();
+            savedOk = true;
+            closeAvatarCropModal();
+            showAlert('Foto profissional atualizada com sucesso.', 'ok');
+          } catch (err) {
+            showAvatarCropError(err && err.message ? err.message : 'Erro ao enviar foto.');
+          } finally {
+            setActionButtonBusy(el.avatarCropSave, false, null, savedOk ? { successLabel: 'Salvo' } : undefined);
+          }
+        });
+      }
+
+      [el.cfgAvatarModeCustom, el.cfgAvatarModeGoogle, el.cfgAvatarModeInitials].forEach(function (pillBtn) {
+        if (!pillBtn) return;
+        pillBtn.addEventListener('click', async function () {
+          var targetMode = pillBtn.getAttribute('data-avatar-mode');
+          if (!targetMode || !state.profile) return;
+          if (targetMode === 'custom' && !state.profile.hasCustomAvatar && state.profile.avatarMode !== 'custom') {
+            if (el.cfgAvatarFile) el.cfgAvatarFile.click();
+            return;
+          }
+          if (state.profile.avatarMode === targetMode) return;
+          pillBtn.disabled = true;
+          try {
+            var updated = await apiFetch('/api/profile', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ avatarMode: targetMode })
+            });
+            state.profile = updated;
+            renderProfileHeader();
+            showAlert('Modo da foto de perfil atualizado.', 'ok');
+          } catch (err) {
+            showAlert(err.message || 'Não foi possível alterar o modo da foto.', 'error');
+          } finally {
+            pillBtn.disabled = false;
+            renderAvatarModeControls();
+          }
+        });
+      });
+
+      if (el.cfgAvatarRemoveBtn) {
+        el.cfgAvatarRemoveBtn.addEventListener('click', async function () {
+          if (!state.profile) return;
+          setActionButtonBusy(el.cfgAvatarRemoveBtn, true, 'Removendo...');
+          try {
+            var res = await fetch('/api/profile/avatar', {
+              method: 'DELETE',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ fallbackMode: state.profile.googleAvatarUrl ? 'google' : 'initials' })
+            });
+            var data = await res.json().catch(function () { return {}; });
+            if (!res.ok) {
+              throw new Error(data.error || 'Não foi possível remover a foto.');
+            }
+            state.profile = data;
+            renderProfileHeader();
+            showAlert('Foto própria removida.', 'ok');
+          } catch (err) {
+            showAlert(err && err.message ? err.message : 'Erro ao remover a foto.', 'error');
+          } finally {
+            setActionButtonBusy(el.cfgAvatarRemoveBtn, false);
+          }
+        });
+      }
 
       function setPrivacySafeTitle(node, fullTitle, safeTitle) {
         if (!node) return;
@@ -24275,7 +24896,14 @@ ${VERNAPSI_APP_TOKENS}
       if (el.mydayDoneBtn) {
         el.mydayDoneBtn.addEventListener('click', function () {
           var appt = getSelectedMyDayAppt();
-          if (appt) requestStatusChange(appt, 'COMPLETED', function () { return loadOverview(true); });
+          if (appt) {
+            requestStatusChange(appt, 'COMPLETED', async function () {
+              await loadOverview(true);
+              if (el.ovwDayCard && window.VernaMotion && typeof window.VernaMotion.pulseUpdated === 'function') {
+                window.VernaMotion.pulseUpdated(el.ovwDayCard);
+              }
+            });
+          }
         });
       }
       if (el.mydayNoshowBtn) {
@@ -24303,7 +24931,8 @@ ${VERNAPSI_APP_TOKENS}
             focusRichField(el.mydayEvoContent);
             return;
           }
-          el.mydayEvoSaveBtn.disabled = true;
+          var mydayEvoSavedOk = false;
+          setActionButtonBusy(el.mydayEvoSaveBtn, true, 'Salvando...');
           try {
             await apiFetch('/api/panel/patients/' + encodeURIComponent(appt.patient.id) + '/evolutions', {
               method: 'POST',
@@ -24315,15 +24944,19 @@ ${VERNAPSI_APP_TOKENS}
                 content: content
               })
             });
+            mydayEvoSavedOk = true;
             el.mydayEvoMsg.className = 'alert alert-ok visible';
             el.mydayEvoMsg.textContent = 'Evolução salva no prontuário com sigilo.';
             setRichFieldValue(el.mydayEvoContent, '');
             await loadOverview(true);
+            if (el.ovwDayCard && window.VernaMotion && typeof window.VernaMotion.pulseUpdated === 'function') {
+              window.VernaMotion.pulseUpdated(el.ovwDayCard);
+            }
           } catch (err) {
             el.mydayEvoMsg.className = 'alert alert-error visible';
             el.mydayEvoMsg.textContent = err.message;
           } finally {
-            el.mydayEvoSaveBtn.disabled = false;
+            setActionButtonBusy(el.mydayEvoSaveBtn, false, null, mydayEvoSavedOk ? { successLabel: 'Salva' } : undefined);
           }
         });
       }

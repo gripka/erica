@@ -45,6 +45,17 @@ function makeProfessional(overrides: Partial<Professional> = {}): Professional {
     pixRecipientName: null,
     pixRecipientCity: null,
     isActive: true,
+    role: 'professional',
+    accountStatus: 'active',
+    approvedAt: null,
+    approvedBy: null,
+    displayName: null,
+    headline: null,
+    bio: null,
+    publicEmail: null,
+    avatarMode: overrides.avatarUrl === null ? 'initials' : 'google',
+    avatarVersion: 0,
+    profileCustomized: false,
     createdAt: new Date(),
     updatedAt: new Date(),
     ...overrides,
@@ -380,10 +391,13 @@ describe('Public booking API & web page', () => {
     expect(okHtml.body).not.toContain('vt-active');
     expect(okHtml.body).not.toContain('startViewTransition');
     expect(okHtml.body).toContain('transform: translateY(12px);');
-    expect(okHtml.body).toContain('animation: bookingFadeSlide 280ms cubic-bezier(0.16, 1, 0.3, 1) both;');
+    expect(okHtml.body).toContain('@keyframes bkCardReveal');
+    expect(okHtml.body).toContain('animation: bkCardReveal 320ms var(--ease-out-expo) both;');
     expect(okHtml.body).toContain('animateBookingEnter');
     expect(okHtml.body).toContain('slot-stagger');
     expect(okHtml.body).toContain('--stagger-delay');
+    expect(okHtml.body).toContain('i < 12');
+    expect(okHtml.body).toContain('j * 25');
     expect((okHtml.body.match(/class="bk-cal-sk-cell bk-shimmer"/g) ?? []).length).toBe(35);
 
     const notFoundHtml = await app.inject({
@@ -555,15 +569,34 @@ describe('Public booking API & web page', () => {
     for (const id of referencedIds) {
       expect(idsInHtml.has(id)).toBe(true);
     }
+    expect(html).toContain('<html lang="pt-BR">');
+    expect(html).toContain('color-scheme: light only');
+    expect(html).toContain('font-variant-numeric: tabular-nums');
     expect(html).toContain('@media (prefers-reduced-motion: reduce)');
     expect(html).toContain('@media (hover: hover) and (pointer: fine)');
     expect(html).toContain('@keyframes bookingFadeSlide');
-    expect(html).toContain('@keyframes bkMonthFade');
+    expect(html).toContain('@keyframes bkMonthSlideNext');
+    expect(html).toContain('@keyframes bkMonthSlidePrev');
+    expect(html).toContain('@keyframes bkStepForward');
+    expect(html).toContain('@keyframes bkStepBack');
+    expect(html).toContain('@keyframes bkDaySelect');
+    expect(html).toContain('@keyframes bkSlotEnter');
+    expect(html).toContain('@keyframes bkFieldShake');
     expect(html).toContain('@keyframes bkCheckDraw');
+    expect(html).toContain('--ease-spring');
     expect(html).toContain('bk-check-path');
     expect(html).toContain('bk-btn-spinner');
+    expect(html).toContain('summary-chip-sticky');
+    expect(html).toContain('id="empty-back-to-date"');
     expect(html).toContain('aria-busy');
     expect(html).toContain('month-switching');
+    expect(html).not.toContain('localStorage');
+    expect(html).not.toContain('sessionStorage');
+    const bookingMarkupWithoutScripts = html.replace(
+      /<script\b[^>]*>[\s\S]*?<\/script>/gi,
+      '',
+    );
+    expect(bookingMarkupWithoutScripts).not.toMatch(/\son[a-z]+\s*=/i);
     expect(html).toContain('id="booking-review-card"');
     expect(html).toContain('id="rev-prof"');
     expect(html).toContain('id="rev-date"');
@@ -656,5 +689,110 @@ describe('Public booking API & web page', () => {
       },
     });
     expect(conflictRes.statusCode).toBe(409);
+  });
+
+  it('propagates customized displayName, headline, bio, custom avatar, intake header, and publicEmail Reply-To without exposing Google login email', async () => {
+    const prof = makeProfessional({
+      name: 'Conta Google Pessoal',
+      displayName: 'Dra. Camila Duarte',
+      headline: 'Psicóloga Clínica • Psicoterapia Breve',
+      bio: 'Atendimento humanizado para ansiedade e transições de vida.',
+      crp: '06/778899',
+      email: 'pessoal.privado@gmail.com',
+      publicEmail: 'consultorio@camiladuarte.com.br',
+      avatarMode: 'custom',
+      avatarVersion: 4,
+      profileCustomized: true,
+      requireBookingApproval: false,
+    });
+
+    const sentEmails: Array<{ to: string; replyTo?: string; fromName?: string; subject: string }> = [];
+    const emailProvider = {
+      name: 'mock',
+      sendEmail: vi.fn().mockImplementation(async (input) => {
+        sentEmails.push(input);
+        return { sent: true, messageId: 'msg-custom-1' };
+      }),
+    };
+
+    const { prisma, targetDateIso } = createPrismaStub({ professional: prof });
+    (prisma as unknown as Record<string, unknown>).patientIntakeToken = {
+      findUnique: vi.fn().mockResolvedValue({
+        id: 'tok-1',
+        usedAt: null,
+        expiresAt: new Date(Date.now() + 86_400_000),
+        professional: prof,
+        patient: { name: 'João Pedro', socialName: null },
+      }),
+    };
+
+    const app = await buildApp({
+      env: buildTestEnv({ EMAIL_PROVIDER: 'log' }),
+      prisma,
+      emailProvider,
+    });
+
+    // 1. Public booking profile API & SSR page propagate displayName, headline, bio, and custom avatar
+    const pubJsonRes = await app.inject({
+      method: 'GET',
+      url: '/api/public/professionals/psicologo-principal',
+    });
+    expect(pubJsonRes.statusCode).toBe(200);
+    expect(pubJsonRes.json()).toMatchObject({
+      name: 'Dra. Camila Duarte',
+      displayName: 'Dra. Camila Duarte',
+      headline: 'Psicóloga Clínica • Psicoterapia Breve',
+      bio: 'Atendimento humanizado para ansiedade e transições de vida.',
+      avatarUrl: '/avatars/psicologo-principal?v=4',
+      avatarMode: 'custom',
+      initials: 'CD',
+      crp: '06/778899',
+    });
+
+    const pubPageRes = await app.inject({
+      method: 'GET',
+      url: '/agendar/psicologo-principal',
+    });
+    expect(pubPageRes.statusCode).toBe(200);
+    expect(pubPageRes.body).toContain('Dra. Camila Duarte');
+    expect(pubPageRes.body).not.toContain('Conta Google Pessoal');
+    const pubMarkupOnly = pubPageRes.body.replace(/<script[\s\S]*?<\/script>/gi, '');
+    expect(pubMarkupOnly).not.toMatch(/\son[a-z]+\s*=/i);
+    expect(pubPageRes.body).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
+
+    // 2. Online anamnesis (/api/public/intake/:token) propagates displayName, headline, CRP, and avatar
+    const intakeRes = await app.inject({
+      method: 'GET',
+      url: '/api/public/intake/token-valido-1234567890abcdef',
+    });
+    expect(intakeRes.statusCode).toBe(200);
+    expect(intakeRes.json()).toMatchObject({
+      professionalName: 'Dra. Camila Duarte',
+      professionalCrp: '06/778899',
+      professionalHeadline: 'Psicóloga Clínica • Psicoterapia Breve',
+      professionalAvatarUrl: '/avatars/psicologo-principal?v=4',
+      professionalInitials: 'CD',
+    });
+
+    // 3. Confirmed booking email uses publicEmail as Reply-To and displayName as fromName — never leaking Google login email
+    const bookRes = await app.inject({
+      method: 'POST',
+      url: '/api/public/professionals/psicologo-principal/appointments',
+      payload: {
+        date: targetDateIso,
+        time: '09:00',
+        name: 'Marina Costa',
+        phone: '11988887777',
+        email: 'marina@exemplo.com',
+        modality: 'ONLINE',
+        lgpdConsent: true,
+      },
+    });
+    expect(bookRes.statusCode).toBe(201);
+    expect(bookRes.json().appointment.professionalName).toBe('Dra. Camila Duarte');
+    expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0]?.replyTo).toBe('consultorio@camiladuarte.com.br');
+    expect(sentEmails[0]?.replyTo).not.toBe('pessoal.privado@gmail.com');
+    expect(sentEmails[0]?.fromName).toBe('Dra. Camila Duarte');
   });
 });

@@ -56,6 +56,17 @@ function makeProfessional(): Professional {
     pixRecipientName: null,
     pixRecipientCity: null,
     isActive: true,
+    role: 'professional',
+    accountStatus: 'active',
+    approvedAt: null,
+    approvedBy: null,
+    displayName: null,
+    headline: null,
+    bio: null,
+    publicEmail: null,
+    avatarMode: 'initials',
+    avatarVersion: 0,
+    profileCustomized: false,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -622,7 +633,8 @@ function assertNoInlineHandlersAndValidScripts(html: string, cspHeader: string |
     expect(loginRes.body).toContain('rel="preload" as="style"');
     expect(loginRes.body).toContain('<link rel="icon" type="image/png" href="/vernapsiicon.png?v=2" />');
     expect(loginRes.body).toContain('<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />');
-    expect(loginRes.body).toContain('class="login-logo" src="/vernapsilogo2.png?v=2"');
+    expect(loginRes.body).toContain('class="login-brand-icon" src="/vernapsiicon.png?v=2"');
+    expect(loginRes.body).toContain('<span class="login-brand-wordmark">VernaPsi</span>');
     expect(loginRes.body).toContain('Acesse seu consultório');
     expect(loginRes.body).not.toContain('Clarea');
     expect(loginRes.body).not.toContain('Agenda Psico');
@@ -720,7 +732,7 @@ function assertNoInlineHandlersAndValidScripts(html: string, cspHeader: string |
     expect(bookingRes.body).toContain('bk-cal-skeleton');
     expect(bookingRes.body).toContain('bk-slots-skeleton');
     expect(bookingRes.body).toContain('id="prof-avatar"');
-    expect(bookingRes.body).toContain('width="58" height="58"');
+    expect(bookingRes.body).toContain('width="64" height="64"');
     expect(bookingRes.body).toContain('min-height: 1.35em');
     expect(bookingRes.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
 
@@ -732,7 +744,8 @@ function assertNoInlineHandlersAndValidScripts(html: string, cspHeader: string |
     expect(notFoundBookingRes.headers['x-robots-tag']).toBe('noindex, nofollow');
     expect(notFoundBookingRes.body).toContain('<meta name="robots" content="noindex, nofollow" />');
     expect(notFoundBookingRes.body).toContain('Agenda não encontrada');
-    expect(notFoundBookingRes.body).toContain('/vernapsilogo2.png?v=2');
+    expect(notFoundBookingRes.body).toContain('/vernapsiicon.png?v=2');
+    expect(notFoundBookingRes.body).toContain('not-found-wordmark');
     expect(notFoundBookingRes.body).not.toContain('Clarea');
     expect(notFoundBookingRes.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
   });

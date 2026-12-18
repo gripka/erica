@@ -50,10 +50,17 @@ enum ChatState {
 model Professional {
   id                      String               @id @default(uuid()) @db.Uuid
   name                    String
+  displayName             String?              @map("display_name") @db.VarChar(120)
+  headline                String?              @db.VarChar(120)
+  bio                     String?              @db.VarChar(400)
   slug                    String               @unique
   email                   String?              @unique
+  publicEmail             String?              @map("public_email") @db.VarChar(160)
   googleSub               String?              @unique @map("google_sub")
   avatarUrl               String?              @map("avatar_url")
+  avatarMode              String               @default("google") @map("avatar_mode") @db.VarChar(16)
+  avatarVersion           Int                  @default(0) @map("avatar_version")
+  profileCustomized       Boolean              @default(false) @map("profile_customized")
   crp                     String?
   whatsappInstance        String?              @unique @map("whatsapp_instance")
   phone                   String?
@@ -84,10 +91,16 @@ model Professional {
   pixRecipientName        String?              @map("pix_recipient_name")
   pixRecipientCity        String?              @map("pix_recipient_city")
   chargeNoShowByDefault   Boolean              @default(false) @map("charge_no_show_by_default")
+  role                    String               @default("professional") @db.VarChar(20)
+  accountStatus           String               @default("active") @map("account_status") @db.VarChar(24)
+  approvedAt              DateTime?            @map("approved_at") @db.Timestamptz(3)
+  approvedBy              String?              @map("approved_by") @db.Uuid
   isActive                Boolean              @default(true) @map("is_active")
   createdAt               DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt               DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  approver              Professional?        @relation("ProfessionalApprover", fields: [approvedBy], references: [id], onDelete: SetNull)
+  approvedProfessionals Professional[]       @relation("ProfessionalApprover")
   availabilityRules     AvailabilityRule[]
   availabilityOverrides AvailabilityOverride[]
   agendaItems           AgendaItem[]
@@ -101,7 +114,13 @@ model Professional {
   documentTemplates     DocumentTemplate[]
   issuedDocuments       IssuedDocument[]
   sessions              Session[]
+  avatar                ProfessionalAvatar?
+  adminAuditLogsActed   AdminAuditLog[]      @relation("AdminAuditActor")
+  adminAuditLogsTarget  AdminAuditLog[]      @relation("AdminAuditTarget")
+  platformSettingsEdits PlatformSetting[]    @relation("PlatformSettingEditor")
 
+  @@index([role, accountStatus])
+  @@index([accountStatus, createdAt])
   @@map("professionals")
 }
 
@@ -404,4 +423,47 @@ model Session {
   @@index([professionalId])
   @@index([professionalId, revokedAt, expiresAt])
   @@map("sessions")
+}
+
+model PlatformSetting {
+  key       String   @id @db.VarChar(64)
+  boolValue Boolean  @default(false) @map("bool_value")
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedBy String?  @map("updated_by") @db.Uuid
+
+  editor Professional? @relation("PlatformSettingEditor", fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  @@map("platform_settings")
+}
+
+model AdminAuditLog {
+  id                   String   @id @default(uuid()) @db.Uuid
+  adminUserId          String?  @map("admin_user_id") @db.Uuid
+  action               String   @db.VarChar(64)
+  targetProfessionalId String?  @map("target_professional_id") @db.Uuid
+  targetEmail          String?  @map("target_email") @db.VarChar(255)
+  metadata             Json?    @db.JsonB
+  ipMasked             String?  @map("ip_masked") @db.VarChar(64)
+  userAgentSummary     String?  @map("user_agent_summary") @db.VarChar(160)
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor  Professional? @relation("AdminAuditActor", fields: [adminUserId], references: [id], onDelete: SetNull)
+  target Professional? @relation("AdminAuditTarget", fields: [targetProfessionalId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([adminUserId, createdAt])
+  @@index([targetProfessionalId])
+  @@map("admin_audit_logs")
+}
+
+model ProfessionalAvatar {
+  professionalId String   @id @map("professional_id") @db.Uuid
+  imageData      Bytes    @map("image_data")
+  contentType    String   @default("image/webp") @map("content_type") @db.VarChar(32)
+  etag           String   @db.VarChar(80)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+
+  @@map("professional_avatars")
 }

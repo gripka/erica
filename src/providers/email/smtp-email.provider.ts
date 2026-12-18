@@ -1,5 +1,10 @@
 import nodemailer from 'nodemailer';
-import { EmailProvider, SendEmailInput, SendEmailResult } from './email.provider';
+import {
+  EmailProvider,
+  SendEmailInput,
+  SendEmailResult,
+  formatEmailFromAddress,
+} from './email.provider';
 
 export interface SmtpEmailConfig {
   host: string;
@@ -47,7 +52,7 @@ export class SmtpEmailProvider implements EmailProvider {
 
   async sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
     const info = await this.transporter.sendMail({
-      from: this.config.from,
+      from: formatEmailFromAddress(this.config.from, input.fromName),
       to: input.to,
       replyTo: input.replyTo,
       subject: input.subject,

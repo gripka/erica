@@ -5,6 +5,8 @@ import { DEFAULT_TIMEZONE } from './config/constants';
 import { AppEnv } from './config/env';
 import { resolveAllowedOrigins } from './config/public-url';
 import { resolveClinicalEncryptionKeys } from './lib/crypto';
+import { registerAdminRoutes } from './modules/admin/admin.routes';
+import { AdminService } from './modules/admin/admin.service';
 import { registerAuthRoutes } from './modules/auth/auth.routes';
 import { AuthService } from './modules/auth/auth.service';
 import { GoogleOAuthClient } from './modules/auth/google-oauth.client';
@@ -15,6 +17,7 @@ import { registerIntakeRoutes } from './modules/intake/intake.routes';
 import { registerLegalRoutes } from './modules/legal/legal.routes';
 import { registerPanelRoutes } from './modules/panel/panel.routes';
 import { PanelService } from './modules/panel/panel.service';
+import { registerProfileRoutes } from './modules/profile/profile.routes';
 import { registerPublicBookingRoutes } from './modules/public-booking/public-booking.routes';
 import { PublicBookingService } from './modules/public-booking/public-booking.service';
 import { ReminderScheduler } from './modules/reminders/reminder.scheduler';
@@ -88,6 +91,8 @@ function isSensitiveNoStorePath(url: string): boolean {
     pathOnly.startsWith('/painel/') ||
     pathOnly === '/api/panel' ||
     pathOnly.startsWith('/api/panel/') ||
+    pathOnly === '/api/profile' ||
+    pathOnly.startsWith('/api/profile/') ||
     pathOnly.startsWith('/anamnese/') ||
     pathOnly.startsWith('/api/public/intake/') ||
     pathOnly === '/auth' ||
@@ -255,6 +260,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     deps.env,
     deps.googleOAuthClient,
   );
+  const adminService = new AdminService(deps.prisma, deps.env);
   const clinicalCrypto = resolveClinicalEncryptionKeys(deps.env);
   const panelService = new PanelService(
     deps.prisma,
@@ -297,6 +303,20 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     authService,
     panelService,
     env: deps.env,
+    allowedOrigins,
+  });
+  await registerProfileRoutes(app, {
+    env: deps.env,
+    prisma: deps.prisma,
+    authService,
+    panelService,
+    allowedOrigins,
+  });
+  await registerAdminRoutes(app, {
+    env: deps.env,
+    prisma: deps.prisma,
+    authService,
+    adminService,
     allowedOrigins,
   });
   await registerPublicBookingRoutes(app, {

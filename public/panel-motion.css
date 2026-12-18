@@ -1,20 +1,40 @@
-/* VernaPsi Panel Motion Engine v5 — Zero-pop F5 boot, smart 150ms skeleton, expressive GPU springs, centered sidebar-mini & clean settings-nav */
+/* VernaPsi Panel Motion Engine v7 — Unified physics (--ease-out-expo / --ease-spring / --ease-exit), real overlay exits, native PWA gestures, tactile controls & 8-screen polish */
 :root {
-  --vm-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --vm-ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
-  --vm-ease-exit: cubic-bezier(0.4, 0, 1, 1);
-  --vm-spring-enter: cubic-bezier(0.16, 1, 0.3, 1);
-  --vm-spring-modal: cubic-bezier(0.16, 1, 0.3, 1);
-  --vm-spring-sheet: cubic-bezier(0.16, 1, 0.3, 1);
-  --vm-spring-popover: cubic-bezier(0.16, 1, 0.3, 1);
-  --vm-spring-pill: cubic-bezier(0.16, 1, 0.3, 1);
-  --vm-spring-glide: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --vm-ease-out: var(--ease-out-expo);
+  --vm-ease-fluid: var(--ease-out-expo);
+  --vm-ease-exit: var(--ease-exit);
+  --vm-spring-enter: var(--ease-out-expo);
+  --vm-spring-modal: var(--ease-out-expo);
+  --vm-spring-sheet: var(--ease-out-expo);
+  --vm-spring-popover: var(--ease-spring);
+  --vm-spring-pill: var(--ease-spring);
+  --vm-spring-glide: var(--ease-out-expo);
   --vm-hairline: rgba(19, 74, 49, 0.09);
   --vm-popover-border: rgba(19, 74, 49, 0.14);
   --vm-shadow-card: 0 1px 2px rgba(19, 32, 24, 0.04);
   --vm-shadow-card-hover: 0 6px 16px rgba(19, 32, 24, 0.07), 0 1px 3px rgba(19, 32, 24, 0.05);
   --vm-shadow-popover: 0 2px 6px rgba(19, 32, 24, 0.07), 0 14px 32px rgba(19, 32, 24, 0.14);
   --vm-focus-soft: 0 0 0 3px rgba(19, 74, 49, 0.16);
+}
+
+/* Branded browser surfaces (craft floor: selection, caret, overflow safety) */
+::selection {
+  background: rgba(19, 74, 49, 0.16);
+  color: #0e2c1e;
+}
+
+input,
+textarea,
+[contenteditable="true"] {
+  caret-color: var(--primary, #134a31);
+}
+
+html,
+body {
+  overflow-x: clip;
 }
 
 @supports (animation-timing-function: linear(0, 1)) {
@@ -342,24 +362,76 @@ summary,
   will-change: transform, opacity;
 }
 
-/* Smooth row/card collapse on approve, reject, or removal */
+/* Smooth row/card collapse on approve, reject, or removal (VernaMotion.animateRemove) */
 .vm-row-collapsing {
   overflow: hidden !important;
   pointer-events: none !important;
   transition:
-    opacity 160ms ease-out,
-    transform 180ms var(--vm-ease-fluid),
-    max-height 210ms var(--vm-ease-fluid),
-    margin 210ms var(--vm-ease-fluid),
-    padding 210ms var(--vm-ease-fluid),
-    border-width 180ms ease-out !important;
+    opacity 150ms var(--ease-exit),
+    transform 170ms var(--ease-exit),
+    max-height 210ms var(--ease-out-expo),
+    margin 210ms var(--ease-out-expo),
+    padding 210ms var(--ease-out-expo),
+    border-width 170ms var(--ease-exit) !important;
 }
 
-/* Directional period/month swap (Agenda & Datepicker < / > in 190ms) */
+/* Smooth row/card insertion (VernaMotion.animateInsert) */
+@keyframes vmItemInsert {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.vm-item-inserting {
+  overflow: hidden;
+  transition:
+    opacity 200ms var(--ease-out-expo),
+    transform 240ms var(--ease-out-expo),
+    max-height 240ms var(--ease-out-expo);
+  will-change: transform, opacity, max-height;
+}
+
+.vm-item-enter {
+  animation: vmItemInsert 240ms var(--ease-out-expo) both;
+  will-change: transform, opacity;
+}
+
+/* Validation error horizontal micro-shake (240ms) */
+@keyframes vmFieldShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  42% { transform: translateX(4px); }
+  64% { transform: translateX(-3px); }
+  84% { transform: translateX(2px); }
+}
+
+.vm-field-shake {
+  animation: vmFieldShake 240ms var(--ease-out-expo) both;
+  border-color: #b91c1c !important;
+  box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.14) !important;
+}
+
+/* Badge counter spring bump */
+@keyframes vmBadgeBump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+
+.vm-badge-bump {
+  animation: vmBadgeBump 300ms var(--ease-spring) both;
+}
+
+/* Directional period/month swap (Agenda < / > in ±16px -> 0) and Patient List <-> Detail (±18px -> 0) */
 @keyframes vmDirSwapPrev {
   from {
     opacity: 0;
-    transform: translateX(-14px);
+    transform: translateX(-16px);
   }
   to {
     opacity: 1;
@@ -370,7 +442,29 @@ summary,
 @keyframes vmDirSwapNext {
   from {
     opacity: 0;
-    transform: translateX(14px);
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes vmDrillForward {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes vmDrillBack {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
   }
   to {
     opacity: 1;
@@ -379,12 +473,22 @@ summary,
 }
 
 .vm-dir-prev {
-  animation: vmDirSwapPrev 190ms var(--vm-ease-fluid) both;
+  animation: vmDirSwapPrev 200ms var(--ease-out-expo) both;
   will-change: transform, opacity;
 }
 
 .vm-dir-next {
-  animation: vmDirSwapNext 190ms var(--vm-ease-fluid) both;
+  animation: vmDirSwapNext 200ms var(--ease-out-expo) both;
+  will-change: transform, opacity;
+}
+
+.vm-drill-forward {
+  animation: vmDrillForward 240ms var(--ease-out-expo) both;
+  will-change: transform, opacity;
+}
+
+.vm-drill-back {
+  animation: vmDrillBack 240ms var(--ease-out-expo) both;
   will-change: transform, opacity;
 }
 
@@ -429,11 +533,121 @@ textarea:focus-visible {
   box-shadow: var(--vm-focus-soft);
 }
 
-input[type="checkbox"] {
-  transition: transform 110ms ease, box-shadow 130ms ease;
+/* Tactile SVG-drawn checkboxes & spring toggle switches */
+.day-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  min-height: 32px;
 }
 
-input[type="checkbox"]:active {
+.day-toggle input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(19, 74, 49, 0.22);
+  background: #e6e2d6;
+  cursor: pointer;
+  flex: 0 0 38px;
+  transition: background-color 180ms var(--ease-out-expo), border-color 180ms var(--ease-out-expo), box-shadow 150ms ease;
+}
+
+.day-toggle input[type="checkbox"]::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 31, 23, 0.22);
+  transition: transform 240ms var(--ease-spring), width 140ms var(--ease-out-expo);
+}
+
+.day-toggle input[type="checkbox"]:active::after {
+  width: 20px;
+}
+
+.day-toggle input[type="checkbox"]:checked {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.day-toggle input[type="checkbox"]:checked::after {
+  transform: translateX(16px);
+}
+
+.day-toggle input[type="checkbox"]:checked:active::after {
+  transform: translateX(12px);
+}
+
+.check-row input[type="checkbox"],
+.agenda-layer-item input[type="checkbox"],
+.agenda-task-row input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex: 0 0 18px;
+  border-radius: 5px;
+  border: 1.5px solid rgba(19, 74, 49, 0.34);
+  background: #ffffff;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-out-expo), border-color 150ms var(--ease-out-expo), transform 140ms var(--ease-spring), box-shadow 140ms ease;
+}
+
+.check-row input[type="checkbox"]::after,
+.agenda-layer-item input[type="checkbox"]::after,
+.agenda-task-row input[type="checkbox"]::after {
+  content: '';
+  width: 12px;
+  height: 12px;
+  background-color: #ffffff;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round' d='M3.2 8.4L6.4 11.6L12.8 4.8'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round' d='M3.2 8.4L6.4 11.6L12.8 4.8'/%3E%3C/svg%3E") center / contain no-repeat;
+  clip-path: inset(0 100% 0 0);
+  opacity: 0;
+  transform: scale(0.82);
+  transition: clip-path 200ms var(--ease-out-expo), opacity 130ms ease, transform 200ms var(--ease-spring);
+}
+
+.check-row input[type="checkbox"]:checked,
+.agenda-layer-item input[type="checkbox"]:checked,
+.agenda-task-row input[type="checkbox"]:checked {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.check-row input[type="checkbox"]:checked::after,
+.agenda-layer-item input[type="checkbox"]:checked::after,
+.agenda-task-row input[type="checkbox"]:checked::after {
+  clip-path: inset(0 0 0 0);
+  opacity: 1;
+  transform: scale(1);
+}
+
+.check-row input[type="checkbox"]:active,
+.agenda-layer-item input[type="checkbox"]:active,
+.agenda-task-row input[type="checkbox"]:active {
+  transform: scale(0.92);
+}
+
+input[type="checkbox"]:not(.day-toggle input):not(.check-row input):not(.agenda-layer-item input):not(.agenda-task-row input) {
+  transition: transform 120ms var(--ease-spring), box-shadow 130ms ease;
+}
+
+input[type="checkbox"]:not(.day-toggle input):active {
   transform: scale(0.94);
 }
 
@@ -541,16 +755,66 @@ input[type="checkbox"]:active {
   }
 
   .nav-list {
+    position: relative;
+    isolation: isolate;
     display: flex;
     flex-direction: column;
     gap: 5px;
   }
 
+  .nav-list > .vm-sidebar-active-pill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0;
+    border-radius: 10px;
+    background: var(--primary-soft);
+    border: 1px solid var(--primary-border);
+    box-sizing: border-box;
+    transition: transform 240ms var(--ease-out-expo), width 220ms var(--ease-out-expo), height 220ms var(--ease-out-expo), border-radius 220ms var(--ease-out-expo), opacity 160ms ease;
+    will-change: transform, opacity;
+  }
+
+  .nav-list.vm-nav-pill-ready > .vm-sidebar-active-pill {
+    opacity: 1;
+  }
+
+  .nav-list.vm-nav-pill-instant > .vm-sidebar-active-pill {
+    transition: none !important;
+  }
+
+  .nav-list.vm-nav-pill-ready .nav-item.active {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .nav-list.vm-nav-pill-ready .nav-item.active:focus-visible {
+    box-shadow: var(--vm-focus-soft);
+  }
+
+  .shell.sidebar-mini .nav-list > .vm-sidebar-active-pill,
+  html.vm-sidebar-mini .shell .nav-list > .vm-sidebar-active-pill {
+    border-radius: 12px;
+    box-shadow: none;
+  }
+
   .nav-item {
+    position: relative;
+    z-index: 1;
     justify-content: flex-start;
     padding: 10px 14px;
     gap: 10px;
     overflow: hidden;
+  }
+
+  .nav-item .nav-item-icon {
+    transition: transform 220ms var(--ease-spring), color 150ms ease;
+  }
+
+  .nav-item.active .nav-item-icon {
+    transform: scale(1.04);
   }
 
   .nav-item-icon {
@@ -838,33 +1102,46 @@ input[type="checkbox"]:active {
   min-height: 0;
 }
 
-/* ---------- 4. Desktop Modals (scale 0.94 -> 1, 250ms lively spring in / 150ms out, GPU-only backdrop fade) ---------- */
+/* ---------- 4. Desktop Modals (scale 0.96 -> 1, 240ms expo in / 155ms crisp exit, backdrop-filter blur(4px)) ---------- */
 .modal-backdrop {
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
-  transition: opacity 150ms ease-out;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  opacity: 0;
+  transition: opacity 155ms var(--ease-exit);
   will-change: opacity;
 }
 
 .modal-backdrop.is-open {
   opacity: 1;
-  transition: opacity 230ms ease-out;
+  transition: opacity 220ms var(--ease-out-expo);
+}
+
+.modal-backdrop.is-closing {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 155ms var(--ease-exit);
 }
 
 .modal-card {
   opacity: 0;
-  transform: translateY(8px) scale(0.94);
-  transition: opacity 150ms ease-out, transform 150ms ease-out;
+  transform: translateY(8px) scale(0.96);
+  transition: opacity 155ms var(--ease-exit), transform 155ms var(--ease-exit);
   will-change: transform, opacity;
 }
 
 .modal-backdrop.is-open .modal-card {
   opacity: 1;
   transform: translateY(0) scale(1);
-  transition: opacity 200ms ease-out, transform 250ms var(--vm-spring-modal);
+  transition: opacity 200ms var(--ease-out-expo), transform 240ms var(--vm-spring-modal);
 }
 
-/* ---------- 5. Anchored Popovers (210ms lively spring in / 130ms out, respecting dynamic transform-origin) ---------- */
+.modal-backdrop.is-closing .modal-card {
+  opacity: 0;
+  transform: translateY(6px) scale(0.96);
+  transition: opacity 155ms var(--ease-exit), transform 155ms var(--ease-exit);
+}
+
+/* ---------- 5. Anchored Popovers (200ms spring in / 145ms crisp exit, respecting dynamic transform-origin) ---------- */
 .ptbr-cal-popover,
 .cols-popover,
 .agenda-filters-popover,
@@ -873,8 +1150,8 @@ input[type="checkbox"]:active {
 .slot-quick-menu,
 .agenda-context-menu {
   opacity: 0;
-  transform: translateY(-7px) scale(0.95);
-  transition: opacity 130ms ease-out, transform 130ms ease-out;
+  transform: translateY(-6px) scale(0.96);
+  transition: opacity 145ms var(--ease-exit), transform 145ms var(--ease-exit);
   will-change: transform, opacity;
 }
 
@@ -882,7 +1159,7 @@ input[type="checkbox"]:active {
 .agenda-filters-popover.is-flipped,
 .agenda-day-opts-popover.is-flipped,
 .slot-quick-menu.is-flipped {
-  transform: translateY(7px) scale(0.95);
+  transform: translateY(6px) scale(0.96);
 }
 
 .ptbr-cal-popover.is-open,
@@ -894,65 +1171,238 @@ input[type="checkbox"]:active {
 .agenda-context-menu.is-open {
   opacity: 1;
   transform: translateY(0) scale(1);
-  transition: opacity 170ms ease-out, transform 210ms var(--vm-spring-popover);
+  transition: opacity 165ms var(--ease-out-expo), transform 200ms var(--vm-spring-popover);
 }
 
-/* ---------- 6. Mobile Bottom Sheets, Drawer "Mais", Bottom Nav & Mobile Datepicker ---------- */
+.ptbr-cal-popover.is-closing,
+.cols-popover.is-closing,
+.agenda-filters-popover.is-closing,
+.agenda-day-opts-popover.is-closing,
+.agenda-new-menu.is-closing,
+.slot-quick-menu.is-closing,
+.agenda-context-menu.is-closing {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 145ms var(--ease-exit), transform 145ms var(--ease-exit);
+}
+
+/* ---------- 6. Mobile Bottom Sheets, Drawer "Mais", Sliding Bottom Nav, Translucent Topbar & Swipe-to-Dismiss ---------- */
+.vm-sheet-grabber {
+  display: none;
+}
+
 @media (max-width: 860px) {
   .sidebar {
     padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-    transition: transform 170ms ease-out;
+    transition: transform 165ms var(--ease-exit);
     will-change: transform;
   }
   .sidebar.open {
-    transition: transform 240ms var(--vm-spring-sheet);
+    transition: transform 250ms var(--vm-spring-sheet);
+  }
+  .sidebar.vm-swipe-dragging {
+    transition: none !important;
+  }
+  .sidebar.vm-swipe-snapback {
+    transition: transform 260ms var(--ease-spring) !important;
   }
   .sidebar-backdrop {
-    transition: opacity 170ms ease-out;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    transition: opacity 165ms var(--ease-exit);
   }
   .sidebar-backdrop.is-open,
   .sidebar-backdrop.open {
-    transition: opacity 240ms ease-out;
+    transition: opacity 230ms var(--ease-out-expo);
   }
+  .sidebar-backdrop.is-closing {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 160ms var(--ease-exit);
+  }
+
+  .vm-drawer-grabber {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 4px 0 8px;
+    cursor: grab;
+    touch-action: none;
+  }
+  .vm-drawer-grabber::before {
+    content: '';
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(19, 74, 49, 0.2);
+  }
+
+  /* Sliding active pill inside mobile bottom nav */
+  #mobile-bottom-nav {
+    isolation: isolate;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 -1px 0 var(--vm-hairline);
+  }
+
+  #mobile-bottom-nav > .vm-mbn-pill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    transition: transform 250ms var(--ease-spring), width 220ms var(--ease-out-expo), height 220ms var(--ease-out-expo), opacity 160ms ease;
+    will-change: transform, opacity;
+  }
+
+  #mobile-bottom-nav.vm-mbn-ready > .vm-mbn-pill {
+    opacity: 1;
+  }
+
+  #mobile-bottom-nav.vm-mbn-instant > .vm-mbn-pill {
+    transition: none !important;
+  }
+
+  #mobile-bottom-nav.vm-mbn-ready .mbn-item.active .mbn-icon-wrap {
+    background: transparent;
+  }
+
+  .mbn-item {
+    position: relative;
+    z-index: 1;
+    min-height: 48px;
+  }
+
   .mbn-icon-wrap {
-    transition: background-color 160ms var(--vm-ease-fluid), color 160ms var(--vm-ease-fluid), transform 160ms var(--vm-ease-fluid);
+    transition: background-color 160ms var(--ease-out-expo), color 160ms var(--ease-out-expo), transform 240ms var(--ease-spring);
   }
+
   .mbn-item.active .mbn-icon-wrap {
-    transform: scale(1.03);
+    transform: translateY(-1px) scale(1.06);
   }
+
   .mbn-item:active .mbn-icon-wrap {
-    transform: scale(0.94);
+    transform: scale(0.92);
   }
 }
 
 @media (max-width: 768px) {
+  /* Mobile dynamic translucent topbar with scroll depth */
+  .topbar {
+    background: rgba(248, 247, 243, 0.88);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom-color: transparent;
+    transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  }
+
+  .topbar.is-stuck {
+    background: rgba(248, 247, 243, 0.94);
+    border-bottom-color: var(--vm-hairline);
+    box-shadow: 0 4px 14px rgba(19, 32, 24, 0.06);
+  }
+
+  /* Native >=44px mobile touch targets and clean card rhythm */
+  .mobile-quick-add-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .btn,
+  .ovw-action-chip,
+  .fin-status-tab-btn,
+  .pf-nav-btn,
+  .settings-nav-btn,
+  .dur-btn,
+  .free-chip {
+    min-height: 44px;
+  }
+
+  .btn-sm {
+    min-height: 40px;
+  }
+
   .modal-backdrop {
     align-items: flex-end;
     padding: 0;
-    transition: opacity 170ms ease-out;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    transition: opacity 165ms var(--ease-exit);
   }
   .modal-backdrop.is-open {
-    transition: opacity 240ms ease-out;
+    transition: opacity 230ms var(--ease-out-expo);
+  }
+  .modal-backdrop.is-closing {
+    opacity: 0;
+    transition: opacity 165ms var(--ease-exit);
   }
   .modal-card {
     max-width: 100%;
-    border-radius: 18px 18px 0 0;
+    border-radius: 20px 20px 0 0;
     border-bottom: none;
     padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-    transform: translateY(34px);
-    transition: opacity 165ms ease-out, transform 165ms ease-out;
+    transform: translateY(28px);
+    transition: opacity 165ms var(--ease-exit), transform 165ms var(--ease-exit);
   }
   .modal-backdrop.is-open .modal-card {
     opacity: 1;
     transform: translateY(0);
-    transition: opacity 210ms ease-out, transform 270ms var(--vm-spring-sheet);
+    transition: opacity 210ms var(--ease-out-expo), transform 265ms var(--vm-spring-sheet);
+  }
+  .modal-backdrop.is-closing .modal-card {
+    opacity: 0;
+    transform: translateY(28px);
+    transition: opacity 165ms var(--ease-exit), transform 165ms var(--ease-exit);
+  }
+  .modal-card.vm-swipe-dragging,
+  .ptbr-cal-popover.vm-swipe-dragging {
+    transition: none !important;
+  }
+  .modal-card.vm-swipe-snapback,
+  .ptbr-cal-popover.vm-swipe-snapback {
+    transition: transform 280ms var(--ease-spring) !important;
+  }
+
+  .vm-sheet-grabber {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 2px 0 10px;
+    margin-top: -4px;
+    cursor: grab;
+    touch-action: none;
+    flex-shrink: 0;
+  }
+  .vm-sheet-grabber::before {
+    content: '';
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(19, 74, 49, 0.22);
+    transition: width 160ms var(--ease-out-expo), background-color 160ms ease;
+  }
+  .vm-sheet-grabber:active::before {
+    width: 48px;
+    background: rgba(19, 74, 49, 0.38);
   }
 
   .ptbr-cal-backdrop {
-    transition: opacity 165ms ease-out;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    transition: opacity 160ms var(--ease-exit);
   }
   .ptbr-cal-backdrop.is-open {
-    transition: opacity 230ms ease-out;
+    transition: opacity 220ms var(--ease-out-expo);
+  }
+  .ptbr-cal-backdrop.is-closing {
+    opacity: 0;
+    transition: opacity 160ms var(--ease-exit);
   }
   .ptbr-cal-popover,
   .ptbr-cal-popover.is-flipped {
@@ -963,23 +1413,28 @@ input[type="checkbox"]:active {
     bottom: 0 !important;
     width: 100%;
     max-width: 100%;
-    border-radius: 18px 18px 0 0;
+    border-radius: 20px 20px 0 0;
     border-bottom: none;
-    padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
-    transform: translateY(34px);
+    padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    transform: translateY(28px);
     transform-origin: bottom center !important;
-    transition: opacity 165ms ease-out, transform 165ms ease-out;
+    transition: opacity 165ms var(--ease-exit), transform 165ms var(--ease-exit);
   }
   .ptbr-cal-popover.is-open {
     opacity: 1;
     transform: translateY(0);
-    transition: opacity 210ms ease-out, transform 270ms var(--vm-spring-sheet);
+    transition: opacity 210ms var(--ease-out-expo), transform 265ms var(--vm-spring-sheet);
+  }
+  .ptbr-cal-popover.is-closing {
+    opacity: 0;
+    transform: translateY(28px);
+    transition: opacity 165ms var(--ease-exit), transform 165ms var(--ease-exit);
   }
   .ptbr-cal-nav-btn,
   .ptbr-cal-select,
   .ptbr-cal-day,
   .ptbr-cal-foot .btn {
-    min-height: 40px;
+    min-height: 44px;
   }
 }
 
@@ -1372,7 +1827,7 @@ input[type="checkbox"]:active {
   }
 }
 
-/* ---------- 10. Refined Button Loading State (aria-busy="true", stable width, zero jolt) ---------- */
+/* ---------- 10. Refined Button Action Morph (Spinner SVG -> Checkmark SVG -> Clean Return) ---------- */
 .btn[aria-busy="true"],
 button[aria-busy="true"] {
   position: relative;
@@ -1382,19 +1837,175 @@ button[aria-busy="true"] {
 
 .btn[aria-busy="true"] .vm-btn-spinner,
 button[aria-busy="true"] .vm-btn-spinner {
-  display: inline-block;
-  width: 13px;
-  height: 13px;
-  flex: 0 0 13px;
-  border-radius: 999px;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  animation: vmBtnSpin 620ms linear infinite;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  animation: vmBtnSpin 680ms linear infinite;
+}
+
+.btn.is-action-done .vm-btn-done-check,
+button.is-action-done .vm-btn-done-check {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  color: currentColor;
+}
+
+.btn.is-action-done .vm-btn-done-check path,
+button.is-action-done .vm-btn-done-check path {
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: vmCheckDraw 240ms var(--ease-out-expo) forwards;
+}
+
+.btn.is-action-done,
+button.is-action-done {
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 200ms var(--ease-spring);
 }
 
 @keyframes vmBtnSpin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+/* ---------- 10b. Screen-by-Screen Surface Polish (All 8 /painel Tabs Equalized) ---------- */
+/* 1. Meu Dia */
+#tab-overview .metric-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+#tab-overview .metric-value,
+#tab-finance .metric-value {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+}
+
+#tab-overview .myday-focus-card {
+  border-color: var(--vm-hairline);
+  box-shadow: var(--vm-shadow-card);
+}
+
+/* 2. Nova consulta: logical group focus elevation + spring-selected chips */
+#tab-new-appointment .form-block {
+  transition: border-color 180ms var(--ease-out-expo), box-shadow 200ms var(--ease-out-expo), transform 200ms var(--ease-out-expo);
+}
+
+#tab-new-appointment .form-block:focus-within {
+  border-color: rgba(19, 74, 49, 0.28);
+  box-shadow: 0 4px 14px rgba(19, 32, 24, 0.06), 0 1px 2px rgba(19, 74, 49, 0.06);
+}
+
+#tab-new-appointment .dur-btn,
+#tab-new-appointment .free-chip {
+  transition: background-color 160ms var(--ease-out-expo), border-color 160ms var(--ease-out-expo), color 160ms ease, transform 220ms var(--ease-spring), box-shadow 160ms ease;
+}
+
+#tab-new-appointment .dur-btn.active,
+#tab-new-appointment .free-chip.active {
+  transform: scale(1.03);
+  box-shadow: 0 2px 8px rgba(19, 74, 49, 0.18);
+}
+
+#tab-new-appointment .dur-btn:active,
+#tab-new-appointment .free-chip:active {
+  transform: scale(0.96);
+}
+
+/* 3. Agenda: subtle drag elevation while keeping grid & interactions instant */
+.timeline-drag-ghost {
+  box-shadow: 0 12px 28px rgba(15, 34, 24, 0.2), 0 2px 6px rgba(19, 74, 49, 0.14);
+  transform: scale(1.015);
+  transition: box-shadow 140ms var(--ease-out-expo), transform 140ms var(--ease-out-expo);
+}
+
+.timeline-event.is-dragging-source {
+  opacity: 0.32;
+  filter: saturate(0.75);
+  transition: opacity 140ms ease;
+}
+
+/* 4. Pedidos & Lista de espera */
+#tab-requests .appt-row,
+#tab-requests .item-card {
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 160ms var(--ease-out-expo);
+}
+
+/* 5. Pacientes, Prontuário e Editor em Modo Foco */
+#tab-patient-form .pf-pane:not(.hidden) {
+  animation: vmSectionEnter 220ms var(--ease-out-expo) both;
+}
+
+.ve-focus-backdrop {
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  transition: opacity 200ms var(--ease-out-expo);
+}
+
+.ve-root.is-focus-mode {
+  transition: box-shadow 220ms var(--ease-out-expo), border-color 180ms ease;
+}
+
+/* 6. Financeiro */
+#tab-finance .finance-table tbody tr {
+  transition: background-color 150ms ease;
+}
+
+/* 7. Horários e Bloqueios */
+#tab-availability .day-block {
+  transition: border-color 180ms var(--ease-out-expo), opacity 180ms ease, box-shadow 180ms var(--ease-out-expo);
+}
+
+#tab-availability .day-block:focus-within {
+  border-color: rgba(19, 74, 49, 0.26);
+  box-shadow: 0 3px 10px rgba(19, 32, 24, 0.05);
+}
+
+/* 8. Configurações: smooth pane reveal + clean desktop/mobile form rhythm */
+@keyframes vmSettingsPaneEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+#tab-settings .settings-pane:not(.hidden) {
+  animation: vmSettingsPaneEnter 220ms var(--ease-out-expo) both;
+}
+
+#tab-settings .form-block {
+  transition: border-color 180ms var(--ease-out-expo), box-shadow 180ms var(--ease-out-expo);
+}
+
+#tab-settings .form-block:focus-within {
+  border-color: rgba(19, 74, 49, 0.24);
+}
+
+@media (max-width: 768px) {
+  #tab-settings .grid-2,
+  #tab-new-appointment .grid-2,
+  #tab-patient-form .grid-2 {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  #tab-overview .ovw-col-stack,
+  #tab-availability #weekly-editor {
+    gap: 12px;
   }
 }
 
@@ -1477,6 +2088,394 @@ button[aria-busy="true"] .vm-btn-spinner {
 }
 
 /* ---------- 14. Strict prefers-reduced-motion Compliance ---------- */
+/* ==========================================================================
+   Professional Profile Customization, Avatar Monogram & Live Patient Preview
+   ========================================================================== */
+
+.avatar-initials {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: #e6efe9;
+  color: #134a31;
+  border: 1px solid rgba(19, 74, 49, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.avatar-initials.hidden,
+.cfg-avatar-img.hidden,
+.cfg-avatar-initials.hidden,
+.cfg-pv-avatar.hidden,
+.cfg-pv-initials.hidden {
+  display: none !important;
+}
+
+.cfg-profile-photo-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  padding: 16px;
+  margin-bottom: 18px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+
+.cfg-avatar-frame {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+}
+
+.cfg-avatar-img {
+  width: 72px;
+  height: 72px;
+  border-radius: 999px;
+  object-fit: cover;
+  border: 1.5px solid rgba(19, 74, 49, 0.18);
+  background: #e6efe9;
+  box-shadow: 0 3px 10px rgba(18, 35, 27, 0.08);
+  display: block;
+}
+
+.cfg-avatar-initials {
+  width: 72px;
+  height: 72px;
+  border-radius: 999px;
+  background: #e6efe9;
+  color: #134a31;
+  border: 1.5px solid rgba(19, 74, 49, 0.2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.32rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+
+.cfg-avatar-controls {
+  flex: 1 1 240px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cfg-avatar-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cfg-avatar-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  align-self: flex-start;
+}
+
+.cfg-avatar-pill {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.79rem;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 100ms ease;
+}
+
+.cfg-avatar-pill:hover:not(:disabled):not(.active) {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+.cfg-avatar-pill.active {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
+}
+
+.cfg-avatar-pill:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.cfg-avatar-pill:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.cfg-field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cfg-char-count {
+  font-size: 0.74rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cfg-char-count.is-near-limit {
+  color: #92400e;
+  font-weight: 600;
+}
+
+.cfg-patient-preview-wrap {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.cfg-patient-preview-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.cfg-patient-preview-card {
+  background: linear-gradient(180deg, #f5f9f6 0%, #ffffff 100%);
+  border: 1px solid rgba(19, 74, 49, 0.14);
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: 0 10px 24px -18px rgba(18, 35, 27, 0.25), 0 1px 3px rgba(18, 35, 27, 0.04);
+}
+
+.cfg-pv-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.cfg-pv-badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.cfg-pv-url {
+  font-size: 0.74rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cfg-pv-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.cfg-pv-avatar {
+  width: 54px;
+  height: 54px;
+  border-radius: 999px;
+  object-fit: cover;
+  border: 1.5px solid rgba(19, 74, 49, 0.16);
+  background: #e6efe9;
+  flex-shrink: 0;
+}
+
+.cfg-pv-initials {
+  width: 54px;
+  height: 54px;
+  border-radius: 999px;
+  background: #e6efe9;
+  color: #134a31;
+  border: 1px solid rgba(19, 74, 49, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.04rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  flex-shrink: 0;
+}
+
+.cfg-pv-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.cfg-pv-name {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.cfg-pv-headline {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  color: var(--text);
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+}
+
+.cfg-pv-crp {
+  margin: 2px 0 0;
+  font-size: 0.79rem;
+  font-weight: 650;
+  color: var(--primary);
+}
+
+.cfg-pv-meta {
+  margin: 3px 0 0;
+  font-size: 0.79rem;
+  color: var(--muted);
+}
+
+.cfg-pv-bio {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(19, 74, 49, 0.09);
+  font-size: 0.84rem;
+  color: var(--muted);
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* Interactive Square Crop Modal */
+.avatar-crop-stage-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 0 4px;
+}
+
+.avatar-crop-stage {
+  position: relative;
+  width: 260px;
+  height: 260px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #12231b;
+  border: 1px solid var(--border-strong);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.avatar-crop-stage.is-dragging {
+  cursor: grabbing;
+}
+
+.avatar-crop-img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  max-height: none;
+  pointer-events: none;
+  will-change: transform;
+  transform-origin: 0 0;
+}
+
+.avatar-crop-mask {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 9999px rgba(18, 35, 27, 0.45);
+}
+
+.avatar-crop-circle {
+  position: absolute;
+  inset: 14px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.88);
+  box-shadow: 0 0 0 9999px rgba(18, 35, 27, 0.52);
+  pointer-events: none;
+}
+
+.avatar-crop-zoom-row {
+  width: 100%;
+  max-width: 280px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.avatar-crop-zoom-row input[type="range"] {
+  flex: 1;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.avatar-crop-zoom-val {
+  min-width: 38px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--text);
+}
+
+@media (max-width: 860px) {
+  .topbar-left #top-avatar-initials {
+    display: none !important;
+  }
+}
+
+@media (max-width: 560px) {
+  .cfg-profile-photo-box {
+    padding: 14px;
+    gap: 14px;
+  }
+  .cfg-avatar-pills {
+    width: 100%;
+  }
+  .cfg-avatar-pill {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+  .avatar-crop-stage {
+    width: 232px;
+    height: 232px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sidebar,
   .sidebar-collapse-btn svg,
@@ -1516,7 +2515,26 @@ button[aria-busy="true"] .vm-btn-spinner {
   .content-reveal,
   .vm-dir-prev,
   .vm-dir-next,
-  .vm-row-collapsing {
+  .vm-drill-forward,
+  .vm-drill-back,
+  .vm-row-collapsing,
+  .vm-item-inserting,
+  .vm-item-enter,
+  .vm-field-shake,
+  .vm-badge-bump,
+  .nav-list > .vm-sidebar-active-pill,
+  #mobile-bottom-nav > .vm-mbn-pill,
+  .day-toggle input[type="checkbox"],
+  .day-toggle input[type="checkbox"]::after,
+  .check-row input[type="checkbox"],
+  .check-row input[type="checkbox"]::after,
+  .agenda-layer-item input[type="checkbox"],
+  .agenda-layer-item input[type="checkbox"]::after,
+  .agenda-task-row input[type="checkbox"],
+  .agenda-task-row input[type="checkbox"]::after,
+  #tab-settings .settings-pane:not(.hidden),
+  #tab-patient-form .pf-pane:not(.hidden),
+  .timeline-drag-ghost {
     transition: none !important;
     animation: none !important;
   }
@@ -1530,6 +2548,7 @@ button[aria-busy="true"] .vm-btn-spinner {
   .holiday-card:hover,
   .ovw-action-chip:hover,
   .nav-item:active,
+  .nav-item.active .nav-item-icon,
   .mbn-item:active,
   .mbn-item.active .mbn-icon-wrap,
   .mbn-item:active .mbn-icon-wrap,
@@ -1538,12 +2557,16 @@ button[aria-busy="true"] .vm-btn-spinner {
   .agenda-side-toggle-btn:active,
   .sidebar-collapse-btn:active,
   .settings-nav-btn:active,
+  #tab-new-appointment .dur-btn.active,
+  #tab-new-appointment .free-chip.active,
   input[type="checkbox"]:active {
     transform: none !important;
   }
 
   .vm-alert-check-path,
-  .btn.is-copied .vm-copy-check path {
+  .btn.is-copied .vm-copy-check path,
+  .btn.is-action-done .vm-btn-done-check path,
+  button.is-action-done .vm-btn-done-check path {
     stroke-dashoffset: 0 !important;
     animation: none !important;
   }

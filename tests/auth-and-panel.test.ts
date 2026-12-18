@@ -83,6 +83,17 @@ function makeProfessional(overrides: Partial<Professional> = {}): Professional {
     pixRecipientName: null,
     pixRecipientCity: null,
     isActive: true,
+    role: 'professional',
+    accountStatus: 'active',
+    approvedAt: null,
+    approvedBy: null,
+    displayName: null,
+    headline: null,
+    bio: null,
+    publicEmail: null,
+    avatarMode: 'initials',
+    avatarVersion: 0,
+    profileCustomized: false,
     createdAt: new Date(),
     updatedAt: new Date(),
     ...overrides,
@@ -1427,8 +1438,8 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(html).toContain('function syncGoogleCalendarMissingBanners()');
 
     // Centralized motion engine (/panel-motion.css & /panel-motion.js), zero-pop F5 boot & SSR bootstrap
-    expect(html).toContain('href="/panel-motion.css?v=6"');
-    expect(html).toContain('src="/panel-motion.js?v=5"');
+    expect(html).toContain('href="/panel-motion.css?v=8"');
+    expect(html).toContain('src="/panel-motion.js?v=6"');
     expect(html).toContain('width="32" height="32"');
     expect(res.headers['cache-control']).toBe('no-store');
     expect(html).toContain("docEl.classList.add('vm-booting')");
@@ -1450,6 +1461,11 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(html).toContain('window.VernaMotion.flashCopied');
     expect(html).toContain('window.VernaMotion.pulseUpdated');
     expect(html).toContain('window.VernaMotion.animateDirectionalSwap');
+    expect(html).toContain('window.VernaMotion.animateDirectionalDrill');
+    expect(html).toContain('window.VernaMotion.animateInsert');
+    expect(html).toContain('window.VernaMotion.shakeField');
+    expect(html).toContain('window.VernaMotion.bumpBadge');
+    expect(html).toContain('window.VernaMotion.syncNavIndicators');
     expect(html).toContain('class="agenda-side-inner"');
     expect(html).toContain('id="fin-status-tabs"');
     expect(html).toContain('agenda-mini-section');
@@ -1465,7 +1481,7 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(html).not.toMatch(/\.modal-backdrop(?:\.is-open)?\s*\{[^}]*transition:[^;]*backdrop-filter/);
     expect(html).not.toMatch(/\.color-swatch:hover\s*\{[^}]*transform:\s*scale\(/);
 
-    const motionCssRes = await app.inject({ method: 'GET', url: '/panel-motion.css?v=6' });
+    const motionCssRes = await app.inject({ method: 'GET', url: '/panel-motion.css?v=7' });
     expect(motionCssRes.statusCode).toBe(200);
     expect(motionCssRes.headers['content-type']).toContain('text/css');
     expect(motionCssRes.headers['cache-control']).toBe('public, max-age=31536000, immutable');
@@ -1509,17 +1525,35 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
       expect(motionCssRes.body).toContain(privacySelector);
     }
     expect(motionCssRes.body).toContain('html.vm-agenda-side-collapsed');
+    expect(motionCssRes.body).toContain('--ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1)');
+    expect(motionCssRes.body).toContain('--ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1)');
+    expect(motionCssRes.body).toContain('--ease-exit: cubic-bezier(0.4, 0, 1, 1)');
     expect(motionCssRes.body).toContain('linear(');
-    expect(motionCssRes.body).toContain('translateY(34px)');
-    expect(motionCssRes.body).toContain('scale(0.94)');
-    expect(motionCssRes.body).toContain('250ms var(--vm-spring-modal)');
-    expect(motionCssRes.body).toContain('270ms var(--vm-spring-sheet)');
+    expect(motionCssRes.body).toContain('translateY(28px)');
+    expect(motionCssRes.body).toContain('scale(0.96)');
+    expect(motionCssRes.body).toContain('backdrop-filter: blur(4px)');
+    expect(motionCssRes.body).toContain('.modal-backdrop.is-closing');
+    expect(motionCssRes.body).toContain('240ms var(--vm-spring-modal)');
+    expect(motionCssRes.body).toContain('265ms var(--vm-spring-sheet)');
     expect(motionCssRes.body).toContain('280ms var(--vm-spring-enter)');
-    expect(motionCssRes.body).toContain('190ms var(--vm-ease-fluid)');
+    expect(motionCssRes.body).toContain('200ms var(--ease-out-expo)');
     expect(motionCssRes.body).toContain('vmSectionEnter');
     expect(motionCssRes.body).toContain('vmDirSwapPrev');
     expect(motionCssRes.body).toContain('vmDirSwapNext');
+    expect(motionCssRes.body).toContain('vmDrillForward');
+    expect(motionCssRes.body).toContain('vmDrillBack');
+    expect(motionCssRes.body).toContain('vmItemInsert');
+    expect(motionCssRes.body).toContain('vmFieldShake');
+    expect(motionCssRes.body).toContain('vmBadgeBump');
     expect(motionCssRes.body).toContain('.vm-row-collapsing');
+    expect(motionCssRes.body).toContain('.vm-sheet-grabber');
+    expect(motionCssRes.body).toContain('.vm-drawer-grabber');
+    expect(motionCssRes.body).toContain('.vm-sidebar-active-pill');
+    expect(motionCssRes.body).toContain('.vm-mbn-pill');
+    expect(motionCssRes.body).toContain('rgba(248, 247, 243, 0.88)');
+    expect(motionCssRes.body).toContain('backdrop-filter: blur(10px)');
+    expect(motionCssRes.body).toContain('.day-toggle input[type="checkbox"]');
+    expect(motionCssRes.body).toContain('.vm-btn-done-check');
     expect(motionCssRes.body).toContain('prefers-reduced-motion');
     expect(motionCssRes.body).toContain('.vm-pill-indicator');
     expect(motionCssRes.body).not.toContain('.settings-nav.vm-segmented');
@@ -1551,13 +1585,13 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
 
     const motionCss304 = await app.inject({
       method: 'GET',
-      url: '/panel-motion.css?v=6',
+      url: '/panel-motion.css?v=7',
       headers: { 'if-none-match': String(motionCssRes.headers['etag']) },
     });
     expect(motionCss304.statusCode).toBe(304);
     expect(motionCss304.headers['cache-control']).toBe('public, max-age=31536000, immutable');
 
-    const motionJsRes = await app.inject({ method: 'GET', url: '/panel-motion.js?v=5' });
+    const motionJsRes = await app.inject({ method: 'GET', url: '/panel-motion.js?v=6' });
     expect(motionJsRes.statusCode).toBe(200);
     expect(motionJsRes.headers['content-type']).toContain('application/javascript');
     expect(motionJsRes.headers['cache-control']).toBe('public, max-age=31536000, immutable');
@@ -1567,7 +1601,18 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(motionJsRes.body).toContain('animateSectionEnter');
     expect(motionJsRes.body).toContain('scheduleSkeleton');
     expect(motionJsRes.body).toContain('collapseAndRemove');
+    expect(motionJsRes.body).toContain('animateRemove');
+    expect(motionJsRes.body).toContain('animateInsert');
     expect(motionJsRes.body).toContain('animateDirectionalSwap');
+    expect(motionJsRes.body).toContain('animateDirectionalDrill');
+    expect(motionJsRes.body).toContain('shakeField');
+    expect(motionJsRes.body).toContain('bumpBadge');
+    expect(motionJsRes.body).toContain('flashButtonSuccess');
+    expect(motionJsRes.body).toContain('initSidebarActiveIndicator');
+    expect(motionJsRes.body).toContain('initMobileBottomNavIndicator');
+    expect(motionJsRes.body).toContain('syncNavIndicators');
+    expect(motionJsRes.body).toContain('initMobileSwipeDismiss');
+    expect(motionJsRes.body).toContain('is-closing');
     expect(motionJsRes.body).toContain('openOverlay');
     expect(motionJsRes.body).toContain('closeOverlay');
     expect(motionJsRes.body).toContain('animateMetricValue');
@@ -1726,9 +1771,27 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(loginRes.body).toContain('<meta property="og:image:height" content="630" />');
     expect(loginRes.body).toContain('<meta name="twitter:card" content="summary_large_image" />');
     expect(loginRes.body.length).toBeLessThan(20_000);
+    expect(loginRes.body).toContain('<html lang="pt-BR">');
+    expect(loginRes.body).toContain('class="login-brand-icon" src="/vernapsiicon.png?v=2"');
+    expect(loginRes.body).toContain('<span class="login-brand-wordmark">VernaPsi</span>');
+    expect(loginRes.body).toContain('@keyframes loginCardEnter');
+    expect(loginRes.body).toContain('@keyframes loginShake');
+    expect(loginRes.body).toContain('font-variant-numeric: tabular-nums');
+    expect(loginRes.body).toContain('color-scheme: light only');
     expect(loginRes.body).toContain('@media (hover: hover) and (pointer: fine)');
+    expect(loginRes.body).toContain('@media (prefers-reduced-motion: reduce)');
     expect(loginRes.body).toContain('aria-busy');
     expect(loginRes.body).not.toContain('id="panel-view"');
+    expect(loginRes.body).not.toContain('panel-motion.css');
+    expect(loginRes.body).not.toContain('panel-motion.js');
+    expect(loginRes.body).not.toContain('localStorage');
+    expect(loginRes.body).not.toContain('sessionStorage');
+    expect(loginRes.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+    const loginMarkupWithoutScripts = loginRes.body.replace(
+      /<script\b[^>]*>[\s\S]*?<\/script>/gi,
+      '',
+    );
+    expect(loginMarkupWithoutScripts).not.toMatch(/\son[a-z]+\s*=/i);
     const loginScriptMatch = loginRes.body.match(
       /<script(?:\s+nonce="[^"]+")?>([\s\S]*?)<\/script>/,
     );
@@ -3972,5 +4035,238 @@ describe('Revocable DB Sessions, Idle Timeout & Multi-Tenant Isolation', () => {
       headers: { cookie: loginB1.pair },
     });
     expect(bAfterLogout.statusCode).toBe(200);
+  });
+
+  it('uploads JPEG/PNG/WebP avatar converted to 320x320 WebP without EXIF, serves cached ETag with nosniff, and preserves customized profile across Google OAuth re-login', async () => {
+    const sharpMod = (await import('sharp')).default;
+    // Generate a 600x400 PNG and a JPEG with embedded EXIF metadata
+    const samplePng = await sharpMod({
+      create: { width: 600, height: 400, channels: 3, background: { r: 19, g: 74, b: 49 } },
+    })
+      .png()
+      .toBuffer();
+
+    const sampleJpegWithExif = await sharpMod({
+      create: { width: 500, height: 500, channels: 3, background: { r: 220, g: 215, b: 200 } },
+    })
+      .withMetadata({ exif: { IFD0: { Artist: 'EXIF-SECRET-GPS-MARKER', Software: 'CameraTest' } } })
+      .jpeg({ quality: 90 })
+      .toBuffer();
+
+    const prof = makeProfessional({
+      id: '55555555-5555-4555-8555-555555555555',
+      name: 'Conta Google Original',
+      displayName: 'Conta Google Original',
+      slug: 'dra-helena-custom',
+      email: 'pessoal-google@gmail.com',
+      googleSub: 'sub-helena-custom',
+      avatarUrl: 'https://lh3.googleusercontent.com/original-photo.jpg',
+      avatarMode: 'google',
+      avatarVersion: 0,
+      profileCustomized: false,
+    });
+
+    let storedAvatar: {
+      professionalId: string;
+      imageData: Uint8Array;
+      contentType: string;
+      etag: string;
+      updatedAt: Date;
+    } | null = null;
+
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockImplementation(async ({ where }: { where?: Record<string, unknown> }) => {
+          if (where?.slug && where.slug !== prof.slug) return null;
+          return { ...prof, avatar: storedAvatar };
+        }),
+        findUnique: vi.fn().mockImplementation(async ({ where }: { where?: { id?: string; slug?: string } }) => {
+          if (where?.id && where.id !== prof.id) return null;
+          if (where?.slug && where.slug !== prof.slug) return null;
+          return { ...prof, avatar: storedAvatar };
+        }),
+        update: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+          for (const [k, v] of Object.entries(data)) {
+            if (v !== undefined) {
+              (prof as unknown as Record<string, unknown>)[k] = v;
+            }
+          }
+          prof.updatedAt = new Date();
+          return { ...prof };
+        }),
+      },
+      professionalAvatar: {
+        findUnique: vi.fn().mockImplementation(async () => (storedAvatar ? { professionalId: storedAvatar.professionalId } : null)),
+        upsert: vi.fn().mockImplementation(async ({ create }: { create: { professionalId: string; imageData: Uint8Array; contentType: string; etag: string } }) => {
+          storedAvatar = { ...create, updatedAt: new Date() };
+          return storedAvatar;
+        }),
+        deleteMany: vi.fn().mockImplementation(async () => {
+          storedAvatar = null;
+          return { count: 1 };
+        }),
+      },
+      availabilityRule: {
+        count: vi.fn().mockResolvedValue(5),
+        createMany: vi.fn().mockResolvedValue({ count: 0 }),
+      },
+    } as unknown as PrismaClient;
+
+    const oauthClient: GoogleOAuthClient = {
+      generateAuthUrl: (state) => `https://accounts.google.com/o/oauth2/v2/auth?state=${encodeURIComponent(state)}`,
+      exchangeCode: vi.fn().mockResolvedValue({
+        accessToken: 'acc-relogin',
+        refreshToken: 'ref-relogin',
+        expiresAt: new Date(Date.now() + 3600_000),
+        user: {
+          sub: 'sub-helena-custom',
+          email: 'pessoal-google@gmail.com',
+          emailVerified: true,
+          name: 'Nome Diferente Do Google',
+          avatarUrl: 'https://lh3.googleusercontent.com/new-google-photo.jpg',
+        },
+      }),
+    };
+
+    const app = await buildApp({
+      env: makeEnv(),
+      prisma,
+      googleOAuthClient: oauthClient,
+    });
+    const cookie = `agenda_session=${signToken({ pid: prof.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+
+    // 1. Customize profile displayName, headline, bio, publicEmail
+    const patchRes = await app.inject({
+      method: 'PATCH',
+      url: '/api/profile',
+      headers: { cookie },
+      payload: {
+        displayName: 'Dra. Helena Martins',
+        headline: 'Psicóloga Clínica • TCC',
+        bio: 'Atendimento acolhedor para adultos online e presencial.',
+        publicEmail: 'contato@helenamartins.com.br',
+      },
+    });
+    expect(patchRes.statusCode).toBe(200);
+    expect(patchRes.json()).toMatchObject({
+      displayName: 'Dra. Helena Martins',
+      headline: 'Psicóloga Clínica • TCC',
+      bio: 'Atendimento acolhedor para adultos online e presencial.',
+      publicEmail: 'contato@helenamartins.com.br',
+      profileCustomized: true,
+    });
+
+    // 2. Upload JPEG with EXIF via multipart/form-data + crop params
+    const boundary = '----VernaAvatarBoundary12345';
+    const multipartBody = Buffer.concat([
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="cropX"\r\n\r\n0.1\r\n` +
+          `--${boundary}\r\nContent-Disposition: form-data; name="cropY"\r\n\r\n0.1\r\n` +
+          `--${boundary}\r\nContent-Disposition: form-data; name="cropSize"\r\n\r\n0.8\r\n` +
+          `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="foto.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`,
+      ),
+      sampleJpegWithExif,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+
+    const uploadRes = await app.inject({
+      method: 'POST',
+      url: '/api/profile/avatar',
+      headers: {
+        cookie,
+        'content-type': `multipart/form-data; boundary=${boundary}`,
+      },
+      payload: multipartBody,
+    });
+    expect(uploadRes.statusCode).toBe(200);
+    const uploadedProfile = uploadRes.json();
+    expect(uploadedProfile.avatarMode).toBe('custom');
+    expect(uploadedProfile.avatarVersion).toBe(1);
+    expect(uploadedProfile.avatarUrl).toBe('/avatars/dra-helena-custom?v=1');
+    expect(storedAvatar).not.toBeNull();
+
+    // Verify stored WebP dimensions = 320x320 and zero EXIF
+    const storedBuf = Buffer.from(storedAvatar!.imageData);
+    const meta = await sharpMod(storedBuf).metadata();
+    expect(meta.format).toBe('webp');
+    expect(meta.width).toBe(320);
+    expect(meta.height).toBe(320);
+    expect(meta.exif).toBeUndefined();
+    expect(storedBuf.toString('latin1')).not.toContain('EXIF-SECRET-GPS-MARKER');
+
+    // Also verify PNG upload via raw binary works cleanly and bumps version
+    const pngUploadRes = await app.inject({
+      method: 'POST',
+      url: '/api/profile/avatar',
+      headers: {
+        cookie,
+        'content-type': 'image/png',
+      },
+      payload: samplePng,
+    });
+    expect(pngUploadRes.statusCode).toBe(200);
+    expect(pngUploadRes.json().avatarVersion).toBe(2);
+
+    // 3. Public GET /avatars/:slug?v=2 serves WebP with ETag, immutable Cache-Control, nosniff, and 304 support
+    const avatarGet = await app.inject({
+      method: 'GET',
+      url: '/avatars/dra-helena-custom?v=2',
+    });
+    expect(avatarGet.statusCode).toBe(200);
+    expect(avatarGet.headers['content-type']).toBe('image/webp');
+    expect(avatarGet.headers['x-content-type-options']).toBe('nosniff');
+    expect(avatarGet.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(avatarGet.headers.etag).toMatch(/^"av-[a-f0-9]{20}"$/);
+
+    const avatar304 = await app.inject({
+      method: 'GET',
+      url: '/avatars/dra-helena-custom?v=2',
+      headers: { 'if-none-match': String(avatarGet.headers.etag) },
+    });
+    expect(avatar304.statusCode).toBe(304);
+
+    // 4. Google OAuth re-login MUST NOT overwrite customized displayName, avatarMode, or custom photo
+    const startOAuth = await app.inject({ method: 'GET', url: '/auth/google' });
+    const state = new URL(String(startOAuth.headers.location)).searchParams.get('state')!;
+    const rawSetCookie = startOAuth.headers['set-cookie'];
+    const stateCookie = (Array.isArray(rawSetCookie) ? rawSetCookie[0] : rawSetCookie)!.split(';')[0]!;
+    const cbRes = await app.inject({
+      method: 'GET',
+      url: `/auth/google/callback?code=code-relogin&state=${encodeURIComponent(state)}`,
+      headers: { cookie: stateCookie },
+    });
+    expect(cbRes.statusCode).toBe(302);
+    expect(prof.displayName).toBe('Dra. Helena Martins');
+    expect(prof.avatarMode).toBe('custom');
+    expect(prof.avatarUrl).toBe('https://lh3.googleusercontent.com/original-photo.jpg');
+
+    // 5. Switching to initials causes GET /avatars/:slug to return clean 404
+    const initialsRes = await app.inject({
+      method: 'PATCH',
+      url: '/api/profile',
+      headers: { cookie },
+      payload: { avatarMode: 'initials' },
+    });
+    expect(initialsRes.statusCode).toBe(200);
+    expect(initialsRes.json().avatarUrl).toBeNull();
+    expect(initialsRes.json().initials).toBe('HM');
+
+    const avatar404 = await app.inject({
+      method: 'GET',
+      url: '/avatars/dra-helena-custom?v=2',
+    });
+    expect(avatar404.statusCode).toBe(404);
+
+    // 6. DELETE /api/profile/avatar deletes stored blob and falls back to google or initials
+    const delRes = await app.inject({
+      method: 'DELETE',
+      url: '/api/profile/avatar',
+      headers: { cookie },
+      payload: { fallbackMode: 'google' },
+    });
+    expect(delRes.statusCode).toBe(200);
+    expect(storedAvatar).toBeNull();
+    expect(delRes.json().avatarMode).toBe('google');
+    expect(delRes.json().avatarUrl).toBe('https://lh3.googleusercontent.com/original-photo.jpg');
   });
 });

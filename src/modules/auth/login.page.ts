@@ -37,6 +37,10 @@ export function renderLoginPage(options?: {
 
     :root {
 ${VERNAPSI_APP_TOKENS}
+      --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+      --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+      --hairline: rgba(19, 74, 49, 0.09);
       --danger: #991b1b;
       --danger-bg: #fef2f2;
       --danger-border: #f3c6c6;
@@ -62,6 +66,7 @@ ${VERNAPSI_APP_TOKENS}
       min-height: 100vh;
       overflow-x: clip;
       font-family: var(--font-sans);
+      font-variant-numeric: tabular-nums;
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
@@ -72,14 +77,32 @@ ${VERNAPSI_APP_TOKENS}
       display: none !important;
     }
 
-    @keyframes loginFadeSlide {
+    @keyframes loginCardEnter {
       from {
         opacity: 0;
-        transform: translateY(10px);
+        transform: translateY(16px) scale(0.985);
       }
       to {
         opacity: 1;
-        transform: translateY(0);
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes loginShake {
+      0%, 100% {
+        transform: translateX(0);
+      }
+      20% {
+        transform: translateX(-5px);
+      }
+      45% {
+        transform: translateX(4px);
+      }
+      70% {
+        transform: translateX(-3px);
+      }
+      88% {
+        transform: translateX(2px);
       }
     }
 
@@ -95,60 +118,83 @@ ${VERNAPSI_APP_TOKENS}
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 24px 20px;
-      background: var(--bg);
+      padding: 32px 20px;
+      background:
+        radial-gradient(640px 320px at 50% 0%, rgba(19, 74, 49, 0.045), transparent 72%),
+        var(--bg);
     }
 
     .login-card {
       width: 100%;
       max-width: 420px;
       background: var(--surface);
-      border: 1px solid var(--border);
+      border: 1px solid var(--hairline);
       border-radius: 20px;
-      padding: 40px 32px 28px;
+      padding: 44px 36px 30px;
       text-align: center;
-      box-shadow: 0 12px 32px rgba(24, 34, 28, 0.05), 0 1px 2px rgba(24, 34, 28, 0.04);
-      animation: loginFadeSlide 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      box-shadow:
+        0 20px 44px -16px rgba(18, 35, 27, 0.08),
+        0 2px 6px rgba(18, 35, 27, 0.04);
+      animation: loginCardEnter 320ms var(--ease-out-expo) both;
     }
 
-    .login-logo {
+    .login-brand {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin: 0 auto 22px;
+      text-decoration: none;
+    }
+
+    .login-brand-icon {
       display: block;
-      width: 184px;
-      height: auto;
-      max-width: 100%;
-      aspect-ratio: 16 / 9;
-      margin: 0 auto 14px;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
       object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .login-brand-wordmark {
+      font-size: 1.42rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      color: var(--primary);
     }
 
     .login-card h1 {
       margin: 0 0 8px;
-      font-size: 1.4rem;
+      font-size: 1.38rem;
       font-weight: 700;
       letter-spacing: -0.025em;
       line-height: 1.25;
       color: var(--text);
+      text-wrap: balance;
     }
 
     .login-subtitle {
-      margin: 0 0 26px;
+      margin: 0 0 28px;
       color: var(--muted);
       font-size: 0.92rem;
-      line-height: 1.5;
+      line-height: 1.55;
+      text-wrap: pretty;
     }
 
     .alert {
       display: none;
-      padding: 11px 14px;
+      padding: 12px 14px;
       border-radius: 12px;
-      font-size: 0.88rem;
-      margin-bottom: 16px;
+      font-size: 0.87rem;
+      line-height: 1.45;
+      margin-bottom: 18px;
       text-align: left;
     }
 
     .alert.visible {
       display: block;
-      animation: loginFadeSlide 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      animation: loginShake 240ms var(--ease-out-expo) 180ms both;
     }
 
     .alert-error {
@@ -171,30 +217,38 @@ ${VERNAPSI_APP_TOKENS}
       color: var(--text);
       font-size: 0.95rem;
       font-weight: 600;
+      letter-spacing: -0.01em;
       text-decoration: none;
       cursor: pointer;
       user-select: none;
       -webkit-user-select: none;
-      transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 90ms ease;
+      box-shadow: 0 1px 2px rgba(18, 35, 27, 0.04);
+      transition:
+        background-color 160ms var(--ease-out-expo),
+        border-color 160ms var(--ease-out-expo),
+        box-shadow 160ms var(--ease-out-expo),
+        transform 110ms var(--ease-out-expo);
     }
 
     .google-btn:active {
-      transform: scale(0.985);
+      transform: scale(0.98);
     }
 
     .google-btn[aria-busy="true"] {
-      opacity: 0.8;
+      opacity: 0.86;
       pointer-events: none;
+      background: var(--surface-muted);
+      border-color: var(--primary-border);
     }
 
     .google-btn-spinner {
       display: none;
-      width: 15px;
-      height: 15px;
+      width: 16px;
+      height: 16px;
       border-radius: 999px;
-      border: 2px solid var(--primary);
-      border-right-color: transparent;
-      animation: loginBtnSpin 620ms linear infinite;
+      border: 2px solid rgba(19, 74, 49, 0.2);
+      border-top-color: var(--primary);
+      animation: loginBtnSpin 640ms linear infinite;
       flex-shrink: 0;
     }
 
@@ -207,9 +261,9 @@ ${VERNAPSI_APP_TOKENS}
     }
 
     .login-footer {
-      margin-top: 24px;
+      margin-top: 26px;
       padding-top: 18px;
-      border-top: 1px solid var(--border);
+      border-top: 1px solid var(--hairline);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -217,11 +271,16 @@ ${VERNAPSI_APP_TOKENS}
     }
 
     .login-back-link {
-      font-size: 0.82rem;
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      padding: 0 6px;
+      border-radius: 6px;
+      font-size: 0.83rem;
       font-weight: 600;
       color: var(--muted);
       text-decoration: none;
-      transition: color 140ms ease;
+      transition: color 150ms var(--ease-out-expo);
     }
 
     .login-legal-links {
@@ -235,10 +294,13 @@ ${VERNAPSI_APP_TOKENS}
     }
 
     .login-legal-links a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
       color: var(--muted);
       text-decoration: none;
       font-weight: 500;
-      transition: color 140ms ease;
+      transition: color 150ms var(--ease-out-expo);
     }
 
     :focus:not(:focus-visible) {
@@ -253,28 +315,41 @@ ${VERNAPSI_APP_TOKENS}
 
     @media (hover: hover) and (pointer: fine) {
       .google-btn:hover {
-        background: var(--surface-muted);
-        border-color: #c8c4b8;
-        box-shadow: 0 2px 8px rgba(24, 34, 28, 0.06);
+        background: var(--surface-hover);
+        border-color: var(--primary-border);
+        transform: translateY(-1px);
+        box-shadow:
+          0 6px 16px -6px rgba(18, 35, 27, 0.12),
+          0 1px 3px rgba(18, 35, 27, 0.05);
+      }
+      .google-btn:hover:active {
+        transform: scale(0.98);
       }
       .login-back-link:hover,
       .login-legal-links a:hover {
         color: var(--primary);
         text-decoration: underline;
+        text-underline-offset: 3px;
       }
     }
 
     @media (max-width: 640px) {
       .login-wrap {
-        padding: 20px 16px;
+        padding: 24px 16px;
       }
       .login-card {
-        padding: 32px 22px 24px;
+        padding: 36px 24px 26px;
         border-radius: 18px;
       }
-      .login-logo {
-        width: 164px;
-        margin-bottom: 12px;
+      .login-brand {
+        margin-bottom: 18px;
+      }
+      .login-brand-icon {
+        width: 34px;
+        height: 34px;
+      }
+      .login-brand-wordmark {
+        font-size: 1.32rem;
       }
     }
 
@@ -292,6 +367,7 @@ ${VERNAPSI_APP_TOKENS}
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
       }
+      .google-btn:hover,
       .google-btn:active {
         transform: none !important;
       }
@@ -301,9 +377,12 @@ ${VERNAPSI_APP_TOKENS}
 <body>
   <section id="login-view" class="login-wrap">
     <main class="login-card">
-      <img class="login-logo" src="/vernapsilogo2.png?v=2" width="184" height="104" decoding="async" alt="VernaPsi" />
+      <div class="login-brand">
+        <img class="login-brand-icon" src="/vernapsiicon.png?v=2" width="38" height="38" decoding="async" alt="" aria-hidden="true" />
+        <span class="login-brand-wordmark">VernaPsi</span>
+      </div>
       <h1>Acesse seu consultório</h1>
-      <p class="login-subtitle">Agenda, prontuários e financeiro em um só lugar.</p>
+      <p class="login-subtitle">Entre com sua conta Google para abrir sua agenda, prontuários e financeiro.</p>
       <div id="login-error" class="alert alert-error" role="alert"></div>
       <a id="google-login-btn" class="google-btn" href="/auth/google">
         <span class="google-btn-spinner" aria-hidden="true"></span>
@@ -331,6 +410,7 @@ ${VERNAPSI_APP_TOKENS}
       var loginLabel = document.getElementById('google-login-label');
       var loginError = document.getElementById('login-error');
       var loginHomeLink = document.getElementById('login-home-link');
+      var defaultLabel = loginLabel ? loginLabel.textContent : 'Continuar com Google';
 
       try {
         var isStandalone =
@@ -354,6 +434,13 @@ ${VERNAPSI_APP_TOKENS}
           if (loginLabel) loginLabel.textContent = 'Conectando ao Google...';
         });
       }
+
+      window.addEventListener('pageshow', function (ev) {
+        if (ev && ev.persisted && loginBtn) {
+          loginBtn.removeAttribute('aria-busy');
+          if (loginLabel) loginLabel.textContent = defaultLabel;
+        }
+      });
 
       var err = params.get('error');
       var errMap = {
