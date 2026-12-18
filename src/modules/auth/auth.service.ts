@@ -230,6 +230,68 @@ export class AuthService {
     );
   }
 
+  private async isManualApprovalRequired(): Promise<boolean> {
+    const delegate = (
+      this.prisma as unknown as {
+        platformSetting?: {
+          findUnique?: (args: {
+            where: { key: string };
+            select: { boolValue: true };
+          }) => Promise<{ boolValue: boolean } | null>;
+        };
+      }
+    ).platformSetting;
+    if (!delegate || typeof delegate.findUnique !== 'function') {
+      return false;
+    }
+    const row = await delegate.findUnique({
+      where: { key: 'require_manual_approval' },
+      select: { boolValue: true },
+    });
+    return row?.boolValue === true;
+  }
+
+  private async shouldBootstrapFirstAdmin(normalizedEmail: string): Promise<boolean> {
+    const bootstrapEmail = this.env.ADMIN_BOOTSTRAP_EMAIL?.trim().toLowerCase();
+    if (!bootstrapEmail || normalizedEmail !== bootstrapEmail) {
+      return false;
+    }
+    if (typeof this.prisma.professional?.count !== 'function') {
+      return false;
+    }
+    const adminCount = await this.prisma.professional.count({
+      where: { role: 'admin' },
+    });
+    return adminCount === 0;
+  }
+
+  private async recordBootstrapAdminAudit(params: {
+    professionalId: string;
+    email: string;
+    ip?: string | null;
+    userAgent?: string | null;
+  }): Promise<void> {
+    const delegate = (
+      this.prisma as unknown as {
+        adminAuditLog?: { create?: (args: Record<string, unknown>) => Promise<unknown> };
+      }
+    ).adminAuditLog;
+    if (!delegate || typeof delegate.create !== 'function') {
+      return;
+    }
+    await delegate.create({
+      data: {
+        adminUserId: params.professionalId,
+        action: 'grant_admin',
+        targetProfessionalId: params.professionalId,
+        targetEmail: params.email,
+        metadata: { via: 'env_bootstrap' },
+        ipMasked: maskIpAddress(params.ip),
+        userAgentSummary: parseDeviceLabel(params.userAgent),
+      },
+    });
+  }
+
   async handleGoogleCallback(params: {
     code: string;
     state: string;
@@ -291,15 +353,29 @@ export class AuthService {
       throw new AuthError('Esta conta de profissional está desativada.', 403);
     }
 
+    const now = params.now ?? new Date();
     let professional: Professional;
 
     if (existing) {
+      const promoteViaBootstrap =
+        existing.role !== 'admin' &&
+        (await this.shouldBootstrapFirstAdmin(normalizedEmail));
+
+      const existingAvatarMode =
+        (existing.avatarMode as string | undefined) ??
+        (existing.avatarUrl ? 'google' : 'initials');
+      const shouldRefreshGoogleAvatar = existingAvatarMode === 'google';
+
       professional = await this.prisma.professional.update({
         where: { id: existing.id },
         data: {
           googleSub: exchange.user.sub,
           email: normalizedEmail,
-          avatarUrl: exchange.user.avatarUrl ?? existing.avatarUrl,
+          // Never overwrite customized display_name or avatar_mode on OAuth re-login;
+          // only refresh the backup Google avatar URL when avatar_mode is 'google'.
+          ...(shouldRefreshGoogleAvatar
+            ? { avatarUrl: exchange.user.avatarUrl ?? existing.avatarUrl }
+            : {}),
           googleAccessTokenEnc: accessTokenEnc,
           // Preserve previously saved refresh token if Google did not return a new one
           ...(refreshTokenEnc !== undefined
@@ -309,19 +385,44 @@ export class AuthService {
           googleCalendarConnected: true,
           calendarProvider: CalendarProviderType.GOOGLE,
           googleCalendarId: existing.googleCalendarId ?? 'primary',
+          ...(promoteViaBootstrap
+            ? {
+                role: 'admin',
+                accountStatus: 'active',
+                approvedAt: existing.approvedAt ?? now,
+              }
+            : {}),
         },
       });
+
+      if (promoteViaBootstrap) {
+        await this.recordBootstrapAdminAudit({
+          professionalId: professional.id,
+          email: normalizedEmail,
+          ip: params.ip,
+          userAgent: params.userAgent,
+        });
+      }
     } else {
+      const promoteViaBootstrap = await this.shouldBootstrapFirstAdmin(normalizedEmail);
+      const manualApproval = promoteViaBootstrap
+        ? false
+        : await this.isManualApprovalRequired();
       const slug = await this.generateUniqueSlug(
         exchange.user.name || normalizedEmail.split('@')[0] || 'psicologo',
       );
+      const initialGoogleAvatar = exchange.user.avatarUrl ?? null;
       professional = await this.prisma.professional.create({
         data: {
           name: exchange.user.name,
+          displayName: exchange.user.name.slice(0, 120),
           slug,
           email: normalizedEmail,
           googleSub: exchange.user.sub,
-          avatarUrl: exchange.user.avatarUrl ?? null,
+          avatarUrl: initialGoogleAvatar,
+          avatarMode: initialGoogleAvatar ? 'google' : 'initials',
+          avatarVersion: 0,
+          profileCustomized: false,
           timezone: 'America/Sao_Paulo',
           sessionDurationMinutes: 50,
           bufferMinutes: 10,
@@ -335,9 +436,21 @@ export class AuthService {
           googleTokenExpiresAt: exchange.expiresAt,
           googleCalendarConnected: true,
           autoCreateGoogleMeet: false,
+          role: promoteViaBootstrap ? 'admin' : 'professional',
+          accountStatus: manualApproval ? 'pending_approval' : 'active',
+          approvedAt: manualApproval ? null : now,
           isActive: true,
         },
       });
+
+      if (promoteViaBootstrap) {
+        await this.recordBootstrapAdminAudit({
+          professionalId: professional.id,
+          email: normalizedEmail,
+          ip: params.ip,
+          userAgent: params.userAgent,
+        });
+      }
     }
 
     const rulesCount = await this.prisma.availabilityRule.count({

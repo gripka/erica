@@ -16,6 +16,13 @@ const envSchema = z
     APP_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
     DATABASE_URL: z.string().min(1, 'DATABASE_URL é obrigatório'),
     ADMIN_API_KEY: z.string().min(8, 'ADMIN_API_KEY deve ter ao menos 8 caracteres'),
+    ADMIN_BOOTSTRAP_EMAIL: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim().toLowerCase() : undefined))
+      .refine((val) => !val || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val), {
+        message: 'ADMIN_BOOTSTRAP_EMAIL deve ser um e-mail válido',
+      }),
     WEBHOOK_SECRET: z
       .string()
       .optional()

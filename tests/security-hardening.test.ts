@@ -17,6 +17,7 @@ import { resolvePublicSiteConfig } from '../src/config/public-url';
 import { MemoryRateLimiter } from '../src/lib/rate-limit';
 import { GoogleOAuthClient } from '../src/modules/auth/google-oauth.client';
 import { renderIntakePage } from '../src/modules/intake/intake.page';
+import { renderAccountStatusPage } from '../src/modules/auth/account-status.page';
 
 const TEST_TOKEN_KEY = randomBytes(32).toString('hex');
 const TEST_CLINICAL_KEY = randomBytes(32).toString('hex');
@@ -78,6 +79,17 @@ function makeProfessional(overrides: Partial<Professional> = {}): Professional {
     invitePatientToGoogleEvent: false,
     autoCreateGoogleMeet: false,
     isActive: true,
+    role: 'professional',
+    accountStatus: 'active',
+    approvedAt: null,
+    approvedBy: null,
+    displayName: null,
+    headline: null,
+    bio: null,
+    publicEmail: null,
+    avatarMode: 'initials',
+    avatarVersion: 0,
+    profileCustomized: false,
     createdAt: new Date(),
     updatedAt: new Date(),
     ...overrides,
@@ -1562,8 +1574,11 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
     const ssrChecks = [
       { url: '/', headers: {} },
       { url: '/login', headers: {} },
+      { url: '/', headers: {} },
+      { url: '/login', headers: {} },
       { url: '/painel', headers: { cookie: cookieA } },
       { url: '/agendar/dra-helena', headers: {} },
+      { url: '/anamnese/sample-token', headers: {} },
       { url: '/privacidade', headers: {} },
       { url: '/termos', headers: {} },
     ];
@@ -1576,6 +1591,8 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
         headers: target.headers,
       });
       expect(res.statusCode).toBe(200);
+      expect(res.headers['content-language']).toBe('pt-BR');
+      expect(res.body).toContain('<html lang="pt-BR">');
       const csp = String(res.headers['content-security-policy'] ?? '');
       expect(csp).toContain("default-src 'self'");
       expect(csp).toContain("connect-src 'self' https://viacep.com.br");
@@ -1600,9 +1617,82 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
       expect(markupWithoutScripts).not.toMatch(/\son[a-z]+\s*=/i);
       expect(res.body).not.toMatch(/\b(onclick|onchange|onsubmit|oninput)\s*=/i);
       expect(res.body).not.toMatch(/javascript\s*:/i);
+
+      if (
+        target.url === '/login' ||
+        target.url === '/painel' ||
+        target.url === '/agendar/dra-helena' ||
+        target.url === '/anamnese/sample-token'
+      ) {
+        expect(res.headers['x-robots-tag']).toBe('noindex, nofollow');
+        expect(res.body).toContain('<meta name="robots" content="noindex, nofollow" />');
+      }
+
+      if (target.url === '/painel') {
+        expect(res.headers['cache-control']).toBe('no-store');
+        expect(res.body).toContain(`nonce="${nonce}"`);
+        expect(res.body).toContain("docEl.classList.add('vm-booting')");
+        const bootJsonMatch = res.body.match(
+          /<script\s+nonce="[^"]+"\s+id="vm-ssr-bootstrap"\s+type="application\/json">([\s\S]*?)<\/script>/,
+        );
+        expect(bootJsonMatch).not.toBeNull();
+        const bootPayload = JSON.parse(bootJsonMatch![1]!);
+        expect(bootPayload.profile?.id).toBe(prof.id);
+        expect(bootPayload.profile?.googleAccessTokenEnc).toBeUndefined();
+        expect(bootPayload.profile?.googleRefreshTokenEnc).toBeUndefined();
+        expect(bootJsonMatch![1]).not.toContain('</script>');
+      }
     }
 
-    // 5. Audit rendered /anamnese/:token HTML for absence of inline handlers and javascript: URIs
+    // Versioned static assets return immutable long-lived Cache-Control
+    const versionedCss = await disabledApp.inject({ method: 'GET', url: '/panel-motion.css?v=7' });
+    expect(versionedCss.statusCode).toBe(200);
+    expect(versionedCss.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(versionedCss.body).toContain('--ease-out-expo');
+    expect(versionedCss.body).toContain('--ease-spring');
+    expect(versionedCss.body).toContain('--ease-exit');
+    expect(versionedCss.body).not.toMatch(/\.vm-glide-menu\s*\{[^}]*position:\s*relative/);
+    expect(versionedCss.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+    const versionedJs = await disabledApp.inject({ method: 'GET', url: '/panel-motion.js?v=6' });
+    expect(versionedJs.statusCode).toBe(200);
+    expect(versionedJs.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(() => new Function(versionedJs.body)).not.toThrow();
+    expect(versionedJs.body).toContain('initMobileSwipeDismiss');
+    expect(versionedJs.body).toContain('animateDirectionalDrill');
+    expect(versionedJs.body).not.toContain('localStorage');
+    expect(versionedJs.body).not.toContain('sessionStorage');
+    expect(versionedJs.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+
+    const editorCss = await disabledApp.inject({ method: 'GET', url: '/panel-editor.css?v=1' });
+    expect(editorCss.statusCode).toBe(200);
+    expect(editorCss.headers['content-type']).toContain('text/css');
+    expect(editorCss.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(String(editorCss.headers['etag'] || '').length).toBeGreaterThan(4);
+    expect(editorCss.body).toContain('resize: vertical');
+    expect(editorCss.body).toContain('max-height: calc(100dvh - 32px)');
+    expect(editorCss.body).toContain('font-size: 16px');
+    expect(editorCss.body).toContain('@media print');
+    expect(editorCss.body).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(editorCss.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+
+    const editorJs = await disabledApp.inject({ method: 'GET', url: '/panel-editor.js?v=1' });
+    expect(editorJs.statusCode).toBe(200);
+    expect(editorJs.headers['content-type']).toContain('application/javascript');
+    expect(editorJs.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(String(editorJs.headers['etag'] || '').length).toBeGreaterThan(4);
+    expect(() => new Function(editorJs.body)).not.toThrow();
+    expect(editorJs.body).toContain('window.VernaEditor');
+    expect(editorJs.body).not.toContain('localStorage');
+    expect(editorJs.body).not.toContain('sessionStorage');
+    expect(editorJs.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+    const editorJsCached = await disabledApp.inject({
+      method: 'GET',
+      url: '/panel-editor.js?v=1',
+      headers: { 'if-none-match': String(editorJs.headers['etag'] || '') },
+    });
+    expect(editorJsCached.statusCode).toBe(304);
+
+    // 5. Audit rendered /anamnese/:token HTML for absence of inline handlers, focus-visible ring, motion, and JS integrity
     const intakeHtml = renderIntakePage({
       token: 'sample-token',
       site: resolvePublicSiteConfig('https://vernapsi.com.br'),
@@ -1614,6 +1704,38 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
     expect(intakeMarkupWithoutScripts).not.toMatch(/\son[a-z]+\s*=/i);
     expect(intakeHtml).not.toMatch(/\b(onclick|onchange|onsubmit|oninput)\s*=/i);
     expect(intakeHtml).not.toMatch(/javascript\s*:/i);
+    expect(intakeHtml).toContain('<html lang="pt-BR">');
+    expect(intakeHtml).toContain('<meta name="robots" content="noindex, nofollow" />');
+    expect(intakeHtml).toContain('color-scheme: light only');
+    expect(intakeHtml).toContain('max-width: 680px');
+    expect(intakeHtml).toContain('line-height: 1.65');
+    expect(intakeHtml).toContain('font-variant-numeric: tabular-nums');
+    expect(intakeHtml).toContain('id="intake-progress-wrap"');
+    expect(intakeHtml).toContain('id="intake-progress-bar"');
+    expect(intakeHtml).toContain('updateIntakeProgress');
+    expect(intakeHtml).toContain('.section-block:focus-within');
+    expect(intakeHtml).toContain('@keyframes intakeFieldShake');
+    expect(intakeHtml).toContain('focusInvalidIntakeField');
+    expect(intakeHtml).toContain('lang="pt-BR" spellcheck="true"');
+    expect(intakeHtml).toContain(':focus-visible');
+    expect(intakeHtml).toContain('outline: 2px solid var(--primary)');
+    expect(intakeHtml).not.toMatch(/\.field input:focus,\s*\.field textarea:focus\s*\{\s*outline:\s*none/);
+    expect(intakeHtml).toContain('@media (hover: hover) and (pointer: fine)');
+    expect(intakeHtml).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(intakeHtml).toContain('intake-btn-spinner');
+    expect(intakeHtml).toContain('@keyframes intakeCheckDraw');
+    expect(intakeHtml).not.toContain('localStorage');
+    expect(intakeHtml).not.toContain('sessionStorage');
+    expect(intakeHtml).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+    const intakeScriptMatch = intakeHtml.match(/<script(?:\s+nonce="[^"]+")?>([\s\S]*?)<\/script>/);
+    expect(intakeScriptMatch).not.toBeNull();
+    expect(() => new Function(intakeScriptMatch![1])).not.toThrow();
+    const intakeIds = new Set(Array.from(intakeHtml.matchAll(/\bid=["']([^"']+)["']/g), (m) => m[1]));
+    const intakeReferencedIds = Array.from(
+      intakeScriptMatch![1].matchAll(/document\.getElementById\(['"]([^'"]+)['"]\)/g),
+      (m) => m[1],
+    );
+    expect(intakeReferencedIds.filter((id) => !intakeIds.has(id))).toEqual([]);
   });
 
   it('paginates GET /api/panel/patients with page, pageSize, and metadata', async () => {
@@ -1680,5 +1802,173 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
       hasNextPage: true,
       hasPrevPage: true,
     });
+  });
+
+  it('keeps /admin invisible (HTTP 404 without redirect), hidden from robots/sitemap, and enforces strict CSP on account-status page', async () => {
+    const prof = makeProfessional({ role: 'professional', accountStatus: 'active' });
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockResolvedValue(prof),
+        findUnique: vi.fn().mockResolvedValue(prof),
+      },
+    } as unknown as PrismaClient;
+
+    const app = await buildApp({ env: makeEnv(), prisma });
+    const cookie = `agenda_session=${signToken({ pid: prof.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+
+    // Unauthenticated /admin and /api/admin/overview must return stealth 404 (no redirect to /login)
+    const anonAdmin = await app.inject({ method: 'GET', url: '/admin' });
+    expect(anonAdmin.statusCode).toBe(404);
+    expect(anonAdmin.headers.location).toBeUndefined();
+
+    const anonApi = await app.inject({ method: 'GET', url: '/api/admin/overview' });
+    expect(anonApi.statusCode).toBe(404);
+    expect(anonApi.headers.location).toBeUndefined();
+
+    // Authenticated non-admin must also receive 404
+    const profAdmin = await app.inject({
+      method: 'GET',
+      url: '/admin',
+      headers: { cookie },
+    });
+    expect(profAdmin.statusCode).toBe(404);
+    expect(profAdmin.headers.location).toBeUndefined();
+
+    const profApi = await app.inject({
+      method: 'GET',
+      url: '/api/admin/overview',
+      headers: { cookie },
+    });
+    expect(profApi.statusCode).toBe(404);
+
+    // /admin must NEVER be exposed in robots.txt or sitemap.xml
+    const robotsRes = await app.inject({ method: 'GET', url: '/robots.txt' });
+    expect(robotsRes.statusCode).toBe(200);
+    expect(robotsRes.body.toLowerCase()).not.toContain('/admin');
+
+    const sitemapRes = await app.inject({ method: 'GET', url: '/sitemap.xml' });
+    expect(sitemapRes.statusCode).toBe(200);
+    expect(sitemapRes.body.toLowerCase()).not.toContain('/admin');
+
+    // Account status page (pending / suspended) must adhere to pt-BR, zero emojis, valid JS, and receive CSP nonce via HTTP
+    for (const status of ['pending_approval', 'suspended'] as const) {
+      const html = renderAccountStatusPage({
+        status,
+        name: prof.name,
+        email: prof.email,
+      });
+      expect(html).toContain('<html lang="pt-BR">');
+      expect(html).toContain('noindex, nofollow');
+      expect(html).not.toMatch(/\son[a-z]+\s*=/i);
+      expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
+      const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
+      expect(scriptMatch).toBeTruthy();
+      expect(() => new Function(scriptMatch![1])).not.toThrow();
+    }
+
+    const pendingProf = makeProfessional({ role: 'professional', accountStatus: 'pending_approval' });
+    const pendingPrisma = {
+      professional: {
+        findFirst: vi.fn().mockResolvedValue(pendingProf),
+        findUnique: vi.fn().mockResolvedValue(pendingProf),
+      },
+    } as unknown as PrismaClient;
+    const pendingApp = await buildApp({ env: makeEnv(), prisma: pendingPrisma });
+    const pendingCookie = `agenda_session=${signToken({ pid: pendingProf.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+    const pendingPanelRes = await pendingApp.inject({
+      method: 'GET',
+      url: '/painel',
+      headers: { cookie: pendingCookie },
+    });
+    expect(pendingPanelRes.statusCode).toBe(403);
+    expect(pendingPanelRes.headers['content-security-policy']).toMatch(/'nonce-[^']+'/);
+    expect(pendingPanelRes.body).toMatch(/<script nonce="[^"]+">/);
+  });
+
+  it('rejects SVG, oversized (>5 MB), and spoofed-extension avatar uploads via magic bytes and enforces CSRF on /api/profile/avatar', async () => {
+    const prof = makeProfessional({ role: 'professional', accountStatus: 'active' });
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockResolvedValue(prof),
+        findUnique: vi.fn().mockResolvedValue(prof),
+        update: vi.fn().mockResolvedValue(prof),
+      },
+      professionalAvatar: {
+        upsert: vi.fn(),
+        findUnique: vi.fn().mockResolvedValue(null),
+      },
+    } as unknown as PrismaClient;
+
+    const app = await buildApp({ env: makeEnv(), prisma });
+    const cookie = `agenda_session=${signToken({ pid: prof.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+
+    // 1. Raw SVG payload rejected with 400
+    const svgPayload = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+    const svgRes = await app.inject({
+      method: 'POST',
+      url: '/api/profile/avatar',
+      headers: { cookie, 'content-type': 'image/svg+xml' },
+      payload: svgPayload,
+    });
+    expect(svgRes.statusCode).toBe(400);
+
+    // 2. SVG spoofed with .png filename and image/png MIME in multipart rejected with 400
+    const boundary = '----SpoofBoundary999';
+    const spoofedMultipart = Buffer.concat([
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="evil.png"\r\nContent-Type: image/png\r\n\r\n`,
+      ),
+      svgPayload,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+    const spoofRes = await app.inject({
+      method: 'POST',
+      url: '/api/profile/avatar',
+      headers: { cookie, 'content-type': `multipart/form-data; boundary=${boundary}` },
+      payload: spoofedMultipart,
+    });
+    expect(spoofRes.statusCode).toBe(400);
+
+    // 3. HTML payload disguised as JPEG rejected with 400
+    const htmlDisguised = Buffer.from('<!DOCTYPE html><html><body><script>alert(1)</script></body></html>');
+    const htmlRes = await app.inject({
+      method: 'POST',
+      url: '/api/profile/avatar',
+      headers: { cookie, 'content-type': 'image/jpeg' },
+      payload: htmlDisguised,
+    });
+    expect(htmlRes.statusCode).toBe(400);
+
+    // 4. Oversized file (> 5 MB) rejected with 413
+    const oversized = Buffer.alloc(5 * 1024 * 1024 + 2048, 0x41);
+    const oversizedMultipart = Buffer.concat([
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="huge.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`,
+      ),
+      oversized,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+    const bigRes = await app.inject({
+      method: 'POST',
+      url: '/api/profile/avatar',
+      headers: { cookie, 'content-type': `multipart/form-data; boundary=${boundary}` },
+      payload: oversizedMultipart,
+    });
+    expect(bigRes.statusCode).toBe(413);
+
+    // Never persisted any invalid file
+    expect(prisma.professionalAvatar.upsert).not.toHaveBeenCalled();
+
+    // 5. Verify /painel HTML still has zero emojis, zero inline handlers, and intact CSP nonce
+    const panelRes = await app.inject({
+      method: 'GET',
+      url: '/painel',
+      headers: { cookie },
+    });
+    expect(panelRes.statusCode).toBe(200);
+    expect(panelRes.headers['content-security-policy']).toMatch(/'nonce-[^']+'/);
+    const panelMarkupOnly = panelRes.body.replace(/<script[\s\S]*?<\/script>/gi, '');
+    expect(panelMarkupOnly).not.toMatch(/\son[a-z]+\s*=/i);
+    expect(panelRes.body).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
   });
 });

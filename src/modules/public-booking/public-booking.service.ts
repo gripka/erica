@@ -13,6 +13,12 @@ import {
 import { AvailableDay } from '../../providers/calendar/calendar.provider';
 import { SlotUnavailableError } from '../../providers/calendar/local-calendar.provider';
 import { AppointmentConfirmationEmailService } from '../../providers/email/appointment-confirmation-email';
+import {
+  ProfessionalAvatarMode,
+  resolveProfessionalAvatar,
+  resolveProfessionalDisplayName,
+  resolveProfessionalPublicEmail,
+} from '../profile/professional-identity';
 import { SchedulingService } from '../scheduling/scheduling.service';
 
 export class PublicBookingError extends Error {
@@ -27,8 +33,13 @@ export class PublicBookingError extends Error {
 
 export interface PublicProfessionalResponse {
   name: string;
+  displayName: string;
+  headline: string | null;
+  bio: string | null;
   slug: string;
   avatarUrl: string | null;
+  avatarMode: ProfessionalAvatarMode;
+  initials: string;
   crp: string | null;
   sessionDurationMinutes: number;
   timezone: string;
@@ -180,7 +191,10 @@ export class PublicBookingService {
     if (!professional) {
       throw new PublicBookingError('Profissional não encontrado.', 404);
     }
-    return { slug: professional.slug, name: professional.name };
+    return {
+      slug: professional.slug,
+      name: resolveProfessionalDisplayName(professional),
+    };
   }
 
   async getPublicProfessional(slug: string): Promise<PublicProfessionalResponse> {
@@ -204,10 +218,18 @@ export class PublicBookingService {
       new Set(rules.map((rule) => rule.dayOfWeek)),
     ).sort((a, b) => a - b);
 
+    const displayName = resolveProfessionalDisplayName(professional);
+    const avatar = resolveProfessionalAvatar(professional);
+
     return {
-      name: professional.name,
+      name: displayName,
+      displayName,
+      headline: professional.headline?.trim() || null,
+      bio: professional.bio?.trim() || null,
       slug: professional.slug,
-      avatarUrl: professional.avatarUrl ?? null,
+      avatarUrl: avatar.avatarUrl,
+      avatarMode: avatar.avatarMode,
+      initials: avatar.initials,
       crp: professional.crp ?? null,
       sessionDurationMinutes: professional.sessionDurationMinutes,
       timezone: professional.timezone,
@@ -381,13 +403,16 @@ export class PublicBookingService {
         ? (created.meetingUrl ?? null)
         : null;
 
+    const professionalDisplayName = resolveProfessionalDisplayName(professional);
+    const professionalReplyEmail = resolveProfessionalPublicEmail(professional);
+
     if (initialStatus === AppointmentStatus.CONFIRMED) {
       await this.confirmationEmailService?.sendInitialConfirmation({
         professionalId: professional.id,
         appointmentId: created.appointmentId,
-        professionalName: professional.name,
+        professionalName: professionalDisplayName,
         professionalCrp: professional.crp,
-        professionalEmail: professional.email,
+        professionalEmail: professionalReplyEmail,
         clinicAddress,
         patientName: trimmedName,
         patientEmail: patient.email ?? null,
@@ -401,7 +426,7 @@ export class PublicBookingService {
 
     const whatsappUrl = buildWhatsAppConfirmationUrl({
       professionalPhone: professional.phone,
-      professionalName: professional.name,
+      professionalName: professionalDisplayName,
       patientName: trimmedName,
       startsAt: created.startsAt,
       timezone: professional.timezone,
@@ -411,7 +436,7 @@ export class PublicBookingService {
     });
 
     const googleCalendarUrl = buildGoogleCalendarUrl({
-      professionalName: professional.name,
+      professionalName: professionalDisplayName,
       startsAt: created.startsAt,
       endsAt: created.endsAt,
       timezone: professional.timezone,
@@ -438,7 +463,7 @@ export class PublicBookingService {
         timezone: professional.timezone,
         modality,
         clinicAddress,
-        professionalName: professional.name,
+        professionalName: professionalDisplayName,
         professionalSlug: professional.slug,
         patientName: trimmedName,
         meetingUrl,

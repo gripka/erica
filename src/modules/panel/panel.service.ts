@@ -45,6 +45,11 @@ import {
 import { SlotUnavailableError } from '../../providers/calendar/local-calendar.provider';
 import { AppointmentConfirmationEmailService } from '../../providers/email/appointment-confirmation-email';
 import {
+  extractPlainClinicalText,
+  sanitizeClinicalHtml,
+  sanitizeClinicalNullable,
+} from '../../shared/rich-text';
+import {
   DEFAULT_CFP_DOCUMENT_TEMPLATES,
   DOCUMENT_CATEGORIES,
   DocumentCategory,
@@ -71,6 +76,13 @@ import {
 } from '../../services/holidays.service';
 import { SchedulingService } from '../scheduling/scheduling.service';
 import { normalizeBufferMinutes } from '../scheduling/slot-calculator';
+import {
+  ProfessionalAvatarMode,
+  resolveProfessionalAvatar,
+  resolveProfessionalDisplayName,
+  resolveProfessionalPublicEmail,
+} from '../profile/professional-identity';
+import { ProcessedAvatarResult } from '../profile/avatar-processor';
 
 export type TimeFormatPreference = '24h' | '12h';
 
@@ -98,6 +110,11 @@ export class PanelError extends Error {
 
 export interface UpdatePanelProfileInput {
   name?: string;
+  displayName?: string;
+  headline?: string | null;
+  bio?: string | null;
+  publicEmail?: string | null;
+  avatarMode?: ProfessionalAvatarMode;
   crp?: string | null;
   phone?: string | null;
   slug?: string;
@@ -425,14 +442,56 @@ export class PanelService {
     return professional;
   }
 
-  private toPublicProfile(professional: Professional) {
+  private async hasStoredCustomAvatar(professionalId: string): Promise<boolean> {
+    const delegate = (
+      this.prisma as unknown as {
+        professionalAvatar?: {
+          findUnique?: (args: {
+            where: { professionalId: string };
+            select: { professionalId: true };
+          }) => Promise<{ professionalId: string } | null>;
+        };
+      }
+    ).professionalAvatar;
+    if (!delegate || typeof delegate.findUnique !== 'function') {
+      return false;
+    }
+    const row = await delegate.findUnique({
+      where: { professionalId },
+      select: { professionalId: true },
+    });
+    return Boolean(row);
+  }
+
+  private toPublicProfile(
+    professional: Professional,
+    hasCustomAvatar?: boolean,
+  ) {
     const missingGoogleCalendarId =
       this.schedulingService.getMissingGoogleCalendarId?.(professional) ?? null;
+    const displayName = resolveProfessionalDisplayName(professional);
+    const avatar = resolveProfessionalAvatar(professional);
+    const resolvedHasCustom =
+      hasCustomAvatar !== undefined
+        ? hasCustomAvatar
+        : avatar.avatarMode === 'custom';
     return {
       id: professional.id,
-      name: professional.name,
+      name: displayName,
+      displayName,
+      accountName: professional.name,
+      headline: professional.headline ?? null,
+      bio: professional.bio ?? null,
       email: professional.email,
-      avatarUrl: professional.avatarUrl,
+      publicEmail: professional.publicEmail ?? null,
+      effectiveEmail: resolveProfessionalPublicEmail(professional),
+      avatarUrl: avatar.avatarUrl,
+      googleAvatarUrl: avatar.googleAvatarUrl,
+      avatarMode: avatar.avatarMode,
+      avatarVersion: avatar.avatarVersion,
+      initials: avatar.initials,
+      hasCustomAvatar: resolvedHasCustom,
+      profileCustomized: Boolean(professional.profileCustomized),
       crp: professional.crp,
       phone: professional.phone,
       slug: professional.slug,
@@ -470,9 +529,94 @@ export class PanelService {
     };
   }
 
+  formatPublicProfile(professional: Professional, hasCustomAvatar?: boolean) {
+    return this.toPublicProfile(professional, hasCustomAvatar);
+  }
+
   async getProfile(professionalId: string) {
     const professional = await this.findProfessionalOrThrow(professionalId);
-    return this.toPublicProfile(professional);
+    const hasCustom = await this.hasStoredCustomAvatar(professionalId);
+    return this.toPublicProfile(
+      professional,
+      hasCustom || professional.avatarMode === 'custom',
+    );
+  }
+
+  async saveCustomAvatar(
+    professionalId: string,
+    processed: ProcessedAvatarResult,
+  ) {
+    const current = await this.findProfessionalOrThrow(professionalId);
+    const nextVersion = Math.max(0, current.avatarVersion ?? 0) + 1;
+
+    await this.prisma.professionalAvatar.upsert({
+      where: { professionalId },
+      create: {
+        professionalId,
+        imageData: new Uint8Array(processed.imageData),
+        contentType: processed.contentType,
+        etag: processed.etag,
+      },
+      update: {
+        imageData: new Uint8Array(processed.imageData),
+        contentType: processed.contentType,
+        etag: processed.etag,
+      },
+    });
+
+    const updated = await this.prisma.professional.update({
+      where: { id: professionalId },
+      data: {
+        avatarMode: 'custom',
+        avatarVersion: nextVersion,
+        profileCustomized: true,
+      },
+    });
+
+    return this.toPublicProfile(updated, true);
+  }
+
+  async deleteCustomAvatar(
+    professionalId: string,
+    fallbackMode?: 'google' | 'initials',
+  ) {
+    const current = await this.findProfessionalOrThrow(professionalId);
+    const delegate = (
+      this.prisma as unknown as {
+        professionalAvatar?: {
+          deleteMany?: (args: {
+            where: { professionalId: string };
+          }) => Promise<unknown>;
+        };
+      }
+    ).professionalAvatar;
+    if (delegate && typeof delegate.deleteMany === 'function') {
+      await delegate.deleteMany({ where: { professionalId } });
+    }
+
+    const hasGoogle = Boolean(current.avatarUrl && current.avatarUrl.trim().length > 0);
+    const nextMode: ProfessionalAvatarMode =
+      fallbackMode === 'initials'
+        ? 'initials'
+        : fallbackMode === 'google'
+          ? hasGoogle
+            ? 'google'
+            : 'initials'
+          : hasGoogle
+            ? 'google'
+            : 'initials';
+    const nextVersion = Math.max(0, current.avatarVersion ?? 0) + 1;
+
+    const updated = await this.prisma.professional.update({
+      where: { id: professionalId },
+      data: {
+        avatarMode: nextMode,
+        avatarVersion: nextVersion,
+        profileCustomized: true,
+      },
+    });
+
+    return this.toPublicProfile(updated, false);
   }
 
   async updateProfile(professionalId: string, input: UpdatePanelProfileInput) {
@@ -555,12 +699,71 @@ export class PanelService {
       }
     }
 
+    const nextDisplayNameRaw =
+      input.displayName !== undefined ? input.displayName : input.name;
+    const nextDisplayName =
+      nextDisplayNameRaw !== undefined ? nextDisplayNameRaw.trim() : undefined;
+
+    let normalizedPublicEmail: string | null | undefined;
+    if (input.publicEmail !== undefined) {
+      if (input.publicEmail === null || input.publicEmail.trim() === '') {
+        normalizedPublicEmail = null;
+      } else {
+        normalizedPublicEmail = input.publicEmail.trim().toLowerCase();
+      }
+    }
+
+    let hasCustomAvatarFlag: boolean | undefined;
+    if (input.avatarMode === 'custom') {
+      hasCustomAvatarFlag = await this.hasStoredCustomAvatar(professionalId);
+      if (!hasCustomAvatarFlag && current.avatarMode !== 'custom') {
+        throw new PanelError(
+          'Envie uma foto própria antes de selecionar este modo de avatar.',
+          400,
+        );
+      }
+    } else if (input.avatarMode === 'google') {
+      if (!current.avatarUrl || current.avatarUrl.trim().length === 0) {
+        throw new PanelError(
+          'Sua conta Google não possui uma foto de perfil disponível.',
+          400,
+        );
+      }
+    }
+
+    const touchedIdentity =
+      nextDisplayName !== undefined ||
+      input.headline !== undefined ||
+      input.bio !== undefined ||
+      normalizedPublicEmail !== undefined ||
+      input.avatarMode !== undefined;
+
     let updated: Professional;
     try {
       updated = await this.prisma.professional.update({
         where: { id: professionalId },
         data: {
-          name: input.name?.trim(),
+          ...(nextDisplayName !== undefined
+            ? {
+                name: nextDisplayName,
+                displayName: nextDisplayName,
+              }
+            : {}),
+          headline:
+            input.headline !== undefined
+              ? input.headline && input.headline.trim().length > 0
+                ? input.headline.trim()
+                : null
+              : undefined,
+          bio:
+            input.bio !== undefined
+              ? input.bio && input.bio.trim().length > 0
+                ? input.bio.trim()
+                : null
+              : undefined,
+          publicEmail: normalizedPublicEmail,
+          avatarMode: input.avatarMode,
+          ...(touchedIdentity ? { profileCustomized: true } : {}),
           crp:
             input.crp !== undefined
               ? input.crp && input.crp.trim().length > 0
@@ -640,7 +843,14 @@ export class PanelService {
     if (input.googleCalendarId !== undefined) {
       this.schedulingService.clearMissingGoogleCalendar?.(updated);
     }
-    return this.toPublicProfile(updated);
+    const finalHasCustom =
+      hasCustomAvatarFlag !== undefined
+        ? hasCustomAvatarFlag
+        : await this.hasStoredCustomAvatar(professionalId);
+    return this.toPublicProfile(
+      updated,
+      finalHasCustom || updated.avatarMode === 'custom',
+    );
   }
 
   async listGoogleCalendars(professionalId: string) {
@@ -1751,7 +1961,14 @@ export class PanelService {
     const modalityLabel =
       mergedAppt.modality === AppointmentModality.IN_PERSON ? 'Presencial' : 'Online';
 
-    let msg = `Olá, ${patientName}! Sua consulta ${modalityLabel} com ${appointment.professional.name} foi confirmada para ${dateLabel} às ${timeLabel}.`;
+    const professionalDisplayName = resolveProfessionalDisplayName(
+      appointment.professional,
+    );
+    const professionalReplyEmail = resolveProfessionalPublicEmail(
+      appointment.professional,
+    );
+
+    let msg = `Olá, ${patientName}! Sua consulta ${modalityLabel} com ${professionalDisplayName} foi confirmada para ${dateLabel} às ${timeLabel}.`;
     if (mergedAppt.modality === AppointmentModality.ONLINE && mergedAppt.meetingUrl) {
       msg += ` Link do Google Meet: ${mergedAppt.meetingUrl}`;
     } else if (
@@ -1764,9 +1981,9 @@ export class PanelService {
     await this.confirmationEmailService?.sendInitialConfirmation({
       professionalId,
       appointmentId: mergedAppt.id,
-      professionalName: appointment.professional.name,
+      professionalName: professionalDisplayName,
       professionalCrp: appointment.professional.crp,
-      professionalEmail: appointment.professional.email,
+      professionalEmail: professionalReplyEmail,
       clinicAddress: appointment.professional.clinicAddress,
       patientName,
       patientEmail: mergedAppt.patient.email,
@@ -2275,9 +2492,9 @@ export class PanelService {
     await this.confirmationEmailService?.sendInitialConfirmation({
       professionalId,
       appointmentId: created.appointmentId,
-      professionalName: professional.name,
+      professionalName: resolveProfessionalDisplayName(professional),
       professionalCrp: professional.crp,
-      professionalEmail: professional.email,
+      professionalEmail: resolveProfessionalPublicEmail(professional),
       clinicAddress: professional.clinicAddress,
       patientName: saved?.patient.name ?? patientName,
       patientEmail: saved?.patient.email ?? patientEmail,
@@ -2480,9 +2697,9 @@ export class PanelService {
       await this.confirmationEmailService?.sendInitialConfirmation({
         professionalId,
         appointmentId: created.appointmentId,
-        professionalName: professional.name,
+        professionalName: resolveProfessionalDisplayName(professional),
         professionalCrp: professional.crp,
-        professionalEmail: professional.email,
+        professionalEmail: resolveProfessionalPublicEmail(professional),
         clinicAddress: professional.clinicAddress,
         patientName: saved?.patient.name ?? patientName,
         patientEmail: saved?.patient.email ?? patientEmail,
@@ -2935,7 +3152,9 @@ export class PanelService {
 
     const decryptedExcerpt = latestEvolution
       ? extractLastLinesExcerpt(
-          this.decryptClinicalRequired(latestEvolution.content, professionalId),
+          extractPlainClinicalText(
+            this.decryptClinicalRequired(latestEvolution.content, professionalId),
+          ),
           2,
           240,
         )
@@ -4050,7 +4269,8 @@ export class PanelService {
     }
 
     const recipientName =
-      professional.pixRecipientName?.trim() || professional.name;
+      professional.pixRecipientName?.trim() ||
+      resolveProfessionalDisplayName(professional);
     const recipientCity = professional.pixRecipientCity?.trim() || 'SAO PAULO';
     const txId = `SESSAO${appointment.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 18)}`;
 
@@ -4128,9 +4348,9 @@ export class PanelService {
       result = await this.confirmationEmailService.sendPixCharge({
         professionalId,
         appointmentId: ctx.appointment.id,
-        professionalName: ctx.professional.name,
+        professionalName: resolveProfessionalDisplayName(ctx.professional),
         professionalCrp: ctx.professional.crp,
-        professionalEmail: ctx.professional.email,
+        professionalEmail: resolveProfessionalPublicEmail(ctx.professional),
         patientName: ctx.patient.name ?? 'Paciente',
         patientEmail,
         startsAt: ctx.appointment.startsAt,
@@ -4295,7 +4515,7 @@ export class PanelService {
         ...(input.anamnesisNotes !== undefined
           ? {
               anamnesisNotes: this.encryptClinicalNullable(
-                input.anamnesisNotes,
+                sanitizeClinicalNullable(input.anamnesisNotes),
                 professionalId,
               ),
             }
@@ -4303,7 +4523,7 @@ export class PanelService {
         ...(input.clinicalHistory !== undefined
           ? {
               clinicalHistory: this.encryptClinicalNullable(
-                input.clinicalHistory,
+                sanitizeClinicalNullable(input.clinicalHistory),
                 professionalId,
               ),
             }
@@ -4399,7 +4619,7 @@ export class PanelService {
       throw new PanelError('Paciente não encontrado.', 404);
     }
 
-    const content = input.content.trim();
+    const content = sanitizeClinicalHtml(input.content);
     if (!content) {
       throw new PanelError('Descreva o conteúdo da evolução clínica.', 400);
     }
@@ -4453,7 +4673,11 @@ export class PanelService {
       throw new PanelError('Evolução clínica não encontrada.', 404);
     }
 
-    if (input.content !== undefined && input.content.trim().length === 0) {
+    const sanitizedContent =
+      input.content !== undefined
+        ? sanitizeClinicalHtml(input.content)
+        : undefined;
+    if (sanitizedContent !== undefined && sanitizedContent.length === 0) {
       throw new PanelError('O conteúdo da evolução não pode ficar em branco.', 400);
     }
 
@@ -4491,10 +4715,10 @@ export class PanelService {
               title: this.encryptClinicalNullable(input.title, professionalId),
             }
           : {}),
-        ...(input.content !== undefined
+        ...(sanitizedContent !== undefined
           ? {
               content: this.encryptClinicalRequired(
-                input.content,
+                sanitizedContent,
                 professionalId,
               ),
             }
@@ -4584,7 +4808,7 @@ export class PanelService {
   ) {
     await this.findProfessionalOrThrow(professionalId);
     const title = input.title.trim();
-    const body = input.body.trim();
+    const body = sanitizeClinicalHtml(input.body);
     if (title.length < 2 || !body) {
       throw new PanelError('Informe o título e o texto do modelo.', 400);
     }
@@ -4623,7 +4847,9 @@ export class PanelService {
     if (input.title !== undefined && input.title.trim().length < 2) {
       throw new PanelError('Informe um título válido para o modelo.', 400);
     }
-    if (input.body !== undefined && input.body.trim().length === 0) {
+    const sanitizedBody =
+      input.body !== undefined ? sanitizeClinicalHtml(input.body) : undefined;
+    if (sanitizedBody !== undefined && sanitizedBody.length === 0) {
       throw new PanelError('O corpo do modelo não pode ficar vazio.', 400);
     }
 
@@ -4634,7 +4860,7 @@ export class PanelService {
         ...(input.category !== undefined
           ? { category: this.normalizeDocumentCategory(input.category) }
           : {}),
-        ...(input.body !== undefined ? { body: input.body.trim() } : {}),
+        ...(sanitizedBody !== undefined ? { body: sanitizedBody } : {}),
       },
     });
 
@@ -4763,14 +4989,19 @@ export class PanelService {
       throw new PanelError('Informe o conteúdo do documento antes de emitir.', 400);
     }
 
-    const renderedContent = renderDocumentVariables(rawBody, {
-      patientName: patient.name ?? 'Paciente',
-      patientCpf: this.decryptClinicalNullable(patient.cpf, professionalId),
-      patientBirthDate: patient.birthDate,
-      professionalName: professional.name,
-      professionalCrp: professional.crp,
-      timezone: professional.timezone,
-    });
+    const renderedContent = sanitizeClinicalHtml(
+      renderDocumentVariables(rawBody, {
+        patientName: patient.name ?? 'Paciente',
+        patientCpf: this.decryptClinicalNullable(patient.cpf, professionalId),
+        patientBirthDate: patient.birthDate,
+        professionalName: resolveProfessionalDisplayName(professional),
+        professionalCrp: professional.crp,
+        timezone: professional.timezone,
+      }),
+    );
+    if (!renderedContent) {
+      throw new PanelError('Informe o conteúdo do documento antes de emitir.', 400);
+    }
 
     const created = await this.prisma.issuedDocument.create({
       data: {
@@ -4894,9 +5125,9 @@ export class PanelService {
       lgpdNotice:
         'Exportação integral dos dados pessoais, atendimentos, registros financeiros e prontuário clínico vinculados ao profissional responsável, conforme a Lei Geral de Proteção de Dados.',
       professional: {
-        name: professional.name,
+        name: resolveProfessionalDisplayName(professional),
         crp: professional.crp ?? null,
-        email: professional.email ?? null,
+        email: resolveProfessionalPublicEmail(professional),
         timezone: professional.timezone,
       },
       patient: {
@@ -5921,7 +6152,8 @@ export class PanelService {
       });
       for (const evo of evolutions) {
         if (lastEvoMap.has(evo.patientId)) continue;
-        const plain = this.decryptClinicalRequired(evo.content, professional.id);
+        const decrypted = this.decryptClinicalRequired(evo.content, professional.id);
+        const plain = extractPlainClinicalText(decrypted);
         lastEvoMap.set(evo.patientId, {
           id: evo.id,
           sessionDate: toDateOnlyIso(evo.sessionDate),
@@ -6182,7 +6414,7 @@ export class PanelService {
     const pathUrl = `/anamnese/${rawToken}`;
     const url = `${base}${pathUrl}`;
     const firstName = (patient.name || 'Paciente').trim().split(/\s+/)[0] || 'Paciente';
-    const message = `Olá, ${firstName}! Segue o link seguro para preencher seu pré-cadastro e anamnese inicial com ${professional.name} (válido por 7 dias): ${url}`;
+    const message = `Olá, ${firstName}! Segue o link seguro para preencher seu pré-cadastro e anamnese inicial com ${resolveProfessionalDisplayName(professional)} (válido por 7 dias): ${url}`;
 
     return {
       tokenId: created.id,
@@ -6203,7 +6435,18 @@ export class PanelService {
     const record = await this.prisma.patientIntakeToken.findUnique({
       where: { tokenHash },
       include: {
-        professional: { select: { name: true, crp: true } },
+        professional: {
+          select: {
+            name: true,
+            displayName: true,
+            headline: true,
+            crp: true,
+            slug: true,
+            avatarUrl: true,
+            avatarMode: true,
+            avatarVersion: true,
+          },
+        },
         patient: { select: { name: true, socialName: true } },
       },
     });
@@ -6228,10 +6471,17 @@ export class PanelService {
       record.patient.socialName?.trim() || record.patient.name?.trim() || 'Paciente';
     const firstName = displayName.split(/\s+/)[0] || 'Paciente';
 
+    const profDisplayName = resolveProfessionalDisplayName(record.professional);
+    const profAvatar = resolveProfessionalAvatar(record.professional);
+
     return {
       valid: true,
-      professionalName: record.professional.name,
+      professionalName: profDisplayName,
       professionalCrp: record.professional.crp ?? null,
+      professionalHeadline: record.professional.headline?.trim() || null,
+      professionalAvatarUrl: profAvatar.avatarUrl,
+      professionalAvatarMode: profAvatar.avatarMode,
+      professionalInitials: profAvatar.initials,
       patientFirstName: firstName,
       expiresAt: record.expiresAt.toISOString(),
     };
@@ -6743,7 +6993,8 @@ export class PanelService {
     }
 
     const recipientName =
-      professional.pixRecipientName?.trim() || professional.name;
+      professional.pixRecipientName?.trim() ||
+      resolveProfessionalDisplayName(professional);
     const recipientCity = professional.pixRecipientCity?.trim() || 'SAO PAULO';
     const txId = `FECH${periodCompact}${patient.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 12)}`;
 
@@ -7010,7 +7261,7 @@ export class PanelService {
     return {
       month: monthDt.toFormat('yyyy-MM'),
       monthLabel,
-      professionalName: professional.name,
+      professionalName: resolveProfessionalDisplayName(professional),
       professionalCrp: professional.crp ?? null,
       generatedAtLabel: nowDt.toFormat('dd/MM/yyyy HH:mm'),
       count: entries.length,

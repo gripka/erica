@@ -65,6 +65,17 @@ function makeProfessional(overrides: Partial<Professional> = {}): Professional {
     invitePatientToGoogleEvent: false,
     autoCreateGoogleMeet: false,
     isActive: true,
+    role: 'professional',
+    accountStatus: 'active',
+    approvedAt: null,
+    approvedBy: null,
+    displayName: null,
+    headline: null,
+    bio: null,
+    publicEmail: null,
+    avatarMode: 'initials',
+    avatarVersion: 0,
+    profileCustomized: false,
     createdAt: new Date(),
     updatedAt: new Date(),
     ...overrides,
@@ -414,7 +425,7 @@ describe('Clinical Records (Anamnesis & Evolutions) and CFP 06/2019 Documents', 
       'Primeiro acompanhamento psicológico.',
     );
 
-    // 2. Evolutions CRUD with linked appointment
+    // 2. Evolutions CRUD with linked appointment + rich-text XSS sanitization
     const evoCreateRes = await app.inject({
       method: 'POST',
       url: `/api/panel/patients/${patientA.id}/evolutions`,
@@ -423,12 +434,22 @@ describe('Clinical Records (Anamnesis & Evolutions) and CFP 06/2019 Documents', 
         sessionDate: '2026-12-08',
         appointmentId: appointmentsDb[0]!.id,
         title: 'Sessão inicial',
-        content: 'Acolhimento e mapeamento de estressores.',
+        content:
+          '<p style="color:red" onclick="alert(1)">Acolhimento e <b>mapeamento</b> de estressores.<script>alert(1)</script><img src=x onerror=alert(2)><a href="javascript:alert(3)">nota</a></p><ul><li class="x">Sono</li></ul>',
       },
     });
     expect(evoCreateRes.statusCode).toBe(201);
     const evoId = evoCreateRes.json().evolution.id as string;
+    const createdEvoContent = evoCreateRes.json().evolution.content as string;
     expect(evoCreateRes.json().evolution.appointmentId).toBe(appointmentsDb[0]!.id);
+    expect(createdEvoContent).toBe(
+      '<p>Acolhimento e <strong>mapeamento</strong> de estressores.nota</p><ul><li>Sono</li></ul>',
+    );
+    expect(createdEvoContent).not.toContain('<script');
+    expect(createdEvoContent).not.toContain('onerror');
+    expect(createdEvoContent).not.toContain('javascript:');
+    expect(createdEvoContent).not.toContain('style=');
+    expect(createdEvoContent).not.toContain('onclick=');
 
     const evoPatchRes = await app.inject({
       method: 'PATCH',

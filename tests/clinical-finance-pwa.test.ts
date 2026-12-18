@@ -64,6 +64,17 @@ function makeProfessional(overrides: Partial<Professional> = {}): Professional {
     invitePatientToGoogleEvent: false,
     autoCreateGoogleMeet: false,
     isActive: true,
+    role: 'professional',
+    accountStatus: 'active',
+    approvedAt: null,
+    approvedBy: null,
+    displayName: null,
+    headline: null,
+    bio: null,
+    publicEmail: null,
+    avatarMode: 'initials',
+    avatarVersion: 0,
+    profileCustomized: false,
     createdAt: new Date(),
     updatedAt: new Date(),
     ...overrides,
@@ -898,10 +909,19 @@ describe('Rotina Clínica, Financeiro BR & PWA (VernaPsi)', () => {
     const swRes = await app.inject({ method: 'GET', url: '/sw.js' });
     expect(swRes.statusCode).toBe(200);
     expect(swRes.headers['content-type']).toContain('application/javascript');
+    expect(swRes.headers['cache-control']).toBe('no-cache');
     expect(swRes.headers['service-worker-allowed']).toBe('/');
-    expect(swRes.body).toContain("vernapsi-static-v3");
+    expect(swRes.body).toContain("vernapsi-static-v11");
+    expect(swRes.body).toContain("/panel-motion.css?v=7");
+    expect(swRes.body).toContain("/panel-motion.js?v=6");
+    expect(swRes.body).toContain("/panel-editor.css?v=1");
+    expect(swRes.body).toContain("/panel-editor.js?v=1");
     expect(swRes.body).toContain("path.startsWith('/api/')");
     expect(swRes.body).toContain("path.startsWith('/painel/')");
     expect(swRes.body).toContain("path.startsWith('/anamnese/')");
+
+    const versionedIconRes = await app.inject({ method: 'GET', url: '/pwa-icon-192.png?v=3' });
+    expect(versionedIconRes.statusCode).toBe(200);
+    expect(versionedIconRes.headers['cache-control']).toBe('public, max-age=31536000, immutable');
   });
 });

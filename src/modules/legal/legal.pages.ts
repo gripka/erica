@@ -2,9 +2,11 @@ import { PublicSiteConfig, resolvePublicSiteConfig } from '../../config/public-u
 import {
   VERNAPSI_BASE_CSS,
   VERNAPSI_HEAD_ASSETS,
+  VERNAPSI_PUBLIC_CHROME_SCRIPT,
   renderSocialMetaTags,
   renderVernaPsiFooter,
   renderVernaPsiHeader,
+  serializeSafeJsonLd,
 } from './brand-theme';
 
 interface TocItem {
@@ -23,29 +25,71 @@ interface LegalDocumentOptions {
   site: PublicSiteConfig;
 }
 
+const LEGAL_UPDATED_AT = '16 de dezembro de 2026';
+const LEGAL_UPDATED_ISO = '2026-12-16';
+
 function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
   const tocLinks = options.toc
     .map((item) => `<a class="toc-link" href="#${item.id}">${item.label}</a>`)
     .join('\n          ');
+
+  const pageUrl = `${options.site.baseUrl}${options.canonicalPath}`;
+  const legalJsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebPage',
+        '@id': `${pageUrl}#webpage`,
+        url: pageUrl,
+        name: `${options.title} | VernaPsi`,
+        description: options.subtitle,
+        inLanguage: 'pt-BR',
+        dateModified: LEGAL_UPDATED_ISO,
+        isPartOf: {
+          '@id': `${options.site.baseUrl}/#website`,
+        },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        '@id': `${pageUrl}#breadcrumb`,
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: 'Início',
+            item: `${options.site.baseUrl}/`,
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: options.title,
+            item: pageUrl,
+          },
+        ],
+      },
+    ],
+  };
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${options.title} — VernaPsi</title>
-  <link rel="canonical" href="${options.site.baseUrl}${options.canonicalPath}" />${renderSocialMetaTags({
-    title: `${options.title} — VernaPsi`,
+  <title>${options.title} | VernaPsi</title>
+  <link rel="canonical" href="${pageUrl}" />${renderSocialMetaTags({
+    title: `${options.title} | VernaPsi`,
     description: options.subtitle,
     path: options.canonicalPath,
     site: options.site,
+    robots: 'index',
   })}
   ${VERNAPSI_HEAD_ASSETS}
+  <script type="application/ld+json">${serializeSafeJsonLd(legalJsonLd)}</script>
   <style>
     ${VERNAPSI_BASE_CSS}
 
     .doc-hero {
-      padding-block: 48px 32px;
+      padding-block: 44px 30px;
       border-bottom: 1px solid var(--rule);
     }
 
@@ -55,7 +99,7 @@ function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
       gap: 8px;
       font-size: 0.88rem;
       color: var(--ink-soft);
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
     .doc-breadcrumb a {
@@ -64,9 +108,14 @@ function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
       font-weight: 500;
     }
 
-    .doc-breadcrumb a:hover {
-      text-decoration: underline;
-      text-underline-offset: 2px;
+    @media (hover: hover) and (pointer: fine) {
+      .doc-breadcrumb a:hover {
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+      .toc-link:hover {
+        color: var(--brand);
+      }
     }
 
     .doc-title {
@@ -81,20 +130,22 @@ function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
     }
 
     .doc-subtitle {
-      font-size: 1.02rem;
+      font-size: 1rem;
       color: var(--ink-soft);
-      max-width: 64ch;
+      max-width: 68ch;
       margin: 0 0 12px;
+      line-height: 1.65;
     }
 
     .doc-updated {
       font-size: 0.85rem;
       color: var(--ink-soft);
+      font-variant-numeric: tabular-nums;
     }
 
     .doc-layout {
       display: grid;
-      grid-template-columns: 230px minmax(0, 1fr);
+      grid-template-columns: 250px minmax(0, 1fr);
       gap: 48px;
       padding-block: 40px 12px;
       align-items: start;
@@ -106,41 +157,39 @@ function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
 
     .doc-toc {
       position: sticky;
-      top: 24px;
+      top: 92px;
       border-right: 1px solid var(--rule);
       padding-right: 20px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 5px;
     }
 
     .doc-toc-title {
       font-size: 0.82rem;
-      font-weight: 600;
-      color: var(--ink);
-      margin: 0 0 6px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--brand);
+      margin: 0 0 8px;
     }
 
     .toc-link {
-      font-size: 0.86rem;
-      line-height: 1.4;
+      font-size: 0.85rem;
+      line-height: 1.42;
       color: var(--ink-soft);
       text-decoration: none;
-      padding: 5px 0;
+      padding: 4px 0;
       transition: color 150ms ease;
     }
 
-    .toc-link:hover {
-      color: var(--brand);
-    }
-
     .doc-article {
-      max-width: 66ch;
+      max-width: 68ch;
       min-width: 0;
     }
 
     .doc-section {
-      scroll-margin-top: 24px;
+      scroll-margin-top: 88px;
     }
 
     .doc-section + .doc-section {
@@ -151,7 +200,7 @@ function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
 
     .doc-section h2 {
       font-family: var(--font-display);
-      font-size: 1.55rem;
+      font-size: 1.58rem;
       font-weight: 600;
       line-height: 1.22;
       margin: 0 0 12px;
@@ -177,7 +226,7 @@ function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
     .doc-section li {
       margin-bottom: 9px;
       font-size: 0.95rem;
-      line-height: 1.65;
+      line-height: 1.66;
       color: var(--ink);
     }
 
@@ -201,9 +250,11 @@ function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
     .policy-call-out {
       margin: 16px 0;
       padding: 16px 20px;
-      border-left: 2px solid var(--brand);
+      border-left: 3px solid var(--brand);
+      border-radius: 0 10px 10px 0;
       background: var(--paper-subtle);
       font-size: 0.93rem;
+      line-height: 1.68;
       color: var(--ink);
     }
 
@@ -256,6 +307,9 @@ function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
         flex-direction: column;
         padding: 6px 16px 12px;
         border-top: 1px solid var(--rule);
+      }
+      .doc-toc-mobile[open] .doc-toc-mobile-list {
+        animation: editorialReveal 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
       }
       .toc-link {
         min-height: 44px;
@@ -318,6 +372,14 @@ function renderLegalDocumentLayout(options: LegalDocumentOptions): string {
   </main>
 
   ${renderVernaPsiFooter(options.site)}
+  <script>
+    (function () {
+      var reduceMotion = Boolean(
+        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      );
+      ${VERNAPSI_PUBLIC_CHROME_SCRIPT}
+    })();
+  </script>
 </body>
 </html>`;
 }
@@ -331,84 +393,106 @@ export function renderPrivacyPolicyPage(
     canonicalPath: '/privacidade',
     site,
     subtitle:
-      'Como a VernaPsi coleta, protege e trata dados pessoais e informações da integração com o Google Calendar em conformidade com a LGPD.',
-    updatedAt: '08 de dezembro de 2026',
+      'Política de Privacidade do VernaPsi: papéis na LGPD, criptografia de prontuários, regras do CFP e conformidade com a Google API Limited Use.',
+    updatedAt: LEGAL_UPDATED_AT,
     toc: [
-      { id: 'sec-1', label: '1. Identificação da Plataforma' },
-      { id: 'sec-2', label: '2. Dados Tratados' },
-      { id: 'sec-3', label: '3. Finalidade do Tratamento' },
-      { id: 'sec-4', label: '4. Integração com Google Calendar (Limited Use)' },
-      { id: 'sec-5', label: '5. Segurança e Segregação de Dados' },
-      { id: 'sec-6', label: '6. Direitos dos Titulares (LGPD)' },
-      { id: 'sec-7', label: '7. Revogação de Acesso e Exclusão' },
-      { id: 'sec-8', label: '8. Contato em Privacidade' },
+      { id: 'sec-1', label: '1. Escopo e Identificação' },
+      { id: 'sec-2', label: '2. Papéis de Tratamento (LGPD)' },
+      { id: 'sec-3', label: '3. Categorias de Dados e Bases Legais' },
+      { id: 'sec-4', label: '4. Medidas Técnicas de Segurança' },
+      { id: 'sec-5', label: '5. Google APIs e Limited Use' },
+      { id: 'sec-6', label: '6. Suboperadores e Transferência Internacional' },
+      { id: 'sec-7', label: '7. Retenção, Guarda CFP e Exclusão' },
+      { id: 'sec-8', label: '8. Direitos dos Titulares e Incidentes' },
+      { id: 'sec-9', label: '9. Encarregado (DPO) e Contato' },
     ],
     bodyHtml: `
       <section id="sec-1" class="doc-section">
-        <h2>1. Identificação da Plataforma</h2>
-        <p>Esta Política de Privacidade aplica-se à plataforma de agendamento e gestão psicológica <strong>VernaPsi</strong>, disponível em <strong>${site.baseUrl}</strong>, destinada a psicólogos(as) devidamente inscritos no Conselho Regional de Psicologia e aos pacientes que agendam ou acompanham seus atendimentos por meio dos links públicos disponibilizados por cada profissional.</p>
+        <h2>1. Escopo e Identificação da Plataforma</h2>
+        <p>Esta Política de Privacidade regula o tratamento de dados pessoais realizado na plataforma <strong>VernaPsi</strong>, acessível em <strong>${site.baseUrl}</strong>, destinada a psicólogos(as) legalmente habilitados no Brasil e aos pacientes que utilizam os links públicos de agendamento e formulários de anamnese disponibilizados pelo profissional responsável.</p>
+        <p>O tratamento de dados observa a Lei Geral de Proteção de Dados Pessoais (<strong>LGPD, Lei nº 13.709/2018</strong>), o Marco Civil da Internet (Lei nº 12.965/2014), as diretrizes aplicáveis do Conselho Federal de Psicologia (CFP) e a Google API Services User Data Policy.</p>
       </section>
 
       <section id="sec-2" class="doc-section">
-        <h2>2. Dados Tratados</h2>
-        <p>A VernaPsi coleta apenas as informações necessárias para viabilizar o agendamento e a gestão do consultório:</p>
+        <h2>2. Papéis de Tratamento (Controlador e Operador)</h2>
+        <p>Para plena clareza jurídica nos termos dos arts. 5º, VI e VII, da LGPD, os papéis de tratamento são divididos conforme a natureza dos dados:</p>
         <ul>
-          <li><strong>Dados cadastrais do profissional:</strong> nome de exibição, e-mail, identificador e foto da conta Google utilizada no acesso, número de registro profissional (CRP), telefone/WhatsApp, endereço de atendimento, configurações de agenda, dados para cobrança por Pix e autorizações OAuth do Google Calendar.</li>
-          <li><strong>Dados de agendamento do paciente:</strong> nome, telefone/WhatsApp, e-mail opcional, data, horário, modalidade da sessão (online ou presencial), registro de consentimento LGPD e informações administrativas da consulta.</li>
-          <li><strong>Registros clínicos:</strong> anamnese, histórico, evoluções de sessão, documentos emitidos e eventuais transcrições ou anotações vinculadas ao atendimento pelo profissional, sob sua responsabilidade exclusiva.</li>
+          <li><strong>Dados de pacientes e registros clínicos sensíveis:</strong> o <strong>Psicólogo(a) titular da conta é o Controlador</strong> dos dados pessoais e dos dados pessoais sensíveis de saúde de seus pacientes (arts. 5º, II, e 11 da LGPD), definindo as finalidades clínicas, a base legal, os avisos de privacidade e o tempo de guarda. O <strong>VernaPsi atua estritamente como Operador</strong>, executando a hospedagem, a cifragem e o processamento técnico segundo as configurações e instruções do profissional.</li>
+          <li><strong>Dados da conta do profissional:</strong> o <strong>VernaPsi atua como Controlador</strong> exclusivamente em relação aos dados cadastrais, de autenticação, logs de acesso, segurança e eventual faturamento da conta do próprio profissional na plataforma.</li>
         </ul>
       </section>
 
       <section id="sec-3" class="doc-section">
-        <h2>3. Finalidade do Tratamento</h2>
-        <p>Os dados são tratados exclusivamente para:</p>
+        <h2>3. Categorias de Dados Tratados e Bases Legais</h2>
+        <p>Coletamos apenas os dados necessários ao funcionamento seguro do consultório e ao cumprimento de obrigações legais:</p>
         <ul>
-          <li>Permitir o agendamento, aprovação, confirmação, reagendamento e cancelamento de sessões entre paciente e profissional;</li>
-          <li>Sincronizar horários ocupados e eventos de consulta com o Google Calendar autorizado pelo profissional, inclusive com geração de link do Google Meet quando habilitado;</li>
-          <li>Viabilizar ao profissional a gestão de seus pacientes, cobranças por Pix, recibos e prontuário privativo;</li>
-          <li>Enviar comunicações operacionais relacionadas às consultas agendadas.</li>
+          <li><strong>Dados da conta do profissional:</strong> nome de exibição, e-mail, identificador e foto da conta Google utilizada na autenticação, número de registro no CRP, telefone, endereço de atendimento, regras de expediente, dados para recebimento via Pix e autorização de integração com o Google Calendar. <em>Base legal:</em> execução de contrato (art. 7º, V, da LGPD) e cumprimento de obrigação legal (art. 7º, II).</li>
+          <li><strong>Dados operacionais de agendamento:</strong> nome do paciente, telefone/WhatsApp, e-mail quando informado, data, horário, modalidade (online ou presencial), status da consulta, histórico de pagamentos/pacotes e registro de ciência/consentimento no agendamento público. <em>Base legal:</em> execução de contrato ou procedimentos preliminares (art. 7º, V) e consentimento quando aplicável (art. 7º, I).</li>
+          <li><strong>Dados clínicos sensíveis de saúde:</strong> prontuário, anamnese online, queixa principal, evoluções por sessão, documentos psicológicos emitidos conforme a Resolução CFP nº 06/2019 e eventuais notas ou transcrições de atendimento inseridas ou vinculadas pelo profissional. <em>Base legal:</em> tutela da saúde realizada por profissional de saúde habilitado (art. 11, II, "f") e/ou consentimento específico e destacado do titular (art. 11, I), sob gestão do Controlador.</li>
+          <li><strong>Logs técnicos de segurança e auditoria:</strong> endereço IP, agente de usuário, identificadores de sessão, data e hora de acesso e eventos críticos de autenticação/operação. <em>Base legal:</em> cumprimento de obrigação legal (art. 7º, II, da LGPD e art. 15 do Marco Civil da Internet) e legítimo interesse na prevenção de fraudes e segurança da informação (art. 7º, IX).</li>
         </ul>
-        <p><strong>A VernaPsi não vende, aluga, compartilha nem utiliza dados de profissionais ou pacientes para fins publicitários ou perfilamento comercial.</strong></p>
+        <p><strong>A VernaPsi não comercializa, aluga nem utiliza dados pessoais ou clínicos para publicidade comportamental, perfilamento comercial ou treinamento de modelos de inteligência artificial.</strong></p>
       </section>
 
       <section id="sec-4" class="doc-section">
-        <h2>4. Integração com Google Calendar e Google APIs (Limited Use)</h2>
-        <p>Quando o profissional conecta sua conta Google, a plataforma solicita autorização estritamente para as ações necessárias à rotina da agenda:</p>
+        <h2>4. Medidas Técnicas e Administrativas de Segurança</h2>
+        <p>Em conformidade com o art. 46 da LGPD e com a natureza sensível das informações de saúde, o VernaPsi aplica camadas reais de proteção técnica:</p>
         <ul>
-          <li>Identificar a conta autenticada (nome, e-mail e foto de perfil);</li>
-          <li>Listar os calendários da conta e, quando solicitado pelo profissional, criar uma agenda dedicada para atendimentos;</li>
-          <li>Consultar disponibilidade de horários (FreeBusy) e criar, atualizar ou remover eventos de consulta e links do Google Meet na agenda escolhida.</li>
+          <li><strong>Criptografia forte em repouso:</strong> prontuários, evoluções clínicas, anamneses, transcrições de sessão e credenciais de integração com o Google são cifrados com criptografia autenticada antes do armazenamento em banco de dados.</li>
+          <li><strong>Criptografia em trânsito (HTTPS/TLS):</strong> toda comunicação entre navegador, servidor da aplicação e serviços externos trafega sob protocolo HTTPS/TLS atualizado.</li>
+          <li><strong>Isolamento lógico estrito por conta profissional:</strong> consultas, fichas de pacientes, prontuários, documentos e lançamentos financeiros ficam segregados por conta autenticada, impedindo acesso cruzado entre profissionais.</li>
+          <li><strong>Sessões revogáveis e expiração por inatividade:</strong> cookies de sessão protegidos e assinados, expiração automática por inatividade e gerenciamento no painel para encerramento remoto de sessões ativas.</li>
+          <li><strong>Proteção contra acessos e scripts não autorizados:</strong> validação de origem em operações de escrita e proteções técnicas contra acessos e scripts não autorizados em todas as páginas da plataforma.</li>
+          <li><strong>Zero dados clínicos no armazenamento local do navegador:</strong> o sistema não persiste nomes de pacientes, prontuários, evoluções ou valores clínicos no armazenamento local do navegador nem em cache offline (restrito apenas a recursos estáticos de interface).</li>
         </ul>
-        <div class="policy-call-out">
-          <strong>Conformidade com a Google API Services User Data Policy:</strong> O uso e a transferência para qualquer outro aplicativo das informações recebidas das APIs do Google pela plataforma <strong>VernaPsi</strong> (<code>${site.host}</code>) seguem integralmente a <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>, incluindo os requisitos de <strong>Limited Use</strong>. Os dados obtidos via Google APIs não são vendidos, não são utilizados para publicidade nem para treinamento de modelos de inteligência artificial, e não são compartilhados com terceiros, salvo quando indispensável à operação do serviço, mediante consentimento ou por obrigação legal.
-        </div>
       </section>
 
       <section id="sec-5" class="doc-section">
-        <h2>5. Segurança, Sigilo e Segregação de Dados</h2>
-        <p>A VernaPsi adota controles técnicos e administrativos compatíveis com a sensibilidade dos dados de saúde:</p>
+        <h2>5. Integração com APIs do Google e Cláusula Limited Use</h2>
+        <p>Quando o profissional opta por autenticar-se e conectar sua conta Google, o VernaPsi solicita exclusivamente os escopos necessários às funcionalidades habilitadas:</p>
         <ul>
-          <li><strong>Isolamento por conta profissional:</strong> cada profissional acessa exclusivamente seus próprios agendamentos, pacientes, prontuários, documentos e configurações, sem acesso cruzado entre contas.</li>
-          <li><strong>Criptografia forte em repouso e em trânsito:</strong> credenciais de acesso às APIs do Google, prontuários, evoluções clínicas, transcrições de sessão e demais registros clínicos sensíveis são armazenados com criptografia autenticada e trafegam sob proteção TLS/HTTPS.</li>
-          <li><strong>Controles de acesso e sigilo operacional:</strong> sessões autenticadas utilizam cookies assinados com expiração, restrição de cache em páginas restritas e proteção contra exposição indevida em registros de sistema.</li>
+          <li><strong>Autenticação segura da conta Google (perfil básico):</strong> nome, endereço de e-mail e foto de perfil para criação e acesso à conta do profissional.</li>
+          <li><strong>Google Calendar:</strong> listar calendários da conta, criar e colorir uma agenda dedicada para o consultório quando solicitado, consultar períodos ocupados (verificação de disponibilidade) e criar, atualizar ou remover eventos de consulta na agenda selecionada.</li>
+          <li><strong>Google Meet e transcrições (quando habilitados):</strong> gerar automaticamente o link da sala Google Meet para sessões online e importar ou vincular transcrições autorizadas pelo profissional ao prontuário da sessão correspondente.</li>
         </ul>
+        <div class="policy-call-out">
+          <strong>Google API Services User Data Policy (Limited Use):</strong> O uso e a transferência para qualquer outro aplicativo das informações recebidas das APIs do Google pela plataforma <strong>VernaPsi</strong> (<code>${site.host}</code>) cumprem integralmente a <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>, incluindo os requisitos de <strong>Limited Use</strong>. Os dados obtidos via APIs do Google <strong>não são vendidos, não são usados para publicidade e não são utilizados para treinar modelos de inteligência artificial</strong>, nem compartilhados com terceiros, salvo quando estritamente indispensável à entrega da funcionalidade solicitada pelo usuário, por obrigação legal ou mediante autorização expressa.
+        </div>
+        <p>O profissional pode desconectar a integração no painel da conta ou revogar o acesso diretamente em sua conta Google pelo endereço <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">https://myaccount.google.com/permissions</a>.</p>
       </section>
 
       <section id="sec-6" class="doc-section">
-        <h2>6. Direitos dos Titulares sob a LGPD (Lei nº 13.709/2018)</h2>
-        <p>Nos atendimentos psicológicos, o profissional responsável atua como <strong>Controlador</strong> dos dados cadastrais e clínicos de seus pacientes, cabendo à plataforma o papel de <strong>Operadora</strong> da infraestrutura tecnológica.</p>
-        <p>Nos termos da Lei Geral de Proteção de Dados Pessoais (Lei nº 13.709/2018), os titulares podem exercer seus direitos de confirmação de tratamento, acesso, retificação, portabilidade em formato estruturado, revogação de consentimento e eliminação de dados desnecessários, observadas as obrigações legais e normativas de guarda documental aplicáveis à Psicologia.</p>
+        <h2>6. Suboperadores, Compartilhamento e Transferência Internacional</h2>
+        <p>O VernaPsi compartilha dados apenas com suboperadores técnicos estritamente necessários à operação do serviço e sob obrigações de confidencialidade e segurança:</p>
+        <ul>
+          <li><strong>Google LLC:</strong> autenticação da conta Google, sincronização com Google Calendar e geração de reuniões/integrações do Google Meet, quando conectados pelo profissional.</li>
+          <li><strong>Provedor de e-mail transacional:</strong> envio de confirmações de agendamento, notificações operacionais e lembretes de consulta relacionados aos atendimentos.</li>
+          <li><strong>Infraestrutura de hospedagem e banco de dados:</strong> servidores gerenciados com acesso restrito, cópias de segurança criptografadas e monitoramento técnico.</li>
+        </ul>
+        <p>Alguns desses provedores podem processar dados em servidores situados fora do Brasil. Nesses casos, a transferência internacional observa os requisitos do <strong>art. 33 da LGPD</strong>, adotando fornecedores com padrão adequado de proteção de dados e salvaguardas contratuais e técnicas equivalentes.</p>
       </section>
 
       <section id="sec-7" class="doc-section">
-        <h2>7. Revogação de Acesso e Exclusão de Dados</h2>
-        <p>O profissional pode desconectar sua conta Google ou alterar a agenda vinculada nas configurações do painel, bem como revogar todas as permissões concedidas ao aplicativo a qualquer momento em <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">https://myaccount.google.com/permissions</a>.</p>
-        <p>Pacientes que desejarem corrigir ou solicitar a exclusão de seus dados podem procurar diretamente o profissional responsável pelo atendimento ou escrever para o canal abaixo.</p>
+        <h2>7. Retenção, Guarda Legal de Prontuários e Exclusão</h2>
+        <p>Os dados permanecem armazenados enquanto a conta do profissional estiver ativa e forem necessários às finalidades informadas:</p>
+        <ul>
+          <li><strong>Guarda mínima de prontuários psicológicos:</strong> nos termos da <strong>Resolução CFP nº 01/2009</strong>, a guarda dos registros documentais e prontuários psicológicos pelo prazo mínimo de <strong>5 (cinco) anos</strong> é dever legal e ético do psicólogo(a) Controlador. O profissional pode exportar seus registros estruturados a qualquer momento pelo painel para manutenção de cópia própria.</li>
+          <li><strong>Logs de acesso:</strong> registros de conexão e auditoria de segurança são mantidos pelo prazo mínimo previsto em lei para proteção contra fraudes e cumprimento de obrigações regulatórias.</li>
+          <li><strong>Encerramento e exclusão definitiva:</strong> mediante solicitação de encerramento da conta pelo profissional, os dados ativos serão excluídos de forma definitiva no prazo de até 30 (trinta) dias, ressalvadas as hipóteses de conservação autorizadas ou exigidas pelo art. 16 da LGPD.</li>
+        </ul>
       </section>
 
       <section id="sec-8" class="doc-section">
-        <h2>8. Canal de Contato e Suporte em Privacidade</h2>
-        <p>Para solicitações relacionadas à LGPD, dúvidas sobre esta Política de Privacidade ou suporte técnico, escreva para <a href="mailto:${site.contactEmail}">${site.contactEmail}</a> ou acesse <a href="${site.baseUrl}">${site.baseUrl}</a>.</p>
+        <h2>8. Direitos dos Titulares (Art. 18) e Incidentes de Segurança (Art. 48)</h2>
+        <p>Em conformidade com o <strong>art. 18 da LGPD</strong>, os titulares de dados pessoais podem solicitar confirmação da existência de tratamento, acesso aos dados, correção de informações incompletas ou desatualizadas, anonimização, bloqueio ou eliminação de dados desnecessários, portabilidade em formato estruturado, informação sobre compartilhamento e revogação de consentimento, observadas as normas de guarda documental da Psicologia.</p>
+        <p>Quando a solicitação envolver dados clínicos ou de agendamento vinculados a um consultório, o paciente deve encaminhá-la prioritariamente ao <strong>psicólogo(a) Controlador</strong> responsável pelo atendimento; o VernaPsi prestará apoio técnico imediato ao profissional sempre que acionado.</p>
+        <p><strong>Comunicação de incidentes de segurança:</strong> na hipótese de incidente de segurança que possa acarretar risco ou dano relevante aos titulares, o VernaPsi atuará imediatamente na contenção e remediação técnica, notificará os profissionais afetados e apoiará as comunicações à Autoridade Nacional de Proteção de Dados (ANPD) e aos titulares, nos termos do <strong>art. 48 da LGPD</strong>.</p>
+      </section>
+
+      <section id="sec-9" class="doc-section">
+        <h2>9. Encarregado pelo Tratamento de Dados (DPO) e Contato</h2>
+        <p>Para exercer direitos previstos na LGPD, esclarecer dúvidas sobre esta Política de Privacidade ou reportar questões de segurança, entre em contato com o canal de Encarregado pelo Tratamento de Dados (DPO) da VernaPsi pelo e-mail <a href="mailto:${site.contactEmail}">${site.contactEmail}</a> ou acesse <a href="${site.baseUrl}">${site.baseUrl}</a>.</p>
+        <p>Consulte também os nossos <a href="/termos">Termos de Uso</a> para conhecer as regras contratuais e operacionais da plataforma.</p>
       </section>
     `,
   });
@@ -418,62 +502,79 @@ export function renderTermsOfServicePage(
   site: PublicSiteConfig = resolvePublicSiteConfig(),
 ): string {
   return renderLegalDocumentLayout({
-    title: 'Termos de Serviço',
+    title: 'Termos de Uso',
     activePage: 'terms',
     canonicalPath: '/termos',
     site,
     subtitle:
-      'Condições de uso da plataforma de agendamento e gestão psicológica VernaPsi.',
-    updatedAt: '08 de dezembro de 2026',
+      'Termos de Uso do VernaPsi: elegibilidade com CRP, responsabilidades éticas e legais do psicólogo, propriedade dos dados e regras da plataforma.',
+    updatedAt: LEGAL_UPDATED_AT,
     toc: [
-      { id: 'sec-1', label: '1. Objeto do Serviço' },
-      { id: 'sec-2', label: '2. Responsabilidades do Profissional' },
-      { id: 'sec-3', label: '3. Uso Adequado da Plataforma' },
-      { id: 'sec-4', label: '4. Integrações com Terceiros' },
-      { id: 'sec-5', label: '5. Disponibilidade e Backups' },
-      { id: 'sec-6', label: '6. Limitações de Responsabilidade' },
-      { id: 'sec-7', label: '7. Alterações e Contato' },
+      { id: 'sec-1', label: '1. Objeto e Escopo da Plataforma' },
+      { id: 'sec-2', label: '2. Elegibilidade, CRP e Obrigações Clínicas' },
+      { id: 'sec-3', label: '3. Conta, Segurança e Uso Aceitável' },
+      { id: 'sec-4', label: '4. Propriedade dos Dados e Portabilidade' },
+      { id: 'sec-5', label: '5. Disponibilidade, Backup e Terceiros' },
+      { id: 'sec-6', label: '6. Limitação de Responsabilidade' },
+      { id: 'sec-7', label: '7. Alterações, Rescisão, Foro e Contato' },
     ],
     bodyHtml: `
       <section id="sec-1" class="doc-section">
-        <h2>1. Objeto do Serviço</h2>
-        <p>A plataforma <strong>VernaPsi</strong>, disponível em <strong>${site.baseUrl}</strong>, disponibiliza a profissionais de psicologia ferramentas para publicação de agenda online, recebimento de pedidos de consulta, sincronização com Google Calendar e Google Meet, controle financeiro e registro clínico protegido.</p>
+        <h2>1. Objeto e Escopo da Plataforma</h2>
+        <p>Estes Termos de Uso regulam o acesso e a utilização do software <strong>VernaPsi</strong>, disponível em <strong>${site.baseUrl}</strong>, uma plataforma de apoio à gestão clínica e administrativa que oferece agendamento online, sincronização com Google Calendar e Google Meet, organização de prontuário criptografado, emissão de documentos psicológicos e controle financeiro com Pix e recibos.</p>
+        <div class="policy-call-out">
+          <strong>Escopo estritamente tecnológico:</strong> O VernaPsi fornece infraestrutura de software para organização do consultório. A plataforma <strong>não presta serviços psicológicos, psiquiátricos ou médicos</strong>, <strong>não substitui o julgamento clínico do profissional</strong> e <strong>não funciona como canal de atendimento a urgências ou emergências</strong>.
+        </div>
       </section>
 
       <section id="sec-2" class="doc-section">
-        <h2>2. Responsabilidades do Profissional</h2>
-        <p>Ao utilizar a VernaPsi, o profissional compromete-se a:</p>
+        <h2>2. Elegibilidade, Registro no CRP e Responsabilidade Profissional</h2>
+        <p>O uso das funcionalidades clínicas do VernaPsi é restrito a profissionais legalmente habilitados ao exercício da Psicologia no Brasil, com inscrição ativa e regular no respectivo <strong>Conselho Regional de Psicologia (CRP)</strong>. Ao utilizar a plataforma, o profissional declara e compromete-se a:</p>
         <ul>
-          <li>Manter seus dados cadastrais e de registro atualizados e zelar pela segurança da conta Google conectada ao painel;</li>
-          <li>Atuar em conformidade com o Código de Ética Profissional do Psicólogo e com as resoluções do <strong>Conselho Federal de Psicologia (CFP)</strong>, inclusive a Resolução CFP nº 06/2019 na elaboração e guarda de documentos e prontuários psicológicos;</li>
-          <li>Obter o consentimento adequado do paciente antes de coletar dados de atendimento ou incluir transcrições e notas de sessão no sistema;</li>
-          <li>Revisar quaisquer documentos, declarações, recibos ou cobranças emitidos em seu nome.</li>
+          <li>Manter cadastro verdadeiro, número de CRP regular e informações de atendimento atualizadas;</li>
+          <li>Cumprir integralmente o <strong>Código de Ética Profissional do Psicólogo</strong> e as normas do <strong>Conselho Federal de Psicologia (CFP)</strong>, em especial a <strong>Resolução CFP nº 01/2009</strong> (registro documental e guarda mínima de 5 anos) e a <strong>Resolução CFP nº 06/2019</strong> (elaboração de documentos psicológicos);</li>
+          <li>Atuar como Controlador dos dados pessoais e sensíveis de seus pacientes nos termos da LGPD, informando de maneira clara e obtendo ciência ou consentimento adequado antes de enviar formulários de anamnese online, ativar lembretes por e-mail ou registrar transcrições de atendimentos online;</li>
+          <li>Revisar integralmente declarações, atestados, relatórios, laudos, cobranças Pix e recibos emitidos sob seu nome e registro profissional antes de entregá-los aos pacientes ou terceiros.</li>
         </ul>
       </section>
 
       <section id="sec-3" class="doc-section">
-        <h2>3. Uso Adequado da Plataforma</h2>
-        <p>Não é permitido utilizar a plataforma para finalidades ilícitas, envio de mensagens não solicitadas, tentativa de acesso indevido a contas de terceiros ou qualquer prática que comprometa a estabilidade do serviço. Contas em descumprimento poderão ser suspensas para proteção dos usuários.</p>
+        <h2>3. Conta, Segurança de Acesso e Uso Aceitável</h2>
+        <p>A conta de acesso ao painel do VernaPsi é <strong>pessoal e intransferível</strong>. O profissional é responsável pela guarda de suas credenciais Google, pela proteção dos dispositivos utilizados e pela gestão das sessões ativas, podendo revogar acessos remotamente a qualquer momento no painel da conta.</p>
+        <p>É expressamente proibido utilizar o VernaPsi para:</p>
+        <ul>
+          <li>Finalidades ilícitas, fraudulentas ou incompatíveis com o exercício ético da Psicologia;</li>
+          <li>Compartilhar login ou permitir o acesso de terceiros não autorizados a prontuários e dados clínicos;</li>
+          <li>Tentar obter acesso não autorizado a dados de outras contas, contornar controles de segurança ou explorar vulnerabilidades do sistema;</li>
+          <li>Executar automações abusivas, coleta automatizada de dados (scraping), sobrecarga proposital de requisições ou envio de mensagens não solicitadas (spam).</li>
+        </ul>
+        <p>O descumprimento destas regras poderá resultar na suspensão preventiva ou no encerramento da conta para proteção dos titulares e da integridade da plataforma.</p>
       </section>
 
       <section id="sec-4" class="doc-section">
-        <h2>4. Integrações com Serviços de Terceiros</h2>
-        <p>A sincronização com o Google Calendar, criação de agenda dedicada e geração automática de reuniões no Google Meet dependem de serviços prestados por terceiros e de sua disponibilidade técnica. O vínculo com a conta Google pode ser desconectado ou alterado pelo profissional a qualquer momento.</p>
+        <h2>4. Propriedade dos Dados, Portabilidade e Encerramento</h2>
+        <p><strong>Todos os dados cadastrais, financeiros e clínicos inseridos no VernaPsi pertencem integralmente ao profissional titular da conta</strong> (e aos respectivos titulares dos dados, nos limites da LGPD). O VernaPsi não reivindica titularidade sobre prontuários, evoluções, anamneses ou documentos gerados pelo usuário.</p>
+        <p>O profissional tem direito à portabilidade e pode realizar a exportação estruturada dos registros diretamente no painel a qualquer momento, sendo recomendável manter cópias periódicas de segurança (backup) sob sua própria guarda para cumprimento da Resolução CFP nº 01/2009.</p>
+        <p>Em caso de encerramento da conta solicitado pelo profissional, os dados ativos serão excluídos de forma definitiva no prazo de até <strong>30 (trinta) dias</strong> após a confirmação do encerramento, ressalvadas as obrigações legais de retenção aplicáveis a logs de acesso e registros fiscais.</p>
       </section>
 
       <section id="sec-5" class="doc-section">
-        <h2>5. Disponibilidade, Manutenção e Backups</h2>
-        <p>Mantemos rotinas regulares de manutenção e cópia de segurança (backup) para preservar a integridade dos dados. Eventuais janelas de manutenção ou falhas de rede externas podem ocasionar indisponibilidades temporárias, recomendando-se que o profissional também exporte periodicamente seus registros pela opção disponível na ficha do paciente.</p>
+        <h2>5. Disponibilidade, Manutenção e Integrações de Terceiros</h2>
+        <p>O VernaPsi opera em regime de <strong>melhor esforço</strong>, com monitoramento contínuo e rotinas regulares de backup criptografado para preservar a integridade dos dados. Janelas programadas de manutenção técnica, atualizações de segurança ou falhas de conectividade externa podem causar interrupções temporárias.</p>
+        <p>Recursos integrados a serviços de terceiros, incluindo <strong>Google Calendar</strong>, <strong>Google Meet</strong>, provedores de envio de e-mail transacional e instituições bancárias responsáveis pela liquidação de pagamentos via <strong>Pix</strong>, dependem da disponibilidade, das políticas e do funcionamento técnico desses respectivos fornecedores. O VernaPsi não garante a disponibilidade contínua nem se responsabiliza por falhas, alterações técnicas de integração ou indisponibilidades originadas nesses serviços externos.</p>
       </section>
 
       <section id="sec-6" class="doc-section">
-        <h2>6. Limitações de Responsabilidade</h2>
-        <p>A VernaPsi fornece suporte administrativo e organizacional ao consultório, não presta atendimento psicológico direto, não substitui o julgamento clínico do profissional e não se responsabiliza por decisões terapêuticas, conteúdo inserido pelos usuários ou instabilidades decorrentes de serviços externos.</p>
+        <h2>6. Limitação de Responsabilidade</h2>
+        <p>Nos limites permitidos pela legislação brasileira, o VernaPsi não se responsabiliza por condutas profissionais, decisões clínicas ou terapêuticas, exatidão de informações inseridas pelos usuários, ausência de consentimento dos pacientes pelo Controlador, inadimplência de pacientes em cobranças Pix ou danos indiretos decorrentes de falhas de serviços externos.</p>
+        <p>Nenhuma disposição destes Termos de Uso afasta ou reduz direitos indisponíveis previstos no Código de Defesa do Consumidor (Lei nº 8.078/1990) ou na LGPD (Lei nº 13.709/2018), quando aplicáveis à relação jurídica estabelecida.</p>
       </section>
 
       <section id="sec-7" class="doc-section">
-        <h2>7. Alterações dos Termos e Contato</h2>
-        <p>Estes Termos de Serviço podem ser atualizados para acompanhar melhorias da plataforma ou exigências legais, mantendo-se a data da revisão vigente no início da página. Dúvidas podem ser encaminhadas para <a href="mailto:${site.contactEmail}">${site.contactEmail}</a>.</p>
+        <h2>7. Propriedade Intelectual, Alterações, Rescisão e Foro</h2>
+        <p>A marca VernaPsi, o código-fonte, a interface e os elementos visuais da plataforma são de titularidade exclusiva dos responsáveis pelo serviço, concedendo-se ao usuário licença limitada, revogável e não exclusiva de uso enquanto a conta permanecer ativa.</p>
+        <p>Estes Termos de Uso podem ser atualizados para refletir evoluções técnicas ou exigências legais. Alterações relevantes serão comunicadas com aviso prévio razoável na plataforma ou por e-mail, mantendo-se sempre visível a data da última revisão no topo desta página.</p>
+        <p>O profissional pode encerrar sua conta a qualquer momento. Estes Termos são regidos pelas leis da República Federativa do Brasil, elegendo-se o foro da comarca competente nos termos da legislação brasileira aplicável (inclusive observadas as regras de proteção ao consumidor, quando cabíveis). Dúvidas ou notificações podem ser enviadas para <a href="mailto:${site.contactEmail}">${site.contactEmail}</a>. Consulte também a nossa <a href="/privacidade">Política de Privacidade</a>.</p>
       </section>
     `,
   });

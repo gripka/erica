@@ -3,6 +3,7 @@ import { formatDateTimePtBr } from '../../lib/date';
 import { maskPhone } from '../../lib/phone';
 import { WhatsAppProvider } from '../../providers/whatsapp/whatsapp.provider';
 import { BotMessages } from '../bot/bot.messages';
+import { resolveProfessionalDisplayName } from '../profile/professional-identity';
 import { ChatSessionContext } from '../bot/bot.types';
 
 export interface ReminderSentItem {
@@ -105,7 +106,7 @@ export class ReminderService {
       );
       const message = BotMessages.appointmentReminder({
         patientName: appt.patient.name,
-        professionalName: appt.professional.name,
+        professionalName: resolveProfessionalDisplayName(appt.professional),
         dateTimeLabel,
       });
 

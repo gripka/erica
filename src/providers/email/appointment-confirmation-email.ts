@@ -273,6 +273,7 @@ export class AppointmentConfirmationEmailService {
     return this.emailProvider.sendEmail({
       to: recipient,
       replyTo: input.professionalEmail?.trim() || undefined,
+      fromName: input.professionalName?.trim() || undefined,
       subject,
       text,
       html,
@@ -299,6 +300,7 @@ export class AppointmentConfirmationEmailService {
       const result = await this.emailProvider.sendEmail({
         to: recipient,
         replyTo: input.professionalEmail?.trim() || undefined,
+        fromName: input.professionalName?.trim() || undefined,
         subject,
         text,
         html,

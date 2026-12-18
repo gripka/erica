@@ -4,6 +4,27 @@ export interface SendEmailInput {
   text: string;
   html?: string;
   replyTo?: string;
+  fromName?: string;
+}
+
+export function formatEmailFromAddress(
+  configuredFrom: string,
+  fromName?: string | null,
+): string {
+  const safeName = (fromName ?? '')
+    .replace(/[\r\n"<>\\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+  if (!safeName) {
+    return configuredFrom;
+  }
+  const bracketMatch = configuredFrom.match(/<([^<>\s]+@[^<>\s]+)>/);
+  const address = bracketMatch?.[1] ?? configuredFrom.trim();
+  if (!address.includes('@')) {
+    return configuredFrom;
+  }
+  return `${safeName} <${address}>`;
 }
 
 export interface SendEmailResult {

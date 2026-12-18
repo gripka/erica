@@ -1,0 +1,652 @@
+/* ==========================================================================
+   VernaPsi Panel Editor & Modal Ergonomics (v1)
+   Paleta travada: #f8f7f3 / #134a31 | color-scheme: light only | Zero emojis
+   ========================================================================== */
+
+:root {
+  --ve-bg: #ffffff;
+  --ve-surface: #fbfaf7;
+  --ve-toolbar-bg: #f6f4ee;
+  --ve-border: #d9d6cc;
+  --ve-border-focus: #134a31;
+  --ve-text: #1c2420;
+  --ve-muted: #5a665f;
+  --ve-accent: #134a31;
+  --ve-accent-soft: rgba(19, 74, 49, 0.11);
+  --ve-accent-ring: 0 0 0 3px rgba(19, 74, 49, 0.14);
+}
+
+/* ---------- 1. Blindagem ergonômica de modais e campos de texto ---------- */
+
+.modal-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: min(560px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
+.modal-card.compact {
+  max-width: min(460px, calc(100vw - 24px));
+}
+
+.modal-card.modal-card-closing {
+  max-width: min(560px, calc(100vw - 24px));
+}
+
+#doc-view-modal .modal-card,
+#doc-template-modal .modal-card,
+#evo-tpl-modal .modal-card {
+  max-width: min(740px, calc(100vw - 24px));
+}
+
+.modal-card.vm-modal-structured {
+  overflow: hidden;
+  padding: 0;
+}
+
+.modal-card.vm-modal-structured > .section-header {
+  flex-shrink: 0;
+  margin-bottom: 0 !important;
+  padding: 18px 22px 14px;
+  border-bottom: 1px solid var(--border, #e5e2d8);
+  background: var(--surface, #ffffff);
+  min-width: 0;
+}
+
+.modal-card.vm-modal-structured > .vm-modal-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.vm-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px 22px 18px;
+  box-sizing: border-box;
+  scrollbar-gutter: stable;
+}
+
+.modal-card.vm-modal-structured > .modal-actions,
+.modal-card.vm-modal-structured .vm-modal-form > .modal-actions {
+  flex-shrink: 0;
+  margin-top: 0 !important;
+  padding: 12px 22px 16px;
+  border-top: 1px solid var(--border, #e5e2d8);
+  background: var(--surface, #ffffff);
+}
+
+/* Containers de texto blindados contra distorção horizontal */
+.field,
+.form-block,
+.panel-card,
+.item-card,
+.item-main,
+.modal-card *,
+.evo-content,
+.doc-print-sheet,
+.doc-print-body {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.field input,
+.field textarea,
+.field select,
+.modal-card input,
+.modal-card textarea,
+.modal-card select {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+}
+
+textarea {
+  resize: vertical !important;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  caret-color: var(--ve-accent);
+}
+
+.field textarea:not(.pix-code-box) {
+  min-height: 92px;
+}
+
+.modal-card textarea#cm-reason,
+.modal-card textarea#pay-notes {
+  min-height: 76px;
+}
+
+.field textarea[readonly] {
+  resize: none !important;
+}
+
+/* ---------- 2. VernaEditor: Editor de texto rico leve e seguro ---------- */
+
+.ve-source-textarea {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+  pointer-events: none !important;
+}
+
+.ve-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  background: var(--ve-bg);
+  border: 1px solid var(--ve-border);
+  border-radius: 11px;
+  overflow: hidden;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.ve-root:focus-within {
+  border-color: var(--ve-border-focus);
+  box-shadow: var(--ve-accent-ring);
+}
+
+.ve-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 8px;
+  background: var(--ve-toolbar-bg);
+  border-bottom: 1px solid var(--ve-border);
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.ve-toolbar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ve-toolbar-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: #d5d2c6;
+  flex-shrink: 0;
+}
+
+.ve-toolbar-spacer {
+  flex: 1 1 auto;
+  min-width: 6px;
+}
+
+.ve-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ve-text);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.ve-btn svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.ve-btn:focus-visible {
+  outline: 2px solid var(--ve-accent);
+  outline-offset: 1px;
+}
+
+.ve-btn.is-active,
+.ve-btn[aria-pressed="true"] {
+  background: var(--ve-accent-soft);
+  color: var(--ve-accent);
+  border-color: rgba(19, 74, 49, 0.25);
+}
+
+.ve-btn-focus {
+  padding: 0 9px;
+  color: var(--ve-muted);
+}
+
+.ve-btn-focus .ve-btn-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ve-btn:hover {
+    background: rgba(19, 74, 49, 0.08);
+    color: var(--ve-accent);
+  }
+  .ve-btn.is-active:hover,
+  .ve-btn[aria-pressed="true"]:hover {
+    background: rgba(19, 74, 49, 0.16);
+  }
+}
+
+.ve-content {
+  width: 100%;
+  min-width: 0;
+  min-height: 156px;
+  max-height: 420px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px;
+  box-sizing: border-box;
+  background: var(--ve-bg);
+  color: var(--ve-text);
+  font-family: inherit;
+  font-size: 0.94rem;
+  line-height: 1.65;
+  outline: none;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  caret-color: var(--ve-accent);
+  -webkit-overflow-scrolling: touch;
+}
+
+.ve-root.ve-variant-document .ve-content {
+  min-height: 260px;
+  max-height: 520px;
+  padding: 20px 24px;
+  font-size: 15px;
+  line-height: 1.65;
+  background: #ffffff;
+}
+
+.ve-root.ve-variant-compact .ve-content {
+  min-height: 126px;
+  max-height: 320px;
+}
+
+.ve-content.is-empty::before {
+  content: attr(data-placeholder);
+  color: #7b867f;
+  pointer-events: none;
+  display: block;
+}
+
+.ve-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  background: var(--ve-surface);
+  border-top: 1px solid #eae7de;
+  font-size: 0.75rem;
+  color: var(--ve-muted);
+  flex-shrink: 0;
+}
+
+.ve-word-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--ve-muted);
+}
+
+.ve-hint {
+  font-size: 0.72rem;
+  color: #77837c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- 3. Modo Foco / Ampliado (Overlay centrado ~820px x ~75dvh) ---------- */
+
+.ve-focus-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: rgba(16, 32, 24, 0.44);
+  backdrop-filter: blur(2px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease-out;
+}
+
+.ve-focus-backdrop.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.ve-root.is-focus-mode {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(820px, calc(100vw - 32px));
+  height: min(78dvh, 760px);
+  max-height: calc(100dvh - 32px);
+  z-index: 96;
+  border-radius: 16px;
+  border: 1px solid rgba(19, 74, 49, 0.22);
+  box-shadow: 0 24px 60px rgba(15, 36, 25, 0.24);
+  background: #ffffff;
+}
+
+.ve-root.is-focus-mode .ve-toolbar {
+  padding: 10px 14px;
+}
+
+.ve-root.is-focus-mode .ve-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  padding: 24px 32px;
+  font-size: 15.5px;
+  line-height: 1.7;
+}
+
+.ve-root.is-focus-mode .ve-footer {
+  padding: 8px 16px;
+}
+
+.ve-focus-title {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px 10px;
+  background: #ffffff;
+  border-bottom: 1px solid #eae7de;
+  flex-shrink: 0;
+}
+
+.ve-root.is-focus-mode .ve-focus-title {
+  display: flex;
+}
+
+.ve-focus-title-text {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ve-accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ve-focus-close-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--ve-border);
+  background: #f8f7f3;
+  color: var(--ve-text);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ---------- 4. Tipografia de leitura e impressão (Editor + Histórico + Documentos) ---------- */
+
+.ve-content > :first-child,
+.rich-clinical-body > :first-child,
+.evo-content > :first-child,
+.doc-print-body > :first-child {
+  margin-top: 0;
+}
+
+.ve-content > :last-child,
+.rich-clinical-body > :last-child,
+.evo-content > :last-child,
+.doc-print-body > :last-child {
+  margin-bottom: 0;
+}
+
+.ve-content p,
+.rich-clinical-body p,
+.evo-content p,
+.doc-print-body p {
+  margin: 0 0 0.72em;
+}
+
+.ve-content h3,
+.rich-clinical-body h3,
+.evo-content h3,
+.doc-print-body h3 {
+  margin: 1.05em 0 0.42em;
+  font-size: 1.04em;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #134a31;
+}
+
+.ve-content ul,
+.ve-content ol,
+.rich-clinical-body ul,
+.rich-clinical-body ol,
+.evo-content ul,
+.evo-content ol,
+.doc-print-body ul,
+.doc-print-body ol {
+  margin: 0.45em 0 0.8em;
+  padding-left: 1.45em;
+}
+
+.ve-content ul,
+.rich-clinical-body ul,
+.evo-content ul,
+.doc-print-body ul {
+  list-style-type: disc;
+}
+
+.ve-content ol,
+.rich-clinical-body ol,
+.evo-content ol,
+.doc-print-body ol {
+  list-style-type: decimal;
+}
+
+.ve-content li,
+.rich-clinical-body li,
+.evo-content li,
+.doc-print-body li {
+  margin: 0.22em 0;
+}
+
+.ve-content blockquote,
+.rich-clinical-body blockquote,
+.evo-content blockquote,
+.doc-print-body blockquote {
+  margin: 0.65em 0 0.85em;
+  padding: 6px 14px;
+  border-left: 3px solid rgba(19, 74, 49, 0.4);
+  background: rgba(19, 74, 49, 0.04);
+  border-radius: 0 8px 8px 0;
+  color: #2f3b35;
+}
+
+.ve-content strong,
+.rich-clinical-body strong,
+.evo-content strong,
+.doc-print-body strong {
+  font-weight: 700;
+}
+
+.ve-content em,
+.rich-clinical-body em,
+.evo-content em,
+.doc-print-body em {
+  font-style: italic;
+}
+
+.ve-content u,
+.rich-clinical-body u,
+.evo-content u,
+.doc-print-body u {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Melhoria de legibilidade no histórico do prontuário e nos documentos */
+.evo-content.rich-clinical-body {
+  white-space: normal !important;
+  font-size: 0.94rem;
+  line-height: 1.65;
+  max-width: 72ch;
+  color: #1e2722;
+  overflow-wrap: anywhere;
+}
+
+.doc-print-body.rich-clinical-body {
+  white-space: normal !important;
+  font-size: 15px;
+  line-height: 1.65;
+  max-width: 72ch;
+  margin-inline: auto;
+  color: #19211d;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 5. Responsividade e prevenção de zoom no iOS (<= 768px) ---------- */
+
+@media (max-width: 768px) {
+  .field input,
+  .field textarea,
+  .field select,
+  .modal-card input,
+  .modal-card textarea,
+  .modal-card select,
+  .ve-content,
+  .ve-root.ve-variant-document .ve-content {
+    font-size: 16px;
+  }
+
+  .modal-card {
+    max-width: 100%;
+    max-height: calc(100dvh - 16px);
+  }
+
+  .modal-card.compact,
+  .modal-card.modal-card-closing,
+  #doc-view-modal .modal-card,
+  #doc-template-modal .modal-card,
+  #evo-tpl-modal .modal-card {
+    max-width: 100%;
+  }
+
+  .modal-card.vm-modal-structured > .section-header {
+    padding: 16px 16px 12px;
+  }
+
+  .vm-modal-body {
+    padding: 14px 16px 16px;
+  }
+
+  .modal-card.vm-modal-structured > .modal-actions,
+  .modal-card.vm-modal-structured .vm-modal-form > .modal-actions {
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .ve-btn {
+    min-width: 34px;
+    height: 34px;
+  }
+
+  .ve-btn-focus .ve-btn-label,
+  .ve-hint {
+    display: none;
+  }
+
+  .ve-root.is-focus-mode {
+    width: calc(100vw - 16px);
+    height: calc(100dvh - 24px - env(safe-area-inset-bottom, 0px));
+    border-radius: 14px;
+  }
+
+  .ve-root.is-focus-mode .ve-content {
+    padding: 16px;
+  }
+}
+
+/* ---------- 6. Impressão limpa (CFP 06/2019 e recibos) ---------- */
+
+@media print {
+  .modal-card,
+  .modal-card.vm-modal-structured,
+  .modal-card.vm-modal-structured > .vm-modal-form,
+  .vm-modal-body {
+    display: block !important;
+    max-height: none !important;
+    max-width: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .doc-print-body.rich-clinical-body {
+    max-width: none !important;
+    font-size: 11.5pt !important;
+    line-height: 1.65 !important;
+    color: #000000 !important;
+  }
+
+  .doc-print-body.rich-clinical-body h3 {
+    color: #000000 !important;
+    page-break-after: avoid;
+  }
+
+  .doc-print-body.rich-clinical-body blockquote {
+    border-left-color: #444444 !important;
+    background: transparent !important;
+    color: #111111 !important;
+  }
+
+  .ve-focus-backdrop {
+    display: none !important;
+  }
+}
+
+/* ---------- 7. Respeito estrito a prefers-reduced-motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .ve-root,
+  .ve-btn,
+  .ve-focus-backdrop {
+    transition: none !important;
+  }
+}

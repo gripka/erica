@@ -21,10 +21,14 @@ import {
 import {
   createCsrfProtectionHook,
   createRequireProfessionalAuth,
+  isAccountActive,
+  isActiveAdmin,
 } from '../auth/auth.middleware';
+import { renderAccountStatusPage } from '../auth/account-status.page';
 import { AuthError, AuthService, SESSION_COOKIE_NAME } from '../auth/auth.service';
 import { DOCUMENT_CATEGORIES } from '../clinical/document-templates';
 import { EVOLUTION_TEMPLATE_CATEGORIES } from '../clinical/evolution-templates';
+import { renderLoginPage } from '../auth/login.page';
 import { renderPanelPage, PanelInitialTab } from './panel.page';
 import { PanelError, PanelService } from './panel.service';
 
@@ -51,6 +55,18 @@ const googleCalendarRemindersSchema = z.object({
 
 const updateProfileSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
+  displayName: z.string().trim().min(2).max(120).optional(),
+  headline: z.string().trim().max(120).nullable().optional(),
+  bio: z.string().trim().max(400).nullable().optional(),
+  publicEmail: z
+    .string()
+    .trim()
+    .max(160)
+    .email('Informe um e-mail profissional válido.')
+    .nullable()
+    .optional()
+    .or(z.literal('')),
+  avatarMode: z.enum(['custom', 'google', 'initials']).optional(),
   crp: z.string().trim().max(40).nullable().optional(),
   phone: z.string().trim().max(25).nullable().optional(),
   slug: z.string().trim().min(1).max(80).optional(),
@@ -408,8 +424,8 @@ const updatePatientSchema = z.object({
 const documentCategorySchema = z.enum(DOCUMENT_CATEGORIES);
 
 const updateAnamnesisSchema = z.object({
-  anamnesisNotes: z.string().trim().max(10000).nullable().optional(),
-  clinicalHistory: z.string().trim().max(10000).nullable().optional(),
+  anamnesisNotes: z.string().trim().max(25000).nullable().optional(),
+  clinicalHistory: z.string().trim().max(25000).nullable().optional(),
 });
 
 const evolutionParamsSchema = z.object({
@@ -420,26 +436,26 @@ const createEvolutionSchema = z.object({
   sessionDate: dateIsoSchema,
   appointmentId: z.string().uuid().nullable().optional(),
   title: z.string().trim().max(160).nullable().optional(),
-  content: z.string().trim().min(1, 'Informe o conteúdo da evolução').max(10000),
+  content: z.string().trim().min(1, 'Informe o conteúdo da evolução').max(25000),
 });
 
 const updateEvolutionSchema = z.object({
   sessionDate: dateIsoSchema.optional(),
   appointmentId: z.string().uuid().nullable().optional(),
   title: z.string().trim().max(160).nullable().optional(),
-  content: z.string().trim().min(1, 'O conteúdo não pode ficar vazio').max(10000).optional(),
+  content: z.string().trim().min(1, 'O conteúdo não pode ficar vazio').max(25000).optional(),
 });
 
 const createDocumentTemplateSchema = z.object({
   title: z.string().trim().min(2, 'Informe o título do modelo').max(140),
   category: documentCategorySchema,
-  body: z.string().trim().min(1, 'Informe o corpo do modelo').max(20000),
+  body: z.string().trim().min(1, 'Informe o corpo do modelo').max(30000),
 });
 
 const updateDocumentTemplateSchema = z.object({
   title: z.string().trim().min(2, 'Informe o título do modelo').max(140).optional(),
   category: documentCategorySchema.optional(),
-  body: z.string().trim().min(1, 'O corpo do modelo não pode ficar vazio').max(20000).optional(),
+  body: z.string().trim().min(1, 'O corpo do modelo não pode ficar vazio').max(30000).optional(),
 });
 
 const documentParamsSchema = z.object({
@@ -450,7 +466,7 @@ const createPatientDocumentSchema = z.object({
   templateId: z.string().uuid().nullable().optional(),
   title: z.string().trim().min(2).max(160).optional(),
   category: documentCategorySchema.optional(),
-  content: z.string().trim().max(25000).optional(),
+  content: z.string().trim().max(45000).optional(),
 });
 
 const evolutionTemplateCategorySchema = z.enum(EVOLUTION_TEMPLATE_CATEGORIES);
@@ -538,7 +554,8 @@ export async function registerPanelRoutes(
       .status(200)
       .header('content-type', 'text/html; charset=utf-8')
       .header('cache-control', 'no-store')
-      .send(renderPanelPage({ initialView: 'login', site }));
+      .header('x-robots-tag', 'noindex, nofollow')
+      .send(renderLoginPage({ site }));
   });
 
   app.get('/painel', async (request, reply) => {
@@ -550,11 +567,40 @@ export async function registerPanelRoutes(
       return reply.redirect('/login');
     }
 
+    if (!isAccountActive(professional)) {
+      const status =
+        professional.accountStatus === 'suspended'
+          ? 'suspended'
+          : 'pending_approval';
+      return reply
+        .status(403)
+        .header('content-type', 'text/html; charset=utf-8')
+        .header('cache-control', 'no-store')
+        .header('x-robots-tag', 'noindex, nofollow')
+        .send(
+          renderAccountStatusPage({
+            status,
+            name: professional.name,
+            email: professional.email,
+            site,
+          }),
+        );
+    }
+
+    const bootstrapProfile = deps.panelService.formatPublicProfile(professional);
     return reply
       .status(200)
       .header('content-type', 'text/html; charset=utf-8')
       .header('cache-control', 'no-store')
-      .send(renderPanelPage({ initialTab: 'overview', initialView: 'app' }));
+      .header('x-robots-tag', 'noindex, nofollow')
+      .send(
+        renderPanelPage({
+          initialTab: 'overview',
+          initialView: 'app',
+          bootstrapProfile,
+          isAdmin: isActiveAdmin(professional),
+        }),
+      );
   });
 
   app.get('/painel/meu-dia', async (_request, reply) => {
@@ -581,14 +627,38 @@ export async function registerPanelRoutes(
         return reply.redirect('/login?next=' + encodeURIComponent(subRoute));
       }
 
+      if (!isAccountActive(professional)) {
+        const status =
+          professional.accountStatus === 'suspended'
+            ? 'suspended'
+            : 'pending_approval';
+        return reply
+          .status(403)
+          .header('content-type', 'text/html; charset=utf-8')
+          .header('cache-control', 'no-store')
+          .header('x-robots-tag', 'noindex, nofollow')
+          .send(
+            renderAccountStatusPage({
+              status,
+              name: professional.name,
+              email: professional.email,
+              site,
+            }),
+          );
+      }
+
+      const bootstrapProfile = deps.panelService.formatPublicProfile(professional);
       return reply
         .status(200)
         .header('content-type', 'text/html; charset=utf-8')
         .header('cache-control', 'no-store')
+        .header('x-robots-tag', 'noindex, nofollow')
         .send(
           renderPanelPage({
             initialTab: subRouteToTab[subRoute] ?? 'overview',
             initialView: 'app',
+            bootstrapProfile,
+            isAdmin: isActiveAdmin(professional),
           }),
         );
     });
@@ -665,6 +735,8 @@ export async function registerPanelRoutes(
         request.professional!.id,
         {
           ...body.data,
+          publicEmail:
+            body.data.publicEmail === '' ? null : body.data.publicEmail,
           bookingOpenUntil:
             body.data.bookingOpenUntil === ''
               ? null

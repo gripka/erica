@@ -75,6 +75,17 @@ function makeProfessional(overrides: Partial<Professional> = {}): Professional {
     invitePatientToGoogleEvent: false,
     autoCreateGoogleMeet: false,
     isActive: true,
+    role: 'professional',
+    accountStatus: 'active',
+    approvedAt: null,
+    approvedBy: null,
+    displayName: null,
+    headline: null,
+    bio: null,
+    publicEmail: null,
+    avatarMode: 'initials',
+    avatarVersion: 0,
+    profileCustomized: false,
     createdAt: new Date(),
     updatedAt: new Date(),
     ...overrides,
@@ -895,15 +906,21 @@ describe('Backend QoL Rules (Buffer, Recurring Holiday Skip, Pre-Session Summary
   });
 
   it('renders /painel with buffer config, recurring holiday skip checkbox, blurred pre-session summary, waiting-list suggestions, valid inline JS, and intact DOM IDs', async () => {
+    const prof = makeProfessional();
     const prisma = {
       professional: {
-        findFirst: vi.fn().mockResolvedValue(null),
-        findUnique: vi.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(prof),
+        findUnique: vi.fn().mockResolvedValue(prof),
       },
     } as unknown as PrismaClient;
 
     const app = await buildApp({ env: makeEnv(), prisma });
-    const res = await app.inject({ method: 'GET', url: '/login' });
+    const cookie = `agenda_session=${signToken({ pid: prof.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
+    const res = await app.inject({
+      method: 'GET',
+      url: '/painel',
+      headers: { cookie },
+    });
     expect(res.statusCode).toBe(200);
     const html = res.body;
 
