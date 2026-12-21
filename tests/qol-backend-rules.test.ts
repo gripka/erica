@@ -924,6 +924,10 @@ describe('Backend QoL Rules (Buffer, Recurring Holiday Skip, Pre-Session Summary
     expect(res.statusCode).toBe(200);
     const html = res.body;
 
+    const appJsRes = await app.inject({ method: 'GET', url: '/panel-app.js?v=2' });
+    expect(appJsRes.statusCode).toBe(200);
+    const appJs = appJsRes.body;
+
     // 1. Settings buffer input
     expect(html).toContain('id="cfg-buffer"');
     expect(html).toContain('Intervalo entre sessões em minutos');
@@ -933,18 +937,18 @@ describe('Backend QoL Rules (Buffer, Recurring Holiday Skip, Pre-Session Summary
     expect(html).toContain('id="nc-recurrence-count"');
     expect(html).toContain('id="nc-skip-blocked-holidays"');
     expect(html).toContain('Pular feriados bloqueados');
-    expect(html).toContain('skip_blocked_holidays');
+    expect(appJs).toContain('skip_blocked_holidays');
 
     // 3. Pre-session summary inside detail modal with privacy-blur on excerpt/title/value
     expect(html).toContain('id="ad-presession"');
-    expect(html).toContain('Resumo pré-sessão');
-    expect(html).toContain('preSessionSummary');
-    expect(html).toContain('presession-excerpt privacy-blur');
+    expect(appJs).toContain('Resumo pré-sessão');
+    expect(appJs).toContain('preSessionSummary');
+    expect(appJs).toContain('presession-excerpt privacy-blur');
 
     // 4. Waiting list banner on cancellation + patient profile waiting-list fields
     expect(html).toContain('id="waiting-list-banner"');
-    expect(html).toContain('waitingListSuggestions');
-    expect(html).toContain('Encaixar neste horário');
+    expect(appJs).toContain('waitingListSuggestions');
+    expect(appJs).toContain('Encaixar neste horário');
     expect(html).toContain('id="pf-waiting-list"');
     expect(html).toContain('id="pf-waiting-list-pref"');
 
@@ -953,7 +957,7 @@ describe('Backend QoL Rules (Buffer, Recurring Holiday Skip, Pre-Session Summary
       html.matchAll(/<script(?:\s+nonce="[^"]+")?>([\s\S]*?)<\/script>/g),
     ).map((m) => m[1]!);
     expect(scripts.length).toBeGreaterThan(0);
-    for (const scriptContent of scripts) {
+    for (const scriptContent of [...scripts, appJs]) {
       expect(() => new Function(scriptContent)).not.toThrow();
     }
 
@@ -961,7 +965,7 @@ describe('Backend QoL Rules (Buffer, Recurring Holiday Skip, Pre-Session Summary
       Array.from(html.matchAll(/\sid="([^"]+)"/g)).map((m) => m[1]!),
     );
     const referencedIds = Array.from(
-      html.matchAll(/document\.getElementById\('([^']+)'\)/g),
+      appJs.matchAll(/document\.getElementById\('([^']+)'\)/g),
     ).map((m) => m[1]!);
     expect(referencedIds.length).toBeGreaterThan(0);
     for (const id of referencedIds) {

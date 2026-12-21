@@ -1,4 +1,4 @@
-/* VernaPsi Panel Motion Engine v6 — window.VernaMotion (CSP script-src 'self', zero inline handlers, zero clinical storage) */
+/* VernaPsi Panel Motion Engine v7 — window.VernaMotion (CSP script-src 'self', zero inline handlers, zero clinical storage, sober interruptible motion) */
 (function (global) {
   'use strict';
 
@@ -6,6 +6,10 @@
   var navEpoch = 0;
   var lastNavKey = '';
   var animatedByContainer = new WeakMap();
+  var mountedSections = new WeakSet();
+  var lastAnimateAt = new WeakMap();
+  var activeEnterCleanup = new WeakMap();
+  var lastMetricValues = new WeakMap();
   var metricAnimations = new WeakMap();
   var alertHideTimers = new WeakMap();
   var segmentedControllers = new WeakMap();
@@ -17,6 +21,7 @@
   var shakeTimers = new WeakMap();
   var badgeBumpTimers = new WeakMap();
   var pendingSkeletonTimers = new WeakMap();
+  var fontsReadySubscribed = false;
   var activeToasts = [];
   var toastStackEl = null;
   var sidebarTooltipEl = null;
@@ -184,7 +189,7 @@
       }
     };
     node.addEventListener('transitionend', node._overlayEndHandler);
-    node._overlayCloseTimer = global.setTimeout(finalizeOverlayClose, 210);
+    node._overlayCloseTimer = global.setTimeout(finalizeOverlayClose, 175);
   }
 
   function markNavigation(key) {
@@ -213,23 +218,13 @@
     return false;
   }
 
-  function animateSectionEnter(container, staggerSelector, options) {
+  function cancelSectionAnimation(container) {
     if (!container || !container.classList) return;
-    if (prefersReducedMotion()) return;
-
-    var opts = options || {};
-    var source = opts.source || 'nav';
-
-    if (source === 'swr') return;
-    if (isAgendaProtected(container)) return;
-
-    var navKey = String(opts.navKey || ('epoch:' + navEpoch));
-    var prevState = animatedByContainer.get(container);
-    if (source !== 'skeleton' && !opts.force && prevState && prevState.navKey === navKey) {
+    var existingCleanup = activeEnterCleanup.get(container);
+    if (typeof existingCleanup === 'function') {
+      existingCleanup();
       return;
     }
-    animatedByContainer.set(container, { navKey: navKey, at: Date.now() });
-
     if (container._enterTimer) {
       global.clearTimeout(container._enterTimer);
       container._enterTimer = null;
@@ -238,7 +233,6 @@
       cancelRaf(container._enterRaf);
       container._enterRaf = null;
     }
-
     container.classList.remove('ui-enter', 'content-enter-active', 'content-reveal');
     if (typeof container.querySelectorAll === 'function') {
       container.querySelectorAll('.ui-enter-item, .stagger-enter-item').forEach(function (prevEl) {
@@ -246,17 +240,77 @@
         prevEl.style.removeProperty('--stagger-delay');
       });
     }
+  }
+
+  function markSectionMounted(container) {
+    if (container && typeof container === 'object') {
+      mountedSections.add(container);
+    }
+  }
+
+  function guardRouteFirstMount(sectionEl) {
+    if (!sectionEl || !sectionEl.classList) return;
+    if (sectionEl._vmMountRaf1) {
+      cancelRaf(sectionEl._vmMountRaf1);
+      sectionEl._vmMountRaf1 = null;
+    }
+    if (sectionEl._vmMountRaf2) {
+      cancelRaf(sectionEl._vmMountRaf2);
+      sectionEl._vmMountRaf2 = null;
+    }
+    sectionEl.classList.add('vm-route-mounting');
+    sectionEl._vmMountRaf1 = scheduleRaf(function () {
+      sectionEl._vmMountRaf1 = null;
+      sectionEl._vmMountRaf2 = scheduleRaf(function () {
+        sectionEl._vmMountRaf2 = null;
+        sectionEl.classList.remove('vm-route-mounting');
+      });
+    });
+  }
+
+  function animateSectionEnter(container, staggerSelector, options) {
+    if (!container || !container.classList) return;
+    if (prefersReducedMotion()) return;
+
+    var opts = options || {};
+    var source = opts.source || 'nav';
+
+    if (source === 'swr' || source === 'cache') return;
+    if (isAgendaProtected(container)) return;
+
+    var now = Date.now();
+    var lastAt = lastAnimateAt.get(container) || 0;
+    if (!opts.interrupt && lastAt && (now - lastAt) < 250) {
+      return;
+    }
+
+    var navKey = String(opts.navKey || ('epoch:' + navEpoch));
+    var prevState = animatedByContainer.get(container);
+    if (source !== 'skeleton' && !opts.force && !opts.interrupt && prevState && prevState.navKey === navKey) {
+      return;
+    }
+
+    cancelSectionAnimation(container);
+    animatedByContainer.set(container, { navKey: navKey, at: now });
+    lastAnimateAt.set(container, now);
 
     var targetItems = [];
     var isTimelineContainer =
       container.id === 'agenda-week-pane' ||
       container.id === 'agenda-day-pane' ||
       container.id === 'week-grid' ||
-      container.id === 'day-appts-list';
+      container.id === 'day-appts-list' ||
+      container.id === 'tab-new-appointment' ||
+      container.id === 'tab-availability' ||
+      container.id === 'tab-settings' ||
+      container.id === 'weekly-editor';
 
-    if (staggerSelector && !isTimelineContainer && typeof container.querySelectorAll === 'function') {
+    // Atomic single-surface crossfade: only allow stagger if explicitly requested by caller
+    var allowStagger = opts.allowStagger === true;
+
+    if (staggerSelector && allowStagger && !isTimelineContainer && typeof container.querySelectorAll === 'function') {
       var rawItems = container.querySelectorAll(staggerSelector);
-      for (var i = 0; i < rawItems.length && targetItems.length < 8; i += 1) {
+      for (var i = 0; i < rawItems.length && targetItems.length < 4; i += 1) {
         var cand = rawItems[i];
         if (cand && !cand.classList.contains('hidden')) {
           targetItems.push(cand);
@@ -264,25 +318,55 @@
       }
     }
 
-    // Trigger synchronously in the same paint frame after forced reflow so there is zero static flash
+    mountedSections.add(container);
+
+    var finalized = false;
+    var endTarget = targetItems.length > 0 ? targetItems[targetItems.length - 1] : container;
+    var fallbackMs = targetItems.length > 0 ? (150 + targetItems.length * 18 + 60) : 200;
+
+    function cleanup() {
+      if (finalized) return;
+      finalized = true;
+      if (container._enterTimer) {
+        global.clearTimeout(container._enterTimer);
+        container._enterTimer = null;
+      }
+      if (endTarget && endTarget.removeEventListener) {
+        endTarget.removeEventListener('animationend', onAnimEnd);
+      }
+      if (activeEnterCleanup.get(container) === cleanup) {
+        activeEnterCleanup.delete(container);
+      }
+      container.classList.remove('ui-enter', 'content-enter-active', 'content-reveal');
+      for (var k = 0; k < targetItems.length; k += 1) {
+        targetItems[k].classList.remove('ui-enter-item', 'stagger-enter-item');
+        targetItems[k].style.removeProperty('--stagger-delay');
+      }
+    }
+
+    function onAnimEnd(ev) {
+      if (ev && ev.target === endTarget) {
+        cleanup();
+      }
+    }
+
+    activeEnterCleanup.set(container, cleanup);
+
+    // Trigger synchronously after reflow to prevent a static flash before entry
     void container.offsetWidth;
     if (targetItems.length > 0) {
       for (var j = 0; j < targetItems.length; j += 1) {
-        targetItems[j].style.setProperty('--stagger-delay', (j * 35) + 'ms');
+        targetItems[j].style.setProperty('--stagger-delay', (j * 18) + 'ms');
         targetItems[j].classList.add('ui-enter-item');
       }
     } else {
       container.classList.add('ui-enter');
     }
-    var cleanupMs = targetItems.length > 0 ? (300 + targetItems.length * 35 + 80) : 340;
-    container._enterTimer = global.setTimeout(function () {
-      container.classList.remove('ui-enter', 'content-enter-active');
-      for (var k = 0; k < targetItems.length; k += 1) {
-        targetItems[k].classList.remove('ui-enter-item', 'stagger-enter-item');
-        targetItems[k].style.removeProperty('--stagger-delay');
-      }
-      container._enterTimer = null;
-    }, cleanupMs);
+
+    if (endTarget && endTarget.addEventListener) {
+      endTarget.addEventListener('animationend', onAnimEnd);
+    }
+    container._enterTimer = global.setTimeout(cleanup, fallbackMs);
   }
 
   /* ---------- Smart Delayed Skeleton (150ms default — never paints on RAM cache or fast responses) ---------- */
@@ -837,7 +921,7 @@
     }, typeof durationMs === 'number' ? durationMs : 1600);
   }
 
-  /* ---------- Targeted Update Pulse (650ms subtle green highlight) ---------- */
+  /* ---------- Targeted Update Pulse (500ms subtle green highlight) ---------- */
   function pulseUpdated(el) {
     if (!el || !el.classList || prefersReducedMotion()) return;
     var prevTimer = pulseTimers.get(el);
@@ -851,7 +935,7 @@
     var timer = global.setTimeout(function () {
       el.classList.remove('vm-pulse-updated');
       pulseTimers.delete(el);
-    }, 680);
+    }, 540);
     pulseTimers.set(el, timer);
   }
 
@@ -1032,22 +1116,29 @@
       metricAnimations.delete(node);
     }
 
-    var currentStr = String(node.textContent || '').trim();
-    if (prefersReducedMotion() || !currentStr || currentStr === targetStr) {
-      node.textContent = targetStr;
-      return;
-    }
-
-    var fromParsed = parseMetricText(currentStr);
     var toParsed = parseMetricText(targetStr);
-    if (!fromParsed || !toParsed || fromParsed.kind !== toParsed.kind || fromParsed.value === toParsed.value) {
+    var prevRecord = lastMetricValues.get(node);
+    lastMetricValues.set(node, {
+      kind: toParsed ? toParsed.kind : null,
+      value: toParsed ? toParsed.value : null,
+      text: targetStr
+    });
+
+    // Never count up from SSR placeholder 0 on cold load or when the value did not genuinely change
+    if (
+      !prevRecord ||
+      prefersReducedMotion() ||
+      !toParsed ||
+      prevRecord.kind !== toParsed.kind ||
+      prevRecord.value === toParsed.value
+    ) {
       node.textContent = targetStr;
       return;
     }
 
-    var duration = 340;
+    var duration = 220;
     var startTime = null;
-    var startVal = fromParsed.value;
+    var startVal = prevRecord.value;
     var delta = toParsed.value - startVal;
 
     function step(ts) {
@@ -1224,12 +1315,23 @@
     }
   }
 
+  function subscribeFontsReady() {
+    if (fontsReadySubscribed) return;
+    if (!document.fonts || !document.fonts.ready || typeof document.fonts.ready.then !== 'function') {
+      return;
+    }
+    fontsReadySubscribed = true;
+    document.fonts.ready.then(function () {
+      syncSegmentedControls(true);
+      syncNavIndicators(true);
+    }).catch(function () {});
+  }
+
   /* ---------- Sliding Pill (Segmented Control) ---------- */
   function initSegmentedControl(container, itemSelector, radiusPx) {
     if (!container || !container.classList) return null;
     if (segmentedControllers.has(container)) {
       var existing = segmentedControllers.get(container);
-      existing.update(false);
       return existing;
     }
 
@@ -1243,9 +1345,22 @@
     }
 
     var radius = typeof radiusPx === 'number' ? radiusPx : 8;
-    var hasInitialized = false;
+
+    function isPillInitialized() {
+      return Boolean(container.dataset && container.dataset.pillInit === '1');
+    }
+
+    function markPillInitialized() {
+      if (container.dataset) {
+        container.dataset.pillInit = '1';
+      }
+    }
 
     function update(instant) {
+      if (container.offsetWidth === 0 || container.offsetHeight === 0) {
+        container.classList.remove('vm-pill-ready');
+        return;
+      }
       var active = container.querySelector(itemSelector + '.active:not(.hidden)');
       if (!active || active.offsetWidth === 0 || active.offsetHeight === 0) {
         container.classList.remove('vm-pill-ready');
@@ -1262,7 +1377,8 @@
       var right = Math.max(0, fullW - (left + active.offsetWidth));
       var bottom = Math.max(0, fullH - (top + active.offsetHeight));
 
-      if (instant || !hasInitialized || prefersReducedMotion()) {
+      var shouldSnap = Boolean(instant || !isPillInitialized() || prefersReducedMotion());
+      if (shouldSnap) {
         container.classList.add('vm-pill-instant');
       }
 
@@ -1270,10 +1386,12 @@
         'inset(' + top + 'px ' + right + 'px ' + bottom + 'px ' + left + 'px round ' + radius + 'px)';
       container.classList.add('vm-pill-ready');
 
-      if (instant || !hasInitialized || prefersReducedMotion()) {
-        hasInitialized = true;
+      if (shouldSnap) {
+        markPillInitialized();
         scheduleRaf(function () {
-          container.classList.remove('vm-pill-instant');
+          scheduleRaf(function () {
+            container.classList.remove('vm-pill-instant');
+          });
         });
       }
     }
@@ -1281,6 +1399,17 @@
     container.addEventListener('click', function () {
       scheduleRaf(function () { update(false); });
     });
+
+    if (typeof global.ResizeObserver === 'function') {
+      try {
+        var ro = new global.ResizeObserver(function () {
+          update(true);
+        });
+        ro.observe(container);
+      } catch (_err) {
+        // ignore observer errors
+      }
+    }
 
     var controller = { update: update };
     segmentedControllers.set(container, controller);
@@ -1300,6 +1429,16 @@
         if (ctrl) ctrl.update(Boolean(instant));
       });
     });
+    if (instant) {
+      scheduleRaf(function () {
+        targets.forEach(function (cfg) {
+          document.querySelectorAll(cfg.sel).forEach(function (container) {
+            var ctrl = segmentedControllers.get(container);
+            if (ctrl) ctrl.update(true);
+          });
+        });
+      });
+    }
   }
 
   /* ---------- Continuous Gliding Menu Highlight (preserves fixed/absolute positioning) ---------- */
@@ -1482,7 +1621,7 @@
     return true;
   }
 
-  /* ---------- Desktop Sidebar Sliding Active Indicator (respects .sidebar-mini) ---------- */
+  /* ---------- Desktop Sidebar Sliding Active Indicator (respects .sidebar-mini & data-pill-init) ---------- */
   function initSidebarActiveIndicator() {
     var navList = document.querySelector('.sidebar .nav-list');
     if (!navList) return null;
@@ -1499,9 +1638,8 @@
       navList.insertBefore(pill, navList.firstChild);
     }
 
-    var initialized = false;
     function update(instant) {
-      if (global.innerWidth <= 860) {
+      if (global.innerWidth <= 860 || navList.offsetWidth === 0 || navList.offsetHeight === 0) {
         navList.classList.remove('vm-nav-pill-ready');
         return;
       }
@@ -1510,18 +1648,33 @@
         navList.classList.remove('vm-nav-pill-ready');
         return;
       }
-      if (instant || !initialized || prefersReducedMotion()) {
+      var initialized = Boolean(navList.dataset && navList.dataset.pillInit === '1');
+      var shouldSnap = Boolean(instant || !initialized || prefersReducedMotion());
+      if (shouldSnap) {
         navList.classList.add('vm-nav-pill-instant');
       }
       pill.style.width = active.offsetWidth + 'px';
       pill.style.height = active.offsetHeight + 'px';
       pill.style.transform = 'translate3d(' + active.offsetLeft + 'px, ' + active.offsetTop + 'px, 0)';
       navList.classList.add('vm-nav-pill-ready');
-      if (instant || !initialized || prefersReducedMotion()) {
-        initialized = true;
+      if (shouldSnap) {
+        if (navList.dataset) navList.dataset.pillInit = '1';
         scheduleRaf(function () {
-          navList.classList.remove('vm-nav-pill-instant');
+          scheduleRaf(function () {
+            navList.classList.remove('vm-nav-pill-instant');
+          });
         });
+      }
+    }
+
+    if (typeof global.ResizeObserver === 'function') {
+      try {
+        var ro = new global.ResizeObserver(function () {
+          update(true);
+        });
+        ro.observe(navList);
+      } catch (_err) {
+        // ignore observer errors
       }
     }
 
@@ -1546,7 +1699,7 @@
     return sidebarIndicatorCtrl;
   }
 
-  /* ---------- Mobile Bottom Nav Sliding Active Pill ---------- */
+  /* ---------- Mobile Bottom Nav Sliding Active Pill (data-pill-init) ---------- */
   function initMobileBottomNavIndicator() {
     var nav = document.getElementById('mobile-bottom-nav');
     if (!nav) return null;
@@ -1563,9 +1716,8 @@
       nav.insertBefore(pill, nav.firstChild);
     }
 
-    var initialized = false;
     function update(instant) {
-      if (global.innerWidth > 860) {
+      if (global.innerWidth > 860 || nav.offsetWidth === 0 || nav.offsetHeight === 0) {
         nav.classList.remove('vm-mbn-ready');
         return;
       }
@@ -1580,18 +1732,33 @@
 
       var x = Math.round(wrapRect.left - navRect.left);
       var y = Math.round(wrapRect.top - navRect.top);
-      if (instant || !initialized || prefersReducedMotion()) {
+      var initialized = Boolean(nav.dataset && nav.dataset.pillInit === '1');
+      var shouldSnap = Boolean(instant || !initialized || prefersReducedMotion());
+      if (shouldSnap) {
         nav.classList.add('vm-mbn-instant');
       }
       pill.style.width = Math.round(wrapRect.width) + 'px';
       pill.style.height = Math.round(wrapRect.height) + 'px';
       pill.style.transform = 'translate3d(' + x + 'px, ' + y + 'px, 0)';
       nav.classList.add('vm-mbn-ready');
-      if (instant || !initialized || prefersReducedMotion()) {
-        initialized = true;
+      if (shouldSnap) {
+        if (nav.dataset) nav.dataset.pillInit = '1';
         scheduleRaf(function () {
-          nav.classList.remove('vm-mbn-instant');
+          scheduleRaf(function () {
+            nav.classList.remove('vm-mbn-instant');
+          });
         });
+      }
+    }
+
+    if (typeof global.ResizeObserver === 'function') {
+      try {
+        var ro = new global.ResizeObserver(function () {
+          update(true);
+        });
+        ro.observe(nav);
+      } catch (_err) {
+        // ignore observer errors
       }
     }
 
@@ -1709,7 +1876,7 @@
       global.setTimeout(function () {
         sheetEl.classList.remove('vm-swipe-snapback');
         sheetEl.style.removeProperty('transform');
-      }, 290);
+      }, 220);
     }
 
     sheetEl.addEventListener('pointerup', finishDrag, { passive: true });
@@ -1804,7 +1971,7 @@
       global.setTimeout(function () {
         sidebar.classList.remove('vm-swipe-snapback');
         sidebar.style.removeProperty('transform');
-      }, 270);
+      }, 220);
     }
 
     sidebar.addEventListener('pointerup', finishDrawerSwipe, { passive: true });
@@ -1851,6 +2018,7 @@
     initMobileBottomNavIndicator();
     initMobileSwipeDismiss();
     initStickyDepthObservers();
+    subscribeFontsReady();
   }
 
   if (typeof global.addEventListener === 'function') {
@@ -1867,12 +2035,15 @@
   }
 
   global.VernaMotion = {
-    version: '6',
+    version: '8',
     prefersReducedMotion: prefersReducedMotion,
     isOverlayOpen: isOverlayOpen,
     openOverlay: openOverlay,
     closeOverlay: closeOverlay,
     markNavigation: markNavigation,
+    markSectionMounted: markSectionMounted,
+    cancelSectionAnimation: cancelSectionAnimation,
+    guardRouteFirstMount: guardRouteFirstMount,
     animateSectionEnter: animateSectionEnter,
     scheduleSkeleton: scheduleSkeleton,
     collapseAndRemove: collapseAndRemove,

@@ -81,6 +81,7 @@ function registerPublicStaticAssetRoute(
       .header('content-type', contentType)
       .header('etag', asset.etag)
       .header('cache-control', effectiveCacheControl)
+      .header('x-content-type-options', 'nosniff')
       .send(asset.buffer);
   });
 }
@@ -170,6 +171,13 @@ export async function registerLegalRoutes(
   );
   registerPublicStaticAssetRoute(
     app,
+    '/panel-base.css',
+    'panel-base.css',
+    'text/css; charset=utf-8',
+    'public, max-age=31536000, immutable',
+  );
+  registerPublicStaticAssetRoute(
+    app,
     '/panel-motion.css',
     'panel-motion.css',
     'text/css; charset=utf-8',
@@ -193,6 +201,13 @@ export async function registerLegalRoutes(
     app,
     '/panel-editor.js',
     'panel-editor.js',
+    'application/javascript; charset=utf-8',
+    'public, max-age=31536000, immutable',
+  );
+  registerPublicStaticAssetRoute(
+    app,
+    '/panel-app.js',
+    'panel-app.js',
     'application/javascript; charset=utf-8',
     'public, max-age=31536000, immutable',
   );
