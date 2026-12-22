@@ -3,9 +3,12 @@ import {
   AppointmentModality,
   AppointmentStatus,
   AvailabilityOverrideType,
+  PrismaClient,
 } from '@prisma/client';
 import { FastifyInstance } from 'fastify';
+import { DateTime } from 'luxon';
 import { z } from 'zod';
+import { DEFAULT_TIMEZONE } from '../../config/constants';
 import { AppEnv } from '../../config/env';
 import {
   PANEL_SUBROUTES,
@@ -29,7 +32,12 @@ import { AuthError, AuthService, SESSION_COOKIE_NAME } from '../auth/auth.servic
 import { DOCUMENT_CATEGORIES } from '../clinical/document-templates';
 import { EVOLUTION_TEMPLATE_CATEGORIES } from '../clinical/evolution-templates';
 import { renderLoginPage } from '../auth/login.page';
-import { renderPanelPage, PanelInitialTab } from './panel.page';
+import { InsightsService } from '../insights/insights.service';
+import {
+  renderPanelPage,
+  PanelInitialTab,
+  PanelSsrShellData,
+} from './panel.page';
 import { PanelError, PanelService } from './panel.service';
 
 const timeStringSchema = z
@@ -524,11 +532,53 @@ const receitaSaudeQuerySchema = z.object({
   format: z.enum(['json', 'csv', 'pdf']).default('json'),
 });
 
+const SSR_WEEKDAYS_PT: Record<number, string> = {
+  1: 'Segunda-feira',
+  2: 'Terça-feira',
+  3: 'Quarta-feira',
+  4: 'Quinta-feira',
+  5: 'Sexta-feira',
+  6: 'Sábado',
+  7: 'Domingo',
+};
+
+const SSR_MONTHS_LOWER_PT: Record<number, string> = {
+  1: 'janeiro',
+  2: 'fevereiro',
+  3: 'março',
+  4: 'abril',
+  5: 'maio',
+  6: 'junho',
+  7: 'julho',
+  8: 'agosto',
+  9: 'setembro',
+  10: 'outubro',
+  11: 'novembro',
+  12: 'dezembro',
+};
+
+const SSR_MONTHS_TITLE_PT: Record<number, string> = {
+  1: 'Janeiro',
+  2: 'Fevereiro',
+  3: 'Março',
+  4: 'Abril',
+  5: 'Maio',
+  6: 'Junho',
+  7: 'Julho',
+  8: 'Agosto',
+  9: 'Setembro',
+  10: 'Outubro',
+  11: 'Novembro',
+  12: 'Dezembro',
+};
+
 export async function registerPanelRoutes(
   app: FastifyInstance,
   deps: {
     authService: AuthService;
     panelService: PanelService;
+    insightsService?: InsightsService;
+    prisma?: PrismaClient;
     env?: Pick<AppEnv, 'APP_BASE_URL' | 'PRIVACY_CONTACT_EMAIL' | 'NODE_ENV'>;
     allowedOrigins?: Iterable<string>;
   },
@@ -537,6 +587,98 @@ export async function registerPanelRoutes(
     deps.env?.APP_BASE_URL,
     deps.env?.PRIVACY_CONTACT_EMAIL,
   );
+
+  async function buildSsrShellData(
+    professional: NonNullable<
+      Awaited<ReturnType<AuthService['getAuthenticatedProfessional']>>
+    >,
+    bootstrapProfile: ReturnType<PanelService['formatPublicProfile']>,
+    activeTab: PanelInitialTab,
+  ): Promise<PanelSsrShellData> {
+    const zone = professional.timezone || DEFAULT_TIMEZONE;
+    const nowDt = DateTime.now().setZone(zone);
+    const displayName = String(
+      bootstrapProfile.displayName || bootstrapProfile.name || 'Profissional',
+    ).trim();
+    const nameTokens = displayName.split(/\s+/).filter(Boolean);
+    const titlePrefixRe = /^(?:dr\.?|dra\.?|prof\.?|profa\.?|psic\.?|psi\.?)$/i;
+    const greetingName =
+      nameTokens.length >= 2 && titlePrefixRe.test(nameTokens[0]!)
+        ? `${nameTokens[0]} ${nameTokens[1]}`
+        : (nameTokens[0] || '');
+    const hour = nowDt.hour;
+    const greetingPrefix =
+      hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
+    const greeting = greetingName
+      ? `${greetingPrefix}, ${greetingName}!`
+      : `${greetingPrefix}!`;
+    const todayDateLabel = `${SSR_WEEKDAYS_PT[nowDt.weekday] ?? ''}, ${nowDt.day} de ${SSR_MONTHS_LOWER_PT[nowDt.month] ?? ''} de ${nowDt.year}`;
+    const todayDateIso = nowDt.toISODate()!;
+    const currentMonthIso = nowDt.toFormat('yyyy-MM');
+    const currentMonthLabel = `${SSR_MONTHS_TITLE_PT[nowDt.month] ?? ''} de ${nowDt.year}`;
+    const publicBookingUrl = `${site.baseUrl}${bootstrapProfile.publicBookingPath || `/agendar/${professional.slug}`}`;
+    const topSubPrimary =
+      bootstrapProfile.headline ||
+      bootstrapProfile.publicEmail ||
+      bootstrapProfile.email ||
+      '';
+    const topSub =
+      topSubPrimary +
+      (bootstrapProfile.crp
+        ? `${topSubPrimary ? ' • ' : ''}CRP ${bootstrapProfile.crp}`
+        : '');
+
+    const appointmentDelegate = (
+      deps.prisma as unknown as {
+        appointment?: {
+          count?: (args: {
+            where: { professionalId: string; status: AppointmentStatus };
+          }) => Promise<number>;
+        };
+      }
+    )?.appointment;
+
+    const [pendingRequestsCount, initialTodayInsight] = await Promise.all([
+      appointmentDelegate && typeof appointmentDelegate.count === 'function'
+        ? Promise.resolve()
+            .then(() =>
+              appointmentDelegate.count!({
+                where: {
+                  professionalId: professional.id,
+                  status: AppointmentStatus.PENDING,
+                },
+              }),
+            )
+            .catch(() => 0)
+        : Promise.resolve(0),
+      activeTab === 'overview' && deps.insightsService
+        ? Promise.resolve()
+            .then(() =>
+              deps.insightsService!.getInsight(professional.id, 'today', {
+                forceRefresh: false,
+                allowExternalAi: false,
+              }),
+            )
+            .catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    return {
+      greeting,
+      todayDateLabel,
+      todayDateIso,
+      currentMonthIso,
+      currentMonthLabel,
+      pendingRequestsCount,
+      publicBookingUrl,
+      displayName,
+      topSub,
+      avatarUrl: bootstrapProfile.avatarUrl ?? null,
+      initials: bootstrapProfile.initials || 'VP',
+      googleCalendarConnected: Boolean(bootstrapProfile.googleCalendarConnected),
+      initialTodayInsight,
+    };
+  }
   app.get('/login', async (request, reply) => {
     const cookies = parseCookies(request.headers.cookie);
     const professional = await deps.authService.getAuthenticatedProfessional(
@@ -588,6 +730,7 @@ export async function registerPanelRoutes(
     }
 
     const bootstrapProfile = deps.panelService.formatPublicProfile(professional);
+    const ssrShell = await buildSsrShellData(professional, bootstrapProfile, 'overview');
     return reply
       .status(200)
       .header('content-type', 'text/html; charset=utf-8')
@@ -597,7 +740,9 @@ export async function registerPanelRoutes(
         renderPanelPage({
           initialTab: 'overview',
           initialView: 'app',
+          site,
           bootstrapProfile,
+          ssrShell,
           isAdmin: isActiveAdmin(professional),
         }),
       );
@@ -647,7 +792,9 @@ export async function registerPanelRoutes(
           );
       }
 
+      const activeTab = subRouteToTab[subRoute] ?? 'overview';
       const bootstrapProfile = deps.panelService.formatPublicProfile(professional);
+      const ssrShell = await buildSsrShellData(professional, bootstrapProfile, activeTab);
       return reply
         .status(200)
         .header('content-type', 'text/html; charset=utf-8')
@@ -655,9 +802,11 @@ export async function registerPanelRoutes(
         .header('x-robots-tag', 'noindex, nofollow')
         .send(
           renderPanelPage({
-            initialTab: subRouteToTab[subRoute] ?? 'overview',
+            initialTab: activeTab,
             initialView: 'app',
+            site,
             bootstrapProfile,
+            ssrShell,
             isAdmin: isActiveAdmin(professional),
           }),
         );
@@ -1041,6 +1190,57 @@ export async function registerPanelRoutes(
         params.data.date,
       );
       return reply.status(200).send(result);
+    });
+
+    panelApp.get('/api/panel/pending-summary', async (request, reply) => {
+      const professionalId = request.professional!.id;
+      const appointmentDelegate = (
+        deps.prisma as unknown as {
+          appointment?: {
+            count?: (args: {
+              where: { professionalId: string; status: AppointmentStatus };
+            }) => Promise<number>;
+            findFirst?: (args: {
+              where: { professionalId: string; status: AppointmentStatus };
+              orderBy: { createdAt: 'desc' };
+              select: { createdAt: true };
+            }) => Promise<{ createdAt?: Date | string | null } | null>;
+          };
+        }
+      )?.appointment;
+
+      const wherePending = {
+        professionalId,
+        status: AppointmentStatus.PENDING,
+      };
+
+      const [pendingCount, latestRow] = await Promise.all([
+        appointmentDelegate && typeof appointmentDelegate.count === 'function'
+          ? appointmentDelegate.count({ where: wherePending })
+          : Promise.resolve(0),
+        appointmentDelegate && typeof appointmentDelegate.findFirst === 'function'
+          ? appointmentDelegate
+              .findFirst({
+                where: wherePending,
+                orderBy: { createdAt: 'desc' },
+                select: { createdAt: true },
+              })
+              .catch(() => null)
+          : Promise.resolve(null),
+      ]);
+
+      const rawCreatedAt = latestRow?.createdAt;
+      const latestCreatedAt =
+        rawCreatedAt instanceof Date
+          ? rawCreatedAt.toISOString()
+          : typeof rawCreatedAt === 'string' && rawCreatedAt
+            ? rawCreatedAt
+            : null;
+
+      return reply
+        .status(200)
+        .header('cache-control', 'no-store')
+        .send({ pendingCount: Number(pendingCount || 0), latestCreatedAt });
     });
 
     panelApp.get('/api/panel/booking-requests', async (request, reply) => {

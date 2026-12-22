@@ -613,26 +613,32 @@ describe('Brazilian National Holidays Blocking, Cache & Per-Professional Release
     expect(res.statusCode).toBe(200);
     const html = res.body;
 
+    const appJsRes = await app.inject({ method: 'GET', url: '/panel-app.js?v=12' });
+    expect(appJsRes.statusCode).toBe(200);
+    const appJs = appJsRes.body;
+
     // Holiday visual styles, containers, and pt-BR status/action copy
-    expect(html).toContain('holiday-blocked');
-    expect(html).toContain('holiday-open');
-    expect(html).toContain('month-holiday-tag');
-    expect(html).toContain('month-holiday-lock');
+    expect(appJs).toContain('holiday-blocked');
+    expect(appJs).toContain('holiday-open');
+    expect(appJs).toContain('month-holiday-tag');
+    expect(appJs).toContain('month-holiday-lock');
     expect(html).toContain('holiday-slim-bar');
     expect(html).toContain('holiday-day-banner');
-    expect(html).toContain('week-holiday-chip');
-    expect(html).toContain('holiday-card');
+    expect(appJs).toContain('week-holiday-chip');
+    expect(appJs).toContain('holiday-card');
     expect(html).toContain('id="month-selected-day-holiday"');
     expect(html).toContain('id="holidays-summary"');
-    expect(html).toContain('Feriado nacional');
-    expect(html).toContain('Aberto para atendimento');
-    expect(html).toContain('Abrir para atendimento');
-    expect(html).toContain('Voltar para bloqueado');
-    expect(html).toContain('Abrir dia');
-    expect(html).toContain('Bloquear dia');
-    expect(html).toContain('.holiday-day-banner:not(.holiday-slim-bar)');
-    expect(html).toContain('display: inline-flex;');
-    expect(html).toContain('line-height: 1;');
+    expect(appJs).toContain('Feriado nacional');
+    expect(appJs).toContain('Aberto para atendimento');
+    expect(appJs).toContain('Abrir para atendimento');
+    expect(appJs).toContain('Voltar para bloqueado');
+    expect(appJs).toContain('Abrir dia');
+    expect(appJs).toContain('Bloquear dia');
+    const baseCssRes = await app.inject({ method: 'GET', url: '/panel-base.css?v=13' });
+    expect(baseCssRes.statusCode).toBe(200);
+    expect(baseCssRes.body).toContain('.holiday-day-banner:not(.holiday-slim-bar)');
+    expect(baseCssRes.body).toContain('display: inline-flex;');
+    expect(baseCssRes.body).toContain('line-height: 1;');
 
     // Privacy Mode (blur) button, localStorage persistence, and blur classes
     expect(html).toContain('id="privacy-toggle-btn"');
@@ -641,26 +647,27 @@ describe('Brazilian National Holidays Blocking, Cache & Per-Professional Release
     expect(html).toContain('privacy-blur');
 
     // Refactored row/modal hierarchy, dynamic holiday years selector, and zero decorative emojis
-    expect(html).toContain('.appt-row');
-    expect(html).toContain('buildAppointmentRow');
-    expect(html).toContain('buildAppointmentDetailSections');
+    expect(baseCssRes.body).toContain('.appt-row');
+    expect(appJs).toContain('buildAppointmentRow');
+    expect(appJs).toContain('buildAppointmentDetailSections');
     expect(html).toContain('id="ad-summary"');
-    expect(html).toContain('ad-section');
-    expect(html).toContain("'Atendimento'");
-    expect(html).toContain("'Situação da sessão'");
-    expect(html).toContain("'Financeiro'");
-    expect(html).toContain('syncHolidaysYearOptions');
+    expect(appJs).toContain('ad-section');
+    expect(appJs).toContain("'Atendimento'");
+    expect(appJs).toContain("'Situação da sessão'");
+    expect(appJs).toContain("'Financeiro'");
+    expect(appJs).toContain('syncHolidaysYearOptions');
     expect(html).not.toContain('&#128197;');
     expect(html).not.toContain('&#9776;');
     expect(html).not.toContain('&#10003;');
     expect(html).not.toContain('⏳');
     expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+    expect(appJs).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
 
     const scripts = Array.from(
       html.matchAll(/<script(?:\s+nonce="[^"]+")?>([\s\S]*?)<\/script>/g),
     ).map((m) => m[1]!);
     expect(scripts.length).toBeGreaterThan(0);
-    for (const scriptContent of scripts) {
+    for (const scriptContent of [...scripts, appJs]) {
       expect(() => new Function(scriptContent)).not.toThrow();
     }
 
@@ -668,7 +675,7 @@ describe('Brazilian National Holidays Blocking, Cache & Per-Professional Release
       Array.from(html.matchAll(/\sid="([^"]+)"/g)).map((m) => m[1]!),
     );
     const referencedIds = Array.from(
-      html.matchAll(/document\.getElementById\('([^']+)'\)/g),
+      appJs.matchAll(/document\.getElementById\('([^']+)'\)/g),
     ).map((m) => m[1]!);
     expect(referencedIds.length).toBeGreaterThan(0);
     for (const id of referencedIds) {

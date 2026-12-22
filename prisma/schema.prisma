@@ -115,6 +115,9 @@ model Professional {
   issuedDocuments       IssuedDocument[]
   sessions              Session[]
   avatar                ProfessionalAvatar?
+  letterheadSetting     ProfessionalLetterheadSetting?
+  letterheadAssets      ProfessionalLetterheadAsset[]
+  operationalInsights   OperationalInsightCache[]
   adminAuditLogsActed   AdminAuditLog[]      @relation("AdminAuditActor")
   adminAuditLogsTarget  AdminAuditLog[]      @relation("AdminAuditTarget")
   platformSettingsEdits PlatformSetting[]    @relation("PlatformSettingEditor")
@@ -466,4 +469,64 @@ model ProfessionalAvatar {
   professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
 
   @@map("professional_avatars")
+}
+
+model ProfessionalLetterheadSetting {
+  professionalId  String   @id @map("professional_id") @db.Uuid
+  layout          String   @default("classic") @db.VarChar(16)
+  accentColor     String   @default("green") @map("accent_color") @db.VarChar(16)
+  fontSize        String   @default("11pt") @map("font_size") @db.VarChar(8)
+  showLogo        Boolean  @default(true) @map("show_logo")
+  logoScale       String   @default("md") @map("logo_scale") @db.VarChar(8)
+  showWatermark   Boolean  @default(false) @map("show_watermark")
+  showSignature   Boolean  @default(true) @map("show_signature")
+  applyToReceipts Boolean  @default(true) @map("apply_to_receipts")
+  headerName      String?  @map("header_name") @db.VarChar(120)
+  headerCrp       String?  @map("header_crp") @db.VarChar(40)
+  headerSpecialty String?  @map("header_specialty") @db.VarChar(160)
+  headerContact   String?  @map("header_contact") @db.VarChar(200)
+  headerAddress   String?  @map("header_address") @db.VarChar(240)
+  footerText      String?  @map("footer_text") @db.VarChar(240)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+
+  @@map("professional_letterhead_settings")
+}
+
+model ProfessionalLetterheadAsset {
+  professionalId String   @map("professional_id") @db.Uuid
+  assetType      String   @map("asset_type") @db.VarChar(16)
+  imageData      Bytes    @map("image_data")
+  contentType    String   @default("image/webp") @map("content_type") @db.VarChar(32)
+  width          Int
+  height         Int
+  etag           String   @db.VarChar(80)
+  version        Int      @default(1)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+
+  @@id([professionalId, assetType])
+  @@map("professional_letterhead_assets")
+}
+
+model OperationalInsightCache {
+  professionalId String    @map("professional_id") @db.Uuid
+  scope          String    @db.VarChar(24)
+  periodKey      String    @map("period_key") @db.VarChar(32)
+  metricsHash    String    @map("metrics_hash") @db.VarChar(64)
+  headline       String
+  highlightsJson Json      @default("[]") @map("highlights_json") @db.JsonB
+  actionsJson    Json      @default("[]") @map("actions_json") @db.JsonB
+  source         String    @default("local") @db.VarChar(16)
+  provider       String?   @db.VarChar(24)
+  generatedAt    DateTime  @default(now()) @map("generated_at") @db.Timestamptz(3)
+  lastAiAt       DateTime? @map("last_ai_at") @db.Timestamptz(3)
+
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+
+  @@id([professionalId, scope, periodKey])
+  @@index([professionalId, scope, generatedAt])
+  @@map("operational_insights_cache")
 }

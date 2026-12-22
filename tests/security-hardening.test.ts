@@ -1630,8 +1630,38 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
 
       if (target.url === '/painel') {
         expect(res.headers['cache-control']).toBe('no-store');
+        expect(res.body).toContain('<link rel="stylesheet" href="/panel-base.css?v=13" />');
+        expect(res.body.indexOf('/panel-base.css?v=13')).toBeLessThan(
+          res.body.indexOf('/panel-motion.css?v=18'),
+        );
+        expect(res.body).not.toContain('<style>');
         expect(res.body).toContain(`nonce="${nonce}"`);
         expect(res.body).toContain("docEl.classList.add('vm-booting')");
+        expect(res.body).toMatch(/<script\s+nonce="[^"]+"\s+type="application\/json"\s+id="vernapsi-boot">/);
+        expect(res.body).toMatch(/<script\s+nonce="[^"]+"\s+src="\/vendor\/gsap\.min\.js\?v=1"><\/script>/);
+        expect(res.body).toMatch(/<script\s+nonce="[^"]+"\s+src="\/vendor\/gsap-flip\.min\.js\?v=1"><\/script>/);
+        expect(res.body).toMatch(/<script\s+nonce="[^"]+"\s+src="\/panel-app\.js\?v=12"><\/script>/);
+        expect(res.body.indexOf('/vendor/gsap.min.js?v=1')).toBeLessThan(res.body.indexOf('/panel-motion.js?v=13'));
+        expect(res.body.indexOf('/vendor/gsap-flip.min.js?v=1')).toBeLessThan(res.body.indexOf('/panel-motion.js?v=13'));
+        expect(res.body).not.toMatch(/cdnjs|jsdelivr|unpkg/i);
+        const bootTagMatch = res.body.match(
+          /<script\s+nonce="[^"]+"\s+type="application\/json"\s+id="vernapsi-boot">([\s\S]*?)<\/script>/,
+        );
+        expect(bootTagMatch).not.toBeNull();
+        expect(bootTagMatch![1]).not.toContain('</script>');
+        expect(bootTagMatch![1]).not.toContain('<');
+        const parsedPanelBoot = JSON.parse(bootTagMatch![1]!);
+        expect(parsedPanelBoot).toMatchObject({
+          initialTab: 'overview',
+          initialView: 'app',
+          isAdmin: false,
+          ssrShell: expect.objectContaining({
+            greeting: expect.any(String),
+            todayDateLabel: expect.any(String),
+            currentMonthLabel: expect.any(String),
+            pendingRequestsCount: expect.any(Number),
+          }),
+        });
         const bootJsonMatch = res.body.match(
           /<script\s+nonce="[^"]+"\s+id="vm-ssr-bootstrap"\s+type="application\/json">([\s\S]*?)<\/script>/,
         );
@@ -1641,27 +1671,110 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
         expect(bootPayload.profile?.googleAccessTokenEnc).toBeUndefined();
         expect(bootPayload.profile?.googleRefreshTokenEnc).toBeUndefined();
         expect(bootJsonMatch![1]).not.toContain('</script>');
+      } else if (target.url === '/') {
+        expect(res.body).not.toContain('panel-app.js');
+        expect(res.body).not.toContain('gsap-flip');
+        expect(res.body).toContain('src="/vendor/gsap.min.js?v=1"');
+        expect(res.body).toContain('src="/vendor/gsap-scrolltrigger.min.js?v=1"');
+        expect(res.body).toContain('src="/landing-home.js?v=1"');
+        expect(res.body).not.toMatch(/cdnjs|jsdelivr|unpkg/i);
+      } else {
+        expect(res.body).not.toContain('panel-app.js');
+        expect(res.body).not.toContain('/vendor/gsap');
       }
     }
 
     // Versioned static assets return immutable long-lived Cache-Control
-    const versionedCss = await disabledApp.inject({ method: 'GET', url: '/panel-motion.css?v=7' });
+    const versionedAppJs = await disabledApp.inject({ method: 'GET', url: '/panel-app.js?v=12' });
+    expect(versionedAppJs.statusCode).toBe(200);
+    expect(versionedAppJs.headers['content-type']).toContain('application/javascript');
+    expect(versionedAppJs.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(versionedAppJs.headers['x-content-type-options']).toBe('nosniff');
+    expect(String(versionedAppJs.headers['etag'] || '').length).toBeGreaterThan(4);
+    expect(() => new Function(versionedAppJs.body)).not.toThrow();
+    expect(versionedAppJs.body).toContain('vernapsi-boot');
+    expect(versionedAppJs.body).not.toContain('sessionStorage');
+    expect(versionedAppJs.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+    const versionedAppJs304 = await disabledApp.inject({
+      method: 'GET',
+      url: '/panel-app.js?v=12',
+      headers: { 'if-none-match': String(versionedAppJs.headers['etag'] || '') },
+    });
+    expect(versionedAppJs304.statusCode).toBe(304);
+
+    // Hostile </script> inside bootstrap JSON must be escaped safely (anti-XSS)
+    const { renderPanelPage } = await import('../src/modules/panel/panel.page');
+    const xssCheckHtml = renderPanelPage({
+      initialView: 'app',
+      initialTab: 'overview',
+      bootstrapProfile: { name: '</script><img src=x onerror=alert(1)>' },
+    });
+    const xssBootMatch = xssCheckHtml.match(
+      /<script\s+id="vm-ssr-bootstrap"\s+type="application\/json">([\s\S]*?)<\/script>/,
+    );
+    expect(xssBootMatch).not.toBeNull();
+    expect(xssBootMatch![1]).toContain('\\u003c/script\\u003e');
+    expect(xssBootMatch![1]).not.toContain('<');
+
+    const versionedBaseCss = await disabledApp.inject({ method: 'GET', url: '/panel-base.css?v=13' });
+    expect(versionedBaseCss.statusCode).toBe(200);
+    expect(versionedBaseCss.headers['content-type']).toContain('text/css');
+    expect(versionedBaseCss.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(versionedBaseCss.headers['x-content-type-options']).toBe('nosniff');
+    expect(String(versionedBaseCss.headers['etag'] || '').length).toBeGreaterThan(4);
+    expect(versionedBaseCss.body.match(/\{/g)?.length).toBe(versionedBaseCss.body.match(/\}/g)?.length);
+    expect(versionedBaseCss.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+    const versionedBaseCss304 = await disabledApp.inject({
+      method: 'GET',
+      url: '/panel-base.css?v=13',
+      headers: { 'if-none-match': String(versionedBaseCss.headers['etag'] || '') },
+    });
+    expect(versionedBaseCss304.statusCode).toBe(304);
+
+    const versionedCss = await disabledApp.inject({ method: 'GET', url: '/panel-motion.css?v=18' });
     expect(versionedCss.statusCode).toBe(200);
     expect(versionedCss.headers['cache-control']).toBe('public, max-age=31536000, immutable');
-    expect(versionedCss.body).toContain('--ease-out-expo');
-    expect(versionedCss.body).toContain('--ease-spring');
+    expect(versionedCss.body).toContain('--ease-standard');
     expect(versionedCss.body).toContain('--ease-exit');
+    expect(versionedCss.body).not.toContain('cubic-bezier(0.34, 1.4');
+    expect(versionedCss.body).not.toContain('linear(');
+    expect(versionedCss.body).toContain('scrollbar-gutter: stable');
     expect(versionedCss.body).not.toMatch(/\.vm-glide-menu\s*\{[^}]*position:\s*relative/);
     expect(versionedCss.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
-    const versionedJs = await disabledApp.inject({ method: 'GET', url: '/panel-motion.js?v=6' });
+    const versionedJs = await disabledApp.inject({ method: 'GET', url: '/panel-motion.js?v=13' });
     expect(versionedJs.statusCode).toBe(200);
     expect(versionedJs.headers['cache-control']).toBe('public, max-age=31536000, immutable');
     expect(() => new Function(versionedJs.body)).not.toThrow();
+    expect(versionedJs.body).toContain('registerPlugin');
+    expect(versionedJs.body).toContain("overwrite: 'auto'");
     expect(versionedJs.body).toContain('initMobileSwipeDismiss');
     expect(versionedJs.body).toContain('animateDirectionalDrill');
+    expect(versionedJs.body).toContain('cancelSectionAnimation');
+    expect(versionedJs.body).toContain('guardRouteFirstMount');
+    expect(versionedJs.body).toContain('lastAnimateAt');
     expect(versionedJs.body).not.toContain('localStorage');
     expect(versionedJs.body).not.toContain('sessionStorage');
     expect(versionedJs.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+
+    for (const vendorUrl of [
+      '/vendor/gsap.min.js?v=1',
+      '/vendor/gsap-flip.min.js?v=1',
+      '/vendor/gsap-scrolltrigger.min.js?v=1',
+      '/landing-home.js?v=1',
+    ]) {
+      const vRes = await disabledApp.inject({ method: 'GET', url: vendorUrl });
+      expect(vRes.statusCode).toBe(200);
+      expect(vRes.headers['content-type']).toContain('application/javascript');
+      expect(vRes.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+      expect(vRes.headers['x-content-type-options']).toBe('nosniff');
+      expect(String(vRes.headers['etag'] || '').length).toBeGreaterThan(4);
+      const v304 = await disabledApp.inject({
+        method: 'GET',
+        url: vendorUrl,
+        headers: { 'if-none-match': String(vRes.headers['etag']) },
+      });
+      expect(v304.statusCode).toBe(304);
+    }
 
     const editorCss = await disabledApp.inject({ method: 'GET', url: '/panel-editor.css?v=1' });
     expect(editorCss.statusCode).toBe(200);

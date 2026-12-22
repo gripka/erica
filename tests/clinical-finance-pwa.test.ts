@@ -618,8 +618,12 @@ describe('Rotina Clínica, Financeiro BR & PWA (VernaPsi)', () => {
     };
     store.patients.push(patient);
 
-    const apptStart = new Date(now.getTime() - 10 * 60_000);
-    const apptEnd = new Date(now.getTime() + 40 * 60_000);
+    const apptStartDt =
+      spNow.hour === 0 && spNow.minute < 15
+        ? spNow.plus({ minutes: 5 })
+        : spNow.minus({ minutes: 10 });
+    const apptStart = apptStartDt.toJSDate();
+    const apptEnd = apptStartDt.plus({ minutes: 50 }).toJSDate();
     store.appointments.push({
       id: randomUUID(),
       professionalId: prof.id,
@@ -911,9 +915,15 @@ describe('Rotina Clínica, Financeiro BR & PWA (VernaPsi)', () => {
     expect(swRes.headers['content-type']).toContain('application/javascript');
     expect(swRes.headers['cache-control']).toBe('no-cache');
     expect(swRes.headers['service-worker-allowed']).toBe('/');
-    expect(swRes.body).toContain("vernapsi-static-v11");
-    expect(swRes.body).toContain("/panel-motion.css?v=7");
-    expect(swRes.body).toContain("/panel-motion.js?v=6");
+    expect(swRes.body).toContain("vernapsi-static-v27");
+    expect(swRes.body).toContain("/panel-base.css?v=13");
+    expect(swRes.body).toContain("/panel-motion.css?v=18");
+    expect(swRes.body).toContain("/vendor/gsap.min.js?v=1");
+    expect(swRes.body).toContain("/vendor/gsap-flip.min.js?v=1");
+    expect(swRes.body).toContain("/vendor/gsap-scrolltrigger.min.js?v=1");
+    expect(swRes.body).toContain("/landing-home.js?v=1");
+    expect(swRes.body).toContain("/panel-motion.js?v=13");
+    expect(swRes.body).toContain("/panel-app.js?v=12");
     expect(swRes.body).toContain("/panel-editor.css?v=1");
     expect(swRes.body).toContain("/panel-editor.js?v=1");
     expect(swRes.body).toContain("path.startsWith('/api/')");

@@ -597,12 +597,16 @@ describe('Dedicated Google Calendar & Encrypted Session Transcripts', () => {
     expect(res.statusCode).toBe(200);
     const html = res.body;
 
+    const appJsRes = await app.inject({ method: 'GET', url: '/panel-app.js?v=12' });
+    expect(appJsRes.statusCode).toBe(200);
+    const appJs = appJsRes.body;
+
     // Dedicated calendar UI
     expect(html).toContain('id="cfg-gcal-create-dedicated-btn"');
     expect(html).toContain('id="cfg-gcal-new-name"');
     expect(html).toContain('id="cfg-gcal-dedicated-msg"');
     expect(html).toContain('color-swatch');
-    expect(html).toContain('/api/panel/google-calendar/create-dedicated');
+    expect(appJs).toContain('/api/panel/google-calendar/create-dedicated');
 
     // Collapsible transcript section + Privacy Mode blur
     expect(html).toContain('Transcrição / Conteúdo da sessão');
@@ -615,16 +619,17 @@ describe('Dedicated Google Calendar & Encrypted Session Transcripts', () => {
     expect(html).toContain('ad-transcript-textarea privacy-blur');
     expect(html).toContain('id="ad-transcript-save-btn"');
     expect(html).toContain('id="ad-transcript-to-evo-btn"');
-    expect(html).toContain('/transcript');
+    expect(appJs).toContain('/transcript');
 
     // Zero decorative emojis
     expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+    expect(appJs).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
 
     const scripts = Array.from(
       html.matchAll(/<script(?:\s+nonce="[^"]+")?>([\s\S]*?)<\/script>/g),
     ).map((m) => m[1]!);
     expect(scripts.length).toBeGreaterThan(0);
-    for (const scriptContent of scripts) {
+    for (const scriptContent of [...scripts, appJs]) {
       expect(() => new Function(scriptContent)).not.toThrow();
     }
 
@@ -632,7 +637,7 @@ describe('Dedicated Google Calendar & Encrypted Session Transcripts', () => {
       Array.from(html.matchAll(/\sid="([^"]+)"/g)).map((m) => m[1]!),
     );
     const referencedIds = Array.from(
-      html.matchAll(/document\.getElementById\('([^']+)'\)/g),
+      appJs.matchAll(/document\.getElementById\('([^']+)'\)/g),
     ).map((m) => m[1]!);
     expect(referencedIds.length).toBeGreaterThan(0);
     for (const id of referencedIds) {

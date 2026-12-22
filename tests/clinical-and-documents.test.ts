@@ -522,7 +522,7 @@ describe('Clinical Records (Anamnesis & Evolutions) and CFP 06/2019 Documents', 
     );
 
     // 4. Issue document for patient A (substituting variables) + list + delete + cross-tenant 404
-    const firstDefaultTpl = tplList1.json().templates[2]; // Declaração de comparecimento
+    const firstDefaultTpl = tplList1.json().templates[3]; // Laudo psicológico (inclui dados do paciente e do profissional na seção Identificação)
     const issueRes = await app.inject({
       method: 'POST',
       url: `/api/panel/patients/${patientA.id}/documents`,

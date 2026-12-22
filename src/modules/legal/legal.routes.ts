@@ -17,13 +17,15 @@ interface CachedAsset {
 
 const cachedAssets = new Map<string, CachedAsset>();
 
-async function getPublicPngAsset(filename: string): Promise<CachedAsset | null> {
-  const existing = cachedAssets.get(filename);
+async function getResolvedStaticAsset(
+  cacheKey: string,
+  filePath: string,
+): Promise<CachedAsset | null> {
+  const existing = cachedAssets.get(cacheKey);
   if (existing) {
     return existing;
   }
 
-  const filePath = path.resolve(process.cwd(), 'public', filename);
   try {
     const buffer = await readFile(filePath);
     const hash = createHash('sha256').update(buffer).digest('hex').slice(0, 16);
@@ -31,11 +33,15 @@ async function getPublicPngAsset(filename: string): Promise<CachedAsset | null> 
       buffer,
       etag: `"${hash}"`,
     };
-    cachedAssets.set(filename, asset);
+    cachedAssets.set(cacheKey, asset);
     return asset;
   } catch {
     return null;
   }
+}
+
+async function getPublicPngAsset(filename: string): Promise<CachedAsset | null> {
+  return getResolvedStaticAsset(filename, path.resolve(process.cwd(), 'public', filename));
 }
 
 function resolveAssetCacheControl(
@@ -51,6 +57,40 @@ function resolveAssetCacheControl(
     return 'public, max-age=31536000, immutable';
   }
   return defaultCacheControl;
+}
+
+function registerVendorStaticAssetRoute(
+  app: FastifyInstance,
+  routePath: string,
+  absolutePath: string,
+  contentType: string,
+  cacheControl = 'public, max-age=31536000, immutable',
+): void {
+  const cacheKey = `vendor:${routePath}`;
+  app.get(routePath, async (request, reply) => {
+    const asset = await getResolvedStaticAsset(cacheKey, absolutePath);
+    if (!asset) {
+      return reply.status(404).send({ error: 'Recurso estático não encontrado.' });
+    }
+
+    const effectiveCacheControl = resolveAssetCacheControl(request.query, cacheControl);
+    const ifNoneMatch = request.headers['if-none-match'];
+    if (ifNoneMatch && ifNoneMatch === asset.etag) {
+      return reply
+        .status(304)
+        .header('etag', asset.etag)
+        .header('cache-control', effectiveCacheControl)
+        .send();
+    }
+
+    return reply
+      .status(200)
+      .header('content-type', contentType)
+      .header('etag', asset.etag)
+      .header('cache-control', effectiveCacheControl)
+      .header('x-content-type-options', 'nosniff')
+      .send(asset.buffer);
+  });
 }
 
 function registerPublicStaticAssetRoute(
@@ -81,6 +121,7 @@ function registerPublicStaticAssetRoute(
       .header('content-type', contentType)
       .header('etag', asset.etag)
       .header('cache-control', effectiveCacheControl)
+      .header('x-content-type-options', 'nosniff')
       .send(asset.buffer);
   });
 }
@@ -170,6 +211,13 @@ export async function registerLegalRoutes(
   );
   registerPublicStaticAssetRoute(
     app,
+    '/panel-base.css',
+    'panel-base.css',
+    'text/css; charset=utf-8',
+    'public, max-age=31536000, immutable',
+  );
+  registerPublicStaticAssetRoute(
+    app,
     '/panel-motion.css',
     'panel-motion.css',
     'text/css; charset=utf-8',
@@ -193,6 +241,41 @@ export async function registerLegalRoutes(
     app,
     '/panel-editor.js',
     'panel-editor.js',
+    'application/javascript; charset=utf-8',
+    'public, max-age=31536000, immutable',
+  );
+  registerPublicStaticAssetRoute(
+    app,
+    '/panel-app.js',
+    'panel-app.js',
+    'application/javascript; charset=utf-8',
+    'public, max-age=31536000, immutable',
+  );
+  registerVendorStaticAssetRoute(
+    app,
+    '/vendor/gsap.min.js',
+    path.resolve(process.cwd(), 'node_modules/gsap/dist/gsap.min.js'),
+    'application/javascript; charset=utf-8',
+    'public, max-age=31536000, immutable',
+  );
+  registerVendorStaticAssetRoute(
+    app,
+    '/vendor/gsap-flip.min.js',
+    path.resolve(process.cwd(), 'node_modules/gsap/dist/Flip.min.js'),
+    'application/javascript; charset=utf-8',
+    'public, max-age=31536000, immutable',
+  );
+  registerVendorStaticAssetRoute(
+    app,
+    '/vendor/gsap-scrolltrigger.min.js',
+    path.resolve(process.cwd(), 'node_modules/gsap/dist/ScrollTrigger.min.js'),
+    'application/javascript; charset=utf-8',
+    'public, max-age=31536000, immutable',
+  );
+  registerPublicStaticAssetRoute(
+    app,
+    '/landing-home.js',
+    'landing-home.js',
     'application/javascript; charset=utf-8',
     'public, max-age=31536000, immutable',
   );

@@ -40,6 +40,11 @@ const HOME_FAQ_ITEMS: HomeFaqItem[] = [
       'Sim. Você escolhe se oferece atendimento online, presencial ou ambos. Nas sessões online o link do Google Meet é gerado automaticamente; nas presenciais o endereço do consultório aparece no resumo da consulta.',
   },
   {
+    question: 'Como funciona o papel timbrado nos atestados, declarações e recibos?',
+    answer:
+      'Você envia a logo do seu consultório e, se quiser, uma assinatura digitalizada. Depois escolhe entre três modelos de folha A4 (Clássico, Editorial ou Minimalista) e três cores discretas. Atestados, declarações, evoluções e recibos já saem prontos em PDF com margens limpas, sem precisar montar nada no Word.',
+  },
+  {
     question: 'Consigo acompanhar agenda e pacientes pelo celular?',
     answer:
       'Sim. O painel foi desenhado para funcionar com a mesma clareza no computador e no celular, permitindo consultar o mês ou o dia, aprovar pedidos, abrir fichas e adicionar o atalho direto na tela inicial do aparelho.',
@@ -63,9 +68,9 @@ function escapeHtmlText(value: string): string {
 export function renderHomePage(
   site: PublicSiteConfig = resolvePublicSiteConfig(),
 ): string {
-  const pageTitle = 'VernaPsi: Agenda, prontuário e financeiro para psicólogos';
+  const pageTitle = 'VernaPsi: Agenda, prontuário, documentos e financeiro para psicólogos';
   const pageDescription =
-    'Organize sua agenda com Google Calendar e Meet, prontuário criptografado no padrão do CFP e cobranças por Pix no seu consultório de psicologia.';
+    'Organize agenda com Google Calendar e Meet, prontuário reservado no padrão do CFP, documentos em PDF com papel timbrado e financeiro com Pix no seu consultório de psicologia.';
 
   const socialMetaTags = renderSocialMetaTags({
     title: pageTitle,
@@ -1113,6 +1118,471 @@ export function renderHomePage(
       box-shadow: 0 12px 32px rgba(18, 35, 27, 0.14);
     }
 
+    /* Tactile & mobile-ready interactive Papel Timbrado A4 showcase */
+    .lh-demo-card {
+      border: 1px solid var(--rule-strong);
+      border-radius: 16px;
+      background: var(--surface);
+      overflow: hidden;
+      box-shadow: 0 20px 48px rgba(18, 35, 27, 0.08), 0 4px 12px rgba(18, 35, 27, 0.04);
+    }
+
+    .lh-demo-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 12px;
+      padding: 10px 12px;
+      background: var(--paper-subtle);
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .lh-demo-pills {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 3px;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--paper);
+      border: 1px solid var(--rule);
+    }
+
+    .lh-demo-pill {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--ink-soft);
+      font-family: var(--font-sans);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      min-height: 32px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+    }
+
+    .lh-demo-pill.is-active {
+      background: var(--brand);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(19, 74, 49, 0.22);
+    }
+
+    .lh-demo-swatches {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .lh-demo-swatch {
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      border: 2px solid transparent;
+      background: var(--paper);
+      padding: 3px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 180ms ease, transform 160ms ease;
+    }
+
+    .lh-demo-swatch::before {
+      content: '';
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      background: #134a31;
+    }
+
+    .lh-demo-swatch[data-lh-color="graphite"]::before {
+      background: #27272a;
+    }
+
+    .lh-demo-swatch[data-lh-color="navy"]::before {
+      background: #1e3a5f;
+    }
+
+    .lh-demo-swatch.is-active {
+      border-color: var(--ink);
+    }
+
+    .lh-demo-stage {
+      background: #eceae3;
+      padding: clamp(16px, 3vw, 28px);
+      display: flex;
+      justify-content: center;
+    }
+
+    .lh-demo-sheet {
+      --lh-accent: #134a31;
+      width: 100%;
+      max-width: 440px;
+      background: #ffffff;
+      border: 1px solid rgba(18, 35, 27, 0.09);
+      border-radius: 6px;
+      padding: clamp(20px, 3vw, 28px) clamp(20px, 3.2vw, 30px);
+      box-shadow: 0 12px 28px rgba(18, 35, 27, 0.11);
+      color: #1f2937;
+      font-size: 0.82rem;
+      line-height: 1.58;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .lh-demo-sheet[data-accent="graphite"] {
+      --lh-accent: #27272a;
+    }
+
+    .lh-demo-sheet[data-accent="navy"] {
+      --lh-accent: #1e3a5f;
+    }
+
+    .lh-sheet-head {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 4px;
+      padding-bottom: 12px;
+      border-bottom: 1.5px solid var(--lh-accent);
+      transition: border-color 220ms ease;
+    }
+
+    .lh-sheet-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1.5px solid var(--lh-accent);
+      color: var(--lh-accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 0.92rem;
+      letter-spacing: 0.02em;
+      margin-bottom: 3px;
+      flex-shrink: 0;
+    }
+
+    .lh-sheet-id {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .lh-sheet-name {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 1.18rem;
+      line-height: 1.15;
+      color: var(--lh-accent);
+    }
+
+    .lh-sheet-crp {
+      font-family: var(--font-sans);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #4b5563;
+      letter-spacing: 0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lh-sheet-contact {
+      font-size: 0.68rem;
+      color: #6b7280;
+    }
+
+    .lh-demo-sheet[data-layout="editorial"] .lh-sheet-head {
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: center;
+      text-align: right;
+      border-bottom-width: 1px;
+    }
+
+    .lh-demo-sheet[data-layout="editorial"] .lh-sheet-mark {
+      width: 34px;
+      height: 34px;
+      margin-bottom: 0;
+      font-size: 1.05rem;
+    }
+
+    .lh-demo-sheet[data-layout="minimal"] .lh-sheet-head {
+      align-items: flex-start;
+      text-align: left;
+      border-bottom-width: 1px;
+      border-bottom-color: rgba(18, 35, 27, 0.14);
+    }
+
+    .lh-demo-sheet[data-layout="minimal"] .lh-sheet-mark {
+      display: none;
+    }
+
+    .lh-sheet-doc-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #111827;
+      margin: 0 0 6px;
+      letter-spacing: -0.01em;
+    }
+
+    .lh-sheet-body p {
+      margin: 0 0 8px;
+      font-size: 0.78rem;
+      line-height: 1.6;
+      color: #374151;
+    }
+
+    .lh-sheet-body p:last-child {
+      margin-bottom: 0;
+    }
+
+    .lh-sheet-sign {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding-top: 8px;
+      gap: 2px;
+    }
+
+    .lh-sheet-sig-svg {
+      width: 112px;
+      height: 28px;
+      color: var(--lh-accent);
+      opacity: 0.85;
+    }
+
+    .lh-sheet-sig-line {
+      width: 148px;
+      height: 1px;
+      background: rgba(18, 35, 27, 0.24);
+      margin-bottom: 3px;
+    }
+
+    .lh-sheet-sig-name {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #1f2937;
+    }
+
+    .lh-sheet-sig-crp {
+      font-size: 0.67rem;
+      color: #6b7280;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lh-sheet-footer {
+      border-top: 1px solid rgba(18, 35, 27, 0.1);
+      padding-top: 8px;
+      text-align: center;
+      font-size: 0.65rem;
+      color: #6b7280;
+    }
+
+    /* Interactive anonymous operational insights showcase (light surface, zero robot aesthetic) */
+    .insight-demo-card {
+      border-radius: 16px;
+      background: linear-gradient(135deg, #f3f8f5 0%, #fafcfa 55%, #ffffff 100%);
+      border: 1px solid rgba(19, 74, 49, 0.15);
+      box-shadow:
+        0 1px 2px rgba(19, 74, 49, 0.04),
+        0 16px 36px -18px rgba(19, 74, 49, 0.16);
+      padding: clamp(16px, 2.8vw, 22px);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .insight-demo-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 12px;
+    }
+
+    .insight-demo-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--brand);
+    }
+
+    .insight-pulse-svg {
+      display: block;
+      width: 16px;
+      height: 16px;
+      overflow: visible;
+      flex-shrink: 0;
+    }
+
+    @keyframes homePulseRing {
+      0% { transform: scale(0.55); opacity: 0.72; }
+      70% { transform: scale(2.05); opacity: 0; }
+      100% { transform: scale(2.05); opacity: 0; }
+    }
+
+    .insight-pulse-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      opacity: 0;
+      animation: homePulseRing 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+
+    .insight-pulse-ring-2 {
+      animation-delay: 1.4s;
+    }
+
+    .insight-demo-tabs {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 999px;
+      background: rgba(19, 74, 49, 0.06);
+      border: 1px solid rgba(19, 74, 49, 0.1);
+    }
+
+    .insight-demo-pill {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--ink-soft);
+      font-family: var(--font-sans);
+      font-size: 0.77rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      min-height: 32px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+    }
+
+    .insight-demo-pill.is-active {
+      background: #ffffff;
+      color: var(--brand);
+      box-shadow: 0 1px 4px rgba(18, 35, 27, 0.1);
+    }
+
+    .insight-demo-panel[hidden] {
+      display: none !important;
+    }
+
+    .insight-demo-headline {
+      margin: 0 0 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      line-height: 1.48;
+      letter-spacing: -0.015em;
+      color: #112a1f;
+    }
+
+    .insight-demo-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .insight-demo-box {
+      background: #ffffff;
+      border: 1px solid rgba(19, 74, 49, 0.09);
+      border-radius: 10px;
+      padding: 11px 13px;
+      font-size: 0.83rem;
+      line-height: 1.48;
+      color: #223b2f;
+    }
+
+    .insight-demo-occ {
+      background: #ffffff;
+      border: 1px solid rgba(19, 74, 49, 0.09);
+      border-radius: 10px;
+      padding: 11px 13px;
+      margin-bottom: 12px;
+    }
+
+    .insight-demo-occ-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    .insight-demo-occ-pct {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--brand);
+    }
+
+    .insight-demo-occ-meta {
+      font-size: 0.78rem;
+      color: var(--ink-soft);
+    }
+
+    .insight-demo-occ-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(19, 74, 49, 0.1);
+      overflow: hidden;
+    }
+
+    .insight-demo-occ-fill {
+      width: 64%;
+      height: 100%;
+      border-radius: 999px;
+      background: var(--brand);
+    }
+
+    .insight-demo-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 11px;
+      border-top: 1px solid rgba(19, 74, 49, 0.09);
+    }
+
+    .insight-demo-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 30px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(19, 74, 49, 0.14);
+      background: rgba(19, 74, 49, 0.065);
+      color: var(--brand);
+      font-size: 0.77rem;
+      font-weight: 600;
+    }
+
+    .insight-demo-privacy {
+      margin: 2px 0 0;
+      padding-top: 10px;
+      border-top: 1px dashed rgba(19, 74, 49, 0.14);
+      font-size: 0.77rem;
+      color: var(--ink-soft);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
     /* Progressive scroll reveal (failsafe: only hides below-fold nodes when JS activates) */
     .has-scroll-reveal .scroll-reveal {
       opacity: 0;
@@ -1170,6 +1640,14 @@ export function renderHomePage(
         border-color: var(--brand-border);
         box-shadow: var(--shadow-card-hover);
       }
+      .lh-demo-pill:not(.is-active):hover,
+      .insight-demo-pill:not(.is-active):hover {
+        color: var(--ink);
+        background: rgba(19, 74, 49, 0.06);
+      }
+      .lh-demo-swatch:hover {
+        transform: scale(1.08);
+      }
       .faq-trigger:hover {
         color: var(--brand);
       }
@@ -1219,11 +1697,25 @@ export function renderHomePage(
     }
 
     @media (max-width: 768px) {
-      .security-grid {
+      .security-grid,
+      .insight-demo-grid {
         grid-template-columns: 1fr;
       }
       .security-card {
         padding: 22px;
+      }
+      .compare-pill-btn,
+      .compare-expand-btn,
+      .lh-demo-pill,
+      .insight-demo-pill {
+        min-height: 44px;
+        padding-inline: 14px;
+        font-size: 0.82rem;
+      }
+      .lh-demo-swatch {
+        width: 40px;
+        height: 40px;
+        padding: 7px;
       }
     }
 
@@ -1310,6 +1802,9 @@ export function renderHomePage(
       .compare-divider,
       .compare-handle,
       .compare-badge,
+      .lh-demo-pill,
+      .lh-demo-swatch,
+      .insight-demo-pill,
       .security-card,
       .faq-panel,
       .faq-chevron,
@@ -1317,6 +1812,10 @@ export function renderHomePage(
       .lightbox-backdrop,
       .lightbox-dialog {
         transition: none !important;
+      }
+      .insight-pulse-ring {
+        animation: none !important;
+        opacity: 0 !important;
       }
       .btn:hover,
       .btn:active,
@@ -1334,33 +1833,37 @@ export function renderHomePage(
     <section class="hero">
       <div class="container hero-grid">
         <div class="hero-copy reveal-stagger">
-          <div class="hero-eyebrow">
+          <div class="hero-eyebrow hero-anim">
             <span class="hero-eyebrow-dot" aria-hidden="true"></span>
-            <span>Gestão clínica para psicólogos no Brasil</span>
+            <span>Para psicólogos no Brasil</span>
           </div>
-          <h1 class="hero-title">Agenda, prontuário e financeiro pensados para o consultório de psicologia.</h1>
-          <p class="hero-lead">Seu paciente agenda pelo link do consultório, a sessão entra no Google Calendar com sala do Meet e você registra evoluções no padrão do CFP e acompanha recebimentos por Pix no mesmo fluxo.</p>
-          <div class="hero-actions">
+          <h1 class="hero-title hero-anim">Agenda, prontuário, documentos e financeiro pensados para a calma do seu consultório.</h1>
+          <p class="hero-lead hero-anim">Seu paciente escolhe o horário pelo seu link, a consulta entra no Google Calendar com sala do Meet e você acompanha evoluções, documentos em PDF com a sua logo e recebimentos por Pix sem depender de planilha.</p>
+          <div class="hero-actions hero-anim">
             <a class="btn btn-primary btn-lg" href="/painel">Acessar painel</a>
             <a class="btn btn-secondary btn-lg" href="#fluxo">Ver como funciona</a>
           </div>
-          <ul class="hero-highlights">
+          <ul class="hero-highlights hero-anim">
             <li>
               <svg class="hero-check" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
               <span>Google Calendar e Google Meet integrados</span>
             </li>
             <li>
               <svg class="hero-check" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
-              <span>Prontuário CFP criptografado</span>
+              <span>Prontuário CFP com Modo Privacidade em 1 clique</span>
             </li>
             <li>
               <svg class="hero-check" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
-              <span>Cobranças Pix e recibos</span>
+              <span>Documentos em PDF com papel timbrado do seu consultório</span>
+            </li>
+            <li>
+              <svg class="hero-check" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
+              <span>Financeiro com Pix, recibo e apoio ao Receita Saúde</span>
             </li>
           </ul>
         </div>
 
-        <div class="hero-media reveal-stagger">
+        <div class="hero-media reveal-stagger hero-anim">
           <button
             class="shot-trigger"
             type="button"
@@ -1407,16 +1910,16 @@ export function renderHomePage(
       <div class="container">
         <div class="section-head scroll-reveal">
           <span class="section-kicker">Rotina do consultório</span>
-          <h2 id="fluxo-heading" class="section-title">Da marcação ao recibo, tudo conectado no mesmo lugar.</h2>
-          <p class="section-sub">Veja telas reais do sistema funcionando no dia a dia, no computador e no celular.</p>
+          <h2 id="fluxo-heading" class="section-title">Da marcação ao recibo, com menos ruído entre uma sessão e outra.</h2>
+          <p class="section-sub">Telas reais e prévias interativas de como o VernaPsi apoia o seu dia no computador e no celular.</p>
         </div>
 
         <div class="showcase-stack">
           <article class="showcase-row scroll-reveal">
             <div class="showcase-copy">
-              <span class="showcase-step">01 · Agenda e celular</span>
+              <span class="showcase-step">01 · Agenda, feriados e celular</span>
               <h3 class="showcase-title">Agenda que acompanha o seu ritmo, sem choque de horários.</h3>
-              <p class="showcase-desc">Envie seu link próprio de agendamento para o paciente escolher o melhor horário. No painel, você remarca arrastando para outro dia ou hora e acompanha seus compromissos no computador ou no celular.</p>
+              <p class="showcase-desc">Envie seu link próprio de agendamento com opção de aprovação manual antes de confirmar. No painel, você remarca arrastando para outro dia ou hora e controla feriados e bloqueios no computador ou no celular.</p>
               <ul class="showcase-points">
                 <li>
                   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
@@ -1428,7 +1931,7 @@ export function renderHomePage(
                 </li>
                 <li>
                   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
-                  <span>Remarcação rápida arrastando na grade e uso fluido no celular</span>
+                  <span>Feriados, bloqueios pontuais e remarcação rápida direto na grade</span>
                 </li>
               </ul>
             </div>
@@ -1479,13 +1982,178 @@ export function renderHomePage(
 
           <article class="showcase-row is-reversed scroll-reveal">
             <div class="showcase-copy">
-              <span class="showcase-step">02 · Prontuário e pacientes</span>
-              <h3 class="showcase-title">Prontuário protegido e organizado no padrão do CFP.</h3>
-              <p class="showcase-desc">Reúna ficha cadastral, anamnese online, evoluções por sessão e documentos psicológicos em um histórico limpo, alinhado à Resolução CFP nº 06/2019.</p>
+              <span class="showcase-step">02 · Papel timbrado</span>
+              <h3 class="showcase-title">Documentos prontos em PDF com a cara do seu consultório.</h3>
+              <p class="showcase-desc">Atestados, declarações, evoluções e recibos já saem com a sua logo, CRP, assinatura digitalizada e margens A4 limpas — sem perder tempo ajustando cabeçalho no Word.</p>
               <ul class="showcase-points">
                 <li>
                   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
-                  <span>Dados clínicos criptografados com acesso exclusivo da sua conta</span>
+                  <span>Três modelos de página: Clássico, Editorial e Minimalista</span>
+                </li>
+                <li>
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
+                  <span>Logo do consultório, cor discreta, rodapé e assinatura opcional</span>
+                </li>
+                <li>
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
+                  <span>Prévia em folha A4 antes de imprimir ou salvar em PDF</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="showcase-visual">
+              <div class="lh-demo-card" data-lh-demo>
+                <div class="lh-demo-bar">
+                  <div class="lh-demo-pills" role="group" aria-label="Escolher modelo de papel timbrado">
+                    <button class="lh-demo-pill is-active" type="button" data-lh-layout="classic" aria-pressed="true">Clássico</button>
+                    <button class="lh-demo-pill" type="button" data-lh-layout="editorial" aria-pressed="false">Editorial</button>
+                    <button class="lh-demo-pill" type="button" data-lh-layout="minimal" aria-pressed="false">Minimalista</button>
+                  </div>
+                  <div class="lh-demo-swatches" role="group" aria-label="Escolher cor de destaque da folha">
+                    <button class="lh-demo-swatch is-active" type="button" data-lh-color="green" aria-pressed="true" aria-label="Cor verde"></button>
+                    <button class="lh-demo-swatch" type="button" data-lh-color="graphite" aria-pressed="false" aria-label="Cor grafite"></button>
+                    <button class="lh-demo-swatch" type="button" data-lh-color="navy" aria-pressed="false" aria-label="Cor azul marinho"></button>
+                  </div>
+                </div>
+                <div class="lh-demo-stage">
+                  <div class="lh-demo-sheet" data-layout="classic" data-accent="green">
+                    <div class="lh-sheet-head">
+                      <span class="lh-sheet-mark" aria-hidden="true">HD</span>
+                      <div class="lh-sheet-id">
+                        <span class="lh-sheet-name">Dra. Helena Duarte</span>
+                        <span class="lh-sheet-crp">Psicóloga Clínica &middot; CRP 06/148920</span>
+                        <span class="lh-sheet-contact">contato@consultorioexemplo.com.br &middot; (11) 99000-1234</span>
+                      </div>
+                    </div>
+                    <div class="lh-sheet-body">
+                      <h4 class="lh-sheet-doc-title">Atestado psicológico</h4>
+                      <p>Atesto, para os devidos fins, que o(a) paciente compareceu ao atendimento psicológico realizado nesta data, no período das 14h00 às 14h50.</p>
+                      <p>São Paulo, 22 de dezembro de 2026.</p>
+                    </div>
+                    <div class="lh-sheet-sign">
+                      <svg class="lh-sheet-sig-svg" viewBox="0 0 140 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M8 24c8-16 14-18 16-4s6 4 12-6c4-7 6-2 9 2 4 6 11 4 18-5 4-5 8-3 10 2 3 5 11 2 18-3 6-4 14-2 24 0 5 1 11-2 17-3"/>
+                      </svg>
+                      <span class="lh-sheet-sig-line" aria-hidden="true"></span>
+                      <span class="lh-sheet-sig-name">Dra. Helena Duarte</span>
+                      <span class="lh-sheet-sig-crp">CRP 06/148920</span>
+                    </div>
+                    <div class="lh-sheet-footer">Atendimento presencial e online &middot; Documento ilustrativo</div>
+                  </div>
+                </div>
+              </div>
+              <p class="showcase-caption">
+                <span>Alterne os modelos e as cores para ver como sua folha A4 fica na prática.</span>
+                <span>Exemplo ilustrativo</span>
+              </p>
+            </div>
+          </article>
+
+          <article class="showcase-row scroll-reveal">
+            <div class="showcase-copy">
+              <span class="showcase-step">03 · Visão clara do dia</span>
+              <h3 class="showcase-title">Um resumo discreto que avisa o que precisa de atenção.</h3>
+              <p class="showcase-desc">Logo ao abrir o painel, você vê o ritmo da semana, consultas sem valor ou sem confirmação e os turnos com mais folga — um apoio silencioso para decidir rápido antes de atender.</p>
+              <ul class="showcase-points">
+                <li>
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
+                  <span>Mostra pendências de confirmação, pedidos e evoluções sem abrir várias telas</span>
+                </li>
+                <li>
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
+                  <span>Filtra direto as sessões sem valor ou em atraso na lista do financeiro</span>
+                </li>
+                <li>
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
+                  <span>Resumo claro do dia sem expor nomes ou histórias de nenhum paciente</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="showcase-visual">
+              <div class="insight-demo-card" data-insight-demo>
+                <div class="insight-demo-top">
+                  <span class="insight-demo-brand">
+                    <svg class="insight-pulse-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <circle class="insight-pulse-ring insight-pulse-ring-1" cx="12" cy="12" r="4" stroke="#134a31" stroke-width="1.6"/>
+                      <circle class="insight-pulse-ring insight-pulse-ring-2" cx="12" cy="12" r="4" stroke="#1f7a52" stroke-width="1.4"/>
+                      <circle cx="12" cy="12" r="3.2" fill="#134a31"/>
+                    </svg>
+                    <span>Leitura operacional</span>
+                  </span>
+                  <div class="insight-demo-tabs" role="tablist" aria-label="Alternar exemplos de leitura operacional">
+                    <button class="insight-demo-pill is-active" type="button" role="tab" aria-selected="true" aria-pressed="true" data-insight-tab="today">Resumo do dia</button>
+                    <button class="insight-demo-pill" type="button" role="tab" aria-selected="false" aria-pressed="false" data-insight-tab="finance">Análise do caixa</button>
+                    <button class="insight-demo-pill" type="button" role="tab" aria-selected="false" aria-pressed="false" data-insight-tab="occupancy">Ocupação da grade</button>
+                  </div>
+                </div>
+
+                <div class="insight-demo-panel" role="tabpanel" data-insight-panel="today">
+                  <p class="insight-demo-headline">Quatro sessões previstas hoje à tarde; duas ainda aguardam confirmação de presença.</p>
+                  <div class="insight-demo-grid">
+                    <div class="insight-demo-box">Há 1 pedido de agendamento aguardando sua aprovação na fila.</div>
+                    <div class="insight-demo-box">2 evoluções dos últimos 7 dias ainda estão pendentes de registro.</div>
+                  </div>
+                  <div class="insight-demo-chips">
+                    <span class="insight-demo-chip">2 sem confirmação</span>
+                    <span class="insight-demo-chip">1 pedido aguardando</span>
+                    <span class="insight-demo-chip">2 evoluções pendentes</span>
+                  </div>
+                </div>
+
+                <div class="insight-demo-panel" role="tabpanel" data-insight-panel="finance" hidden>
+                  <p class="insight-demo-headline">Três sessões do mês ainda estão sem valor informado (1 já paga, 1 em atraso e 1 futura).</p>
+                  <div class="insight-demo-grid">
+                    <div class="insight-demo-box">Definir o valor padrão preenche automaticamente as próximas consultas.</div>
+                    <div class="insight-demo-box">Ajuste as linhas destacadas para manter projeção e fechamento sempre exatos.</div>
+                  </div>
+                  <div class="insight-demo-chips">
+                    <span class="insight-demo-chip">Filtrar sem valor</span>
+                    <span class="insight-demo-chip">Definir valor padrão</span>
+                    <span class="insight-demo-chip">Ver em atraso</span>
+                  </div>
+                </div>
+
+                <div class="insight-demo-panel" role="tabpanel" data-insight-panel="occupancy" hidden>
+                  <p class="insight-demo-headline">Grade com boa margem nos próximos 7 dias: 9h livres de 25h configuradas.</p>
+                  <div class="insight-demo-occ">
+                    <div class="insight-demo-occ-top">
+                      <span class="insight-demo-occ-pct">64% ocupada</span>
+                      <span class="insight-demo-occ-meta">16h agendadas de 25h &middot; Mais ocioso: sexta-feira</span>
+                    </div>
+                    <div class="insight-demo-occ-track" aria-hidden="true"><div class="insight-demo-occ-fill"></div></div>
+                  </div>
+                  <div class="insight-demo-grid">
+                    <div class="insight-demo-box">Nos últimos 30 dias, 1 de 18 sessões teve falta ou cancelamento no período da manhã.</div>
+                    <div class="insight-demo-box">Sexta concentra a maior folga da semana para encaixes ou revisão de turno.</div>
+                  </div>
+                  <div class="insight-demo-chips">
+                    <span class="insight-demo-chip">Revisar sexta-feira</span>
+                    <span class="insight-demo-chip">Revisar feriados</span>
+                  </div>
+                </div>
+
+                <p class="insight-demo-privacy">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  <span>Calculado apenas com contagens e horários — nenhum nome ou dado clínico é exposto.</span>
+                </p>
+              </div>
+              <p class="showcase-caption">
+                <span>Toque nas abas para ver exemplos de apoio silencioso no dia a dia.</span>
+                <span>Números fictícios</span>
+              </p>
+            </div>
+          </article>
+
+          <article class="showcase-row is-reversed scroll-reveal">
+            <div class="showcase-copy">
+              <span class="showcase-step">04 · Prontuário e privacidade</span>
+              <h3 class="showcase-title">Prontuário reservado, editor limpo e sigilo em 1 clique.</h3>
+              <p class="showcase-desc">Reúna ficha cadastral, anamnese online, evoluções por sessão com formatação confortável e documentos psicológicos alinhados à Resolução CFP nº 06/2019.</p>
+              <ul class="showcase-points">
+                <li>
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
+                  <span>Seus dados protegidos com sigilo e separados por conta profissional</span>
                 </li>
                 <li>
                   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
@@ -1570,7 +2238,7 @@ export function renderHomePage(
 
           <article class="showcase-row scroll-reveal">
             <div class="showcase-copy">
-              <span class="showcase-step">03 · Financeiro e Pix</span>
+              <span class="showcase-step">05 · Financeiro e Pix</span>
               <h3 class="showcase-title">Recebimentos claros, cobrança por Pix e fechamento mensal.</h3>
               <p class="showcase-desc">Veja o que já entrou no mês, o que está pendente e o que venceu sem montar planilhas paralelas. Cobre por Pix, emita recibos e exporte o resumo para conferir seus lançamentos no Receita Saúde.</p>
               <ul class="showcase-points">
@@ -1745,360 +2413,12 @@ export function renderHomePage(
 
   ${renderVernaPsiFooter(site)}
 
+  <script src="/vendor/gsap.min.js?v=1"></script>
+  <script src="/vendor/gsap-scrolltrigger.min.js?v=1"></script>
+  <script src="/landing-home.js?v=1"></script>
   <script>
     (function () {
       ${VERNAPSI_PUBLIC_CHROME_SCRIPT}
-
-      var reducedMotion = Boolean(
-        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      );
-
-      // Failsafe one-shot scroll reveal (never leaves any section stuck at opacity: 0)
-      var revealNodes = Array.prototype.slice.call(document.querySelectorAll('.scroll-reveal'));
-      if (revealNodes.length > 0) {
-        if (reducedMotion || typeof window.IntersectionObserver !== 'function') {
-          revealNodes.forEach(function (node) {
-            node.classList.add('is-visible');
-          });
-        } else {
-          var revealVisibleInViewport = function () {
-            var vh = window.innerHeight || document.documentElement.clientHeight || 800;
-            revealNodes.forEach(function (node) {
-              if (node.classList.contains('is-visible')) return;
-              var rect = node.getBoundingClientRect();
-              if (rect.top < vh * 0.98) {
-                node.classList.add('is-visible');
-              }
-            });
-          };
-
-          revealVisibleInViewport();
-          document.documentElement.classList.add('has-scroll-reveal');
-
-          var observer = new IntersectionObserver(
-            function (entries) {
-              entries.forEach(function (entry) {
-                if (entry.isIntersecting) {
-                  entry.target.classList.add('is-visible');
-                  observer.unobserve(entry.target);
-                }
-              });
-            },
-            { threshold: 0.02, rootMargin: '0px 0px -12px 0px' }
-          );
-
-          revealNodes.forEach(function (node) {
-            if (!node.classList.contains('is-visible')) {
-              observer.observe(node);
-            }
-          });
-
-          window.addEventListener('scroll', revealVisibleInViewport, { passive: true });
-          window.addEventListener('resize', revealVisibleInViewport, { passive: true });
-          setTimeout(revealVisibleInViewport, 450);
-        }
-      }
-
-      // Interactive Normal x Privacy Mode curtain comparator (mouse, touch, keyboard, pills, one-shot demo)
-      var compareCards = Array.prototype.slice.call(document.querySelectorAll('.compare-card'));
-      compareCards.forEach(function (card) {
-        var stage = card.querySelector('.compare-stage');
-        var handle = card.querySelector('.compare-handle');
-        var pillButtons = Array.prototype.slice.call(card.querySelectorAll('.compare-pill-btn[data-compare-preset]'));
-        if (!stage || !handle) return;
-
-        var splitValue = 50;
-        var userInteracted = false;
-        var demoTimers = [];
-        var animTimer = null;
-
-        function clearDemo() {
-          userInteracted = true;
-          while (demoTimers.length > 0) {
-            clearTimeout(demoTimers.pop());
-          }
-        }
-
-        function syncPills(val) {
-          var presetTarget = val >= 96 ? '100' : (val <= 4 ? '0' : '50');
-          pillButtons.forEach(function (btn) {
-            var isMatch = btn.getAttribute('data-compare-preset') === presetTarget;
-            btn.classList.toggle('is-active', isMatch);
-            btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
-          });
-        }
-
-        function setSplit(nextVal, animate) {
-          var clamped = Math.max(0, Math.min(100, Number(nextVal)));
-          if (isNaN(clamped)) clamped = 50;
-          splitValue = Math.round(clamped * 10) / 10;
-
-          if (animTimer) {
-            clearTimeout(animTimer);
-            animTimer = null;
-          }
-          if (animate && !reducedMotion) {
-            card.classList.add('is-animating');
-            animTimer = setTimeout(function () {
-              card.classList.remove('is-animating');
-              animTimer = null;
-            }, 410);
-          } else {
-            card.classList.remove('is-animating');
-          }
-
-          card.style.setProperty('--split', splitValue + '%');
-          handle.setAttribute('aria-valuenow', String(Math.round(splitValue)));
-          card.classList.toggle('hide-left-badge', splitValue < 16);
-          card.classList.toggle('hide-right-badge', splitValue > 84);
-          card.setAttribute('data-compare-split', String(Math.round(splitValue)));
-          syncPills(splitValue);
-        }
-
-        function updateFromClientX(clientX) {
-          var rect = stage.getBoundingClientRect();
-          if (!rect.width) return;
-          var ratio = ((clientX - rect.left) / rect.width) * 100;
-          setSplit(ratio, false);
-        }
-
-        var activePointerId = null;
-        stage.addEventListener('pointerdown', function (ev) {
-          if (ev.pointerType === 'mouse' && ev.button !== 0) return;
-          clearDemo();
-          activePointerId = ev.pointerId;
-          card.classList.add('is-dragging');
-          if (typeof stage.setPointerCapture === 'function') {
-            try {
-              stage.setPointerCapture(ev.pointerId);
-            } catch (_e) {}
-          }
-          updateFromClientX(ev.clientX);
-        });
-
-        stage.addEventListener('pointermove', function (ev) {
-          if (activePointerId === null || ev.pointerId !== activePointerId) return;
-          updateFromClientX(ev.clientX);
-        });
-
-        function finishPointer(ev) {
-          if (activePointerId === null || ev.pointerId !== activePointerId) return;
-          activePointerId = null;
-          card.classList.remove('is-dragging');
-          if (typeof stage.releasePointerCapture === 'function') {
-            try {
-              stage.releasePointerCapture(ev.pointerId);
-            } catch (_e) {}
-          }
-        }
-
-        stage.addEventListener('pointerup', finishPointer);
-        stage.addEventListener('pointercancel', finishPointer);
-
-        handle.addEventListener('keydown', function (ev) {
-          var step = ev.shiftKey ? 15 : 5;
-          if (ev.key === 'ArrowLeft') {
-            ev.preventDefault();
-            clearDemo();
-            setSplit(splitValue - step, true);
-          } else if (ev.key === 'ArrowRight') {
-            ev.preventDefault();
-            clearDemo();
-            setSplit(splitValue + step, true);
-          } else if (ev.key === 'Home') {
-            ev.preventDefault();
-            clearDemo();
-            setSplit(0, true);
-          } else if (ev.key === 'End') {
-            ev.preventDefault();
-            clearDemo();
-            setSplit(100, true);
-          }
-        });
-
-        pillButtons.forEach(function (btn) {
-          btn.addEventListener('click', function () {
-            clearDemo();
-            var target = Number(btn.getAttribute('data-compare-preset'));
-            setSplit(target, true);
-          });
-        });
-
-        setSplit(50, false);
-
-        // One-shot subtle demo sweep when comparator enters viewport
-        if (!reducedMotion && typeof window.IntersectionObserver === 'function') {
-          var demoObserver = new IntersectionObserver(
-            function (entries) {
-              entries.forEach(function (entry) {
-                if (!entry.isIntersecting || userInteracted) return;
-                demoObserver.unobserve(card);
-                demoTimers.push(setTimeout(function () {
-                  if (!userInteracted) setSplit(62, true);
-                }, 260));
-                demoTimers.push(setTimeout(function () {
-                  if (!userInteracted) setSplit(38, true);
-                }, 760));
-                demoTimers.push(setTimeout(function () {
-                  if (!userInteracted) setSplit(50, true);
-                }, 1260));
-              });
-            },
-            { threshold: 0.45 }
-          );
-          demoObserver.observe(card);
-        }
-      });
-
-      // Fluid FAQ accordion (grid-template-rows 0fr -> 1fr)
-      document.querySelectorAll('.faq-trigger').forEach(function (trigger) {
-        trigger.addEventListener('click', function () {
-          var item = trigger.closest('.faq-item');
-          if (!item) return;
-          var willOpen = !item.classList.contains('is-open');
-          item.classList.toggle('is-open', willOpen);
-          trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-        });
-      });
-
-      // Zero-scroll accessible screenshot lightbox (Esc, backdrop close & Privacy Mode toggle)
-      var lightbox = document.getElementById('landing-lightbox');
-      var lightboxImg = document.getElementById('lightbox-img');
-      var lightboxCaption = document.getElementById('lightbox-caption');
-      var lightboxPrivacyBtn = document.getElementById('lightbox-privacy-btn');
-      var lightboxPrivacyLabel = document.getElementById('lightbox-privacy-label');
-      var lightboxCloseBtn = document.getElementById('lightbox-close-btn');
-      var lastTriggerEl = null;
-      var lightboxCloseTimer = null;
-      var lightboxState = {
-        normalSrc: '',
-        normalAlt: '',
-        privacySrc: '',
-        privacyAlt: '',
-        privacyActive: false
-      };
-
-      function syncLightboxVisual() {
-        if (!lightboxImg) return;
-        var hasPair = Boolean(lightboxState.privacySrc);
-        var usePrivacy = hasPair && lightboxState.privacyActive;
-        lightboxImg.src = usePrivacy ? lightboxState.privacySrc : lightboxState.normalSrc;
-        lightboxImg.alt = usePrivacy ? (lightboxState.privacyAlt || lightboxState.normalAlt) : lightboxState.normalAlt;
-        if (lightboxCaption) {
-          lightboxCaption.textContent = lightboxImg.alt || '';
-        }
-        if (lightboxPrivacyBtn) {
-          lightboxPrivacyBtn.hidden = !hasPair;
-          lightboxPrivacyBtn.setAttribute('aria-pressed', usePrivacy ? 'true' : 'false');
-          if (lightboxPrivacyLabel) {
-            lightboxPrivacyLabel.textContent = usePrivacy ? 'Privacidade ativa' : 'Modo Privacidade';
-          }
-        }
-      }
-
-      function openLightbox(opts, triggerEl) {
-        if (!lightbox || !lightboxImg || !opts || !opts.src) return;
-        if (lightboxCloseTimer) {
-          clearTimeout(lightboxCloseTimer);
-          lightboxCloseTimer = null;
-        }
-        lastTriggerEl = triggerEl || null;
-        lightboxState.normalSrc = opts.src;
-        lightboxState.normalAlt = opts.alt || '';
-        lightboxState.privacySrc = opts.privacySrc || '';
-        lightboxState.privacyAlt = opts.privacyAlt || '';
-        lightboxState.privacyActive = Boolean(opts.startInPrivacy && opts.privacySrc);
-        syncLightboxVisual();
-
-        lightbox.hidden = false;
-        document.body.style.overflow = 'hidden';
-        if (reducedMotion) {
-          lightbox.classList.add('is-open');
-        } else {
-          window.requestAnimationFrame(function () {
-            lightbox.classList.add('is-open');
-          });
-        }
-        if (lightboxCloseBtn) {
-          lightboxCloseBtn.focus();
-        }
-      }
-
-      function closeLightbox() {
-        if (!lightbox || lightbox.hidden) return;
-        lightbox.classList.remove('is-open');
-        document.body.style.overflow = '';
-        var finish = function () {
-          lightbox.hidden = true;
-          if (lightboxImg) {
-            lightboxImg.src = '';
-            lightboxImg.alt = '';
-          }
-          if (lastTriggerEl && typeof lastTriggerEl.focus === 'function') {
-            lastTriggerEl.focus();
-          }
-          lastTriggerEl = null;
-          lightboxCloseTimer = null;
-        };
-        if (reducedMotion) {
-          finish();
-        } else {
-          lightboxCloseTimer = setTimeout(finish, 210);
-        }
-      }
-
-      document.querySelectorAll('[data-lightbox-src]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var src = btn.getAttribute('data-lightbox-src') || '';
-          var altText = btn.getAttribute('data-lightbox-alt') || '';
-          var privacySrc = btn.getAttribute('data-lightbox-privacy-src') || '';
-          var privacyAlt = btn.getAttribute('data-lightbox-privacy-alt') || '';
-          var parentCompare = btn.closest ? btn.closest('.compare-card') : null;
-          var startInPrivacy = false;
-          if (parentCompare && privacySrc) {
-            var currentSplit = Number(parentCompare.getAttribute('data-compare-split'));
-            if (!isNaN(currentSplit) && currentSplit <= 25) {
-              startInPrivacy = true;
-            }
-          }
-          if (src) {
-            openLightbox(
-              {
-                src: src,
-                alt: altText,
-                privacySrc: privacySrc,
-                privacyAlt: privacyAlt,
-                startInPrivacy: startInPrivacy
-              },
-              btn
-            );
-          }
-        });
-      });
-
-      if (lightboxPrivacyBtn) {
-        lightboxPrivacyBtn.addEventListener('click', function () {
-          if (!lightboxState.privacySrc) return;
-          lightboxState.privacyActive = !lightboxState.privacyActive;
-          syncLightboxVisual();
-        });
-      }
-
-      if (lightboxCloseBtn) {
-        lightboxCloseBtn.addEventListener('click', closeLightbox);
-      }
-      if (lightbox) {
-        lightbox.addEventListener('click', function (ev) {
-          if (ev.target === lightbox) {
-            closeLightbox();
-          }
-        });
-      }
-      document.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Escape' && lightbox && !lightbox.hidden) {
-          closeLightbox();
-        }
-      });
     })();
   </script>
 </body>
