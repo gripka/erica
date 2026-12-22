@@ -314,15 +314,17 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-width: 20px;
+      min-width: 21px;
       height: 20px;
       padding: 0 6px;
       border-radius: 999px;
-      background: var(--danger-solid);
+      background: #b45309;
       color: #ffffff;
       font-size: 0.72rem;
       font-weight: 800;
+      font-variant-numeric: tabular-nums;
       margin-left: auto;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9), 0 1px 3px rgba(180, 83, 9, 0.25);
     }
 
     .shell {
@@ -571,13 +573,14 @@
       }
       .shell.sidebar-mini .nav-badge {
         position: absolute;
-        top: 4px;
-        right: 6px;
-        min-width: 16px;
-        height: 16px;
+        top: 3px;
+        right: 5px;
+        min-width: 17px;
+        height: 17px;
         padding: 0 4px;
-        font-size: 0.65rem;
+        font-size: 0.64rem;
         margin-left: 0;
+        box-shadow: 0 0 0 2px var(--surface), 0 1px 3px rgba(180, 83, 9, 0.28);
       }
       .shell.sidebar-mini .sidebar-footer {
         display: none;
@@ -3208,7 +3211,6 @@
       min-height: 18px;
       flex: 0 0 18px;
       flex-shrink: 0;
-      accent-color: var(--primary);
       margin: 0;
     }
 
@@ -5102,7 +5104,11 @@
     .week-holiday-chip,
     .presession-box,
     .waiting-list-banner {
-      transition: background-color 150ms ease, border-color 150ms ease;
+      transition:
+        background-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .nc-recurrence-box {
@@ -5334,15 +5340,22 @@
       position: relative;
       display: inline-flex;
       align-items: center;
+      transition: opacity 160ms ease;
     }
 
     .agenda-day-opts-btn {
-      padding: 6px 8px !important;
+      padding: 5px 10px !important;
       min-width: 30px;
       height: 32px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      background: var(--surface);
+      border-color: rgba(19, 74, 49, 0.2);
+      color: #134a31;
     }
 
     .agenda-day-opts-popover {
@@ -5599,11 +5612,10 @@
     }
 
     .agenda-layer-item input[type="checkbox"] {
-      width: 16px;
-      height: 16px;
-      min-width: 16px;
-      flex: 0 0 16px;
-      accent-color: var(--primary);
+      width: 18px;
+      height: 18px;
+      min-width: 18px;
+      flex: 0 0 18px;
       margin: 0;
     }
 
@@ -5969,24 +5981,84 @@
       width: 100%;
     }
 
+    .cal-sticky-top {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #ffffff;
+      border-bottom: 1px solid rgba(19, 74, 49, 0.12);
+    }
+
+    .cal-sticky-top.is-week {
+      min-width: 760px;
+    }
+
     .week-timeline-head {
       display: grid;
       grid-template-columns: 56px repeat(7, minmax(0, 1fr));
       min-width: 760px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid rgba(19, 74, 49, 0.08);
       background: var(--surface-muted);
-      position: sticky;
-      top: 0;
-      z-index: 6;
+    }
+
+    .cal-gutter-head {
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 3px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--surface-muted);
+      box-sizing: border-box;
+    }
+
+    .cal-hours-toggle-btn {
+      appearance: none;
+      border: 1px solid rgba(19, 74, 49, 0.18);
+      background: #ffffff;
+      color: #134a31;
+      font-size: 0.62rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      padding: 2px 5px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+
+    .cal-hours-toggle-btn.is-active {
+      background: #134a31;
+      border-color: #134a31;
+      color: #ffffff;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .cal-hours-toggle-btn:hover {
+        background: rgba(19, 74, 49, 0.08);
+        border-color: rgba(19, 74, 49, 0.32);
+      }
+      .cal-hours-toggle-btn.is-active:hover {
+        background: #0f3d28;
+        border-color: #0f3d28;
+      }
     }
 
     .week-head-cell {
-      padding: 8px 6px;
+      padding: 7px 6px;
       border-left: 1px solid var(--border);
       display: flex;
       flex-direction: column;
       gap: 4px;
       min-width: 0;
+    }
+
+    .week-head-cell.today {
+      background: #f6fbf8;
     }
 
     .week-head-top {
@@ -5998,6 +6070,45 @@
       font-weight: 700;
     }
 
+    .week-head-date-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .week-head-weekday {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .week-head-day-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 5px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      font-size: 0.78rem;
+      color: var(--text);
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .week-head-cell.today .week-head-weekday {
+      color: #134a31;
+    }
+
+    .week-head-cell.today .week-head-day-num {
+      background: #134a31;
+      color: #ffffff;
+    }
+
     .week-head-cell.today .week-head-top {
       color: var(--primary);
     }
@@ -6006,7 +6117,7 @@
       display: grid;
       grid-template-columns: 56px repeat(7, minmax(0, 1fr));
       min-width: 760px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: none;
       background: #fbfdfc;
     }
 
@@ -6021,10 +6132,48 @@
     .week-allday-cell {
       border-left: 1px solid var(--border);
       padding: 4px;
+      min-height: 28px;
       display: flex;
       flex-direction: column;
       gap: 3px;
       min-width: 0;
+    }
+
+    .allday-extra-item {
+      display: none !important;
+    }
+
+    .is-allday-expanded .allday-extra-item {
+      display: flex !important;
+    }
+
+    .allday-more-btn {
+      appearance: none;
+      align-self: flex-start;
+      border: 1px solid rgba(19, 74, 49, 0.22);
+      background: #ffffff;
+      color: #134a31;
+      font-size: 0.68rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+      padding: 2px 7px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 120ms ease, border-color 120ms ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .allday-more-btn:hover {
+        background: rgba(19, 74, 49, 0.08);
+        border-color: rgba(19, 74, 49, 0.36);
+      }
+    }
+
+    .allday-holiday-chip {
+      margin-top: 0;
+      max-width: 100%;
     }
 
     .week-timeline-body {
@@ -6060,18 +6209,15 @@
     .timeline-col {
       position: relative;
       border-left: 1px solid var(--border);
-      height: calc(var(--hour-h, 60px) * 24);
+      height: calc(var(--hour-h, 60px) * var(--hour-count, 24));
       min-width: 0;
     }
 
     .day-multi-head {
-      position: sticky;
-      top: 0;
-      z-index: 12;
       display: grid;
       grid-template-columns: 58px repeat(var(--day-cols, 1), minmax(0, 1fr));
       background: var(--surface);
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid rgba(19, 74, 49, 0.08);
     }
 
     .day-multi-head-gutter {
@@ -6175,12 +6321,13 @@
     .day-multi-allday {
       display: grid;
       grid-template-columns: 58px repeat(var(--day-cols, 1), minmax(0, 1fr));
-      background: var(--surface-muted);
-      border-bottom: 1px solid var(--border);
+      background: #fbfdfc;
+      border-bottom: none;
     }
 
     .day-multi-allday-cell {
-      padding: 5px 6px;
+      padding: 4px;
+      min-height: 28px;
       border-left: 1px solid var(--border);
       display: flex;
       flex-direction: column;
@@ -6735,15 +6882,57 @@
 
     .now-time-tag {
       position: absolute;
-      right: 4px;
-      top: -15px;
-      font-size: 0.64rem;
+      left: 4px;
+      right: auto;
+      top: -10px;
+      font-size: 0.63rem;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
-      color: var(--primary);
-      background: rgba(255, 255, 255, 0.94);
-      padding: 0 4px;
-      border-radius: 4px;
+      color: #ffffff;
+      background: #134a31;
+      padding: 1px 5px;
+      border-radius: 999px;
+      line-height: 1.25;
+      box-shadow: 0 1px 3px rgba(19, 74, 49, 0.22);
+      white-space: nowrap;
+    }
+
+    .timeline-hover-ghost {
+      display: none;
+      position: absolute;
+      left: 3px;
+      right: 3px;
+      pointer-events: none;
+      z-index: 1;
+      border: 1px dashed rgba(19, 74, 49, 0.28);
+      background: rgba(19, 74, 49, 0.045);
+      border-radius: 7px;
+      padding: 3px 7px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: #134a31;
+      opacity: 0;
+      transition: opacity 100ms ease;
+      box-sizing: border-box;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .timeline-hover-ghost {
+        display: block;
+      }
+      .timeline-hover-ghost.is-visible {
+        opacity: 1;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .timeline-hover-ghost {
+        transition: none;
+      }
     }
 
     .week-mobile-list {
@@ -6827,6 +7016,24 @@
       color: #92400e;
       border: 1px solid #fde68a;
       white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .evo-pending-badge.is-compact {
+      padding: 0;
+      width: 16px;
+      height: 16px;
+      justify-content: center;
+      border-radius: 999px;
+      gap: 0;
+    }
+
+    .evo-pending-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #b45309;
+      flex-shrink: 0;
     }
 
     .slot-quick-menu {
@@ -7275,13 +7482,23 @@
       }
       .mbn-dot {
         position: absolute;
-        top: 4px;
-        right: 9px;
-        width: 7px;
-        height: 7px;
+        top: 1px;
+        right: 4px;
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px;
         border-radius: 999px;
-        background: var(--warn-solid);
+        background: #b45309;
+        color: #ffffff;
+        font-size: 0.62rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         border: 1.5px solid #ffffff;
+        box-sizing: border-box;
       }
       #cfg-rem-list .shift-row {
         flex-wrap: nowrap;
@@ -8202,7 +8419,11 @@
   color: var(--text);
   cursor: pointer;
   text-align: left;
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition:
+    border-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -8320,7 +8541,11 @@
   font-size: 0.81rem;
   font-weight: 600;
   cursor: pointer;
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition:
+    border-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .lh-color-btn.active {
@@ -9094,7 +9319,7 @@
     }
 
     /* ==========================================================================
-       Anti-CLS Shell Locks & IA Editorial Esmeralda (.ai-brief-card)
+       Anti-CLS Shell Locks & Análises Operacionais (.ai-brief-card — superfície clara integrada)
        ========================================================================== */
     .prof-sub {
       min-height: 1.25em;
@@ -9124,108 +9349,83 @@
       overflow: hidden;
       margin: 14px 0 20px;
       padding: 18px 20px;
-      min-height: 118px;
+      min-height: 112px;
       border-radius: 14px;
-      background:
-        radial-gradient(65% 85% at 0% 0%, rgba(134, 239, 172, 0.09) 0%, transparent 62%),
-        linear-gradient(135deg, #103826 0%, #154932 58%, #19543a 100%);
-      border: 1px solid rgba(16, 56, 38, 0.22);
+      background: linear-gradient(135deg, #f3f8f5 0%, #fafcfa 55%, #ffffff 100%);
+      border: 1px solid rgba(19, 74, 49, 0.14);
       box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.14),
-        0 12px 28px -18px rgba(12, 42, 29, 0.42);
+        0 1px 2px rgba(19, 74, 49, 0.04),
+        0 6px 18px -12px rgba(19, 74, 49, 0.10);
       box-sizing: border-box;
-      color: #f7f8f4;
+      color: #112a1f;
       font-variant-numeric: tabular-nums;
+      transition: padding 220ms cubic-bezier(0.22, 1, 0.36, 1), min-height 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     #tab-availability > .ai-brief-card {
       margin-top: 0;
       margin-bottom: 20px;
     }
-    .ai-brief-card::before {
-      content: "";
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 1px;
-      background: linear-gradient(
-        90deg,
-        transparent 0%,
-        rgba(167, 243, 208, 0.28) 22%,
-        rgba(110, 231, 183, 0.18) 58%,
-        transparent 100%
-      );
-      pointer-events: none;
-    }
     .ai-brief-card.is-collapsed {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      min-height: 50px;
-      padding: 11px 16px;
+      min-height: 0;
+      padding: 13px 18px;
     }
     .ai-brief-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
       flex-wrap: wrap;
+      transition: margin-bottom 220ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     .ai-brief-card.is-collapsed .ai-brief-head {
-      display: contents;
-    }
-    .ai-brief-card.is-collapsed .ai-brief-title-group {
-      order: 1;
-      flex-shrink: 0;
+      margin-bottom: 6px;
     }
     .ai-brief-card.is-collapsed .ai-brief-meta {
-      display: none;
-    }
-    .ai-brief-card.is-collapsed .ai-brief-body {
-      order: 2;
-      flex: 1 1 auto;
-      min-width: 0;
-    }
-    .ai-brief-card.is-collapsed .ai-brief-controls {
-      order: 3;
-      margin-left: auto;
+      opacity: 0.72;
     }
     .ai-brief-title-group {
       display: inline-flex;
       align-items: center;
-      gap: 9px;
+      gap: 8px;
       min-width: 0;
       flex-wrap: wrap;
     }
     .ai-brief-indicator {
-      width: 7px;
-      height: 7px;
-      border-radius: 999px;
-      background: #6ee7b7;
-      box-shadow: 0 0 0 4px rgba(110, 231, 183, 0.16);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
       flex-shrink: 0;
+    }
+    .ai-brief-pulse-svg {
+      display: block;
+      width: 16px;
+      height: 16px;
+      overflow: visible;
     }
     .ai-brief-kicker {
       font-size: 0.82rem;
-      font-weight: 600;
+      font-weight: 650;
       letter-spacing: 0.005em;
       text-transform: none;
-      color: #a7d7be;
+      color: #134a31;
     }
     .ai-brief-meta {
       display: inline-flex;
       align-items: center;
       gap: 7px;
       font-size: 0.76rem;
-      color: rgba(199, 227, 212, 0.78);
+      color: #4b6357;
       font-variant-numeric: tabular-nums;
+      transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     .ai-brief-status-dot {
       width: 3px;
       height: 3px;
       border-radius: 999px;
-      background: rgba(167, 215, 190, 0.48);
+      background: rgba(19, 74, 49, 0.32);
       flex-shrink: 0;
     }
     .ai-brief-controls {
@@ -9242,21 +9442,20 @@
       height: 28px;
       padding: 0 10px;
       border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.08);
-      color: #e2f1e8;
+      border: 1px solid rgba(19, 74, 49, 0.14);
+      background: #ffffff;
+      color: #134a31;
       font-size: 0.76rem;
       font-weight: 600;
       font-family: inherit;
       cursor: pointer;
-      transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1), border-color 120ms cubic-bezier(0.2, 0, 0, 1), color 120ms cubic-bezier(0.2, 0, 0, 1);
     }
     .ai-brief-ctrl-btn.ai-brief-collapse-btn {
       width: 28px;
       padding: 0;
     }
     .ai-brief-ctrl-btn:disabled {
-      opacity: 0.58;
+      opacity: 0.56;
       cursor: default;
     }
     .ai-brief-body {
@@ -9264,10 +9463,10 @@
     }
     .ai-brief-headline {
       margin: 0;
-      font-size: 1rem;
-      font-weight: 550;
-      color: #f7f8f4;
-      line-height: 1.45;
+      font-size: 0.99rem;
+      font-weight: 560;
+      color: #112a1f;
+      line-height: 1.48;
       letter-spacing: -0.015em;
       overflow-wrap: anywhere;
     }
@@ -9277,12 +9476,24 @@
       text-overflow: ellipsis;
       font-size: 0.875rem;
       font-weight: 500;
-      color: rgba(247, 248, 244, 0.9);
+      color: #2f493c;
     }
-    .ai-brief-card.is-collapsed .ai-brief-highlights,
-    .ai-brief-card.is-collapsed .ai-brief-actions,
-    .ai-brief-card.is-collapsed .ai-brief-occupancy-bar {
-      display: none !important;
+    .ai-brief-collapsible {
+      display: grid;
+      grid-template-rows: 1fr;
+      opacity: 1;
+      transition:
+        grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .ai-brief-collapsible-inner {
+      overflow: hidden;
+      min-height: 0;
+    }
+    .ai-brief-card.is-collapsed .ai-brief-collapsible {
+      grid-template-rows: 0fr;
+      opacity: 0;
+      pointer-events: none;
     }
     .ai-brief-highlights {
       list-style: none;
@@ -9297,11 +9508,11 @@
       display: block;
       padding: 10px 12px;
       border-radius: 10px;
-      background: rgba(255, 255, 255, 0.055);
-      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: #ffffff;
+      border: 1px solid rgba(19, 74, 49, 0.09);
       font-size: 0.825rem;
-      line-height: 1.45;
-      color: rgba(247, 248, 244, 0.92);
+      line-height: 1.46;
+      color: #223b2f;
       min-width: 0;
       overflow-wrap: anywhere;
     }
@@ -9312,7 +9523,7 @@
       gap: 8px;
       margin-top: 13px;
       padding-top: 11px;
-      border-top: 1px solid rgba(255, 255, 255, 0.09);
+      border-top: 1px solid rgba(19, 74, 49, 0.09);
     }
     .ai-brief-chip {
       display: inline-flex;
@@ -9321,26 +9532,24 @@
       min-height: 32px;
       padding: 5px 12px;
       border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(255, 255, 255, 0.09);
-      color: #f7f8f4;
+      border: 1px solid rgba(19, 74, 49, 0.14);
+      background: rgba(19, 74, 49, 0.065);
+      color: #134a31;
       font-size: 0.785rem;
       font-weight: 600;
       font-family: inherit;
       cursor: pointer;
-      transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1), border-color 120ms cubic-bezier(0.2, 0, 0, 1);
     }
     .ai-brief-chip-arrow {
       flex-shrink: 0;
-      opacity: 0.82;
-      transition: transform 140ms cubic-bezier(0.2, 0, 0, 1), opacity 140ms cubic-bezier(0.2, 0, 0, 1);
+      opacity: 0.8;
     }
     .ai-brief-occupancy-bar {
       margin-top: 13px;
       padding: 11px 13px;
       border-radius: 10px;
-      background: rgba(255, 255, 255, 0.055);
-      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: #ffffff;
+      border: 1px solid rgba(19, 74, 49, 0.09);
     }
     .ai-brief-occ-top {
       display: flex;
@@ -9353,12 +9562,12 @@
     .ai-brief-occ-pct {
       font-size: 1.08rem;
       font-weight: 700;
-      color: #f7f8f4;
+      color: #134a31;
       font-variant-numeric: tabular-nums;
     }
     .ai-brief-occ-hours {
       font-size: 0.8rem;
-      color: #c7e3d4;
+      color: #4b6357;
       font-variant-numeric: tabular-nums;
       margin-right: auto;
     }
@@ -9373,60 +9582,52 @@
       align-items: center;
       padding: 3px 9px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.09);
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(19, 74, 49, 0.06);
+      border: 1px solid rgba(19, 74, 49, 0.12);
       font-size: 0.73rem;
       font-weight: 600;
-      color: #e8f5ee;
+      color: #1f4d36;
       font-variant-numeric: tabular-nums;
     }
     .ai-brief-occ-track {
       width: 100%;
       height: 6px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.12);
+      background: rgba(19, 74, 49, 0.09);
       overflow: hidden;
     }
     .ai-brief-occ-fill {
       height: 100%;
       width: 0%;
       border-radius: 999px;
-      background: #6ee7b7;
-      transition: width 260ms cubic-bezier(0.2, 0, 0, 1);
-    }
-    html.privacy-mode .ai-brief-card .privacy-blur,
-    body.privacy-mode .ai-brief-card .privacy-blur {
-      background: rgba(255, 255, 255, 0.12);
-      border-radius: 4px;
-      padding: 0 3px;
+      background: #134a31;
+      transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     @media (hover: hover) and (pointer: fine) {
       .ai-brief-ctrl-btn:not(:disabled):hover {
-        background: rgba(255, 255, 255, 0.15);
-        border-color: rgba(255, 255, 255, 0.24);
-        color: #ffffff;
+        background: rgba(19, 74, 49, 0.06);
+        border-color: rgba(19, 74, 49, 0.24);
+        color: #0e3824;
       }
       .ai-brief-chip:hover {
-        background: rgba(255, 255, 255, 0.16);
-        border-color: rgba(255, 255, 255, 0.28);
+        background: rgba(19, 74, 49, 0.11);
+        border-color: rgba(19, 74, 49, 0.24);
       }
       .ai-brief-chip:hover .ai-brief-chip-arrow {
-        transform: translateX(2px);
+        transform: translateX(2.5px);
         opacity: 1;
       }
     }
     @media (max-width: 768px) {
       .ai-brief-card {
         padding: 15px 14px;
-        min-height: 108px;
+        min-height: 104px;
       }
       .ai-brief-card.is-collapsed {
-        display: block;
         padding: 12px 14px;
       }
       .ai-brief-card.is-collapsed .ai-brief-head {
-        display: flex;
-        margin-bottom: 6px;
+        margin-bottom: 5px;
       }
       .ai-brief-highlights {
         grid-template-columns: 1fr;
@@ -9443,5 +9644,227 @@
       }
       .ai-brief-ctrl-btn.ai-brief-collapse-btn {
         width: 36px;
+      }
+    }
+
+    .fin-extra-filter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      align-self: flex-end;
+      min-height: 36px;
+      padding: 6px 12px 6px 14px;
+      border-radius: 999px;
+      background: #f3f8f5;
+      border: 1px solid rgba(19, 74, 49, 0.2);
+      color: #134a31;
+      font-size: 0.81rem;
+      font-weight: 600;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+    }
+    .fin-extra-filter-clear {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: #134a31;
+      font: inherit;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .fin-extra-filter-clear:hover {
+        background: rgba(19, 74, 49, 0.08);
+      }
+    }
+    .finance-table tbody tr.fin-row-highlight {
+      background: #f3f8f5;
+      box-shadow: inset 2px 0 0 rgba(19, 74, 49, 0.5);
+      transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* ---------- Universal Searchable Patient Combobox ---------- */
+    .vm-combobox-native-select {
+      position: absolute !important;
+      width: 1px !important;
+      height: 1px !important;
+      padding: 0 !important;
+      margin: -1px !important;
+      overflow: hidden !important;
+      clip: rect(0, 0, 0, 0) !important;
+      white-space: nowrap !important;
+      border: 0 !important;
+      pointer-events: none !important;
+    }
+
+    .vm-patient-combobox {
+      position: relative;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .vm-combobox-control,
+    .nc-search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      width: 100%;
+    }
+
+    .vm-combobox-icon {
+      position: absolute;
+      left: 11px;
+      color: var(--muted);
+      pointer-events: none;
+      flex-shrink: 0;
+      z-index: 1;
+    }
+
+    .vm-combobox-input,
+    .nc-search-wrap > input {
+      width: 100%;
+      padding-left: 34px !important;
+      padding-right: 32px !important;
+      box-sizing: border-box;
+    }
+
+    .vm-combobox-clear {
+      appearance: none;
+      position: absolute;
+      right: 6px;
+      width: 24px;
+      height: 24px;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 1rem;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .vm-combobox-clear:hover {
+        background: rgba(19, 74, 49, 0.08);
+        color: #134a31;
+      }
+    }
+
+    .vm-combobox-menu {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      z-index: 120;
+      background: #ffffff;
+      border: 1px solid rgba(19, 74, 49, 0.16);
+      border-radius: 10px;
+      box-shadow: 0 12px 28px rgba(17, 36, 29, 0.14);
+      max-height: 220px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 4px;
+      box-sizing: border-box;
+    }
+
+    .vm-combobox-option {
+      appearance: none;
+      width: 100%;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      cursor: pointer;
+      font: inherit;
+      font-size: 0.87rem;
+      line-height: 1.3;
+      transition: background-color 100ms ease, color 100ms ease;
+    }
+
+    .vm-combobox-option.is-highlighted,
+    .vm-combobox-option:focus-visible {
+      background: rgba(19, 74, 49, 0.08);
+      color: #134a31;
+      outline: none;
+    }
+
+    .vm-combobox-option.is-selected {
+      background: rgba(19, 74, 49, 0.12);
+      color: #134a31;
+      font-weight: 600;
+    }
+
+    .vm-combobox-option-sub {
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      font-weight: 400;
+    }
+
+    .vm-combobox-empty {
+      padding: 12px 10px;
+      font-size: 0.84rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .autocomplete-item.is-highlighted {
+      background: rgba(19, 74, 49, 0.09);
+      color: #134a31;
+    }
+
+    /* ---------- Refresh Button Feedback & Actionable Toast ---------- */
+    .vm-refresh-icon {
+      display: inline-block;
+      flex-shrink: 0;
+      transform-origin: center center;
+    }
+
+    .is-refresh-done {
+      border-color: rgba(19, 74, 49, 0.36) !important;
+      background: rgba(19, 74, 49, 0.08) !important;
+      color: #134a31 !important;
+    }
+
+    .vm-toast-action {
+      appearance: none;
+      border: 1px solid rgba(19, 74, 49, 0.25);
+      background: rgba(19, 74, 49, 0.08);
+      color: #134a31;
+      font: inherit;
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 120ms ease, border-color 120ms ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .vm-toast-action:hover {
+        background: rgba(19, 74, 49, 0.14);
+        border-color: rgba(19, 74, 49, 0.38);
+      }
+    }
+
+    @media (max-width: 768px) {
+      .vm-combobox-input,
+      .nc-search-wrap > input {
+        font-size: 16px;
       }
     }

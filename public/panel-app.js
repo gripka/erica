@@ -267,6 +267,7 @@
         currentDetailAppt: null,
         financeMonth: '',
         financeItems: [],
+        financeExtraFilter: null,
         pixCurrentApptId: null,
         payCurrentApptId: null,
         docTemplates: [],
@@ -294,6 +295,7 @@
         agendaDayMode: loadAgendaDayPref().mode,
         agendaDayCount: loadAgendaDayPref().count,
         agendaTimeScale: loadAgendaTimeScale(),
+        agendaShow24h: false,
         agendaLastSummaryData: null,
         lastAgendaView: '',
         pendingAgendaScrollTop: null,
@@ -303,7 +305,13 @@
         patientsPagination: null,
         financeLoadSeq: 0,
         requestsLoadSeq: 0,
-        availabilityLoadSeq: 0
+        availabilityLoadSeq: 0,
+        pendingPollTimer: null,
+        pendingPollInFlight: false,
+        lastPendingPollAt: 0,
+        lastKnownPendingCount: -1,
+        lastKnownPendingLatestAt: null,
+        ncAutocompleteHighlightIdx: -1
       };
 
       function getLocalTodayIso() {
@@ -855,6 +863,7 @@
         ncExistingBox: document.getElementById('nc-existing-box'),
         ncNewBox: document.getElementById('nc-new-box'),
         ncPatientSearch: document.getElementById('nc-patient-search'),
+        ncPatientClearBtn: document.getElementById('nc-patient-clear-btn'),
         ncAutocomplete: document.getElementById('nc-autocomplete'),
         ncSelectedPatient: document.getElementById('nc-selected-patient'),
         ncNewName: document.getElementById('nc-new-name'),
@@ -907,6 +916,8 @@
         agendaSideSummarySessions: document.getElementById('agenda-side-summary-sessions'),
         agendaSideSummaryFree: document.getElementById('agenda-side-summary-free'),
         agendaDayOptsBtn: document.getElementById('agenda-day-opts-btn'),
+        agendaDayOptsLabel: document.getElementById('agenda-day-opts-label'),
+        agendaDayOptsWrap: document.querySelector('.agenda-day-opts-wrap'),
         agendaDayOptsPopover: document.getElementById('agenda-day-opts-popover'),
         agendaDayCountGrid: document.getElementById('agenda-day-count-grid'),
         agendaTimeScaleRow: document.getElementById('agenda-time-scale-row'),
@@ -920,8 +931,10 @@
         afModality: document.getElementById('af-modality'),
         afPayPending: document.getElementById('af-pay-pending'),
         afNoEvolution: document.getElementById('af-no-evolution'),
+        afShow24h: document.getElementById('af-show-24h'),
         afClearBtn: document.getElementById('af-clear-btn'),
         afApplyBtn: document.getElementById('af-apply-btn'),
+        agendaCopyFreeBtn: document.getElementById('agenda-copy-free-btn'),
         agendaNewBtn: document.getElementById('agenda-new-btn'),
         agendaNewMenu: document.getElementById('agenda-new-menu'),
         agendaNewSessionBtn: document.getElementById('agenda-new-session-btn'),
@@ -963,6 +976,7 @@
         refreshApptsBtn: document.getElementById('refresh-appts-btn'),
         apptsList: document.getElementById('appts-list'),
         refreshRequestsBtn: document.getElementById('refresh-requests-btn'),
+        refreshPatientsBtn: document.getElementById('refresh-patients-btn'),
         requestsWaBanner: document.getElementById('requests-wa-banner'),
         requestsWaText: document.getElementById('requests-wa-text'),
         requestsWaLink: document.getElementById('requests-wa-link'),
@@ -1109,6 +1123,9 @@
         finPending: document.getElementById('fin-pending'),
         finOverdue: document.getElementById('fin-overdue'),
         finFilterStatus: document.getElementById('fin-filter-status'),
+        finExtraFilterPill: document.getElementById('fin-extra-filter-pill'),
+        finExtraFilterLabel: document.getElementById('fin-extra-filter-label'),
+        finExtraFilterClear: document.getElementById('fin-extra-filter-clear'),
         finScrollWrap: document.getElementById('fin-scroll-wrap'),
         finTbody: document.getElementById('fin-tbody'),
         finEmpty: document.getElementById('fin-empty'),
@@ -2727,13 +2744,15 @@
         el.agendaRequestsBadge.textContent = String(n);
         el.agendaRequestsBadge.classList.toggle('hidden', n <= 0);
         if (el.mbnMoreBadge) {
+          el.mbnMoreBadge.textContent = n > 9 ? '9+' : String(n);
           el.mbnMoreBadge.classList.toggle('hidden', n <= 0);
         }
-        if (prevCount >= 0 && prevCount !== n && n > 0 && window.VernaMotion && typeof window.VernaMotion.bumpBadge === 'function') {
+        if (prevCount >= 0 && n > prevCount && n > 0 && window.VernaMotion && typeof window.VernaMotion.bumpBadge === 'function') {
           window.VernaMotion.bumpBadge(el.navRequestsBadge);
           window.VernaMotion.bumpBadge(el.agendaRequestsBadge);
           if (el.mbnMoreBadge) window.VernaMotion.bumpBadge(el.mbnMoreBadge);
         }
+        state.lastKnownPendingCount = n;
         syncAgendaMobileMoreBadge();
         el.ovwPendingCard.classList.toggle('metric-card-alert', n > 0);
         if (el.ovwPendingActionWrap) {
@@ -2747,8 +2766,77 @@
         }
       }
 
+      async function pollPendingRequestsSummary() {
+        if (state.pendingPollInFlight) return;
+        if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+        if (!el.appView || el.appView.classList.contains('hidden')) return;
+        state.pendingPollInFlight = true;
+        state.lastPendingPollAt = Date.now();
+        try {
+          var summary = await apiFetch('/api/panel/pending-summary');
+          if (!summary) return;
+          var nextCount = Math.max(0, Number(summary.pendingCount || 0));
+          var nextLatest = summary.latestCreatedAt ? String(summary.latestCreatedAt) : null;
+          var prevCount = state.lastKnownPendingCount >= 0
+            ? state.lastKnownPendingCount
+            : Number((el.navRequestsBadge && el.navRequestsBadge.dataset.lastCount) || 0);
+          var prevLatest = state.lastKnownPendingLatestAt;
+          var hasNewRequest = (nextCount > prevCount) ||
+            (nextCount > 0 && nextLatest && prevLatest && nextLatest > prevLatest);
+
+          state.lastKnownPendingLatestAt = nextLatest;
+          updatePendingBadges(nextCount);
+
+          if (hasNewRequest) {
+            if (window.VernaMotion && typeof window.VernaMotion.showToast === 'function') {
+              window.VernaMotion.showToast('Novo pedido de agendamento recebido', 'warn', {
+                actionLabel: 'Ver pedidos',
+                onAction: function () { switchTab('requests'); }
+              });
+            } else {
+              showAlert('Novo pedido de agendamento recebido.', 'warn');
+            }
+            if (state.activeTab === 'requests') {
+              loadBookingRequests(true, { silent: true }).catch(function () {});
+            } else if (state.activeTab === 'overview') {
+              loadOverview(true).catch(function () {});
+            }
+          }
+        } catch (_err) {
+          // Silencioso em polling de fundo
+        } finally {
+          state.pendingPollInFlight = false;
+        }
+      }
+
+      var pendingVisibilityBound = false;
+      function startPendingRequestsPolling() {
+        stopPendingRequestsPolling();
+        state.pendingPollTimer = setInterval(function () {
+          pollPendingRequestsSummary();
+        }, 45000);
+        if (!pendingVisibilityBound && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+          pendingVisibilityBound = true;
+          document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState !== 'visible') return;
+            if (!state.lastPendingPollAt || (Date.now() - state.lastPendingPollAt) >= 15000) {
+              pollPendingRequestsSummary();
+            }
+          });
+        }
+      }
+
+      function stopPendingRequestsPolling() {
+        if (state.pendingPollTimer) {
+          clearInterval(state.pendingPollTimer);
+          state.pendingPollTimer = null;
+        }
+      }
+
       function showLogin() {
         stopNowTimeLineInterval();
+        stopPendingRequestsPolling();
         el.appView.classList.add('hidden');
         el.loginView.classList.remove('hidden');
         document.title = 'Entrar · VernaPsi';
@@ -3080,7 +3168,7 @@
           if (activePaneEl) animateSectionEnter(activePaneEl, null, { interrupt: true });
         }
         if (window.VernaMotion && typeof window.VernaMotion.syncSegmentedControls === 'function') {
-          window.VernaMotion.syncSegmentedControls(false);
+          window.VernaMotion.syncSegmentedControls(true);
         }
       }
 
@@ -3642,11 +3730,46 @@
         return svg;
       }
 
-      function createEvoPendingBadge() {
+      function createEvoPendingBadge(options) {
+        var compact = Boolean(options && options.compact);
         var badge = document.createElement('span');
-        badge.className = 'evo-pending-badge';
-        badge.textContent = 'Sem evolução';
-        badge.title = 'Sessão realizada ainda sem evolução clínica registrada';
+        badge.className = 'evo-pending-badge' + (compact ? ' is-compact' : '');
+        badge.title = 'Evolução pendente · Sessão realizada ainda sem evolução clínica registrada';
+        if (compact) {
+          badge.setAttribute('aria-label', 'Evolução pendente');
+          var ns = 'http://www.w3.org/2000/svg';
+          var svg = document.createElementNS(ns, 'svg');
+          svg.setAttribute('width', '10');
+          svg.setAttribute('height', '10');
+          svg.setAttribute('viewBox', '0 0 24 24');
+          svg.setAttribute('fill', 'none');
+          svg.setAttribute('stroke', 'currentColor');
+          svg.setAttribute('stroke-width', '2.3');
+          svg.setAttribute('stroke-linecap', 'round');
+          svg.setAttribute('stroke-linejoin', 'round');
+          svg.setAttribute('aria-hidden', 'true');
+          var p1 = document.createElementNS(ns, 'path');
+          p1.setAttribute('d', 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z');
+          var p2 = document.createElementNS(ns, 'polyline');
+          p2.setAttribute('points', '14 2 14 8 20 8');
+          var l1 = document.createElementNS(ns, 'line');
+          l1.setAttribute('x1', '12');
+          l1.setAttribute('y1', '12');
+          l1.setAttribute('x2', '12');
+          l1.setAttribute('y2', '15');
+          var l2 = document.createElementNS(ns, 'line');
+          l2.setAttribute('x1', '12');
+          l2.setAttribute('y1', '18');
+          l2.setAttribute('x2', '12.01');
+          l2.setAttribute('y2', '18');
+          svg.appendChild(p1);
+          svg.appendChild(p2);
+          svg.appendChild(l1);
+          svg.appendChild(l2);
+          badge.appendChild(svg);
+        } else {
+          badge.textContent = 'Evolução pendente';
+        }
         return badge;
       }
 
@@ -3784,8 +3907,18 @@
 
       function syncAgendaDayOptsUI() {
         var isDay = state.agendaView === 'day';
+        if (el.agendaDayOptsWrap) {
+          el.agendaDayOptsWrap.classList.toggle('hidden', !isDay);
+        }
         if (el.agendaDayOptsBtn) {
           el.agendaDayOptsBtn.classList.toggle('hidden', !isDay);
+        }
+        if (el.agendaDayOptsLabel) {
+          var scaleTxt = String(Number(state.agendaTimeScale || 30)) + 'm';
+          var rangeTxt = state.agendaDayMode === 'workweek'
+            ? 'Seg–Sex'
+            : (Number(state.agendaDayCount || 1) === 1 ? '1 dia' : (Number(state.agendaDayCount) + ' dias'));
+          el.agendaDayOptsLabel.textContent = rangeTxt + ' · ' + scaleTxt;
         }
         if (!isDay && el.agendaDayOptsPopover && isOverlayOpen(el.agendaDayOptsPopover)) {
           closeAgendaDayOptsPopover();
@@ -3838,21 +3971,50 @@
         el.agendaDayOptsPopover.style.transformOrigin = (flipVertical ? 'bottom ' : 'top ') + 'right';
       }
 
-      function computeFreeSlotsCountForDay(dateIso, appts, tasks, overrides, rules) {
+      function getNowMinutesSaoPaulo() {
+        try {
+          var parts = new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'America/Sao_Paulo',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+          }).formatToParts(new Date());
+          var hh = 0;
+          var mm = 0;
+          parts.forEach(function (part) {
+            if (part.type === 'hour') hh = Number(part.value) % 24;
+            if (part.type === 'minute') mm = Number(part.value);
+          });
+          if (Number.isFinite(hh) && Number.isFinite(mm)) {
+            return hh * 60 + mm;
+          }
+        } catch {
+          // fallback below
+        }
+        var d = new Date();
+        return d.getHours() * 60 + d.getMinutes();
+      }
+
+      function computeFreeSlotsForDay(dateIso, appts, tasks, overrides, rules, opts) {
         var norm = String(dateIso || '').slice(0, 10);
+        var excludePast = !opts || opts.excludePast !== false;
+        var todayIso = getLocalTodayIso();
+        if (excludePast && norm < todayIso) return [];
+
         var holiday = getHolidayForDate(norm);
-        if (holiday && !holiday.isOpen) return 0;
+        if (holiday && !holiday.isOpen) return [];
         var fullDayBlocks = (overrides || []).filter(function (ov) {
           return ov && ov.type === 'BLOCK' && String(ov.date || '').slice(0, 10) === norm && (!ov.startTime || !ov.endTime);
         });
-        if (fullDayBlocks.length > 0) return 0;
+        if (fullDayBlocks.length > 0) return [];
 
         var openIntervals = getOpenIntervalsForDate(norm, rules || [], overrides || []);
-        if (openIntervals.length === 0) return 0;
+        if (openIntervals.length === 0) return [];
 
         var durationMin = Math.max(15, Number((state.profile && state.profile.sessionDurationMinutes) || 50));
         var bufferMin = Math.max(0, Number((state.profile && state.profile.bufferMinutes) || 0));
         var stepMin = durationMin + bufferMin;
+        var minStartMin = (excludePast && norm === todayIso) ? getNowMinutesSaoPaulo() : 0;
 
         var busy = [];
         (appts || []).forEach(function (a) {
@@ -3881,15 +4043,40 @@
           if (s !== null && e !== null && e > s) busy.push([s, e]);
         });
 
-        var count = 0;
+        var slots = [];
         openIntervals.forEach(function (win) {
-          for (var cur = win[0]; cur + durationMin <= win[1]; cur += stepMin) {
+          var winStart = typeof win === 'object' && win !== null && typeof win.startMin === 'number'
+            ? win.startMin
+            : Number(win[0]);
+          var winEnd = typeof win === 'object' && win !== null && typeof win.endMin === 'number'
+            ? win.endMin
+            : Number(win[1]);
+          if (!Number.isFinite(winStart) || !Number.isFinite(winEnd) || winEnd <= winStart) return;
+          for (var cur = winStart; cur + durationMin <= winEnd; cur += stepMin) {
+            if (cur < minStartMin) continue;
             var endSlot = cur + durationMin;
             var blocked = busy.some(function (b) { return cur < b[1] && endSlot > b[0]; });
-            if (!blocked) count += 1;
+            if (!blocked) slots.push(minsToTime(cur));
           }
         });
-        return count;
+        return slots;
+      }
+
+      function computeFreeSlotsCountForDay(dateIso, appts, tasks, overrides, rules) {
+        return computeFreeSlotsForDay(dateIso, appts, tasks, overrides, rules, { excludePast: true }).length;
+      }
+
+      function formatFreeSlotsForWhatsApp(daySlotsList) {
+        var lines = ['Horários disponíveis:'];
+        (daySlotsList || []).forEach(function (entry) {
+          if (!entry || !entry.dateIso || !Array.isArray(entry.slots) || entry.slots.length === 0) return;
+          var parts = entry.dateIso.split('-');
+          var dt = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])));
+          var wd = WEEKDAYS_SHORT_SUN[dt.getUTCDay()] || '';
+          var dm = parts[2] + '/' + parts[1];
+          lines.push('• ' + wd + ' (' + dm + '): ' + entry.slots.join(', '));
+        });
+        return lines.length > 1 ? lines.join('\n') : '';
       }
 
       function renderAgendaSideSummary(dateIso, appts, tasks, overrides, rules) {
@@ -3918,7 +4105,7 @@
         if (!el.agendaMiniGrid || !el.agendaMiniMonthLabel) return;
         var todayIso = getLocalTodayIso();
         var cursorIso = state.agendaCursorIso || todayIso;
-        if (!state.agendaMiniMonthIso || !/^d{4}-d{2}$/.test(state.agendaMiniMonthIso)) {
+        if (!state.agendaMiniMonthIso || !/^\d{4}-\d{2}$/.test(state.agendaMiniMonthIso)) {
           state.agendaMiniMonthIso = cursorIso.slice(0, 7);
         }
         var parts = state.agendaMiniMonthIso.split('-');
@@ -4024,6 +4211,301 @@
         });
       }
 
+      function normalizeSearchText(str) {
+        return String(str || '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .trim();
+      }
+
+      function attachPatientSearchCombobox(selectEl, opts) {
+        if (!selectEl || selectEl._vmComboboxAttached) return selectEl && selectEl._vmComboboxApi ? selectEl._vmComboboxApi : null;
+        selectEl._vmComboboxAttached = true;
+        var cfg = opts || {};
+        var allowAll = cfg.allowAll !== false;
+        var placeholder = cfg.placeholder || 'Buscar paciente...';
+        var emptyLabel = cfg.emptyLabel || (allowAll ? 'Todos os pacientes' : 'Selecione um paciente');
+
+        var wrap = document.createElement('div');
+        wrap.className = 'vm-patient-combobox';
+        var ctrl = document.createElement('div');
+        ctrl.className = 'vm-combobox-control';
+
+        var ns = 'http://www.w3.org/2000/svg';
+        var icon = document.createElementNS(ns, 'svg');
+        icon.setAttribute('class', 'vm-combobox-icon');
+        icon.setAttribute('width', '14');
+        icon.setAttribute('height', '14');
+        icon.setAttribute('viewBox', '0 0 24 24');
+        icon.setAttribute('fill', 'none');
+        icon.setAttribute('stroke', 'currentColor');
+        icon.setAttribute('stroke-width', '2');
+        icon.setAttribute('stroke-linecap', 'round');
+        icon.setAttribute('stroke-linejoin', 'round');
+        icon.setAttribute('aria-hidden', 'true');
+        var circle = document.createElementNS(ns, 'circle');
+        circle.setAttribute('cx', '11');
+        circle.setAttribute('cy', '11');
+        circle.setAttribute('r', '8');
+        var line = document.createElementNS(ns, 'line');
+        line.setAttribute('x1', '21');
+        line.setAttribute('y1', '21');
+        line.setAttribute('x2', '16.65');
+        line.setAttribute('y2', '16.65');
+        icon.appendChild(circle);
+        icon.appendChild(line);
+
+        var input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'vm-combobox-input';
+        input.autocomplete = 'off';
+        input.setAttribute('spellcheck', 'false');
+        input.setAttribute('role', 'combobox');
+        input.setAttribute('aria-autocomplete', 'list');
+        input.setAttribute('aria-expanded', 'false');
+        input.placeholder = placeholder;
+
+        var clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'vm-combobox-clear hidden';
+        clearBtn.setAttribute('aria-label', 'Limpar seleção de paciente');
+        clearBtn.textContent = '\u00d7';
+
+        var menu = document.createElement('div');
+        menu.className = 'vm-combobox-menu hidden';
+        menu.setAttribute('role', 'listbox');
+        var menuId = (selectEl.id || 'patient-cb') + '-listbox';
+        menu.id = menuId;
+        input.setAttribute('aria-controls', menuId);
+
+        ctrl.appendChild(icon);
+        ctrl.appendChild(input);
+        ctrl.appendChild(clearBtn);
+        wrap.appendChild(ctrl);
+        wrap.appendChild(menu);
+
+        if (selectEl.parentNode) {
+          selectEl.parentNode.insertBefore(wrap, selectEl);
+        }
+        selectEl.classList.add('vm-combobox-native-select');
+        selectEl.setAttribute('tabindex', '-1');
+        selectEl.setAttribute('aria-hidden', 'true');
+
+        var isOpen = false;
+        var highlightedIdx = -1;
+        var currentMatches = [];
+
+        function getOptionItems() {
+          var list = [];
+          var ptsById = {};
+          (state.patients || []).forEach(function (p) {
+            if (p && p.id) ptsById[p.id] = p;
+          });
+          Array.prototype.forEach.call(selectEl.options || [], function (opt) {
+            var val = opt.value || '';
+            var label = opt.textContent || '';
+            var pat = val ? ptsById[val] : null;
+            var rawPhone = pat && pat.phone ? extractBrPhoneDigits(pat.phone) : '';
+            var formattedPhone = rawPhone ? formatBrPhone(rawPhone) : '';
+            var rawCpf = pat && pat.cpf ? String(pat.cpf).replace(/\D/g, '') : '';
+            var subParts = [];
+            if (formattedPhone) subParts.push(formattedPhone);
+            if (rawCpf) subParts.push('CPF ' + rawCpf.slice(0, 3) + '.***');
+            list.push({
+              value: val,
+              label: label,
+              isPlaceholder: !val,
+              searchNorm: normalizeSearchText(label + ' ' + (opt.dataset && opt.dataset.searchMeta ? opt.dataset.searchMeta : '')),
+              searchDigits: (rawPhone + ' ' + rawCpf + ' ' + (pat && pat.phone ? pat.phone.replace(/\D/g, '') : '')).trim(),
+              subLabel: subParts.join(' · ')
+            });
+          });
+          return list;
+        }
+
+        function syncInputFromSelect() {
+          var val = selectEl.value || '';
+          var selectedOpt = selectEl.options && selectEl.selectedIndex >= 0
+            ? selectEl.options[selectEl.selectedIndex]
+            : null;
+          if (val && selectedOpt) {
+            input.value = selectedOpt.textContent || '';
+            input.classList.add('privacy-blur');
+            clearBtn.classList.remove('hidden');
+          } else {
+            input.value = '';
+            input.placeholder = val ? placeholder : (allowAll ? emptyLabel : placeholder);
+            input.classList.remove('privacy-blur');
+            clearBtn.classList.add('hidden');
+          }
+        }
+
+        function closeMenu() {
+          if (!isOpen) return;
+          isOpen = false;
+          highlightedIdx = -1;
+          input.setAttribute('aria-expanded', 'false');
+          if (window.gsap && typeof window.gsap.killTweensOf === 'function') {
+            window.gsap.killTweensOf(menu);
+          }
+          menu.classList.add('hidden');
+        }
+
+        function renderOptions(filterQuery) {
+          var qNorm = normalizeSearchText(filterQuery);
+          var qDigits = String(filterQuery || '').replace(/\D/g, '');
+          var items = getOptionItems();
+          currentMatches = items.filter(function (it) {
+            if (!qNorm && !qDigits) {
+              return allowAll || !it.isPlaceholder;
+            }
+            if (it.isPlaceholder) return allowAll && qNorm && it.searchNorm.indexOf(qNorm) !== -1;
+            var nameHit = qNorm ? it.searchNorm.indexOf(qNorm) !== -1 : false;
+            var digitHit = qDigits ? it.searchDigits.indexOf(qDigits) !== -1 : false;
+            return nameHit || digitHit;
+          });
+          menu.textContent = '';
+          if (currentMatches.length === 0) {
+            var emptyDiv = document.createElement('div');
+            emptyDiv.className = 'vm-combobox-empty';
+            emptyDiv.textContent = 'Nenhum paciente encontrado.';
+            menu.appendChild(emptyDiv);
+            highlightedIdx = -1;
+            return;
+          }
+          highlightedIdx = Math.min(Math.max(highlightedIdx, 0), currentMatches.length - 1);
+          var curVal = selectEl.value || '';
+          currentMatches.forEach(function (it, idx) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.setAttribute('role', 'option');
+            btn.setAttribute('aria-selected', it.value === curVal ? 'true' : 'false');
+            btn.className = 'vm-combobox-option' +
+              (it.value === curVal ? ' is-selected' : '') +
+              (idx === highlightedIdx ? ' is-highlighted' : '');
+            var title = document.createElement('span');
+            if (!it.isPlaceholder) title.className = 'privacy-blur';
+            title.textContent = it.label;
+            btn.appendChild(title);
+            if (it.subLabel && !it.isPlaceholder) {
+              var sub = document.createElement('span');
+              sub.className = 'vm-combobox-option-sub privacy-blur';
+              sub.textContent = it.subLabel;
+              btn.appendChild(sub);
+            }
+            btn.addEventListener('pointerdown', function (ev) {
+              ev.preventDefault();
+              selectValue(it.value);
+            });
+            menu.appendChild(btn);
+          });
+        }
+
+        function openMenu(filterQuery) {
+          renderOptions(filterQuery);
+          var wasHidden = menu.classList.contains('hidden');
+          menu.classList.remove('hidden');
+          isOpen = true;
+          input.setAttribute('aria-expanded', 'true');
+          if (wasHidden && window.gsap && typeof window.gsap.fromTo === 'function' &&
+            (!window.VernaMotion || !window.VernaMotion.prefersReducedMotion || !window.VernaMotion.prefersReducedMotion())) {
+            window.gsap.fromTo(
+              menu,
+              { opacity: 0, y: -4 },
+              { opacity: 1, y: 0, duration: 0.18, ease: 'power3.out', overwrite: 'auto', clearProps: 'transform,opacity' }
+            );
+          }
+        }
+
+        function selectValue(nextVal) {
+          selectEl.value = nextVal || '';
+          selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+          syncInputFromSelect();
+          closeMenu();
+        }
+
+        function updateHighlight() {
+          var btns = menu.querySelectorAll('.vm-combobox-option');
+          btns.forEach(function (b, idx) {
+            var active = idx === highlightedIdx;
+            b.classList.toggle('is-highlighted', active);
+            if (active && typeof b.scrollIntoView === 'function') {
+              b.scrollIntoView({ block: 'nearest' });
+            }
+          });
+        }
+
+        input.addEventListener('focus', function () {
+          openMenu('');
+        });
+        input.addEventListener('input', function () {
+          clearBtn.classList.toggle('hidden', !input.value && !selectEl.value);
+          highlightedIdx = 0;
+          openMenu(input.value);
+        });
+        input.addEventListener('keydown', function (ev) {
+          if (ev.key === 'ArrowDown') {
+            ev.preventDefault();
+            if (!isOpen) {
+              openMenu(input.value);
+              return;
+            }
+            if (currentMatches.length > 0) {
+              highlightedIdx = (highlightedIdx + 1) % currentMatches.length;
+              updateHighlight();
+            }
+          } else if (ev.key === 'ArrowUp') {
+            ev.preventDefault();
+            if (!isOpen) {
+              openMenu(input.value);
+              return;
+            }
+            if (currentMatches.length > 0) {
+              highlightedIdx = (highlightedIdx - 1 + currentMatches.length) % currentMatches.length;
+              updateHighlight();
+            }
+          } else if (ev.key === 'Enter' && isOpen) {
+            if (highlightedIdx >= 0 && currentMatches[highlightedIdx]) {
+              ev.preventDefault();
+              selectValue(currentMatches[highlightedIdx].value);
+            }
+          } else if (ev.key === 'Escape' && isOpen) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            syncInputFromSelect();
+            closeMenu();
+          }
+        });
+        input.addEventListener('blur', function () {
+          setTimeout(function () {
+            if (!wrap.contains(document.activeElement)) {
+              syncInputFromSelect();
+              closeMenu();
+            }
+          }, 120);
+        });
+        clearBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          input.value = '';
+          selectValue('');
+          input.focus();
+          openMenu('');
+        });
+        document.addEventListener('click', function (ev) {
+          if (isOpen && !wrap.contains(ev.target)) {
+            syncInputFromSelect();
+            closeMenu();
+          }
+        });
+
+        var api = { sync: syncInputFromSelect, close: closeMenu };
+        selectEl._vmComboboxApi = api;
+        selectEl._syncCombobox = syncInputFromSelect;
+        syncInputFromSelect();
+        return api;
+      }
+
       function populateAgendaPatientSelects(selectedFilterId, selectedTaskId) {
         var pts = state.patients || [];
         if (el.afPatient) {
@@ -4040,6 +4522,12 @@
             el.afPatient.appendChild(opt);
           });
           el.afPatient.value = prevFilter || '';
+          attachPatientSearchCombobox(el.afPatient, {
+            allowAll: true,
+            emptyLabel: 'Todos os pacientes',
+            placeholder: 'Buscar paciente...'
+          });
+          if (typeof el.afPatient._syncCombobox === 'function') el.afPatient._syncCombobox();
         }
         if (el.aiPatient) {
           var prevTask = selectedTaskId !== undefined ? selectedTaskId : el.aiPatient.value;
@@ -4055,6 +4543,12 @@
             el.aiPatient.appendChild(opt2);
           });
           el.aiPatient.value = prevTask || '';
+          attachPatientSearchCombobox(el.aiPatient, {
+            allowAll: true,
+            emptyLabel: 'Nenhum paciente vinculado',
+            placeholder: 'Buscar paciente...'
+          });
+          if (typeof el.aiPatient._syncCombobox === 'function') el.aiPatient._syncCombobox();
         }
       }
 
@@ -4906,11 +5400,13 @@
       function setAiBriefLoading(scope, isLoading) {
         var card = getAiBriefCardEl(scope);
         if (!card) return;
-        card.classList.toggle('is-loading', Boolean(isLoading));
+        var active = Boolean(isLoading);
+        card.classList.toggle('is-loading', active);
+        card.setAttribute('data-loading', active ? 'true' : 'false');
         var refreshBtn = card.querySelector('[data-ai-refresh]');
         if (refreshBtn) {
           var inCooldown = refreshBtn.getAttribute('data-ai-cooldown') === '1';
-          refreshBtn.disabled = Boolean(isLoading) || inCooldown;
+          refreshBtn.disabled = active || inCooldown;
         }
       }
 
@@ -5110,6 +5606,7 @@
           } else {
             showAlert(msg, isRateLimited ? 'warn' : 'error');
           }
+          return false;
         } finally {
           if (reqSeq === aiInsightSeq[scope]) {
             setAiBriefLoading(scope, false);
@@ -5135,15 +5632,57 @@
           return;
         }
         if (action === 'finance-filter' && target) {
-          if (el.finFilterStatus) {
-            el.finFilterStatus.value = target;
+          var wasNotFinance = state.activeTab !== 'finance';
+          if (wasNotFinance) {
+            switchTab('finance');
           }
-          document.querySelectorAll('.fin-status-tab-btn').forEach(function (tabBtn) {
-            var active = tabBtn.getAttribute('data-fin-status') === target;
-            tabBtn.classList.toggle('active', active);
-            tabBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          setFinanceFilter(target, {
+            scrollToFirst: target === 'UNPRICED' || target === 'OVERDUE',
+            instantPill: wasNotFinance
           });
-          loadFinance(false, true).catch(function () {});
+          return;
+        }
+        if (action === 'open-settings-pane') {
+          var targetPane = target || 'finance';
+          switchTab('settings');
+          switchSettingsPane(targetPane);
+          if (targetPane === 'finance') {
+            window.requestAnimationFrame(function () {
+              var priceInput = document.getElementById('cfg-default-price');
+              if (priceInput) {
+                if (typeof priceInput.scrollIntoView === 'function') {
+                  priceInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+                if (typeof priceInput.focus === 'function') {
+                  try { priceInput.focus({ preventScroll: true }); } catch (_e) { priceInput.focus(); }
+                }
+              }
+            });
+          }
+          return;
+        }
+        if (action === 'focus-weekday' && target) {
+          var dayBox = document.querySelector('#weekly-editor .day-block[data-weekday="' + String(target) + '"]');
+          if (dayBox) {
+            if (typeof dayBox.scrollIntoView === 'function') {
+              dayBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            if (window.VernaMotion && typeof window.VernaMotion.pulseUpdated === 'function') {
+              window.VernaMotion.pulseUpdated(dayBox);
+            }
+          }
+          return;
+        }
+        if (action === 'scroll-section' && target) {
+          var secEl = document.getElementById(target);
+          if (secEl) {
+            if (typeof secEl.scrollIntoView === 'function') {
+              secEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            if (window.VernaMotion && typeof window.VernaMotion.pulseUpdated === 'function') {
+              window.VernaMotion.pulseUpdated(secEl);
+            }
+          }
           return;
         }
         if (action === 'focus-unconfirmed') {
@@ -5217,7 +5756,14 @@
             var refreshBtn = ev.target && ev.target.closest ? ev.target.closest('[data-ai-refresh]') : null;
             if (refreshBtn) {
               ev.preventDefault();
-              refreshInsightForScope(scope);
+              var bodyEl = card.querySelector('.ai-brief-body');
+              if (window.VernaMotion && typeof window.VernaMotion.runRefreshButtonFeedback === 'function') {
+                window.VernaMotion.runRefreshButtonFeedback(refreshBtn, function () {
+                  return refreshInsightForScope(scope);
+                }, bodyEl).catch(function () {});
+              } else {
+                refreshInsightForScope(scope);
+              }
               return;
             }
             var collapseBtn = ev.target && ev.target.closest ? ev.target.closest('[data-ai-collapse]') : null;
@@ -5744,22 +6290,48 @@
         el.ncPriceHint.textContent = '';
       }
 
+      function selectNewConsultPatient(p) {
+        state.ncSelectedPatient = p;
+        el.ncPatientSearch.value = p.name;
+        if (el.ncPatientClearBtn) el.ncPatientClearBtn.classList.remove('hidden');
+        el.ncAutocomplete.classList.add('hidden');
+        el.ncPatientSearch.setAttribute('aria-expanded', 'false');
+        state.ncAutocompleteHighlightIdx = -1;
+        el.ncSelectedPatient.textContent =
+          'Selecionado: ' + p.name + ' • ' +
+          formatBrPhone(extractBrPhoneDigits(p.phone)) +
+          (p.email ? ' • ' + p.email : '');
+        if (p.preferredModality) {
+          el.ncModality.value = p.preferredModality;
+        }
+        var patPrice = p.customSessionPriceCents !== null && p.customSessionPriceCents !== undefined
+          ? p.customSessionPriceCents
+          : (state.profile && state.profile.defaultSessionPriceCents);
+        el.ncPrice.value = formatCentsToInput(patPrice);
+        updateNewAppointmentPriceHint(p);
+        updateNewConsultationSummary();
+      }
+
       function filterNewConsultPatientAutocomplete() {
-        var q = el.ncPatientSearch.value.trim().toLowerCase();
+        var raw = el.ncPatientSearch.value.trim();
+        var q = normalizeSearchText(raw);
         state.ncSelectedPatient = null;
         el.ncSelectedPatient.textContent = '';
+        if (el.ncPatientClearBtn) el.ncPatientClearBtn.classList.toggle('hidden', !raw);
         updateNewAppointmentPriceHint(null);
         if (!q) {
           el.ncAutocomplete.classList.add('hidden');
+          el.ncPatientSearch.setAttribute('aria-expanded', 'false');
+          state.ncAutocompleteHighlightIdx = -1;
           updateNewConsultationSummary();
           return;
         }
-        var digits = q.replace(/\D/g, '');
+        var digits = raw.replace(/\D/g, '');
         var matches = state.patients.filter(function (p) {
           var pPhone = p.phone || '';
           var pLocal = extractBrPhoneDigits(pPhone);
           return (
-            (p.name || '').toLowerCase().includes(q) ||
+            normalizeSearchText(p.name || '').includes(q) ||
             (digits && (pPhone.includes(digits) || pLocal.includes(digits))) ||
             (digits && (p.cpf || '').includes(digits))
           );
@@ -5768,35 +6340,35 @@
         el.ncAutocomplete.textContent = '';
         if (matches.length === 0) {
           el.ncAutocomplete.classList.add('hidden');
+          el.ncPatientSearch.setAttribute('aria-expanded', 'false');
+          state.ncAutocompleteHighlightIdx = -1;
           updateNewConsultationSummary();
           return;
         }
-        matches.forEach(function (p) {
+        state.ncAutocompleteHighlightIdx = 0;
+        var wasHidden = el.ncAutocomplete.classList.contains('hidden');
+        matches.forEach(function (p, idx) {
           var btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = 'autocomplete-item';
+          btn.setAttribute('role', 'option');
+          btn.className = 'autocomplete-item privacy-blur' + (idx === 0 ? ' is-highlighted' : '');
           btn.textContent = p.name + ' (' + formatBrPhone(extractBrPhoneDigits(p.phone)) + ')';
-          btn.addEventListener('click', function () {
-            state.ncSelectedPatient = p;
-            el.ncPatientSearch.value = p.name;
-            el.ncAutocomplete.classList.add('hidden');
-            el.ncSelectedPatient.textContent =
-              'Selecionado: ' + p.name + ' • ' +
-              formatBrPhone(extractBrPhoneDigits(p.phone)) +
-              (p.email ? ' • ' + p.email : '');
-            if (p.preferredModality) {
-              el.ncModality.value = p.preferredModality;
-            }
-            var patPrice = p.customSessionPriceCents !== null && p.customSessionPriceCents !== undefined
-              ? p.customSessionPriceCents
-              : (state.profile && state.profile.defaultSessionPriceCents);
-            el.ncPrice.value = formatCentsToInput(patPrice);
-            updateNewAppointmentPriceHint(p);
-            updateNewConsultationSummary();
+          btn.addEventListener('pointerdown', function (ev) {
+            ev.preventDefault();
+            selectNewConsultPatient(p);
           });
           el.ncAutocomplete.appendChild(btn);
         });
         el.ncAutocomplete.classList.remove('hidden');
+        el.ncPatientSearch.setAttribute('aria-expanded', 'true');
+        if (wasHidden && window.gsap && typeof window.gsap.fromTo === 'function' &&
+          (!window.VernaMotion || !window.VernaMotion.prefersReducedMotion || !window.VernaMotion.prefersReducedMotion())) {
+          window.gsap.fromTo(
+            el.ncAutocomplete,
+            { opacity: 0, y: -4 },
+            { opacity: 1, y: 0, duration: 0.18, ease: 'power3.out', overwrite: 'auto', clearProps: 'transform,opacity' }
+          );
+        }
         updateNewConsultationSummary();
       }
 
@@ -7456,9 +8028,11 @@
                 rAct.appendChild(meetPill);
               }
               if (appt.status === 'COMPLETED' && appt.hasEvolution === false) {
-                rAct.appendChild(createEvoPendingBadge());
+                rAct.appendChild(createEvoPendingBadge({ compact: !(interactionOpts && interactionOpts.showFullEvoLabel) }));
               }
               box.appendChild(rAct);
+            } else if (appt.status === 'COMPLETED' && appt.hasEvolution === false) {
+              rBadges.appendChild(createEvoPendingBadge({ compact: true }));
             }
           } else if (density === 'short') {
             var sRow = document.createElement('div');
@@ -7474,6 +8048,9 @@
             sInline.appendChild(sTimeSpan);
             sInline.appendChild(sNameSpan);
             sRow.appendChild(sInline);
+            if (appt.status === 'COMPLETED' && appt.hasEvolution === false) {
+              sRow.appendChild(createEvoPendingBadge({ compact: true }));
+            }
             if (appt.status !== 'CANCELLED') {
               var spDot = document.createElement('span');
               spDot.className = 'pay-dot pay-dot-' + (appt.paymentStatus || 'PENDING');
@@ -7488,6 +8065,9 @@
             mTitle.className = 'timeline-ev-title privacy-blur';
             mTitle.textContent = patientNameTxt;
             mTop.appendChild(mTitle);
+            if (appt.status === 'COMPLETED' && appt.hasEvolution === false) {
+              mTop.appendChild(createEvoPendingBadge({ compact: true }));
+            }
             if (appt.status !== 'CANCELLED') {
               var mpDot = document.createElement('span');
               mpDot.className = 'pay-dot pay-dot-' + (appt.paymentStatus || 'PENDING');
@@ -7499,9 +8079,6 @@
             var mMeta = document.createElement('div');
             mMeta.className = 'timeline-ev-meta';
             mMeta.appendChild(document.createTextNode(timeRangeTxt + ' · ' + modalityLabel));
-            if (appt.status === 'COMPLETED' && appt.hasEvolution === false) {
-              mMeta.appendChild(createEvoPendingBadge());
-            }
             box.appendChild(mMeta);
           } else {
             var head = document.createElement('div');
@@ -7509,12 +8086,20 @@
             var timeTxt = document.createElement('span');
             timeTxt.textContent = timeRangeTxt;
             head.appendChild(timeTxt);
+            var hIcons = document.createElement('span');
+            hIcons.style.display = 'inline-flex';
+            hIcons.style.alignItems = 'center';
+            hIcons.style.gap = '4px';
+            if (appt.status === 'COMPLETED' && appt.hasEvolution === false) {
+              hIcons.appendChild(createEvoPendingBadge({ compact: true }));
+            }
             if (appt.status !== 'CANCELLED') {
               var pDot = document.createElement('span');
               pDot.className = 'pay-dot pay-dot-' + (appt.paymentStatus || 'PENDING');
               pDot.setAttribute('aria-hidden', 'true');
-              head.appendChild(pDot);
+              hIcons.appendChild(pDot);
             }
+            head.appendChild(hIcons);
             box.appendChild(head);
 
             var titleEl = document.createElement('div');
@@ -7525,9 +8110,6 @@
             var metaEl = document.createElement('div');
             metaEl.className = 'timeline-ev-meta';
             metaEl.appendChild(document.createTextNode(modalityLabel + ' · ' + statusLabel));
-            if (appt.status === 'COMPLETED' && appt.hasEvolution === false) {
-              metaEl.appendChild(createEvoPendingBadge());
-            }
             box.appendChild(metaEl);
           }
 
@@ -7778,7 +8360,201 @@
         });
       }
 
-      function scrollTimelineToSmartPosition(scrollEl, dateIsos, rules, pxPerHour, scrollKey, preservedScrollTop) {
+      function computeTimelineHourBounds(dateIsos, appts, tasks, overrides, rules) {
+        if (state.agendaShow24h) {
+          return { startHour: 0, endHour: 24 };
+        }
+        var dateLookup = {};
+        var visibleWeekdays = {};
+        (dateIsos || []).forEach(function (d) {
+          var norm = String(d || '').slice(0, 10);
+          dateLookup[norm] = true;
+          visibleWeekdays[getIsoWeekdayFromDateIso(norm)] = true;
+        });
+
+        var activeRules = (rules || []).filter(function (r) { return r && r.isActive !== false; });
+        var visibleRules = activeRules.filter(function (r) { return visibleWeekdays[Number(r.dayOfWeek)]; });
+        var refRules = visibleRules.length > 0 ? visibleRules : activeRules;
+
+        var earliestMin = null;
+        var latestMin = null;
+        function includeRange(sMin, eMin) {
+          if (sMin !== null && Number.isFinite(sMin)) {
+            if (earliestMin === null || sMin < earliestMin) earliestMin = sMin;
+          }
+          if (eMin !== null && Number.isFinite(eMin)) {
+            if (latestMin === null || eMin > latestMin) latestMin = eMin;
+          }
+        }
+
+        refRules.forEach(function (r) {
+          includeRange(toMins(r.startTime), toMins(r.endTime));
+        });
+        if (earliestMin === null) earliestMin = 8 * 60;
+        if (latestMin === null) latestMin = 19 * 60;
+
+        // Add ±1h breathing room around working hours
+        earliestMin = Math.max(0, Math.floor(earliestMin / 60) * 60 - 60);
+        latestMin = Math.min(24 * 60, Math.ceil(latestMin / 60) * 60 + 60);
+
+        // Auto-expand to cover any visible event/task/partial block outside range
+        (appts || []).forEach(function (a) {
+          if (!a || !dateLookup[a.dateIso]) return;
+          var s = toMins(a.time);
+          var e = toMins(a.endTime);
+          if (s !== null) includeRange(s, e && e > s ? e : s + 50);
+        });
+        (tasks || []).forEach(function (t) {
+          if (!t || t.allDay) return;
+          var s = toMins(t.startTime);
+          var e = toMins(t.endTime);
+          if (s !== null) includeRange(s, e && e > s ? e : s + 30);
+        });
+        (overrides || []).forEach(function (ov) {
+          if (!ov || !dateLookup[String(ov.date || '').slice(0, 10)]) return;
+          if (!ov.startTime || !ov.endTime) return;
+          var s = toMins(ov.startTime);
+          var e = toMins(ov.endTime);
+          if (s !== null && e !== null && e > s) includeRange(s, e);
+        });
+
+        var startHour = Math.max(0, Math.floor(earliestMin / 60));
+        var endHour = Math.min(24, Math.ceil(latestMin / 60));
+        if (endHour - startHour < 8) {
+          endHour = Math.min(24, startHour + 8);
+          if (endHour - startHour < 8) {
+            startHour = Math.max(0, endHour - 8);
+          }
+        }
+        return { startHour: startHour, endHour: endHour };
+      }
+
+      function createTimelineHoursToggleButton() {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cal-hours-toggle-btn' + (state.agendaShow24h ? ' is-active' : '');
+        btn.textContent = state.agendaShow24h ? 'Foco' : '24h';
+        btn.title = state.agendaShow24h
+          ? 'Voltar ao horário focado de atendimento'
+          : 'Expandir grade completa de 24 horas';
+        btn.setAttribute('aria-pressed', state.agendaShow24h ? 'true' : 'false');
+        btn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          state.agendaShow24h = !state.agendaShow24h;
+          if (el.afShow24h) el.afShow24h.checked = state.agendaShow24h;
+          loadAgenda({ skipAnim: true }).catch(function (e) { showAlert(e.message, 'error'); });
+        });
+        return btn;
+      }
+
+      function attachTimelineHoverPreview(colEl, startHour, endHour, pxPerHour, snapStep) {
+        if (!colEl) return;
+        if (typeof window !== 'undefined' && window.matchMedia && !window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+          return;
+        }
+        var minBound = startHour * 60;
+        var maxBound = endHour * 60;
+        var step = snapStep || 15;
+        var ghost = document.createElement('div');
+        ghost.className = 'timeline-hover-ghost';
+        ghost.setAttribute('aria-hidden', 'true');
+        colEl.appendChild(ghost);
+        var defaultDuration = Math.max(15, Number((state.profile && state.profile.sessionDurationMinutes) || 50));
+
+        function hideGhost() {
+          ghost.classList.remove('is-visible');
+        }
+
+        colEl.addEventListener('pointermove', function (ev) {
+          if (state.agendaDragInProgress || ev.buttons > 0) {
+            hideGhost();
+            return;
+          }
+          if (!ev.target || !ev.target.classList || !ev.target.classList.contains('timeline-hour-slot')) {
+            hideGhost();
+            return;
+          }
+          var rect = colEl.getBoundingClientRect();
+          var rawMin = minBound + ((ev.clientY - rect.top) / pxPerHour) * 60;
+          var snapped = Math.max(minBound, Math.min(maxBound - 15, Math.floor(rawMin / step) * step));
+          var endMin = Math.min(maxBound, snapped + defaultDuration);
+          var topPx = ((snapped - minBound) / 60) * pxPerHour;
+          var heightPx = Math.max(20, ((endMin - snapped) / 60) * pxPerHour - 2);
+          ghost.style.top = topPx.toFixed(1) + 'px';
+          ghost.style.height = heightPx.toFixed(1) + 'px';
+          ghost.textContent = formatTimeRangeDisplay(minsToTime(snapped), minsToTime(endMin), ' – ');
+          ghost.classList.add('is-visible');
+        });
+        colEl.addEventListener('pointerleave', hideGhost);
+        colEl.addEventListener('pointerdown', hideGhost);
+      }
+
+      function populateAllDayCell(adCell, holiday, fullDayBlocks, allDayTasks, allDayGcalEvents) {
+        var nodes = [];
+        if (holiday) {
+          nodes.push(buildHolidaySlimBar(holiday, { extraClass: 'week-holiday-chip allday-holiday-chip' }));
+        }
+        (fullDayBlocks || []).forEach(function (ov) {
+          nodes.push(buildAllDayBlockChip(ov));
+        });
+        (allDayGcalEvents || []).forEach(function (ge) {
+          var gePill = document.createElement('div');
+          gePill.className = 'month-pill';
+          gePill.setAttribute('data-agenda-layer', 'gcal');
+          var geTitle = document.createElement('span');
+          geTitle.className = 'pill-title';
+          geTitle.textContent = ge.title || ge.summary || 'Google Calendar';
+          gePill.appendChild(geTitle);
+          nodes.push(gePill);
+        });
+        (allDayTasks || []).forEach(function (t) {
+          var adPill = document.createElement('div');
+          adPill.className = 'month-pill is-task cat-' + (t.category || 'PERSONAL') + (t.completed ? ' is-completed' : '');
+          adPill.setAttribute('data-agenda-layer', 'task');
+          adPill.setAttribute('role', 'button');
+          adPill.setAttribute('tabindex', '0');
+          adPill.appendChild(createTaskQuickCheckButton(t, loadAgenda));
+          var adTitle = document.createElement('span');
+          adTitle.className = 'pill-title';
+          adTitle.textContent = t.title;
+          adPill.appendChild(adTitle);
+          adPill.addEventListener('click', function () {
+            openAgendaItemModal(t, null, loadAgenda);
+          });
+          adPill.addEventListener('contextmenu', function (ev) {
+            openAgendaContextMenu(ev, { kind: 'task', data: t, onRefresh: loadAgenda });
+          });
+          nodes.push(adPill);
+        });
+
+        var cap = 2;
+        var hasOverflow = nodes.length >= 3;
+        nodes.forEach(function (node, idx) {
+          if (hasOverflow && idx >= cap) {
+            node.classList.add('allday-extra-item');
+          }
+          adCell.appendChild(node);
+        });
+
+        if (hasOverflow) {
+          var extraCount = nodes.length - cap;
+          var moreBtn = document.createElement('button');
+          moreBtn.type = 'button';
+          moreBtn.className = 'allday-more-btn';
+          moreBtn.setAttribute('aria-expanded', 'false');
+          moreBtn.textContent = '+' + extraCount + ' mais';
+          moreBtn.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            var expanded = adCell.classList.toggle('is-allday-expanded');
+            moreBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+            moreBtn.textContent = expanded ? 'Recolher' : ('+' + extraCount + ' mais');
+          });
+          adCell.appendChild(moreBtn);
+        }
+        return nodes.length > 0;
+      }
+
+      function scrollTimelineToSmartPosition(scrollEl, dateIsos, rules, pxPerHour, scrollKey, preservedScrollTop, startHour) {
         if (!scrollEl || !scrollKey) return;
         if (typeof state.pendingAgendaScrollTop === 'number') {
           var forcedPx = Math.max(0, state.pendingAgendaScrollTop);
@@ -7817,14 +8593,14 @@
         if (latestEnd === null) latestEnd = 18 * 60;
 
         var todayIso = getLocalTodayIso();
-        var now = new Date();
-        var nowMins = now.getHours() * 60 + now.getMinutes();
+        var nowMins = getNowMinutesSaoPaulo();
         var isTodayVisible = (dateIsos || []).indexOf(todayIso) >= 0;
         var anchorMin = (isTodayVisible && nowMins >= earliestStart && nowMins <= latestEnd)
           ? nowMins
           : earliestStart;
-        var targetMin = Math.max(0, Math.min(20 * 60, anchorMin - 60));
-        var targetPx = Math.round((targetMin / 60) * pxPerHour);
+        var baseStartMin = Math.max(0, Number(startHour || 0) * 60);
+        var targetMin = Math.max(baseStartMin, Math.min(20 * 60, anchorMin - 60));
+        var targetPx = Math.round(((targetMin - baseStartMin) / 60) * pxPerHour);
 
         scrollEl.scrollTop = targetPx;
         requestAnimationFrame(function () {
@@ -8060,13 +8836,24 @@
         if (el.agendaLayout) {
           el.agendaLayout.setAttribute('data-agenda-view', state.agendaView);
         }
-        if (el.viewYearBtn) el.viewYearBtn.classList.toggle('active', state.agendaView === 'year');
-        el.viewMonthBtn.classList.toggle('active', state.agendaView === 'month');
-        el.viewWeekBtn.classList.toggle('active', state.agendaView === 'week');
-        el.viewDayBtn.classList.toggle('active', state.agendaView === 'day');
-        el.viewListBtn.classList.toggle('active', state.agendaView === 'list');
+        var viewChanged = Boolean(state.lastAgendaView && state.lastAgendaView !== state.agendaView);
+        var viewBtnPairs = [
+          [el.viewYearBtn, 'year'],
+          [el.viewMonthBtn, 'month'],
+          [el.viewWeekBtn, 'week'],
+          [el.viewDayBtn, 'day'],
+          [el.viewListBtn, 'list']
+        ];
+        viewBtnPairs.forEach(function (pair) {
+          var vBtn = pair[0];
+          if (!vBtn) return;
+          var shouldBeActive = state.agendaView === pair[1];
+          if (vBtn.classList.contains('active') !== shouldBeActive) {
+            vBtn.classList.toggle('active', shouldBeActive);
+          }
+        });
         if (window.VernaMotion && typeof window.VernaMotion.syncSegmentedControls === 'function') {
-          window.VernaMotion.syncSegmentedControls(false);
+          window.VernaMotion.syncSegmentedControls(!viewChanged);
         }
 
         var activeAgendaPane =
@@ -8111,7 +8898,14 @@
               if (el.yearGrid) {
                 el.yearGrid.removeAttribute('aria-busy');
                 el.yearGrid.textContent = '';
-                ((annual && annual.months) || []).forEach(function (m) {
+                ((annual && annual.months) || [])
+                  .filter(function (m) {
+                    return m && (m.isTargetYear === true || Number(m.year) === targetYear);
+                  })
+                  .sort(function (a, b) {
+                    return Number(a.monthNumber || 0) - Number(b.monthNumber || 0);
+                  })
+                  .forEach(function (m) {
               var card = document.createElement('div');
               card.className = 'year-month-card' + (!m.isTargetYear ? ' is-adjacent-year' : '');
 
@@ -8573,13 +9367,14 @@
           state.agendaAvailabilityRules = (winData && winData.rules) || [];
           var wTasksByDate = expandAgendaItemsByDate(wTasks, weekStart, weekEndIso);
 
-          var WEEK_START_HOUR = 0;
-          var WEEK_END_HOUR = 24;
-          var WEEK_PX_PER_HOUR = 60;
           var weekDateIsos = [];
           for (var wdi = 0; wdi < 7; wdi += 1) {
             weekDateIsos.push(addDaysIso(weekStart, wdi));
           }
+          var weekBounds = computeTimelineHourBounds(weekDateIsos, wAppts, wTasks, state.agendaBlockOverrides, state.agendaAvailabilityRules);
+          var WEEK_START_HOUR = weekBounds.startHour;
+          var WEEK_END_HOUR = weekBounds.endHour;
+          var WEEK_PX_PER_HOUR = 60;
 
           var existingWeekWrap = el.weekGrid.querySelector('.week-timeline-desktop');
           var prevWeekScroll = existingWeekWrap ? existingWeekWrap.scrollTop : 0;
@@ -8589,15 +9384,19 @@
 
           var desktopWrap = document.createElement('div');
           desktopWrap.className = 'timeline-wrap week-timeline-desktop';
+          desktopWrap.style.setProperty('--hour-count', String(WEEK_END_HOUR - WEEK_START_HOUR));
+
+          var weekStickyTop = document.createElement('div');
+          weekStickyTop.className = 'cal-sticky-top is-week';
 
           var tHead = document.createElement('div');
           tHead.className = 'week-timeline-head';
           var gutterHead = document.createElement('div');
-          gutterHead.style.padding = '8px 6px';
-          gutterHead.style.fontSize = '0.7rem';
-          gutterHead.style.fontWeight = '700';
-          gutterHead.style.color = 'var(--muted)';
-          gutterHead.textContent = 'Hora';
+          gutterHead.className = 'cal-gutter-head';
+          var gutterLbl = document.createElement('span');
+          gutterLbl.textContent = 'Hora';
+          gutterHead.appendChild(gutterLbl);
+          gutterHead.appendChild(createTimelineHoursToggleButton());
           tHead.appendChild(gutterHead);
 
           var allDayRow = document.createElement('div');
@@ -8638,9 +9437,16 @@
               hTop.className = 'week-head-top';
               var lblBtn = document.createElement('button');
               lblBtn.type = 'button';
-              lblBtn.className = 'year-month-title-btn';
-              lblBtn.style.fontSize = '0.78rem';
-              lblBtn.textContent = WEEKDAYS_SHORT_SUN[dayOffset] + ' ' + formatDayMonth(dayIso);
+              lblBtn.className = 'year-month-title-btn week-head-date-wrap';
+              var wWd = document.createElement('span');
+              wWd.className = 'week-head-weekday';
+              wWd.textContent = WEEKDAYS_SHORT_SUN[dayOffset];
+              var wNum = document.createElement('span');
+              wNum.className = 'week-head-day-num';
+              wNum.textContent = String(Number(dayIso.slice(8, 10)));
+              lblBtn.title = formatDateBr(dayIso);
+              lblBtn.appendChild(wWd);
+              lblBtn.appendChild(wNum);
               lblBtn.addEventListener('click', function () {
                 state.agendaCursorIso = dayIso;
                 state.agendaView = 'day';
@@ -8659,47 +9465,12 @@
               hTop.appendChild(lblBtn);
               hTop.appendChild(addDayBtn);
               hCell.appendChild(hTop);
-              if (holiday) {
-                hCell.appendChild(buildHolidaySlimBar(holiday, { extraClass: 'week-holiday-chip' }));
-              }
               tHead.appendChild(hCell);
 
               var adCell = document.createElement('div');
               adCell.className = 'week-allday-cell';
-              if (allDayTasks.length > 0 || hasFullDayBlock || isHolidayBlocked) hasAnyWeekAllDay = true;
-              if (isHolidayBlocked) {
-                var holAd = document.createElement('div');
-                holAd.className = 'month-holiday-tag is-blocked';
-                holAd.setAttribute('data-agenda-layer', 'block');
-                holAd.style.maxWidth = '100%';
-                holAd.title = holiday.name + ' • Bloqueado no link público';
-                holAd.appendChild(createHolidayLockIconSvg(10));
-                var holAdTxt = document.createElement('span');
-                holAdTxt.className = 'month-holiday-tag-text';
-                holAdTxt.textContent = 'Feriado bloqueado';
-                holAd.appendChild(holAdTxt);
-                adCell.appendChild(holAd);
-              }
-              dayBlocks.fullDay.forEach(function (ov) {
-                adCell.appendChild(buildAllDayBlockChip(ov));
-              });
-              allDayTasks.forEach(function (t) {
-                var adPill = document.createElement('div');
-                adPill.className = 'month-pill is-task cat-' + (t.category || 'PERSONAL') + (t.completed ? ' is-completed' : '');
-                adPill.setAttribute('data-agenda-layer', 'task');
-                adPill.appendChild(createTaskQuickCheckButton(t, loadAgenda));
-                var adTitle = document.createElement('span');
-                adTitle.className = 'pill-title';
-                adTitle.textContent = t.title;
-                adPill.appendChild(adTitle);
-                adPill.addEventListener('click', function () {
-                  openAgendaItemModal(t, null, loadAgenda);
-                });
-                adPill.addEventListener('contextmenu', function (ev) {
-                  openAgendaContextMenu(ev, { kind: 'task', data: t, onRefresh: loadAgenda });
-                });
-                adCell.appendChild(adPill);
-              });
+              var dayHasAllDay = populateAllDayCell(adCell, holiday, dayBlocks.fullDay, allDayTasks, []);
+              if (dayHasAllDay) hasAnyWeekAllDay = true;
               allDayRow.appendChild(adCell);
 
               var col = document.createElement('div');
@@ -8730,6 +9501,7 @@
                 })(hr);
               }
               attachTimelineColumnDragCreate(col, dayIso, WEEK_START_HOUR, WEEK_END_HOUR, WEEK_PX_PER_HOUR);
+              attachTimelineHoverPreview(col, WEEK_START_HOUR, WEEK_END_HOUR, WEEK_PX_PER_HOUR, 15);
               appendTimelineOffHoursBands(col, dayIso, state.agendaAvailabilityRules, state.agendaBlockOverrides, WEEK_START_HOUR, WEEK_END_HOUR, WEEK_PX_PER_HOUR);
 
               dayBlocks.partial.forEach(function (ov) {
@@ -8769,12 +9541,13 @@
                   dateIso: dayIso,
                   snapStep: 15,
                   allowHorizontal: true,
-                  allowMiniCalDrop: true
+                  allowMiniCalDrop: true,
+                  showFullEvoLabel: false
                 }));
               });
 
               if (dayIso === todayIso) {
-                var nowLine = buildNowTimeLineElement(WEEK_START_HOUR, WEEK_END_HOUR, WEEK_PX_PER_HOUR, false);
+                var nowLine = buildNowTimeLineElement(WEEK_START_HOUR, WEEK_END_HOUR, WEEK_PX_PER_HOUR, true);
                 if (nowLine) col.appendChild(nowLine);
               }
 
@@ -8782,12 +9555,13 @@
             })(d);
           }
 
-          desktopWrap.appendChild(tHead);
-          if (hasAnyWeekAllDay) desktopWrap.appendChild(allDayRow);
+          weekStickyTop.appendChild(tHead);
+          if (hasAnyWeekAllDay) weekStickyTop.appendChild(allDayRow);
+          desktopWrap.appendChild(weekStickyTop);
           desktopWrap.appendChild(tBody);
           el.weekGrid.appendChild(desktopWrap);
           ensureNowTimeLineInterval();
-          scrollTimelineToSmartPosition(desktopWrap, weekDateIsos, state.agendaAvailabilityRules, WEEK_PX_PER_HOUR, 'week:' + weekStart, prevWeekScroll);
+          scrollTimelineToSmartPosition(desktopWrap, weekDateIsos, state.agendaAvailabilityRules, WEEK_PX_PER_HOUR, 'week:' + weekStart + ':' + WEEK_START_HOUR, prevWeekScroll, WEEK_START_HOUR);
 
           var mobileList = document.createElement('div');
           mobileList.className = 'week-mobile-list';
@@ -8931,22 +9705,31 @@
               el.dayApptsList.removeAttribute('aria-busy');
               el.dayApptsList.textContent = '';
 
-              var DAY_START_HOUR = 0;
-              var DAY_END_HOUR = 24;
+              var dayBounds = computeTimelineHourBounds(dayDates, dAppts, dTasks, state.agendaBlockOverrides, state.agendaAvailabilityRules);
+              var DAY_START_HOUR = dayBounds.startHour;
+              var DAY_END_HOUR = dayBounds.endHour;
               var timeScale = getEffectiveDayTimeScale();
               var DAY_PX_PER_HOUR = timeScale === 15 ? 120 : (timeScale === 60 ? 48 : 60);
               var isRichDayCards = (typeof window === 'undefined' || window.innerWidth > 768) && dayDates.length <= 2;
+              var isWideSingleDay = (typeof window === 'undefined' || window.innerWidth > 768) && dayDates.length === 1;
 
               var dWrap = document.createElement('div');
               dWrap.className = 'timeline-wrap is-scale-' + timeScale;
               dWrap.style.setProperty('--day-cols', String(dayDates.length));
               dWrap.style.setProperty('--hour-h', DAY_PX_PER_HOUR + 'px');
+              dWrap.style.setProperty('--hour-count', String(DAY_END_HOUR - DAY_START_HOUR));
+
+              var dayStickyTop = document.createElement('div');
+              dayStickyTop.className = 'cal-sticky-top is-day';
 
               var dHead = document.createElement('div');
               dHead.className = 'day-multi-head';
               var dHeadGutter = document.createElement('div');
-              dHeadGutter.className = 'day-multi-head-gutter';
-              dHeadGutter.textContent = 'Hora';
+              dHeadGutter.className = 'day-multi-head-gutter cal-gutter-head';
+              var dGutterLbl = document.createElement('span');
+              dGutterLbl.textContent = 'Hora';
+              dHeadGutter.appendChild(dGutterLbl);
+              dHeadGutter.appendChild(createTimelineHoursToggleButton());
               dHead.appendChild(dHeadGutter);
 
               var dAllDayRow = document.createElement('div');
@@ -9013,36 +9796,12 @@
                 hTop.appendChild(titleWrap);
                 hTop.appendChild(addColBtn);
                 hCell.appendChild(hTop);
-                if (dayHoliday) {
-                  hCell.appendChild(buildHolidaySlimBar(dayHoliday, { extraClass: 'week-holiday-chip' }));
-                }
                 dHead.appendChild(hCell);
 
                 var adCell = document.createElement('div');
                 adCell.className = 'day-multi-allday-cell';
-                if (colBlocks.fullDay.length > 0 || colAllDayTasks.length > 0) hasAnyDayAllDay = true;
-                colBlocks.fullDay.forEach(function (ov) {
-                  adCell.appendChild(buildAllDayBlockChip(ov));
-                });
-                colAllDayTasks.forEach(function (t) {
-                  var adPill = document.createElement('div');
-                  adPill.className = 'month-pill is-task cat-' + (t.category || 'PERSONAL') + (t.completed ? ' is-completed' : '');
-                  adPill.setAttribute('data-agenda-layer', 'task');
-                  adPill.setAttribute('role', 'button');
-                  adPill.setAttribute('tabindex', '0');
-                  adPill.appendChild(createTaskQuickCheckButton(t, loadAgenda));
-                  var adTitle = document.createElement('span');
-                  adTitle.className = 'pill-title';
-                  adTitle.textContent = t.title;
-                  adPill.appendChild(adTitle);
-                  adPill.addEventListener('click', function () {
-                    openAgendaItemModal(t, null, loadAgenda);
-                  });
-                  adPill.addEventListener('contextmenu', function (ev) {
-                    openAgendaContextMenu(ev, { kind: 'task', data: t, onRefresh: loadAgenda });
-                  });
-                  adCell.appendChild(adPill);
-                });
+                var colHasAllDay = populateAllDayCell(adCell, dayHoliday, colBlocks.fullDay, colAllDayTasks, []);
+                if (colHasAllDay) hasAnyDayAllDay = true;
                 dAllDayRow.appendChild(adCell);
 
                 var dCol = document.createElement('div');
@@ -9073,6 +9832,7 @@
                   })(dhr);
                 }
                 attachTimelineColumnDragCreate(dCol, colDateIso, DAY_START_HOUR, DAY_END_HOUR, DAY_PX_PER_HOUR, timeScale);
+                attachTimelineHoverPreview(dCol, DAY_START_HOUR, DAY_END_HOUR, DAY_PX_PER_HOUR, timeScale);
                 appendTimelineOffHoursBands(dCol, colDateIso, state.agendaAvailabilityRules, state.agendaBlockOverrides, DAY_START_HOUR, DAY_END_HOUR, DAY_PX_PER_HOUR);
                 colBlocks.partial.forEach(function (ov) {
                   var dBlockEl = buildTimelineBlockElement(ov, DAY_START_HOUR, DAY_END_HOUR, DAY_PX_PER_HOUR);
@@ -9113,20 +9873,22 @@
                     snapStep: timeScale,
                     allowHorizontal: dayDates.length > 1,
                     allowMiniCalDrop: true,
-                    richMode: isRichDayCards
+                    richMode: isRichDayCards,
+                    showFullEvoLabel: isWideSingleDay
                   }));
                 });
 
                 if (colDateIso === todayIso) {
-                  var dNowLine = buildNowTimeLineElement(DAY_START_HOUR, DAY_END_HOUR, DAY_PX_PER_HOUR, dayDates.length === 1);
+                  var dNowLine = buildNowTimeLineElement(DAY_START_HOUR, DAY_END_HOUR, DAY_PX_PER_HOUR, true);
                   if (dNowLine) dCol.appendChild(dNowLine);
                 }
 
                 dBody.appendChild(dCol);
               });
 
-              dWrap.appendChild(dHead);
-              if (hasAnyDayAllDay) dWrap.appendChild(dAllDayRow);
+              dayStickyTop.appendChild(dHead);
+              if (hasAnyDayAllDay) dayStickyTop.appendChild(dAllDayRow);
+              dWrap.appendChild(dayStickyTop);
               dWrap.appendChild(dBody);
               el.dayApptsList.appendChild(dWrap);
               ensureNowTimeLineInterval();
@@ -9135,8 +9897,9 @@
                 dayDates,
                 state.agendaAvailabilityRules,
                 DAY_PX_PER_HOUR,
-                'day:' + firstDayIso + ':' + dayDates.length + ':' + timeScale,
-                prevDayScroll
+                'day:' + firstDayIso + ':' + dayDates.length + ':' + timeScale + ':' + DAY_START_HOUR,
+                prevDayScroll,
+                DAY_START_HOUR
               );
               renderAgendaMiniCalendar();
               var activeSummaryIso = state.agendaCursorIso || firstDayIso;
@@ -9289,7 +10052,8 @@
       }
 
       /* ---------- Tab: Pedidos de Agendamento ---------- */
-      async function loadBookingRequests(forceRefresh) {
+      async function loadBookingRequests(forceRefresh, opts) {
+        var isSilent = Boolean(opts && opts.silent);
         var reqSeq = ++state.requestsLoadSeq;
         await swrFetch(
           '/api/panel/booking-requests',
@@ -9297,6 +10061,7 @@
             state.requests = (data && data.requests) || [];
             updatePendingBadges(state.requests.length);
 
+            var prevScrollTop = isSilent && el.requestsList ? el.requestsList.scrollTop : 0;
             el.requestsList.textContent = '';
             if (state.requests.length === 0) {
               el.requestsList.appendChild(
@@ -9337,15 +10102,16 @@
             });
             el.requestsList.textContent = '';
             el.requestsList.appendChild(reqFrag);
+            if (isSilent && prevScrollTop > 0) el.requestsList.scrollTop = prevScrollTop;
           },
           {
             force: forceRefresh === true,
-            alwaysReveal: forceRefresh === true,
-            revealEl: el.requestsList,
+            alwaysReveal: forceRefresh === true && !isSilent,
+            revealEl: isSilent ? null : el.requestsList,
             revealStagger: null,
             isStale: function () { return reqSeq !== state.requestsLoadSeq; },
             onLoading: function () {
-              if (el.requestsList && !el.requestsList.querySelector('.appt-row, .item-card')) {
+              if (!isSilent && el.requestsList && !el.requestsList.querySelector('.appt-row, .item-card')) {
                 renderCardListSkeleton(el.requestsList, 3);
               }
             }
@@ -9370,6 +10136,7 @@
           var hasActiveRules = dayRules.some(function (r) { return r.isActive !== false; });
           var box = document.createElement('div');
           box.className = 'day-block' + (!hasActiveRules ? ' inactive' : '');
+          box.setAttribute('data-weekday', String(wd.day));
           if (animOpts.animateDay === wd.day) {
             animatedDayBox = box;
           }
@@ -9527,6 +10294,9 @@
           }
 
           el.weeklyEditor.appendChild(box);
+          if (window.VernaMotion && typeof window.VernaMotion.autoAnimateList === 'function') {
+            window.VernaMotion.autoAnimateList(box, { itemSelector: '.shift-row', maxBatch: 2 });
+          }
         });
 
         if (animatedDayBox) {
@@ -9536,10 +10306,15 @@
             if (newestShift) {
               window.VernaMotion.animateInsert(newestShift);
             }
+          } else if (window.VernaMotion && typeof window.VernaMotion.animateDayBlockToggle === 'function') {
+            window.VernaMotion.animateDayBlockToggle(animatedDayBox);
           }
         }
 
         el.overridesList.textContent = '';
+        if (window.VernaMotion && typeof window.VernaMotion.autoAnimateList === 'function') {
+          window.VernaMotion.autoAnimateList(el.overridesList, { itemSelector: '.item-card', maxBatch: 3 });
+        }
         if (state.overrides.length === 0) {
           var empty = document.createElement('div');
           empty.className = 'empty';
@@ -11891,7 +12666,64 @@
       }
 
       /* ---------- Tab: Financeiro, Pix e Recibo ---------- */
-      async function loadFinance(forceRefresh, animateChange) {
+      function syncFinanceExtraFilterPill() {
+        if (!el.finExtraFilterPill || !el.finExtraFilterLabel) return;
+        var extra = state.financeExtraFilter || null;
+        if (extra === 'UNPRICED') {
+          el.finExtraFilterLabel.textContent = 'Mostrando sessões sem valor';
+          el.finExtraFilterPill.classList.remove('hidden');
+        } else if (extra === 'OVERDUE') {
+          el.finExtraFilterLabel.textContent = 'Mostrando sessões em atraso';
+          el.finExtraFilterPill.classList.remove('hidden');
+        } else {
+          el.finExtraFilterLabel.textContent = '';
+          el.finExtraFilterPill.classList.add('hidden');
+        }
+      }
+
+      function setFinanceFilter(status, opts) {
+        var options = opts || {};
+        var rawStatus = String(status || 'ALL').toUpperCase();
+        var apiStatus = rawStatus;
+        var nextExtra = Object.prototype.hasOwnProperty.call(options, 'extraFilter')
+          ? (options.extraFilter || null)
+          : null;
+
+        if (rawStatus === 'UNPRICED') {
+          apiStatus = 'ALL';
+          nextExtra = 'UNPRICED';
+        } else if (rawStatus === 'OVERDUE') {
+          apiStatus = 'PENDING';
+          nextExtra = 'OVERDUE';
+        } else if (['ALL', 'PENDING', 'PAID', 'EXEMPT'].indexOf(apiStatus) === -1) {
+          apiStatus = 'ALL';
+        }
+
+        state.financeExtraFilter = nextExtra;
+        if (el.finFilterStatus) {
+          el.finFilterStatus.value = apiStatus;
+        }
+        document.querySelectorAll('.fin-status-tab-btn').forEach(function (tabBtn) {
+          var isActive = tabBtn.getAttribute('data-fin-status') === apiStatus;
+          tabBtn.classList.toggle('active', isActive);
+          tabBtn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+        });
+        syncFinanceExtraFilterPill();
+
+        var tabsWrap = document.getElementById('fin-status-tabs');
+        var isFinVisible = Boolean(tabsWrap && tabsWrap.offsetWidth > 0);
+        if (window.VernaMotion && typeof window.VernaMotion.syncSegmentedControls === 'function') {
+          window.VernaMotion.syncSegmentedControls(Boolean(options.instantPill || !isFinVisible));
+        }
+        if (options.reload !== false) {
+          loadFinance(false, true, { scrollToFirstHighlight: Boolean(options.scrollToFirst) }).catch(function (e) {
+            showAlert(e.message, 'error');
+          });
+        }
+      }
+
+      async function loadFinance(forceRefresh, animateChange, loadOpts) {
+        var opts = loadOpts || {};
         var reqSeq = ++state.financeLoadSeq;
         var shouldAnimate = Boolean(animateChange);
         var monthIso = state.financeMonth || getLocalTodayIso().slice(0, 7);
@@ -11901,6 +12733,7 @@
         if (el.finMonthLabel && el.finMonthLabel.textContent !== nextFinLabel) {
           el.finMonthLabel.textContent = nextFinLabel;
         }
+        syncFinanceExtraFilterPill();
         loadInsightForScope('finance', { force: forceRefresh === true, silent: !forceRefresh }).catch(function () {});
 
         var qs = new URLSearchParams({
@@ -11918,22 +12751,33 @@
               setMetricDisplay(el.finOverdue, formatBrlFromCents(summary.overdueCents || 0));
 
               state.financeItems = (data && data.items) || [];
+              var extraFilter = state.financeExtraFilter || null;
+              var visibleItems = extraFilter === 'UNPRICED'
+                ? state.financeItems.filter(function (it) { return it.priceCents === null || it.priceCents === undefined || it.priceCents <= 0; })
+                : (extraFilter === 'OVERDUE'
+                  ? state.financeItems.filter(function (it) { return Boolean(it.isOverdue); })
+                  : state.financeItems);
               if (el.finScrollWrap) {
                 el.finScrollWrap.classList.remove('is-loading');
-                el.finScrollWrap.classList.toggle('hidden', state.financeItems.length === 0);
+                el.finScrollWrap.classList.toggle('hidden', visibleItems.length === 0);
               }
-              if (state.financeItems.length === 0) {
+              if (visibleItems.length === 0) {
                 el.finTbody.textContent = '';
                 el.finEmpty.classList.remove('hidden');
                 return;
               }
               el.finEmpty.classList.add('hidden');
               var finFrag = document.createDocumentFragment();
+              var firstHighlightedRow = null;
 
-              state.financeItems.forEach(function (item) {
+              visibleItems.forEach(function (item) {
                 var tr = document.createElement('tr');
                 tr.style.cursor = 'default';
                 if (item && item.id) tr.setAttribute('data-entity-id', String(item.id));
+                if (extraFilter === 'UNPRICED' || extraFilter === 'OVERDUE') {
+                  tr.classList.add('fin-row-highlight');
+                  if (!firstHighlightedRow) firstHighlightedRow = tr;
+                }
 
                 var tdPat = document.createElement('td');
                 tdPat.className = 'fin-cell-patient';
@@ -12035,6 +12879,19 @@
               });
               el.finTbody.textContent = '';
               el.finTbody.appendChild(finFrag);
+              if (shouldAnimate && window.VernaMotion && typeof window.VernaMotion.animateSectionEnter === 'function') {
+                window.VernaMotion.animateSectionEnter(el.finTbody, null, { force: true, interrupt: true });
+              }
+              if (opts.scrollToFirstHighlight && firstHighlightedRow) {
+                window.requestAnimationFrame(function () {
+                  if (typeof firstHighlightedRow.scrollIntoView === 'function') {
+                    firstHighlightedRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  }
+                  if (window.VernaMotion && typeof window.VernaMotion.pulseUpdated === 'function') {
+                    window.VernaMotion.pulseUpdated(firstHighlightedRow);
+                  }
+                });
+              }
             },
             {
               force: forceRefresh === true,
@@ -12725,9 +13582,31 @@
           openNewAppointmentScreen({ date: (state.myDayData && state.myDayData.todayDateIso) || getLocalTodayIso() });
         });
       }
-      el.ovwRefreshBtn.addEventListener('click', function () { loadOverview(true).catch(function (e) { showAlert(e.message, 'error'); }); });
-      el.refreshApptsBtn.addEventListener('click', function () { loadAgenda(true).catch(function (e) { showAlert(e.message, 'error'); }); });
-      el.refreshRequestsBtn.addEventListener('click', function () { loadBookingRequests(true).catch(function (e) { showAlert(e.message, 'error'); }); });
+      function runRefreshWithFeedback(btn, taskFn, targetContainer) {
+        if (window.VernaMotion && typeof window.VernaMotion.runRefreshButtonFeedback === 'function') {
+          return window.VernaMotion.runRefreshButtonFeedback(btn, taskFn, targetContainer).catch(function (e) {
+            if (e && e.message) showAlert(e.message, 'error');
+          });
+        }
+        return Promise.resolve().then(taskFn).catch(function (e) {
+          if (e && e.message) showAlert(e.message, 'error');
+        });
+      }
+
+      el.ovwRefreshBtn.addEventListener('click', function () {
+        runRefreshWithFeedback(el.ovwRefreshBtn, function () { return loadOverview(true); }, el.tabOverview);
+      });
+      el.refreshApptsBtn.addEventListener('click', function () {
+        runRefreshWithFeedback(el.refreshApptsBtn, function () { return loadAgenda(true); }, el.agendaLayout);
+      });
+      el.refreshRequestsBtn.addEventListener('click', function () {
+        runRefreshWithFeedback(el.refreshRequestsBtn, function () { return loadBookingRequests(true); }, el.requestsList);
+      });
+      if (el.refreshPatientsBtn) {
+        el.refreshPatientsBtn.addEventListener('click', function () {
+          runRefreshWithFeedback(el.refreshPatientsBtn, function () { return loadPatients(undefined, true, false); }, el.patientsTbody);
+        });
+      }
 
       /* ---------- Modais Stage 2: Tarefas, Reagendamento, Bloqueio de Período, Lista de Espera ---------- */
       var agendaItemOnSaveRefresh = null;
@@ -13098,6 +13977,12 @@
         });
         el.agendaFiltersPopover.addEventListener('click', function (ev) { ev.stopPropagation(); });
       }
+      if (el.afShow24h) {
+        el.afShow24h.addEventListener('change', function () {
+          state.agendaShow24h = Boolean(el.afShow24h.checked);
+          loadAgenda({ skipAnim: true }).catch(function (e) { showAlert(e.message, 'error'); });
+        });
+      }
       if (el.afApplyBtn) {
         el.afApplyBtn.addEventListener('click', function () {
           state.agendaFilters = {
@@ -13106,6 +13991,7 @@
             pendingPayment: el.afPayPending ? Boolean(el.afPayPending.checked) : false,
             missingEvolution: el.afNoEvolution ? Boolean(el.afNoEvolution.checked) : false
           };
+          if (el.afShow24h) state.agendaShow24h = Boolean(el.afShow24h.checked);
           if (el.agendaFiltersPopover) closeOverlay(el.agendaFiltersPopover);
           if (el.agendaFiltersBtn) el.agendaFiltersBtn.setAttribute('aria-expanded', 'false');
           loadAgenda().catch(function (e) { showAlert(e.message, 'error'); });
@@ -13114,13 +14000,89 @@
       if (el.afClearBtn) {
         el.afClearBtn.addEventListener('click', function () {
           state.agendaFilters = { patientId: '', modality: '', pendingPayment: false, missingEvolution: false };
-          if (el.afPatient) el.afPatient.value = '';
+          state.agendaShow24h = false;
+          if (el.afPatient) {
+            el.afPatient.value = '';
+            if (typeof el.afPatient._syncCombobox === 'function') el.afPatient._syncCombobox();
+          }
           if (el.afModality) el.afModality.value = '';
           if (el.afPayPending) el.afPayPending.checked = false;
           if (el.afNoEvolution) el.afNoEvolution.checked = false;
+          if (el.afShow24h) el.afShow24h.checked = false;
           if (el.agendaFiltersPopover) closeOverlay(el.agendaFiltersPopover);
           if (el.agendaFiltersBtn) el.agendaFiltersBtn.setAttribute('aria-expanded', 'false');
           loadAgenda().catch(function (e) { showAlert(e.message, 'error'); });
+        });
+      }
+      if (el.agendaCopyFreeBtn) {
+        el.agendaCopyFreeBtn.addEventListener('click', async function () {
+          var btn = el.agendaCopyFreeBtn;
+          if (btn.disabled) return;
+          btn.disabled = true;
+          try {
+            var todayIso = getLocalTodayIso();
+            var targetDates = [];
+            if (state.agendaView === 'week') {
+              var wStart = getSundayIsoFromIso(state.agendaCursorIso || todayIso);
+              for (var wi = 0; wi < 7; wi += 1) {
+                var wd = addDaysIso(wStart, wi);
+                if (wd >= todayIso) targetDates.push(wd);
+              }
+            } else if (state.agendaView === 'day') {
+              targetDates = getAgendaDayRangeDates().filter(function (d) { return d >= todayIso; });
+            }
+            if (targetDates.length === 0) {
+              var cursor = todayIso;
+              while (targetDates.length < 5) {
+                var isoWd = getIsoWeekdayFromDateIso(cursor);
+                if (isoWd >= 1 && isoWd <= 5) targetDates.push(cursor);
+                cursor = addDaysIso(cursor, 1);
+              }
+            }
+            var fromIso = targetDates[0];
+            var toIso = targetDates[targetDates.length - 1];
+            var years = [Number(fromIso.slice(0, 4)), Number(toIso.slice(0, 4))];
+            await ensureHolidaysLoadedForYears(years, false).catch(function () {});
+            var winPayload = await fetchAgendaWindowData(fromIso, toIso);
+            var slice = sliceAgendaWindowPayload(winPayload, fromIso, toIso);
+            var tasksByDate = expandAgendaItemsByDate(slice.items || [], fromIso, toIso);
+            var daySlotsList = targetDates.map(function (dIso) {
+              return {
+                dateIso: dIso,
+                slots: computeFreeSlotsForDay(
+                  dIso,
+                  (slice.appointments || []).filter(function (a) { return a.dateIso === dIso; }),
+                  tasksByDate[dIso] || [],
+                  slice.overrides || [],
+                  slice.rules || [],
+                  { excludePast: true }
+                )
+              };
+            });
+            var text = formatFreeSlotsForWhatsApp(daySlotsList);
+            if (!text) {
+              showAlert('Nenhum horário livre encontrado no período selecionado.', 'warn');
+              return;
+            }
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+              await navigator.clipboard.writeText(text);
+            } else {
+              var tmp = document.createElement('textarea');
+              tmp.value = text;
+              tmp.setAttribute('readonly', 'true');
+              tmp.style.position = 'fixed';
+              tmp.style.opacity = '0';
+              document.body.appendChild(tmp);
+              tmp.select();
+              document.execCommand('copy');
+              document.body.removeChild(tmp);
+            }
+            showAlert('Horários livres copiados para enviar ao paciente.', 'ok');
+          } catch (err) {
+            showAlert((err && err.message) || 'Não foi possível copiar os horários livres.', 'error');
+          } finally {
+            btn.disabled = false;
+          }
         });
       }
 
@@ -13714,6 +14676,50 @@
         state.lastAgendaAnimKey = '__refresh__';
         loadAgenda().catch(function (e) { showAlert(e.message, 'error'); });
       });
+
+      document.addEventListener('keydown', function (ev) {
+        if (state.activeTab !== 'agenda') return;
+        if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+        if (state.agendaDragInProgress) return;
+        if (document.querySelector('.modal-backdrop:not(.hidden)')) return;
+        var tgt = ev.target;
+        if (tgt && tgt.tagName) {
+          var tag = String(tgt.tagName).toUpperCase();
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+          if (tgt.isContentEditable || (tgt.closest && tgt.closest('[contenteditable="true"], .verna-editor-content'))) return;
+        }
+        var key = String(ev.key || '');
+        var lower = key.toLowerCase();
+        if (lower === 't' && el.calTodayBtn) {
+          ev.preventDefault();
+          el.calTodayBtn.click();
+        } else if (key === 'ArrowLeft' && el.calPrevBtn && state.agendaView !== 'list') {
+          ev.preventDefault();
+          el.calPrevBtn.click();
+        } else if (key === 'ArrowRight' && el.calNextBtn && state.agendaView !== 'list') {
+          ev.preventDefault();
+          el.calNextBtn.click();
+        } else if (lower === 'd' && el.viewDayBtn) {
+          ev.preventDefault();
+          el.viewDayBtn.click();
+        } else if (lower === 'w' && el.viewWeekBtn) {
+          ev.preventDefault();
+          el.viewWeekBtn.click();
+        } else if (lower === 'm' && el.viewMonthBtn) {
+          ev.preventDefault();
+          el.viewMonthBtn.click();
+        } else if (lower === 'y' && el.viewYearBtn) {
+          ev.preventDefault();
+          el.viewYearBtn.click();
+        } else if (lower === 'l' && el.viewListBtn) {
+          ev.preventDefault();
+          el.viewListBtn.click();
+        } else if (lower === 'n') {
+          ev.preventDefault();
+          openNewAppointmentScreen({ date: state.agendaCursorIso || getLocalTodayIso() });
+        }
+      });
+
       el.calPrevBtn.addEventListener('click', function () {
         if (state.agendaView === 'year') {
           var prevY = (Number(state.agendaCursorIso.slice(0, 4)) || new Date().getFullYear()) - 1;
@@ -13780,6 +14786,46 @@
         setNcNewPatientMode(!state.ncNewPatientMode);
       });
       el.ncPatientSearch.addEventListener('input', filterNewConsultPatientAutocomplete);
+      el.ncPatientSearch.addEventListener('keydown', function (ev) {
+        var items = el.ncAutocomplete.querySelectorAll('.autocomplete-item');
+        var isOpen = !el.ncAutocomplete.classList.contains('hidden') && items.length > 0;
+        if (ev.key === 'ArrowDown' && isOpen) {
+          ev.preventDefault();
+          state.ncAutocompleteHighlightIdx = (state.ncAutocompleteHighlightIdx + 1) % items.length;
+          items.forEach(function (it, idx) { it.classList.toggle('is-highlighted', idx === state.ncAutocompleteHighlightIdx); });
+        } else if (ev.key === 'ArrowUp' && isOpen) {
+          ev.preventDefault();
+          state.ncAutocompleteHighlightIdx = (state.ncAutocompleteHighlightIdx - 1 + items.length) % items.length;
+          items.forEach(function (it, idx) { it.classList.toggle('is-highlighted', idx === state.ncAutocompleteHighlightIdx); });
+        } else if (ev.key === 'Enter' && isOpen && state.ncAutocompleteHighlightIdx >= 0) {
+          ev.preventDefault();
+          var targetBtn = items[state.ncAutocompleteHighlightIdx];
+          if (targetBtn) targetBtn.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        } else if (ev.key === 'Escape' && !el.ncAutocomplete.classList.contains('hidden')) {
+          ev.preventDefault();
+          el.ncAutocomplete.classList.add('hidden');
+          el.ncPatientSearch.setAttribute('aria-expanded', 'false');
+        }
+      });
+      if (el.ncPatientClearBtn) {
+        el.ncPatientClearBtn.addEventListener('click', function () {
+          el.ncPatientSearch.value = '';
+          el.ncPatientClearBtn.classList.add('hidden');
+          state.ncSelectedPatient = null;
+          el.ncSelectedPatient.textContent = '';
+          el.ncAutocomplete.classList.add('hidden');
+          el.ncPatientSearch.setAttribute('aria-expanded', 'false');
+          updateNewAppointmentPriceHint(null);
+          updateNewConsultationSummary();
+          el.ncPatientSearch.focus();
+        });
+      }
+      document.addEventListener('click', function (ev) {
+        if (el.ncExistingBox && !el.ncExistingBox.contains(ev.target)) {
+          el.ncAutocomplete.classList.add('hidden');
+          el.ncPatientSearch.setAttribute('aria-expanded', 'false');
+        }
+      });
       el.ncNewName.addEventListener('input', updateNewConsultationSummary);
       el.ncNewPhone.addEventListener('input', updateNewConsultationSummary);
       el.ncDate.addEventListener('change', loadNewConsultationSlots);
@@ -14269,10 +15315,15 @@
         loadFinance(false, true).catch(function (e) { showAlert(e.message, 'error'); });
       });
       el.finFilterStatus.addEventListener('change', function () {
-        loadFinance(false, true).catch(function (e) { showAlert(e.message, 'error'); });
+        setFinanceFilter(el.finFilterStatus.value || 'ALL', { extraFilter: null });
       });
+      if (el.finExtraFilterClear) {
+        el.finExtraFilterClear.addEventListener('click', function () {
+          setFinanceFilter('ALL', { extraFilter: null });
+        });
+      }
       el.refreshFinanceBtn.addEventListener('click', function () {
-        loadFinance(true, true).catch(function (e) { showAlert(e.message, 'error'); });
+        runRefreshWithFeedback(el.refreshFinanceBtn, function () { return loadFinance(true, false); }, el.finTbody);
       });
 
       el.pxClose.addEventListener('click', function () { closeOverlay(el.pixChargeModal); });
@@ -14472,7 +15523,7 @@
       }
       if (el.holidaysRefreshBtn) {
         el.holidaysRefreshBtn.addEventListener('click', function () {
-          loadHolidays(true).catch(function (e) { showAlert(e.message, 'error'); });
+          runRefreshWithFeedback(el.holidaysRefreshBtn, function () { return loadHolidays(true); }, el.holidaysList);
         });
       }
 
@@ -15117,7 +16168,7 @@
       });
 
       el.cfgGcalRefreshBtn.addEventListener('click', function () {
-        loadGoogleCalendarsSettings(true);
+        runRefreshWithFeedback(el.cfgGcalRefreshBtn, function () { return loadGoogleCalendarsSettings(true); }, el.cfgGcalSection);
       });
 
       document.querySelectorAll('[data-gcal-color]').forEach(function (swatchBtn) {
@@ -16501,6 +17552,11 @@
         if (preselectedPatientId) {
           el.mcPatient.value = preselectedPatientId;
         }
+        attachPatientSearchCombobox(el.mcPatient, {
+          allowAll: false,
+          placeholder: 'Buscar paciente por nome, telefone ou CPF...'
+        });
+        if (typeof el.mcPatient._syncCombobox === 'function') el.mcPatient._syncCombobox();
         openOverlay(el.monthlyClosingModal);
       }
 
@@ -16847,6 +17903,9 @@
           if (__BOOT.ssrShell.currentMonthIso && !state.financeMonth) {
             state.financeMonth = __BOOT.ssrShell.currentMonthIso;
           }
+          if (typeof __BOOT.ssrShell.pendingRequestsCount === 'number') {
+            state.lastKnownPendingCount = Math.max(0, __BOOT.ssrShell.pendingRequestsCount);
+          }
           if (__BOOT.ssrShell.initialTodayInsight) {
             var seededTodayInsight = Object.assign({}, __BOOT.ssrShell.initialTodayInsight);
             if (seededTodayInsight.source === 'local') {
@@ -16876,10 +17935,9 @@
           syncRouteForTab(initialTab, 'replace');
           var ssrBoot = consumeSsrBootstrap();
           if (initialTab !== 'overview') {
-            apiFetch('/api/panel/booking-requests?status=PENDING').then(function (data) {
-              updatePendingBadges((data && data.requests ? data.requests.length : 0) || 0);
-            }).catch(function () {});
+            pollPendingRequestsSummary();
           }
+          startPendingRequestsPolling();
           if (ssrBoot && ssrBoot.profile) {
             state.profile = ssrBoot.profile;
             renderProfileHeader();
@@ -16924,10 +17982,9 @@
         try {
           syncRouteForTab(initialTab, 'replace');
           if (initialTab !== 'overview') {
-            apiFetch('/api/panel/booking-requests?status=PENDING').then(function (data) {
-              updatePendingBadges((data && data.requests ? data.requests.length : 0) || 0);
-            }).catch(function () {});
+            pollPendingRequestsSummary();
           }
+          startPendingRequestsPolling();
           await loadTabData(initialTab, false);
         } catch (err) {
           showAlert(err && err.message ? err.message : 'Erro ao carregar visão geral do painel.', 'error');

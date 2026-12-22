@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vernapsi-static-v21';
+const CACHE_NAME = 'vernapsi-static-v27';
 const STATIC_ASSET_ALLOWLIST = [
   '/apple-touch-icon.png?v=3',
   '/pwa-icon-192.png?v=3',
@@ -6,12 +6,16 @@ const STATIC_ASSET_ALLOWLIST = [
   '/pwa-icon-512-maskable.png?v=3',
   '/vernapsilogo2.png?v=2',
   '/vernapsiicon.png?v=2',
-  '/panel-base.css?v=8',
-  '/panel-motion.css?v=14',
-  '/panel-motion.js?v=9',
+  '/panel-base.css?v=13',
+  '/panel-motion.css?v=18',
+  '/vendor/gsap.min.js?v=1',
+  '/vendor/gsap-flip.min.js?v=1',
+  '/vendor/gsap-scrolltrigger.min.js?v=1',
+  '/landing-home.js?v=1',
+  '/panel-motion.js?v=13',
   '/panel-editor.css?v=1',
   '/panel-editor.js?v=1',
-  '/panel-app.js?v=7',
+  '/panel-app.js?v=12',
   '/manifest.json',
 ];
 
@@ -37,6 +41,10 @@ function isAllowedStaticAsset(url) {
     path === '/manifest.json' ||
     path === '/panel-base.css' ||
     path === '/panel-motion.css' ||
+    path === '/vendor/gsap.min.js' ||
+    path === '/vendor/gsap-flip.min.js' ||
+    path === '/vendor/gsap-scrolltrigger.min.js' ||
+    path === '/landing-home.js' ||
     path === '/panel-motion.js' ||
     path === '/panel-editor.css' ||
     path === '/panel-editor.js' ||

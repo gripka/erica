@@ -392,6 +392,16 @@ function assertNoInlineHandlersAndValidScripts(html: string, cspHeader: string |
     expect(html).toContain('id="fluxo"');
     expect(html).toContain('id="seguranca"');
     expect(html).toContain('id="faq"');
+    expect(html).toContain('Papel timbrado');
+    expect(html).toContain('data-lh-demo');
+    expect(html).toContain('Clássico');
+    expect(html).toContain('Editorial');
+    expect(html).toContain('Minimalista');
+    expect(html).toContain('data-insight-demo');
+    expect(html).toContain('Resumo do dia');
+    expect(html).toContain('Análise do caixa');
+    expect(html).toContain('Ocupação da grade');
+    expect(html).toContain('nenhum nome ou dado clínico é exposto');
     expect(html).toContain('Modo Privacidade');
     expect(html).toContain('Resolução CFP nº 06/2019');
     expect(html).toContain('Google Limited Use');
@@ -407,10 +417,45 @@ function assertNoInlineHandlersAndValidScripts(html: string, cspHeader: string |
     expect(lowerVisible).not.toContain('transforme sua rotina');
     expect(lowerVisible).not.toContain('tudo em um só lugar');
     expect(lowerVisible).not.toContain('simples e intuitivo');
-    expect(visibleText).not.toMatch(/\b(FreeBusy|localStorage|sessionStorage|PWA|24h|CSP|nonce|OAuth|PKCE|GCM|AES-256)\b/i);
+    expect(lowerVisible).not.toContain('impulsionado por ia');
+    expect(lowerVisible).not.toContain('ecossistema inteligente');
+    expect(lowerVisible).not.toContain('eleve sua prática');
+    expect(visibleText).not.toMatch(/\b(FreeBusy|localStorage|sessionStorage|PWA|24h|CSP|nonce|OAuth|PKCE|GCM|AES-256|multi-tenant|SSR|WebP|JSON-LD)\b/i);
     expect(visibleText).not.toContain('em Configurações');
     expect(html).not.toContain('professional_id');
     expect(html).not.toContain('Bloqueio automático de feriados nacionais');
+
+    // Local GSAP + ScrollTrigger + landing-home.js (zero external CDNs, zero /panel-app.js)
+    expect(html).toContain('src="/vendor/gsap.min.js?v=1"');
+    expect(html).toContain('src="/vendor/gsap-scrolltrigger.min.js?v=1"');
+    expect(html).toContain('src="/landing-home.js?v=1"');
+    expect(html).not.toContain('panel-app.js');
+    expect(html).not.toMatch(/cdnjs|jsdelivr|unpkg/i);
+
+    for (const homeAsset of ['/vendor/gsap-scrolltrigger.min.js?v=1', '/landing-home.js?v=1']) {
+      const aRes = await app.inject({ method: 'GET', url: homeAsset });
+      expect(aRes.statusCode).toBe(200);
+      expect(aRes.headers['content-type']).toContain('application/javascript');
+      expect(aRes.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+      expect(aRes.headers['x-content-type-options']).toBe('nosniff');
+      const etag = String(aRes.headers['etag'] || '');
+      expect(etag.length).toBeGreaterThan(4);
+      const a304 = await app.inject({
+        method: 'GET',
+        url: homeAsset,
+        headers: { 'if-none-match': etag },
+      });
+      expect(a304.statusCode).toBe(304);
+      if (homeAsset.startsWith('/landing-home.js')) {
+        expect(() => new Function(aRes.body)).not.toThrow();
+        expect(aRes.body).toContain('ScrollTrigger');
+        expect(aRes.body).toContain('IntersectionObserver');
+        expect(aRes.body).toContain('prefers-reduced-motion');
+        expect(aRes.body).not.toContain('localStorage');
+        expect(aRes.body).not.toContain('sessionStorage');
+        expect(aRes.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+      }
+    }
 
     // Motion, responsive & accessibility rules
     expect(html).toContain('grid-template-rows: 0fr');
@@ -426,7 +471,6 @@ function assertNoInlineHandlersAndValidScripts(html: string, cspHeader: string |
     expect(html).toContain('clamp(');
     expect(html).toContain('@view-transition');
     expect(html).toContain('rel="preload" as="style"');
-    expect(html).toContain('IntersectionObserver');
     expect(html).toContain('scroll-reveal');
     expect(html).toContain('id="site-mobile-menu-btn"');
     expect(html).toContain('id="site-mobile-subnav"');
@@ -673,11 +717,15 @@ function assertNoInlineHandlersAndValidScripts(html: string, cspHeader: string |
     expect(panelRes.body).toContain('<meta name="robots" content="noindex, nofollow" />');
     expect(loginRes.body.length).toBeLessThan(panelRes.body.length / 5);
     expect(loginRes.body).not.toContain('panel-app.js');
+    expect(loginRes.body).not.toContain('/vendor/gsap');
     expect(panelRes.body).toContain('<script nonce="');
-    expect(panelRes.body).toContain('src="/panel-app.js?v=7"');
-    const panelBaseCssRes = await app.inject({ method: 'GET', url: '/panel-base.css?v=8' });
+    expect(panelRes.body).toContain('src="/vendor/gsap.min.js?v=1"');
+    expect(panelRes.body).toContain('src="/vendor/gsap-flip.min.js?v=1"');
+    expect(panelRes.body).toContain('src="/panel-app.js?v=12"');
+    expect(panelRes.body).not.toMatch(/cdnjs|jsdelivr|unpkg/i);
+    const panelBaseCssRes = await app.inject({ method: 'GET', url: '/panel-base.css?v=13' });
     expect(panelBaseCssRes.statusCode).toBe(200);
-    expect(panelRes.body).toContain('<link rel="stylesheet" href="/panel-base.css?v=8" />');
+    expect(panelRes.body).toContain('<link rel="stylesheet" href="/panel-base.css?v=13" />');
     expect(panelBaseCssRes.body).toContain('@view-transition');
     expect(panelBaseCssRes.body).toContain('#134a31');
     expect(panelBaseCssRes.body).toContain('#f8f7f3');

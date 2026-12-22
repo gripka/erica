@@ -1192,6 +1192,57 @@ export async function registerPanelRoutes(
       return reply.status(200).send(result);
     });
 
+    panelApp.get('/api/panel/pending-summary', async (request, reply) => {
+      const professionalId = request.professional!.id;
+      const appointmentDelegate = (
+        deps.prisma as unknown as {
+          appointment?: {
+            count?: (args: {
+              where: { professionalId: string; status: AppointmentStatus };
+            }) => Promise<number>;
+            findFirst?: (args: {
+              where: { professionalId: string; status: AppointmentStatus };
+              orderBy: { createdAt: 'desc' };
+              select: { createdAt: true };
+            }) => Promise<{ createdAt?: Date | string | null } | null>;
+          };
+        }
+      )?.appointment;
+
+      const wherePending = {
+        professionalId,
+        status: AppointmentStatus.PENDING,
+      };
+
+      const [pendingCount, latestRow] = await Promise.all([
+        appointmentDelegate && typeof appointmentDelegate.count === 'function'
+          ? appointmentDelegate.count({ where: wherePending })
+          : Promise.resolve(0),
+        appointmentDelegate && typeof appointmentDelegate.findFirst === 'function'
+          ? appointmentDelegate
+              .findFirst({
+                where: wherePending,
+                orderBy: { createdAt: 'desc' },
+                select: { createdAt: true },
+              })
+              .catch(() => null)
+          : Promise.resolve(null),
+      ]);
+
+      const rawCreatedAt = latestRow?.createdAt;
+      const latestCreatedAt =
+        rawCreatedAt instanceof Date
+          ? rawCreatedAt.toISOString()
+          : typeof rawCreatedAt === 'string' && rawCreatedAt
+            ? rawCreatedAt
+            : null;
+
+      return reply
+        .status(200)
+        .header('cache-control', 'no-store')
+        .send({ pendingCount: Number(pendingCount || 0), latestCreatedAt });
+    });
+
     panelApp.get('/api/panel/booking-requests', async (request, reply) => {
       const result = await deps.panelService.listBookingRequests(
         request.professional!.id,

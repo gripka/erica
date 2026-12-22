@@ -9,7 +9,7 @@ import { AppEnv, loadEnv } from '../src/config/env';
 import { signToken } from '../src/lib/crypto';
 import { SESSION_COOKIE_NAME } from '../src/modules/auth/auth.service';
 import { sanitizeMetricsForAi } from '../src/modules/insights/insights.firewall';
-import { InsightsService } from '../src/modules/insights/insights.service';
+import { InsightsService, formatListPtBr } from '../src/modules/insights/insights.service';
 import { HolidaysService } from '../src/services/holidays.service';
 
 const TEST_SESSION_SECRET = randomBytes(32).toString('hex');
@@ -638,8 +638,13 @@ describe('Operational Insights & Zero-Flash SSR Shell', () => {
       expect(panelRes.body).not.toContain('Briefing inteligente');
       expect(panelRes.body).not.toContain('Leitura de caixa');
       expect(panelRes.body).not.toContain('Radar de ocupação');
-      // Minimalist emerald dot indicator instead of boxed star emblem
+      // Pure-SVG pulse rings indicator (n3r4zzurr0/svg-spinners inspired) & data-loading attribute
       expect(panelRes.body).toContain('class="ai-brief-indicator"');
+      expect(panelRes.body).toContain('ai-brief-pulse-svg');
+      expect(panelRes.body).toContain('ai-brief-pulse-ring-1');
+      expect(panelRes.body).toContain('ai-brief-pulse-ring-2');
+      expect(panelRes.body).toContain('data-loading="false"');
+      expect(panelRes.body).toContain('class="ai-brief-collapsible"');
       expect(panelRes.body).not.toContain('class="ai-brief-emblem"');
       // Availability standard h1 header above #occ-ai-brief
       expect(panelRes.body).toContain('<h1 class="availability-page-title">Horários e Bloqueios</h1>');
@@ -672,23 +677,37 @@ describe('Operational Insights & Zero-Flash SSR Shell', () => {
       expect(occApi.statusCode).toBe(200);
       expect(occApi.json().occupancySummary).toBeDefined();
 
-      // Static assets: balanced CSS braces + valid JS syntax + privacy-blur currency helper + zero window.alert in refresh
+      // Static assets: balanced CSS braces + valid JS syntax + light luminous .ai-brief-card + pulse rings + privacy-blur currency helper + zero window.alert in refresh
       const baseCss = readFileSync(join(process.cwd(), 'public/panel-base.css'), 'utf8');
       const motionCss = readFileSync(join(process.cwd(), 'public/panel-motion.css'), 'utf8');
+      const motionJs = readFileSync(join(process.cwd(), 'public/panel-motion.js'), 'utf8');
       const appJs = readFileSync(join(process.cwd(), 'public/panel-app.js'), 'utf8');
 
       expect(checkBalancedCssBraces(baseCss)).toBe(0);
       expect(checkBalancedCssBraces(motionCss)).toBe(0);
       expect(baseCss).toContain('.ai-brief-card');
-      expect(baseCss).toContain('#103826');
-      expect(baseCss).toContain('#6ee7b7');
+      expect(baseCss).toContain('#f3f8f5');
+      expect(baseCss).not.toContain('#103826');
+      expect(baseCss).toContain('grid-template-rows: 1fr');
+      expect(baseCss).toContain('grid-template-rows: 0fr');
+      const aiCardMatch = baseCss.match(/\.ai-brief-card\s*\{[\s\S]*?\}/);
+      expect(aiCardMatch).not.toBeNull();
+      expect(aiCardMatch![0]).not.toContain('inset 0 1px 0');
       expect(motionCss).toContain('@keyframes ai-brief-shimmer');
+      expect(motionCss).toContain('@keyframes ai-brief-pulse-ring');
+      expect(motionCss).toContain('prefers-reduced-motion');
+      expect(motionCss).toContain('--ease-out-quint');
+      expect(motionCss).toContain('--ease-press');
+      expect(motionCss).toContain('vmRingResize');
       expect(appJs).toContain('appendTextWithCurrencyPrivacyBlur');
       expect(appJs).toContain('applyAiBriefCooldownState');
+      expect(appJs).toContain("card.setAttribute('data-loading'");
+      expect(motionJs).toContain('autoAnimateList');
       const refreshFnMatch = appJs.match(/async function refreshInsightForScope[\s\S]*?finally\s*\{[\s\S]*?\}\s*\}/);
       expect(refreshFnMatch).not.toBeNull();
       expect(refreshFnMatch![0]).not.toMatch(/\balert\(/);
       expect(refreshFnMatch![0]).toContain('showToast');
+      expect(() => new vm.Script(motionJs)).not.toThrow();
       expect(() => new vm.Script(appJs)).not.toThrow();
     } finally {
       await app.close();
@@ -769,7 +788,9 @@ describe('Operational Insights & Zero-Flash SSR Shell', () => {
     expect(localFinance.headline).toContain('sem valor informado');
     expect(localFinance.headline).toContain('1 já paga');
     expect(localFinance.headline).not.toContain('valores nulos');
-    expect(localFinance.actions.some((a) => a.id === 'finance-missing-price')).toBe(true);
+    expect(localFinance.actions.some((a) => a.id === 'finance-missing-price' && a.action === 'finance-filter' && a.target === 'UNPRICED' && a.label === 'Filtrar sem valor')).toBe(true);
+    expect(localFinance.actions.some((a) => a.id === 'finance-set-default-price' && a.action === 'open-settings-pane' && a.target === 'finance')).toBe(true);
+    expect(localFinance.actions.some((a) => a.action === 'open-tab' && a.target === 'finance')).toBe(false);
 
     // 2. Occupancy highlights show absolute sample ("1 de 2 sessões") and do NOT repeat busiest weekday
     const { prisma: pOcc } = makeFakePrisma({
@@ -798,8 +819,15 @@ describe('Operational Insights & Zero-Flash SSR Shell', () => {
     });
     const occRes = await occSvc.getInsight(PROF_ID, 'occupancy', { now: nowEmpty });
     const occText = occRes.highlights.join(' ');
-    expect(occText).toContain('1 de 2 sessões');
+    expect(occText).toContain('1 de 2 sessões (50%) teve falta ou cancelamento');
     expect(occText).not.toMatch(/mais cheio|mais movimentad|mais ocioso/i);
+    expect(occRes.actions.length).toBeGreaterThan(0);
+    expect(occRes.actions.some((a) => a.action === 'focus-weekday' || a.action === 'scroll-section')).toBe(true);
+    expect(occRes.actions.some((a) => a.action === 'open-tab')).toBe(false);
+    expect(formatListPtBr([])).toBe('');
+    expect(formatListPtBr(['1 já paga'])).toBe('1 já paga');
+    expect(formatListPtBr(['1 já paga', '1 em atraso'])).toBe('1 já paga e 1 em atraso');
+    expect(formatListPtBr(['1 já paga', '1 em atraso', '3 futuras'])).toBe('1 já paga, 1 em atraso e 3 futuras');
 
     // 3. Unchanged AI cache hit on manual refresh consumes ZERO manual rate-limit quota
     const svcAi = new InsightsService(pToday, {

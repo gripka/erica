@@ -884,17 +884,52 @@ export const VERNAPSI_PUBLIC_CHROME_SCRIPT = `
                 subnav.classList.add('is-open');
                 return;
               }
+              if (window.gsap && typeof window.gsap.fromTo === 'function') {
+                window.gsap.killTweensOf(subnav);
+                subnav.classList.add('is-open');
+                window.gsap.fromTo(
+                  subnav,
+                  { opacity: 0, y: -10 },
+                  { opacity: 1, y: 0, duration: 0.28, ease: 'power3.out', overwrite: 'auto', clearProps: 'transform' }
+                );
+                var navItems = subnav.querySelectorAll('.mobile-subnav-link, .mobile-subnav-cta');
+                if (navItems && navItems.length > 0) {
+                  window.gsap.fromTo(
+                    navItems,
+                    { opacity: 0, y: -6 },
+                    { opacity: 1, y: 0, duration: 0.24, stagger: 0.025, ease: 'power2.out', overwrite: 'auto', clearProps: 'transform,opacity' }
+                  );
+                }
+                return;
+              }
               requestAnimationFrame(function () {
                 requestAnimationFrame(function () {
                   subnav.classList.add('is-open');
                 });
               });
             } else {
-              subnav.classList.remove('is-open');
               if (chromeReduceMotion) {
+                subnav.classList.remove('is-open');
                 subnav.classList.add('is-hidden');
                 return;
               }
+              if (window.gsap && typeof window.gsap.to === 'function') {
+                window.gsap.killTweensOf(subnav);
+                window.gsap.to(subnav, {
+                  opacity: 0,
+                  y: -8,
+                  duration: 0.18,
+                  ease: 'power2.in',
+                  overwrite: 'auto',
+                  onComplete: function () {
+                    subnav.classList.remove('is-open');
+                    subnav.classList.add('is-hidden');
+                    window.gsap.set(subnav, { clearProps: 'transform,opacity' });
+                  }
+                });
+                return;
+              }
+              subnav.classList.remove('is-open');
               menuCloseTimer = setTimeout(function () {
                 subnav.classList.add('is-hidden');
                 menuCloseTimer = null;

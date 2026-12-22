@@ -98,10 +98,10 @@ function renderAiBriefCardMarkup(params: {
             </div>`
     : '';
 
-  return `<aside id="${params.id}" class="ai-brief-card${ins ? ' is-hydrated' : ''}" data-ai-scope="${params.scope}" aria-label="${escapeHtml(params.title)}">
+  return `<aside id="${params.id}" class="ai-brief-card${ins ? ' is-hydrated' : ''}" data-ai-scope="${params.scope}" data-loading="false" aria-label="${escapeHtml(params.title)}">
           <div class="ai-brief-head">
             <div class="ai-brief-title-group">
-              <span class="ai-brief-indicator" aria-hidden="true"></span>
+              <span class="ai-brief-indicator" aria-hidden="true"><svg class="ai-brief-pulse-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle class="ai-brief-pulse-ring ai-brief-pulse-ring-1" cx="12" cy="12" r="4" stroke="#134a31" stroke-width="1.6"/><circle class="ai-brief-pulse-ring ai-brief-pulse-ring-2" cx="12" cy="12" r="4" stroke="#1f7a52" stroke-width="1.4"/><circle class="ai-brief-pulse-core" cx="12" cy="12" r="3.2" fill="#134a31"/></svg></span>
               <span class="ai-brief-kicker">${escapeHtml(params.title)}</span>
               <span class="ai-brief-meta" data-ai-meta><span class="ai-brief-status-dot" aria-hidden="true"></span><span data-ai-time>${timeText}</span></span>
             </div>
@@ -116,9 +116,13 @@ function renderAiBriefCardMarkup(params: {
             </div>
           </div>
           <div class="ai-brief-body">
-            <p class="ai-brief-headline" data-ai-headline>${headlineHtml}</p>${occBarHtml}
-            <ul class="ai-brief-highlights${highlightsHtml ? '' : ' hidden'}" data-ai-highlights>${highlightsHtml}</ul>
-            <div class="ai-brief-actions${actionsHtml ? '' : ' hidden'}" data-ai-actions>${actionsHtml}</div>
+            <p class="ai-brief-headline" data-ai-headline>${headlineHtml}</p>
+            <div class="ai-brief-collapsible">
+              <div class="ai-brief-collapsible-inner">${occBarHtml}
+                <ul class="ai-brief-highlights${highlightsHtml ? '' : ' hidden'}" data-ai-highlights>${highlightsHtml}</ul>
+                <div class="ai-brief-actions${actionsHtml ? '' : ' hidden'}" data-ai-actions>${actionsHtml}</div>
+              </div>
+            </div>
           </div>
         </aside>`;
 }
@@ -247,8 +251,8 @@ export function renderPanelPage(options?: {
   <meta name="robots" content="noindex, nofollow" />
   <title>${initialTitle}</title>${loginMetaTags}
   ${VERNAPSI_APP_HEAD_ASSETS}
-  <link rel="stylesheet" href="/panel-base.css?v=8" />
-  <link rel="stylesheet" href="/panel-motion.css?v=14" />
+  <link rel="stylesheet" href="/panel-base.css?v=13" />
+  <link rel="stylesheet" href="/panel-motion.css?v=18" />
   <link rel="stylesheet" href="/panel-editor.css?v=1" />
   <script>
     (function () {
@@ -431,7 +435,7 @@ export function renderPanelPage(options?: {
               <span>Modo Foco</span>
             </button>
             <button id="ovw-refresh-btn" class="btn btn-secondary btn-sm ovw-action-chip" type="button">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+              <svg class="vm-refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
               <span>Atualizar</span>
             </button>
           </div>
@@ -593,8 +597,12 @@ export function renderPanelPage(options?: {
               </div>
               <div id="nc-existing-box" class="field">
                 <label for="nc-patient-search">Buscar paciente cadastrado *</label>
-                <input id="nc-patient-search" type="text" spellcheck="false" placeholder="Digite nome, telefone ou CPF..." autocomplete="off" />
-                <div id="nc-autocomplete" class="autocomplete-box hidden"></div>
+                <div class="nc-search-wrap">
+                  <svg class="vm-combobox-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <input id="nc-patient-search" class="privacy-blur" type="text" spellcheck="false" placeholder="Digite nome, telefone ou CPF..." autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="nc-autocomplete" />
+                  <button id="nc-patient-clear-btn" class="vm-combobox-clear hidden" type="button" aria-label="Limpar busca de paciente">&times;</button>
+                </div>
+                <div id="nc-autocomplete" class="autocomplete-box hidden" role="listbox"></div>
                 <div id="nc-selected-patient" class="item-meta" style="margin-top:6px;"></div>
               </div>
               <div id="nc-new-box" class="hidden">
@@ -761,35 +769,6 @@ export function renderPanelPage(options?: {
               <button id="view-list-btn" type="button">Lista</button>
             </div>
 
-            <div class="agenda-day-opts-wrap">
-              <button id="agenda-day-opts-btn" class="btn btn-secondary btn-sm agenda-day-opts-btn" type="button" aria-expanded="false" aria-controls="agenda-day-opts-popover" aria-label="Opções de dias e escala" title="Quantidade de dias e escala de horário">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-              </button>
-              <div id="agenda-day-opts-popover" class="agenda-day-opts-popover hidden" role="dialog" aria-label="Opções de dias e escala">
-                <div>
-                  <div class="day-opts-section-label">Quantidade de dias</div>
-                  <div id="agenda-day-count-grid" class="day-opts-grid">
-                    <button type="button" data-day-count="1">1 dia</button>
-                    <button type="button" data-day-count="2">2 dias</button>
-                    <button type="button" data-day-count="3">3 dias</button>
-                    <button type="button" data-day-count="4">4 dias</button>
-                    <button type="button" data-day-count="5">5 dias</button>
-                    <button type="button" data-day-count="6">6 dias</button>
-                    <button type="button" data-day-count="7">7 dias</button>
-                    <button type="button" class="is-workweek-btn" data-day-mode="workweek">Semana útil (Seg–Sex)</button>
-                  </div>
-                </div>
-                <div>
-                  <div class="day-opts-section-label">Escala de horário</div>
-                  <div id="agenda-time-scale-row" class="scale-opts-row">
-                    <button type="button" data-time-scale="15">15 min</button>
-                    <button type="button" data-time-scale="30">30 min</button>
-                    <button type="button" data-time-scale="60">60 min</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
             <button id="agenda-mobile-more-btn" class="btn btn-secondary btn-sm agenda-mobile-more-btn" type="button" aria-expanded="false">
               <span>Ações</span>
               <span id="agenda-mobile-more-badge" class="badge hidden">0</span>
@@ -824,6 +803,10 @@ export function renderPanelPage(options?: {
                   <input id="af-no-evolution" type="checkbox" />
                   <span>Sem evolução registrada</span>
                 </label>
+                <label class="check-row">
+                  <input id="af-show-24h" type="checkbox" />
+                  <span>Mostrar grade 24h</span>
+                </label>
                 <div style="display:flex;gap:8px;justify-content:flex-end;">
                   <button id="af-clear-btn" class="btn btn-secondary btn-sm" type="button">Limpar</button>
                   <button id="af-apply-btn" class="btn btn-primary btn-sm" type="button">Aplicar</button>
@@ -832,7 +815,7 @@ export function renderPanelPage(options?: {
             </div>
 
             <div class="new-menu-wrap">
-              <button id="agenda-new-btn" class="btn btn-primary btn-sm" type="button" aria-expanded="false" aria-controls="agenda-new-menu">
+              <button id="agenda-new-btn" class="btn btn-secondary btn-sm" type="button" aria-expanded="false" aria-controls="agenda-new-menu">
                 <span>+ Novo</span>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
               </button>
@@ -860,10 +843,46 @@ export function renderPanelPage(options?: {
               <span>Lista de espera</span>
               <span id="agenda-waitlist-badge" class="badge">0</span>
             </button>
+            <div class="agenda-day-opts-wrap hidden">
+              <button id="agenda-day-opts-btn" class="btn btn-secondary btn-sm agenda-day-opts-btn" type="button" aria-expanded="false" aria-controls="agenda-day-opts-popover" aria-label="Opções de dias e escala" title="Quantidade de dias e escala de horário">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                <span id="agenda-day-opts-label">1 dia · 30 min</span>
+              </button>
+              <div id="agenda-day-opts-popover" class="agenda-day-opts-popover hidden" role="dialog" aria-label="Opções de dias e escala">
+                <div>
+                  <div class="day-opts-section-label">Quantidade de dias</div>
+                  <div id="agenda-day-count-grid" class="day-opts-grid">
+                    <button type="button" data-day-count="1">1 dia</button>
+                    <button type="button" data-day-count="2">2 dias</button>
+                    <button type="button" data-day-count="3">3 dias</button>
+                    <button type="button" data-day-count="4">4 dias</button>
+                    <button type="button" data-day-count="5">5 dias</button>
+                    <button type="button" data-day-count="6">6 dias</button>
+                    <button type="button" data-day-count="7">7 dias</button>
+                    <button type="button" class="is-workweek-btn" data-day-mode="workweek">Semana útil (Seg–Sex)</button>
+                  </div>
+                </div>
+                <div>
+                  <div class="day-opts-section-label">Escala de horário</div>
+                  <div id="agenda-time-scale-row" class="scale-opts-row">
+                    <button type="button" data-time-scale="15">15 min</button>
+                    <button type="button" data-time-scale="30">30 min</button>
+                    <button type="button" data-time-scale="60">60 min</button>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
           <div class="agenda-subbar-group">
+            <button id="agenda-copy-free-btn" class="btn btn-secondary btn-sm" type="button" title="Copiar horários livres para enviar ao paciente">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span>Copiar livres</span>
+            </button>
             <button id="agenda-block-range-btn" class="btn btn-secondary btn-sm" type="button">Bloquear período</button>
-            <button id="refresh-appts-btn" class="btn btn-secondary btn-sm" type="button">Atualizar</button>
+            <button id="refresh-appts-btn" class="btn btn-secondary btn-sm" type="button">
+              <svg class="vm-refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+              <span>Atualizar</span>
+            </button>
           </div>
         </div>
 
@@ -1022,7 +1041,10 @@ export function renderPanelPage(options?: {
             <h2 class="section-title">Pedidos de agendamento</h2>
             <p class="item-meta" style="margin:2px 0 0;">Horários pré-reservados pelo link público aguardando sua aprovação.</p>
           </div>
-          <button id="refresh-requests-btn" class="btn btn-secondary btn-sm" type="button">Atualizar</button>
+          <button id="refresh-requests-btn" class="btn btn-secondary btn-sm" type="button">
+            <svg class="vm-refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+            <span>Atualizar</span>
+          </button>
         </div>
         <div id="requests-wa-banner" class="alert alert-ok">
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
@@ -1043,7 +1065,13 @@ export function renderPanelPage(options?: {
             </div>
             <p class="item-meta" style="margin:2px 0 0;">Cadastre, filtre e acompanhe a ficha completa de todos os seus pacientes.</p>
           </div>
-          <button id="new-patient-open-btn" class="btn btn-primary btn-sm" type="button">+ Novo paciente</button>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button id="refresh-patients-btn" class="btn btn-secondary btn-sm" type="button">
+              <svg class="vm-refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+              <span>Atualizar</span>
+            </button>
+            <button id="new-patient-open-btn" class="btn btn-primary btn-sm" type="button">+ Novo paciente</button>
+          </div>
         </div>
 
         <div class="patients-toolbar">
@@ -1118,7 +1146,7 @@ export function renderPanelPage(options?: {
               <div class="fin-primary-row">
                 <button id="fin-closing-btn" class="btn btn-primary btn-sm" type="button">Fechamento mensal</button>
                 <button id="refresh-finance-btn" class="btn btn-secondary btn-sm fin-refresh-icon-btn" type="button" aria-label="Atualizar financeiro" title="Atualizar">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                  <svg class="vm-refresh-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
                 </button>
               </div>
               <div class="fin-export-row">
@@ -1169,6 +1197,10 @@ export function renderPanelPage(options?: {
               <option value="PAID">Pagas</option>
               <option value="EXEMPT">Isentas</option>
             </select>
+          </div>
+          <div id="fin-extra-filter-pill" class="fin-extra-filter-pill hidden" role="status" aria-live="polite">
+            <span id="fin-extra-filter-label"></span>
+            <button id="fin-extra-filter-clear" type="button" class="fin-extra-filter-clear">Limpar</button>
           </div>
         </div>
 
@@ -1708,7 +1740,10 @@ export function renderPanelPage(options?: {
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <select id="holidays-year-select" aria-label="Ano dos feriados" style="min-width:96px;"></select>
-              <button id="holidays-refresh-btn" class="btn btn-secondary btn-sm" type="button">Atualizar</button>
+              <button id="holidays-refresh-btn" class="btn btn-secondary btn-sm" type="button">
+                <svg class="vm-refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                <span>Atualizar</span>
+              </button>
             </div>
           </div>
           <div id="holidays-summary" class="holidays-summary hidden"></div>
@@ -1912,7 +1947,10 @@ export function renderPanelPage(options?: {
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                   <a id="cfg-gcal-connect-btn" class="btn btn-secondary btn-sm" href="/auth/google">Conectar conta Google</a>
-                  <button id="cfg-gcal-refresh-btn" class="btn btn-secondary btn-sm hidden" type="button">Atualizar lista</button>
+                  <button id="cfg-gcal-refresh-btn" class="btn btn-secondary btn-sm hidden" type="button">
+                    <svg class="vm-refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                    <span>Atualizar lista</span>
+                  </button>
                 </div>
               </div>
 
@@ -3082,10 +3120,12 @@ export function renderPanelPage(options?: {
     </div>
   </div>${ssrBootstrapTag}
 
-  <script src="/panel-motion.js?v=9"></script>
+  <script src="/vendor/gsap.min.js?v=1"></script>
+  <script src="/vendor/gsap-flip.min.js?v=1"></script>
+  <script src="/panel-motion.js?v=13"></script>
   <script src="/panel-editor.js?v=1"></script>
   ${panelBootTag.trimStart()}
-  <script src="/panel-app.js?v=7"></script>
+  <script src="/panel-app.js?v=12"></script>
 </body>
 </html>`;
 }

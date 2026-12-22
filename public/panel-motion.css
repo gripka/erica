@@ -1,17 +1,19 @@
-/* VernaPsi Panel Motion Engine v12 — Sober physics (--ease-standard / --ease-exit, zero overshoot), overlays, privacy shield, pure-CSS sidebar & unified pf-nav/settings-nav */
+/* VernaPsi Panel Motion Engine v17 — GSAP + Flip silky tactile controls, GPU-light opacity tab crossfade, universal crafted checkboxes/radios/switches & strict reduced-motion */
 :root {
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-press: cubic-bezier(0.2, 0, 0, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
-  --ease-out-expo: var(--ease-standard);
-  --vm-ease-out: var(--ease-standard);
-  --vm-ease-fluid: var(--ease-standard);
+  --ease-out-expo: var(--ease-out-quint);
+  --vm-ease-out: var(--ease-out-quint);
+  --vm-ease-fluid: var(--ease-out-quint);
   --vm-ease-exit: var(--ease-exit);
-  --vm-spring-enter: var(--ease-standard);
-  --vm-spring-modal: var(--ease-standard);
-  --vm-spring-sheet: var(--ease-standard);
-  --vm-spring-popover: var(--ease-standard);
-  --vm-spring-pill: var(--ease-standard);
-  --vm-spring-glide: var(--ease-standard);
+  --vm-spring-enter: var(--ease-out-quint);
+  --vm-spring-modal: var(--ease-out-quint);
+  --vm-spring-sheet: var(--ease-out-quint);
+  --vm-spring-popover: var(--ease-out-quint);
+  --vm-spring-pill: var(--ease-out-quint);
+  --vm-spring-glide: var(--ease-out-quint);
   --vm-divider: rgba(19, 74, 49, 0.08);
   --vm-surface-border: rgba(19, 74, 49, 0.10);
   --vm-hairline: rgba(19, 74, 49, 0.09);
@@ -257,45 +259,88 @@ summary,
 .scale-opts-row button,
 .fin-status-tab-btn,
 .pf-nav-btn,
-.settings-nav-btn {
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 90ms ease;
+.settings-nav-btn,
+.ai-brief-ctrl-btn,
+.ai-brief-chip,
+.cfg-avatar-pill,
+.lh-scale-pill,
+.lh-layout-card,
+.lh-color-btn,
+.nav-item {
+  transition:
+    background-color 220ms var(--ease-out-quint),
+    border-color 220ms var(--ease-out-quint),
+    color 220ms var(--ease-out-quint),
+    box-shadow 220ms var(--ease-out-quint);
 }
 
-.btn:not(:disabled):active,
-.mbn-item:active,
-.ovw-action-chip:active,
-.subbar-chip:active,
-.agenda-side-toggle-btn:active,
-.sidebar-collapse-btn:active,
-.agenda-mini-nav button:active,
-.day-opts-grid button:active,
-.scale-opts-row button:active,
-.fin-status-tab-btn:active,
-.mobile-quick-add-btn:active,
-.doc-var-btn:active,
-.btn-icon-remove:active,
-.pf-nav-btn:active,
-.settings-nav-btn:active {
+/* CSS press fallback only when GSAP is absent (GSAP handles soft press/release when loaded) */
+html:not(.vm-gsap-ready) .btn:not(:disabled):active,
+html:not(.vm-gsap-ready) .mbn-item:active,
+html:not(.vm-gsap-ready) .ovw-action-chip:active,
+html:not(.vm-gsap-ready) .subbar-chip:active,
+html:not(.vm-gsap-ready) .agenda-side-toggle-btn:active,
+html:not(.vm-gsap-ready) .sidebar-collapse-btn:active,
+html:not(.vm-gsap-ready) .agenda-mini-nav button:active,
+html:not(.vm-gsap-ready) .day-opts-grid button:active,
+html:not(.vm-gsap-ready) .scale-opts-row button:active,
+html:not(.vm-gsap-ready) .fin-status-tab-btn:active,
+html:not(.vm-gsap-ready) .mobile-quick-add-btn:active,
+html:not(.vm-gsap-ready) .doc-var-btn:active,
+html:not(.vm-gsap-ready) .btn-icon-remove:active,
+html:not(.vm-gsap-ready) .pf-nav-btn:active,
+html:not(.vm-gsap-ready) .settings-nav-btn:active,
+html:not(.vm-gsap-ready) .ai-brief-ctrl-btn:not(:disabled):active,
+html:not(.vm-gsap-ready) .ai-brief-chip:active,
+html:not(.vm-gsap-ready) .cfg-avatar-pill:not(:disabled):active,
+html:not(.vm-gsap-ready) .lh-scale-pill:not(:disabled):active {
   transform: scale(0.99);
 }
 
-/* Calm desktop hover (background/border shift only — zero jumping cards or buttons) */
+/* GSAP owns overlay/popover/pill/toast opacity & transform when ready so CSS never fights tweens */
+html.vm-gsap-ready .modal-backdrop,
+html.vm-gsap-ready .modal-card,
+html.vm-gsap-ready .ptbr-cal-popover,
+html.vm-gsap-ready .cols-popover,
+html.vm-gsap-ready .agenda-filters-popover,
+html.vm-gsap-ready .agenda-day-opts-popover,
+html.vm-gsap-ready .agenda-new-menu,
+html.vm-gsap-ready .slot-quick-menu,
+html.vm-gsap-ready .agenda-context-menu,
+html.vm-gsap-ready .vm-toast,
+html.vm-gsap-ready .vm-segmented > .vm-pill-indicator {
+  transition: none;
+}
+
+/* Tactile desktop hover (subtle depth shadow + contextual icon motion, zero jumping cards) */
 @media (hover: hover) and (pointer: fine) {
   .item-card.clickable,
   .myday-queue-item,
   .year-month-card,
   .holiday-card,
   .ovw-action-chip {
-    transition: border-color 120ms ease, background-color 120ms ease;
+    transition:
+      border-color 220ms var(--ease-out-quint),
+      background-color 220ms var(--ease-out-quint),
+      box-shadow 220ms var(--ease-out-quint),
+      opacity 220ms var(--ease-out-quint);
   }
 
   .btn-primary:not(:disabled):hover {
-    transform: none;
-    box-shadow: none;
+    box-shadow: 0 3px 10px -2px rgba(19, 74, 49, 0.28);
   }
 
-  .btn-primary:not(:disabled):active {
+  .btn-secondary:not(:disabled):hover {
+    box-shadow: 0 2px 6px rgba(19, 74, 49, 0.08);
+  }
+
+  html:not(.vm-gsap-ready) .btn-primary:not(:disabled):active {
     transform: scale(0.99);
+    box-shadow: 0 1px 3px rgba(19, 74, 49, 0.18);
+  }
+
+  .ai-brief-ctrl-btn:not(:disabled):hover .ai-brief-refresh-icon {
+    transform: rotate(22deg);
   }
 
   .metric-card:hover,
@@ -322,15 +367,13 @@ summary,
   isolation: isolate;
 }
 
-/* Sober section micro-fade (140ms, 3px travel, zero scale; unified atomic reveal) */
+/* GPU-light section crossfade (opacity only — zero vertical travel or layout repaint on full tabs) */
 @keyframes vmSectionEnter {
   from {
     opacity: 0;
-    transform: translateY(3px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
@@ -525,7 +568,10 @@ textarea:focus-visible {
   background: #e6e2d6;
   cursor: pointer;
   flex: 0 0 38px;
-  transition: background-color 160ms var(--ease-standard), border-color 160ms var(--ease-standard), box-shadow 140ms ease;
+  transition:
+    background-color 260ms var(--ease-out-quint),
+    border-color 260ms var(--ease-out-quint),
+    box-shadow 220ms var(--ease-out-quint);
 }
 
 .day-toggle input[type="checkbox"]::after {
@@ -537,8 +583,12 @@ textarea:focus-visible {
   height: 16px;
   border-radius: 999px;
   background: #ffffff;
-  box-shadow: 0 1px 2px rgba(15, 31, 23, 0.2);
-  transition: transform 180ms var(--ease-standard);
+  box-shadow: 0 1px 3px rgba(15, 31, 23, 0.22);
+  transition: transform 260ms var(--ease-out-quint), width 160ms var(--ease-out-quint);
+}
+
+.day-toggle input[type="checkbox"]:active::after {
+  width: 19px;
 }
 
 .day-toggle input[type="checkbox"]:checked {
@@ -550,9 +600,12 @@ textarea:focus-visible {
   transform: translateX(16px);
 }
 
-.check-row input[type="checkbox"],
-.agenda-layer-item input[type="checkbox"],
-.agenda-task-row input[type="checkbox"] {
+.day-toggle input[type="checkbox"]:checked:active::after {
+  transform: translateX(13px);
+}
+
+/* Universal crafted checkboxes across all /painel screens, modals, popovers & forms */
+input[type="checkbox"]:not(.day-toggle input[type="checkbox"]) {
   appearance: none;
   -webkit-appearance: none;
   position: relative;
@@ -560,18 +613,22 @@ textarea:focus-visible {
   place-items: center;
   width: 18px;
   height: 18px;
+  min-width: 18px;
+  min-height: 18px;
   margin: 0;
   flex: 0 0 18px;
-  border-radius: 5px;
-  border: 1.5px solid rgba(19, 74, 49, 0.34);
+  vertical-align: middle;
+  border-radius: 6px;
+  border: 1.5px solid rgba(19, 74, 49, 0.28);
   background: #ffffff;
   cursor: pointer;
-  transition: background-color 130ms var(--ease-standard), border-color 130ms var(--ease-standard), transform 110ms var(--ease-standard), box-shadow 130ms ease;
+  transition:
+    background-color 240ms var(--ease-out-quint),
+    border-color 220ms var(--ease-out-quint),
+    box-shadow 220ms var(--ease-out-quint);
 }
 
-.check-row input[type="checkbox"]::after,
-.agenda-layer-item input[type="checkbox"]::after,
-.agenda-task-row input[type="checkbox"]::after {
+input[type="checkbox"]:not(.day-toggle input[type="checkbox"])::after {
   content: '';
   width: 12px;
   height: 12px;
@@ -580,37 +637,103 @@ textarea:focus-visible {
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round' d='M3.2 8.4L6.4 11.6L12.8 4.8'/%3E%3C/svg%3E") center / contain no-repeat;
   clip-path: inset(0 100% 0 0);
   opacity: 0;
-  transform: scale(0.9);
-  transition: clip-path 150ms var(--ease-standard), opacity 110ms ease, transform 150ms var(--ease-standard);
+  transform: scale(0.84);
+  transition:
+    clip-path 240ms var(--ease-out-quint),
+    opacity 180ms var(--ease-out-quint),
+    transform 240ms var(--ease-out-quint);
 }
 
-.check-row input[type="checkbox"]:checked,
-.agenda-layer-item input[type="checkbox"]:checked,
-.agenda-task-row input[type="checkbox"]:checked {
+input[type="checkbox"]:not(.day-toggle input[type="checkbox"]):checked {
   background: var(--primary);
   border-color: var(--primary);
 }
 
-.check-row input[type="checkbox"]:checked::after,
-.agenda-layer-item input[type="checkbox"]:checked::after,
-.agenda-task-row input[type="checkbox"]:checked::after {
+input[type="checkbox"]:not(.day-toggle input[type="checkbox"]):checked::after {
   clip-path: inset(0 0 0 0);
   opacity: 1;
   transform: scale(1);
 }
 
-.check-row input[type="checkbox"]:active,
-.agenda-layer-item input[type="checkbox"]:active,
-.agenda-task-row input[type="checkbox"]:active {
-  transform: scale(0.96);
+input[type="checkbox"]:not(.day-toggle input[type="checkbox"]):disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
 }
 
-input[type="checkbox"]:not(.day-toggle input):not(.check-row input):not(.agenda-layer-item input):not(.agenda-task-row input) {
-  transition: box-shadow 120ms ease;
+input[type="checkbox"]:not(.day-toggle input[type="checkbox"]):focus-visible,
+.day-toggle input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible {
+  outline: none;
+  box-shadow: var(--vm-focus-soft);
 }
 
-input[type="checkbox"]:not(.day-toggle input):active {
-  transform: none;
+/* Universal crafted radio buttons */
+input[type="radio"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+  margin: 0;
+  flex: 0 0 18px;
+  vertical-align: middle;
+  border-radius: 999px;
+  border: 1.5px solid rgba(19, 74, 49, 0.28);
+  background: #ffffff;
+  cursor: pointer;
+  transition:
+    border-color 220ms var(--ease-out-quint),
+    background-color 220ms var(--ease-out-quint),
+    box-shadow 220ms var(--ease-out-quint);
+}
+
+input[type="radio"]::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--primary);
+  transform: scale(0);
+  opacity: 0;
+  transition:
+    transform 240ms var(--ease-out-quint),
+    opacity 180ms var(--ease-out-quint);
+}
+
+input[type="radio"]:checked {
+  border-color: var(--primary);
+}
+
+input[type="radio"]:checked::after {
+  transform: scale(1);
+  opacity: 1;
+}
+
+input[type="radio"]:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  input[type="checkbox"]:not(.day-toggle input[type="checkbox"]):not(:disabled):hover,
+  input[type="radio"]:not(:disabled):hover {
+    border-color: rgba(19, 74, 49, 0.52);
+    box-shadow: 0 0 0 3px rgba(19, 74, 49, 0.08);
+  }
+  .day-toggle input[type="checkbox"]:not(:disabled):hover {
+    box-shadow: 0 0 0 3px rgba(19, 74, 49, 0.08);
+  }
+}
+
+.day-block {
+  transition:
+    background-color 240ms var(--ease-out-quint),
+    border-color 240ms var(--ease-out-quint),
+    opacity 240ms var(--ease-out-quint);
 }
 
 /* Warm cream skeleton shimmer (#efeadd -> #f8f7f3 -> #efeadd, 1.6s) */
@@ -1021,41 +1144,41 @@ input[type="checkbox"]:not(.day-toggle input):active {
   min-height: 0;
 }
 
-/* ---------- 4. Desktop Modals (scale 0.985 translateY(4px) -> 1, 170ms in / 115ms out) ---------- */
+/* ---------- 4. Desktop Modals (scale 0.98 -> 1, 190ms in / 130ms out) ---------- */
 .modal-backdrop {
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
   opacity: 0;
-  transition: opacity 115ms var(--ease-exit);
+  transition: opacity 130ms var(--ease-exit);
 }
 
 .modal-backdrop.is-open {
   opacity: 1;
-  transition: opacity 150ms var(--ease-standard);
+  transition: opacity 190ms var(--ease-out-quint);
 }
 
 .modal-backdrop.is-closing {
   opacity: 0;
   pointer-events: none;
-  transition: opacity 115ms var(--ease-exit);
+  transition: opacity 130ms var(--ease-exit);
 }
 
 .modal-card {
   opacity: 0;
-  transform: translateY(4px) scale(0.985);
-  transition: opacity 115ms var(--ease-exit), transform 115ms var(--ease-exit);
+  transform: translateY(5px) scale(0.98);
+  transition: opacity 130ms var(--ease-exit), transform 130ms var(--ease-exit);
 }
 
 .modal-backdrop.is-open .modal-card {
   opacity: 1;
   transform: translateY(0) scale(1);
-  transition: opacity 150ms var(--ease-standard), transform 170ms var(--ease-standard);
+  transition: opacity 190ms var(--ease-out-quint), transform 190ms var(--ease-out-quint);
 }
 
 .modal-backdrop.is-closing .modal-card {
   opacity: 0;
-  transform: translateY(4px) scale(0.985);
-  transition: opacity 115ms var(--ease-exit), transform 115ms var(--ease-exit);
+  transform: translateY(5px) scale(0.98);
+  transition: opacity 130ms var(--ease-exit), transform 130ms var(--ease-exit);
 }
 
 /* ---------- 5. Anchored Popovers (125ms in / 95ms out, respecting dynamic transform-origin) ---------- */
@@ -1366,7 +1489,7 @@ input[type="checkbox"]:not(.day-toggle input):active {
   pointer-events: none;
   z-index: 0;
   opacity: 0;
-  transition: clip-path 240ms var(--vm-spring-pill), opacity 160ms ease-out;
+  transition: clip-path 200ms var(--ease-out-quint), opacity 140ms ease-out;
   will-change: clip-path, opacity;
 }
 
@@ -1429,6 +1552,30 @@ input[type="checkbox"]:not(.day-toggle input):active {
 .fin-status-tabs.vm-segmented.vm-pill-ready .fin-status-tab-btn.active {
   background: transparent;
   color: #ffffff;
+}
+
+.cfg-avatar-pills.vm-segmented > .vm-pill-indicator {
+  background: var(--primary);
+}
+
+.cfg-avatar-pills.vm-segmented.vm-pill-ready .cfg-avatar-pill.active {
+  background: transparent;
+  color: #ffffff;
+  border-color: transparent;
+}
+
+.lh-scale-pills.vm-segmented > .vm-pill-indicator,
+.lh-preview-pills.vm-segmented > .vm-pill-indicator {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px var(--primary-border), 0 1px 2px rgba(18, 35, 27, 0.06);
+}
+
+.lh-scale-pills.vm-segmented.vm-pill-ready .lh-scale-pill.active,
+.lh-preview-pills.vm-segmented.vm-pill-ready .lh-scale-pill.active {
+  background: transparent;
+  color: var(--primary);
+  border-color: transparent;
+  box-shadow: none;
 }
 
 /* Unified clean per-item active state for .pf-nav & .settings-nav (pure CSS, zero sliding pill) */
@@ -1752,7 +1899,29 @@ button[aria-busy="true"] .vm-btn-spinner {
   width: 14px;
   height: 14px;
   flex: 0 0 14px;
-  animation: vmBtnSpin 680ms linear infinite;
+  animation: vmBtnSpin 1100ms linear infinite;
+}
+
+.vm-ring-arc {
+  stroke-dasharray: 12 48;
+  stroke-dashoffset: 0;
+  transform-origin: center;
+  animation: vmRingResize 1400ms var(--ease-out-quint) infinite;
+}
+
+@keyframes vmRingResize {
+  0% {
+    stroke-dasharray: 4 56;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 32 28;
+    stroke-dashoffset: -12;
+  }
+  100% {
+    stroke-dasharray: 4 56;
+    stroke-dashoffset: -45.2;
+  }
 }
 
 .btn.is-action-done .vm-btn-done-check,
@@ -1999,14 +2168,16 @@ button.is-action-done {
   .vm-field-shake,
   .vm-badge-bump,
   #mobile-bottom-nav > .vm-mbn-pill,
+  input[type="checkbox"],
+  input[type="checkbox"]::after,
+  input[type="radio"],
+  input[type="radio"]::after,
   .day-toggle input[type="checkbox"],
   .day-toggle input[type="checkbox"]::after,
-  .check-row input[type="checkbox"],
-  .check-row input[type="checkbox"]::after,
-  .agenda-layer-item input[type="checkbox"],
-  .agenda-layer-item input[type="checkbox"]::after,
-  .agenda-task-row input[type="checkbox"],
-  .agenda-task-row input[type="checkbox"]::after,
+  .holiday-card,
+  .lh-layout-card,
+  .lh-color-btn,
+  .day-block,
   .vm-route-mounting,
   .vm-route-mounting *,
   #tab-settings .settings-pane:not(.hidden),
@@ -2071,15 +2242,35 @@ button.is-action-done {
     animation: none !important;
   }
 
+  .ai-brief-card,
+  .ai-brief-head,
+  .ai-brief-meta,
+  .ai-brief-collapsible,
   .ai-brief-chevron,
+  .ai-brief-refresh-icon,
   .ai-brief-chip-arrow,
   .ai-brief-occ-fill {
     transition: none !important;
   }
+
+  .ai-brief-pulse-ring {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+
+  .ai-brief-pulse-core {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+
+  .vm-ring-arc {
+    animation: none !important;
+    stroke-dasharray: 28 32;
+  }
 }
 
 /* ==========================================================================
-   IA Editorial Esmeralda — Micro-motion (.ai-brief-card)
+   Análises Operacionais (.ai-brief-card) — SVG Pulse Rings (n3r4zzurr0/svg-spinners MIT inspired) & Micro-motion
    ========================================================================== */
 @keyframes ai-brief-shimmer {
   0% {
@@ -2090,12 +2281,18 @@ button.is-action-done {
   }
 }
 
-@keyframes ai-brief-indicator-pulse {
-  0%, 100% {
-    opacity: 1;
+@keyframes ai-brief-pulse-ring {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.72;
   }
-  50% {
-    opacity: 0.4;
+  70% {
+    transform: scale(2.05);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.05);
+    opacity: 0;
   }
 }
 
@@ -2105,49 +2302,91 @@ button.is-action-done {
   }
 }
 
+.ai-brief-pulse-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: ai-brief-pulse-ring 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.ai-brief-pulse-ring-2 {
+  animation-delay: 1.4s;
+}
+
+.ai-brief-card[data-loading="true"] .ai-brief-pulse-ring,
+.ai-brief-card.is-loading .ai-brief-pulse-ring {
+  animation-duration: 1.1s;
+}
+
+.ai-brief-card[data-loading="true"] .ai-brief-pulse-ring-2,
+.ai-brief-card.is-loading .ai-brief-pulse-ring-2 {
+  animation-delay: 0.55s;
+}
+
 .ai-brief-chevron {
-  transition: transform 160ms var(--ease-standard, cubic-bezier(0.2, 0, 0, 1));
+  transition: transform 220ms var(--ease-out-quint);
+}
+
+.ai-brief-refresh-icon {
+  transition: transform 200ms var(--ease-out-quint);
+}
+
+.ai-brief-chip-arrow {
+  transition: transform 180ms var(--ease-out-quint), opacity 160ms var(--ease-out-quint);
 }
 
 .ai-brief-card.is-collapsed .ai-brief-chevron {
   transform: rotate(180deg);
 }
 
+.ai-brief-card[data-loading="true"]::after,
 .ai-brief-card.is-loading::after {
   content: "";
   position: absolute;
   inset: 0;
-  width: 55%;
+  width: 52%;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.08) 46%,
-    rgba(110, 231, 183, 0.12) 56%,
+    rgba(255, 255, 255, 0.55) 48%,
+    rgba(19, 74, 49, 0.06) 56%,
     transparent 100%
   );
   pointer-events: none;
-  animation: ai-brief-shimmer 1.15s cubic-bezier(0.2, 0, 0, 1) infinite;
+  animation: ai-brief-shimmer 1.15s var(--ease-out-quint) infinite;
 }
 
-.ai-brief-card.is-loading .ai-brief-indicator {
-  animation: ai-brief-indicator-pulse 1.2s ease-in-out infinite;
+.ai-brief-card[data-loading="true"] .ai-brief-refresh-icon:not(.is-vm-rotating),
+.ai-brief-card.is-loading .ai-brief-refresh-icon:not(.is-vm-rotating) {
+  animation: ai-brief-spin 700ms linear infinite;
 }
 
-.ai-brief-card.is-loading .ai-brief-refresh-icon {
-  animation: ai-brief-spin 0.85s linear infinite;
+.is-vm-refreshing .ai-brief-refresh-icon,
+.is-vm-refreshing .vm-refresh-icon {
+  animation: none !important;
 }
 
-.ai-brief-chip:active {
-  transform: scale(0.99);
+.is-refresh-done .vm-btn-done-check {
+  color: #134a31;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ai-brief-card[data-loading="true"]::after,
   .ai-brief-card.is-loading::after,
-  .ai-brief-card.is-loading .ai-brief-indicator,
-  .ai-brief-card.is-loading .ai-brief-refresh-icon {
+  .ai-brief-card[data-loading="true"] .ai-brief-refresh-icon,
+  .ai-brief-card.is-loading .ai-brief-refresh-icon,
+  .ai-brief-pulse-ring {
     animation: none !important;
   }
-  .ai-brief-chip:active {
+  .ai-brief-pulse-ring {
+    opacity: 0 !important;
+  }
+  .ai-brief-chip:active,
+  .ai-brief-ctrl-btn:active {
     transform: none !important;
+  }
+  .vm-combobox-menu,
+  .vm-refresh-icon {
+    transition: none !important;
   }
 }

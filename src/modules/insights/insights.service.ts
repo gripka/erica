@@ -23,15 +23,26 @@ import {
 
 export type { InsightScope } from './insights.firewall';
 
+export function formatListPtBr(items: string[]): string {
+  const clean = items.map((s) => s.trim()).filter(Boolean);
+  if (clean.length === 0) return '';
+  if (clean.length === 1) return clean[0]!;
+  if (clean.length === 2) return `${clean[0]} e ${clean[1]}`;
+  return `${clean.slice(0, -1).join(', ')} e ${clean[clean.length - 1]}`;
+}
+
 export interface InsightActionChip {
   id: string;
   label: string;
   action:
     | 'focus-unconfirmed'
     | 'open-tab'
+    | 'open-settings-pane'
     | 'open-pending-evolutions'
     | 'open-new-appointment'
-    | 'finance-filter';
+    | 'finance-filter'
+    | 'focus-weekday'
+    | 'scroll-section';
   target?: string;
   count?: number;
   dateIso?: string;
@@ -950,18 +961,9 @@ export class InsightsService {
           sessoes_sem_valor_mes === 1
             ? '1 sessão sem valor'
             : `${sessoes_sem_valor_mes} sessões sem valor`,
-        action: 'open-tab',
-        target: 'finance',
+        action: 'finance-filter',
+        target: 'UNPRICED',
         count: sessoes_sem_valor_mes,
-      });
-    }
-    if (nextFreeStartTime && actions.length < 4) {
-      actions.push({
-        id: 'book-free-slot',
-        label: `${nextFreeStartTime} livre`,
-        action: 'open-new-appointment',
-        dateIso: todayIso,
-        time: nextFreeStartTime,
       });
     }
 
@@ -1297,27 +1299,27 @@ export class InsightsService {
     if (sessoes_sem_valor_mes > 0) {
       actions.push({
         id: 'finance-missing-price',
-        label:
-          sessoes_sem_valor_mes === 1
-            ? '1 sessão sem valor'
-            : `${sessoes_sem_valor_mes} sessões sem valor`,
+        label: 'Filtrar sem valor',
         action: 'finance-filter',
-        target: 'ALL',
+        target: 'UNPRICED',
         count: sessoes_sem_valor_mes,
+      });
+      actions.push({
+        id: 'finance-set-default-price',
+        label: 'Definir valor padrão',
+        action: 'open-settings-pane',
+        target: 'finance',
       });
     }
     if (overdueCount > 0) {
       actions.push({
         id: 'finance-overdue',
-        label:
-          overdueCount === 1
-            ? '1 sessão em atraso'
-            : `${overdueCount} sessões em atraso`,
+        label: 'Ver em atraso',
         action: 'finance-filter',
-        target: 'PENDING',
+        target: 'OVERDUE',
         count: overdueCount,
       });
-    } else if (pendingCents > 0) {
+    } else if (pendingCents > 0 && sessoes_sem_valor_mes === 0) {
       actions.push({
         id: 'finance-pending',
         label: 'Ver a receber',
@@ -1370,7 +1372,7 @@ export class InsightsService {
           `${m.sessoes_sem_valor_pendentes} ${m.sessoes_sem_valor_pendentes === 1 ? 'futura' : 'futuras'}`,
         );
       }
-      const detail = parts.length > 0 ? ` (${parts.join(' e ')})` : '';
+      const detail = parts.length > 0 ? ` (${formatListPtBr(parts)})` : '';
       return {
         headline: `O caixa do mês aparece zerado porque ${m.sessoes_sem_valor_mes} ${m.sessoes_sem_valor_mes === 1 ? 'sessão ainda está sem valor informado' : 'sessões ainda estão sem valor informado'}${detail}.`,
         highlights: [
@@ -1527,6 +1529,7 @@ export class InsightsService {
     let configuredDaysCount = 0;
 
     const dayStats: Array<{
+      weekdayNum: number;
       weekday: string;
       configuredMinutes: number;
       bookedMinutes: number;
@@ -1656,6 +1659,7 @@ export class InsightsService {
           Math.round((dayBookedMinutesRaw / configuredMinutes) * 100),
         );
         dayStats.push({
+          weekdayNum: weekday,
           weekday: WEEKDAY_NAMES_PT[weekday] ?? 'segunda-feira',
           configuredMinutes,
           bookedMinutes: dayBookedMinutesRaw,
@@ -1674,6 +1678,7 @@ export class InsightsService {
     let busiestWeekday: string | null = null;
     let busiestWeekdayPct: number | null = null;
     let quietestWeekday: string | null = null;
+    let quietestWeekdayNum: number | null = null;
     let quietestWeekdayPct: number | null = null;
 
     if (dayStats.length > 0) {
@@ -1689,6 +1694,7 @@ export class InsightsService {
       const quietCandidate =
         sortedAsc.find((d) => d.weekday !== busiestWeekday) ?? sortedAsc[0]!;
       quietestWeekday = quietCandidate.weekday;
+      quietestWeekdayNum = quietCandidate.weekdayNum;
       quietestWeekdayPct = quietCandidate.pct;
     }
 
@@ -1785,11 +1791,45 @@ export class InsightsService {
       worstAbsenceShift,
     };
 
+    const actions: InsightActionChip[] = [];
+    if (configuredDaysCount === 0 || configuredHours === 0) {
+      actions.push({
+        id: 'occ-activate-schedule',
+        label: 'Ativar grade semanal',
+        action: 'focus-weekday',
+        target: '1',
+      });
+    } else {
+      if (quietestWeekday && quietestWeekdayNum && horas_livres_7d > 0) {
+        actions.push({
+          id: 'occ-focus-quietest',
+          label: `Revisar ${quietestWeekday}`,
+          action: 'focus-weekday',
+          target: String(quietestWeekdayNum),
+        });
+      }
+      if (freeSlotsNext7d === 0 || occupancyPct >= 80) {
+        actions.push({
+          id: 'occ-scroll-overrides',
+          label: 'Abrir horário pontual',
+          action: 'scroll-section',
+          target: 'overrides-list',
+        });
+      } else {
+        actions.push({
+          id: 'occ-scroll-holidays',
+          label: 'Revisar feriados',
+          action: 'scroll-section',
+          target: 'holidays-section',
+        });
+      }
+    }
+
     const localCopy = this.buildLocalOccupancyCopy(rawMetrics);
     return {
       periodKey,
       rawMetrics,
-      actions: [],
+      actions,
       localCopy,
       occupancySummary,
     };
@@ -1848,8 +1888,9 @@ export class InsightsService {
             : m.worstAbsenceShift === 'tarde'
               ? `${m.tarde_ausencias_qtd} de ${m.tarde_total_30d}`
               : `${m.noite_ausencias_qtd} de ${m.noite_total_30d}`;
+        const absenceVerb = m.ausencias_30d_qtd === 1 ? 'teve' : 'tiveram';
         highlights.push(
-          `Nos últimos 30 dias, ${m.ausencias_30d_qtd} de ${m.sessoes_30d_total} sessões (${m.overallAbsencePct}%) tiveram falta ou cancelamento; maior peso à ${SHIFT_LABELS_PT[m.worstAbsenceShift]} (${shiftSample}).`,
+          `Nos últimos 30 dias, ${m.ausencias_30d_qtd} de ${m.sessoes_30d_total} sessões (${m.overallAbsencePct}%) ${absenceVerb} falta ou cancelamento; maior peso à ${SHIFT_LABELS_PT[m.worstAbsenceShift]} (${shiftSample}).`,
         );
       } else {
         highlights.push(
@@ -1880,7 +1921,7 @@ export class InsightsService {
             ].join(' ')
           : [
               'Escopo: Ocupação da grade dos próximos 7 dias e faltas/cancelamentos dos últimos 30 dias por turno.',
-              'Regras específicas: ao citar taxas de falta/cancelamento, SEMPRE traga a amostra absoluta (ex.: "3 de 4 sessões") junto do percentual. Destaque blocos grandes de horas ociosas (configuredHours vs bookedHours / horas_livres_7d). NUNCA repita o dia mais cheio ou o dia mais ocioso nos highlights, pois isso já aparece na barra de ocupação acima.',
+              'Regras específicas: ao citar taxas de falta/cancelamento, SEMPRE traga a amostra absoluta (ex.: "3 de 4 sessões") junto do percentual e respeite concordância verbal estrita com o numerador (ex.: "1 de 2 sessões teve falta", "2 de 4 sessões tiveram falta"). Destaque blocos grandes de horas ociosas (configuredHours vs bookedHours / horas_livres_7d). Se já houver ampla folga (horas_livres_7d >= 8 ou occupancyPct < 60), é PROIBIDO sugerir "abrir novos horários" — sugira divulgar horários já disponíveis ou revisar turnos ociosos. NUNCA repita o dia mais cheio ou o dia mais ocioso nos highlights, pois isso já aparece na barra de ocupação acima.',
             ].join(' ');
 
     return [
@@ -1891,7 +1932,7 @@ export class InsightsService {
       '2. "headline": 1 frase de diagnóstico que cruza contexto e traz utilidade real, máximo 175 caracteres.',
       '3. "highlights": 1 a 3 recomendações ou leituras práticas curtas (máximo 105 caracteres cada). Se tudo estiver em dia, use apenas 1 ou 2 pontos úteis sem preencher com zeros.',
       '4. Use APENAS os números fornecidos no JSON de entrada. Nunca invente valores, nomes ou horários.',
-      '5. Proibido: linguagem burocrática/robótica ("valores nulos", "total de sessões hoje: 0", "solicitações de reserva"), repetir números crus dos KPIs, clichês motivacionais ("Ótimo trabalho!", "Continue assim!", "Parabéns!"), emojis ou conselhos clínicos/médicos.',
+      '5. Foque em decisão imediata (o que está travando dinheiro, tempo ou prontuário agora). Proibido: linguagem burocrática/robótica ("valores nulos", "total de sessões hoje: 0", "solicitações de reserva"), repetir números crus dos KPIs, clichês motivacionais ("Ótimo trabalho!", "Continue assim!", "Parabéns!"), frases genéricas, emojis ou conselhos clínicos/médicos.',
     ].join('\n');
   }
 
