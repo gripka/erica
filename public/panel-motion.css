@@ -1,4 +1,4 @@
-/* VernaPsi Panel Motion Engine v10 — Sober physics (--ease-standard / --ease-exit, zero overshoot), overlays, privacy shield & unified 140ms crossfade */
+/* VernaPsi Panel Motion Engine v12 — Sober physics (--ease-standard / --ease-exit, zero overshoot), overlays, privacy shield, pure-CSS sidebar & unified pf-nav/settings-nav */
 :root {
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
@@ -177,6 +177,8 @@ body.privacy-mode [data-privacy-sensitive="true"] {
   #pdoc-list .item-title > span:not(.badge),
   #dv-doc-title,
   #dv-doc-body,
+  #letterhead-print-modal .lh-patient-meta,
+  #letterhead-print-modal .lh-privacy-body,
   #il-url,
 
   /* 6. Financeiro, Fechamento mensal, Pix e Recibo */
@@ -246,7 +248,6 @@ summary,
 }
 
 .btn,
-.nav-item,
 .ovw-action-chip,
 .subbar-chip,
 .agenda-side-toggle-btn,
@@ -261,7 +262,6 @@ summary,
 }
 
 .btn:not(:disabled):active,
-.nav-item:active,
 .mbn-item:active,
 .ovw-action-chip:active,
 .subbar-chip:active,
@@ -274,6 +274,7 @@ summary,
 .mobile-quick-add-btn:active,
 .doc-var-btn:active,
 .btn-icon-remove:active,
+.pf-nav-btn:active,
 .settings-nav-btn:active {
   transform: scale(0.99);
 }
@@ -491,7 +492,7 @@ summary:focus-visible {
 }
 
 .nav-item.active:focus-visible {
-  box-shadow: inset 3px 0 0 var(--primary), var(--vm-focus-soft);
+  box-shadow: var(--vm-focus-soft);
 }
 
 input:focus-visible,
@@ -714,54 +715,13 @@ input[type="checkbox"]:not(.day-toggle input):active {
   }
 
   .nav-list {
-    position: relative;
-    isolation: isolate;
     display: flex;
     flex-direction: column;
     gap: 5px;
   }
 
-  .nav-list > .vm-sidebar-active-pill {
-    position: absolute;
-    top: 0;
-    left: 0;
-    pointer-events: none;
-    z-index: 0;
-    opacity: 0;
-    border-radius: 10px;
-    background: var(--primary-soft);
-    border: 1px solid var(--primary-border);
-    box-sizing: border-box;
-    transition: transform 240ms var(--ease-out-expo), width 220ms var(--ease-out-expo), height 220ms var(--ease-out-expo), border-radius 220ms var(--ease-out-expo), opacity 160ms ease;
-    will-change: transform, opacity;
-  }
-
-  .nav-list.vm-nav-pill-ready > .vm-sidebar-active-pill {
-    opacity: 1;
-  }
-
-  .nav-list.vm-nav-pill-instant > .vm-sidebar-active-pill {
-    transition: none !important;
-  }
-
-  .nav-list.vm-nav-pill-ready .nav-item.active {
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .nav-list.vm-nav-pill-ready .nav-item.active:focus-visible {
-    box-shadow: var(--vm-focus-soft);
-  }
-
-  .shell.sidebar-mini .nav-list > .vm-sidebar-active-pill,
-  html.vm-sidebar-mini .shell .nav-list > .vm-sidebar-active-pill {
-    border-radius: 12px;
-    box-shadow: none;
-  }
-
   .nav-item {
     position: relative;
-    z-index: 1;
     justify-content: flex-start;
     padding: 10px 14px;
     gap: 10px;
@@ -769,7 +729,7 @@ input[type="checkbox"]:not(.day-toggle input):active {
   }
 
   .nav-item .nav-item-icon {
-    transition: color 130ms ease;
+    transition: color 120ms var(--ease-standard);
   }
 
   .nav-item.active .nav-item-icon {
@@ -865,7 +825,7 @@ input[type="checkbox"]:not(.day-toggle input):active {
     justify-content: center;
     align-items: center;
     gap: 0;
-    border-radius: 12px;
+    border-radius: 8px;
   }
 
   .shell.sidebar-mini .nav-item.active,
@@ -1471,24 +1431,15 @@ input[type="checkbox"]:not(.day-toggle input):active {
   color: #ffffff;
 }
 
-.pf-nav.vm-segmented > .vm-pill-indicator {
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--primary-border), 0 1px 2px rgba(15, 25, 21, 0.05);
-}
-
-.pf-nav.vm-segmented.vm-pill-ready .pf-nav-btn.active {
-  background: transparent;
-  border-color: transparent;
-  color: var(--primary);
-}
-
-/* Clean per-item active state for .settings-nav (never uses sliding pill over group headings) */
+/* Unified clean per-item active state for .pf-nav & .settings-nav (pure CSS, zero sliding pill) */
+.pf-nav .pf-nav-btn,
 .settings-nav .settings-nav-btn {
   position: relative;
   overflow: hidden;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 90ms ease;
 }
 
+.pf-nav .pf-nav-btn::before,
 .settings-nav .settings-nav-btn::before {
   content: '';
   position: absolute;
@@ -1505,6 +1456,7 @@ input[type="checkbox"]:not(.day-toggle input):active {
   pointer-events: none;
 }
 
+.pf-nav .pf-nav-btn.active,
 .settings-nav .settings-nav-btn.active {
   background: var(--primary-soft);
   color: var(--primary);
@@ -1512,15 +1464,18 @@ input[type="checkbox"]:not(.day-toggle input):active {
   font-weight: 700;
 }
 
+.pf-nav .pf-nav-btn.active::before,
 .settings-nav .settings-nav-btn.active::before {
   opacity: 1;
   transform: scaleY(1);
 }
 
 @media (max-width: 860px) {
+  .pf-nav .pf-nav-btn::before,
   .settings-nav .settings-nav-btn::before {
     display: none;
   }
+  .pf-nav .pf-nav-btn.active,
   .settings-nav .settings-nav-btn.active {
     background: var(--primary);
     color: #ffffff;
@@ -2008,6 +1963,8 @@ button.is-action-done {
   .ad-transcript-panel,
   #tab-patients .patients-table tbody tr td.pt-mobile-accordion-cell,
   .vm-accordion,
+  .pf-nav .pf-nav-btn,
+  .pf-nav .pf-nav-btn::before,
   .settings-nav .settings-nav-btn,
   .settings-nav .settings-nav-btn::before,
   .modal-backdrop,
@@ -2041,7 +1998,6 @@ button.is-action-done {
   .vm-item-enter,
   .vm-field-shake,
   .vm-badge-bump,
-  .nav-list > .vm-sidebar-active-pill,
   #mobile-bottom-nav > .vm-mbn-pill,
   .day-toggle input[type="checkbox"],
   .day-toggle input[type="checkbox"]::after,
@@ -2077,6 +2033,7 @@ button.is-action-done {
   .subbar-chip:active,
   .agenda-side-toggle-btn:active,
   .sidebar-collapse-btn:active,
+  .pf-nav-btn:active,
   .settings-nav-btn:active,
   #tab-new-appointment .dur-btn.active,
   #tab-new-appointment .free-chip.active,
@@ -2106,5 +2063,91 @@ button.is-action-done {
   .btn[aria-busy="true"] .vm-btn-spinner,
   button[aria-busy="true"] .vm-btn-spinner {
     animation-duration: 1.6s !important;
+  }
+
+  .ai-brief-card.is-loading::after,
+  .ai-brief-card.is-loading .ai-brief-indicator,
+  .ai-brief-card.is-loading .ai-brief-refresh-icon {
+    animation: none !important;
+  }
+
+  .ai-brief-chevron,
+  .ai-brief-chip-arrow,
+  .ai-brief-occ-fill {
+    transition: none !important;
+  }
+}
+
+/* ==========================================================================
+   IA Editorial Esmeralda — Micro-motion (.ai-brief-card)
+   ========================================================================== */
+@keyframes ai-brief-shimmer {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+@keyframes ai-brief-indicator-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@keyframes ai-brief-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ai-brief-chevron {
+  transition: transform 160ms var(--ease-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.ai-brief-card.is-collapsed .ai-brief-chevron {
+  transform: rotate(180deg);
+}
+
+.ai-brief-card.is-loading::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 46%,
+    rgba(110, 231, 183, 0.12) 56%,
+    transparent 100%
+  );
+  pointer-events: none;
+  animation: ai-brief-shimmer 1.15s cubic-bezier(0.2, 0, 0, 1) infinite;
+}
+
+.ai-brief-card.is-loading .ai-brief-indicator {
+  animation: ai-brief-indicator-pulse 1.2s ease-in-out infinite;
+}
+
+.ai-brief-card.is-loading .ai-brief-refresh-icon {
+  animation: ai-brief-spin 0.85s linear infinite;
+}
+
+.ai-brief-chip:active {
+  transform: scale(0.99);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-brief-card.is-loading::after,
+  .ai-brief-card.is-loading .ai-brief-indicator,
+  .ai-brief-card.is-loading .ai-brief-refresh-icon {
+    animation: none !important;
+  }
+  .ai-brief-chip:active {
+    transform: none !important;
   }
 }

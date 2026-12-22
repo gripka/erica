@@ -13,8 +13,11 @@ import { GoogleOAuthClient } from './modules/auth/google-oauth.client';
 import { BotService } from './modules/bot/bot.service';
 import { registerDevRoutes } from './modules/dev/dev.routes';
 import { registerHealthRoutes } from './modules/health/health.routes';
+import { registerInsightsRoutes } from './modules/insights/insights.routes';
+import { InsightsService } from './modules/insights/insights.service';
 import { registerIntakeRoutes } from './modules/intake/intake.routes';
 import { registerLegalRoutes } from './modules/legal/legal.routes';
+import { registerLetterheadRoutes } from './modules/letterhead/letterhead.routes';
 import { registerPanelRoutes } from './modules/panel/panel.routes';
 import { PanelService } from './modules/panel/panel.service';
 import { registerProfileRoutes } from './modules/profile/profile.routes';
@@ -45,6 +48,7 @@ export interface AppDependencies {
   googleOAuthClient?: GoogleOAuthClient;
   oauthCalendarApiFactory?: OAuthCalendarApiFactory;
   holidaysService?: HolidaysService;
+  insightsFetch?: typeof fetch;
 }
 
 declare module 'fastify' {
@@ -78,6 +82,7 @@ const LOG_REDACT_PATHS = [
   '*.password',
   '*.apiKey',
   '*.RESEND_API_KEY',
+  '*.AI_INSIGHTS_API_KEY',
   '*.SESSION_SECRET',
   '*.TOKEN_ENCRYPTION_KEY',
   '*.CLINICAL_DATA_ENCRYPTION_KEY',
@@ -93,6 +98,11 @@ function isSensitiveNoStorePath(url: string): boolean {
     pathOnly.startsWith('/api/panel/') ||
     pathOnly === '/api/profile' ||
     pathOnly.startsWith('/api/profile/') ||
+    pathOnly === '/api/letterhead' ||
+    pathOnly === '/api/letterhead/logo' ||
+    pathOnly === '/api/letterhead/signature' ||
+    pathOnly === '/api/insights' ||
+    pathOnly.startsWith('/api/insights/') ||
     pathOnly.startsWith('/anamnese/') ||
     pathOnly.startsWith('/api/public/intake/') ||
     pathOnly === '/auth' ||
@@ -270,6 +280,11 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     holidaysService,
     deps.env.APP_BASE_URL,
   );
+  const insightsService = new InsightsService(deps.prisma, {
+    env: deps.env,
+    holidaysService,
+    fetchImpl: deps.insightsFetch,
+  });
   const reminderService = new ReminderService(deps.prisma, whatsappProvider, {
     hoursBefore: deps.env.REMINDER_HOURS_BEFORE,
     logger: app.log,
@@ -302,6 +317,14 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   await registerPanelRoutes(app, {
     authService,
     panelService,
+    insightsService,
+    prisma: deps.prisma,
+    env: deps.env,
+    allowedOrigins,
+  });
+  await registerInsightsRoutes(app, {
+    authService,
+    insightsService,
     env: deps.env,
     allowedOrigins,
   });
@@ -310,6 +333,12 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     prisma: deps.prisma,
     authService,
     panelService,
+    allowedOrigins,
+  });
+  await registerLetterheadRoutes(app, {
+    env: deps.env,
+    prisma: deps.prisma,
+    authService,
     allowedOrigins,
   });
   await registerAdminRoutes(app, {

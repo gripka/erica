@@ -924,7 +924,7 @@ describe('Backend QoL Rules (Buffer, Recurring Holiday Skip, Pre-Session Summary
     expect(res.statusCode).toBe(200);
     const html = res.body;
 
-    const appJsRes = await app.inject({ method: 'GET', url: '/panel-app.js?v=2' });
+    const appJsRes = await app.inject({ method: 'GET', url: '/panel-app.js?v=7' });
     expect(appJsRes.statusCode).toBe(200);
     const appJs = appJsRes.body;
 

@@ -144,6 +144,25 @@ const envSchema = z
         const clean = val ? val.trim().replace(/^["']|["']$/g, '').trim() : '';
         return clean.length > 0 ? clean : undefined;
       }),
+    AI_INSIGHTS_PROVIDER: z
+      .string()
+      .optional()
+      .transform((val) => (val && val.trim().length > 0 ? val.trim().toLowerCase() : 'off'))
+      .pipe(z.enum(['off', 'groq', 'gemini'])),
+    AI_INSIGHTS_API_KEY: z
+      .string()
+      .optional()
+      .transform((val) => {
+        const clean = val ? val.trim().replace(/^["']|["']$/g, '').trim() : '';
+        return clean.length > 0 ? clean : undefined;
+      }),
+    AI_INSIGHTS_MODEL: z
+      .string()
+      .optional()
+      .transform((val) => {
+        const clean = val ? val.trim().replace(/^["']|["']$/g, '').trim() : '';
+        return clean.length > 0 ? clean : undefined;
+      }),
   })
   .superRefine((data, ctx) => {
     if (data.WHATSAPP_PROVIDER === 'evolution') {

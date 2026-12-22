@@ -107,6 +107,7 @@
       var AGENDA_LAYERS_STORAGE_KEY = 'vernapsi_agenda_layers_v1';
       var AGENDA_DAY_COUNT_STORAGE_KEY = 'vernapsi_agenda_day_count_v1';
       var AGENDA_TIME_SCALE_STORAGE_KEY = 'vernapsi_agenda_time_scale_v1';
+      var AI_BRIEF_COLLAPSED_STORAGE_KEY = 'vernapsi_ai_brief_collapsed_v1';
 
       function loadPrivacyMode() {
         try {
@@ -786,7 +787,9 @@
         privacyIconClosed: document.getElementById('privacy-icon-closed'),
         privacyToggleLabel: document.getElementById('privacy-toggle-label'),
         gcalBadge: document.getElementById('gcal-badge'),
+        topbarGcalReconnectBtn: document.getElementById('topbar-gcal-reconnect-btn'),
         mobileGcalBadge: document.getElementById('mobile-gcal-badge'),
+        mobileGcalReconnectBtn: document.getElementById('mobile-gcal-reconnect-btn'),
         mobilePrivacyToggleBtn: document.getElementById('mobile-privacy-toggle-btn'),
         mobileLogoutBtn: document.getElementById('mobile-logout-btn'),
         publicLink: document.getElementById('public-link'),
@@ -798,14 +801,17 @@
         agendaMobileMoreBadge: document.getElementById('agenda-mobile-more-badge'),
         ovwGreeting: document.getElementById('ovw-greeting'),
         ovwDateLabel: document.getElementById('ovw-date-label'),
+        ovwAiBrief: document.getElementById('ovw-ai-brief'),
+        finAiBrief: document.getElementById('fin-ai-brief'),
+        occAiBrief: document.getElementById('occ-ai-brief'),
         tabOverview: document.getElementById('tab-overview'),
         ovwFocusToggleBtn: document.getElementById('ovw-focus-toggle-btn'),
         ovwRefreshBtn: document.getElementById('ovw-refresh-btn'),
-        ovwCopyLinkBtn: document.getElementById('ovw-copy-link-btn'),
         ovwTodayCount: document.getElementById('ovw-today-count'),
         ovwPendingCard: document.getElementById('ovw-pending-card'),
         ovwPendingCount: document.getElementById('ovw-pending-count'),
         ovwPendingSub: document.getElementById('ovw-pending-sub'),
+        ovwPendingActionWrap: document.getElementById('ovw-pending-action-wrap'),
         ovwPendingActionBtn: document.getElementById('ovw-pending-action-btn'),
         ovwMonthReceived: document.getElementById('ovw-month-received'),
         ovwMonthPending: document.getElementById('ovw-month-pending'),
@@ -1037,6 +1043,7 @@
         pdocCategory: document.getElementById('pdoc-category'),
         pdocTitle: document.getElementById('pdoc-title'),
         pdocContent: document.getElementById('pdoc-content'),
+        pdocPreviewBtn: document.getElementById('pdoc-preview-btn'),
         pdocIssueBtn: document.getElementById('pdoc-issue-btn'),
         pdocList: document.getElementById('pdoc-list'),
         pfActionsBar: document.getElementById('pf-actions-bar'),
@@ -1349,6 +1356,12 @@
         rcMethod: document.getElementById('rc-method'),
         rcPaidAt: document.getElementById('rc-paid-at'),
         rcPrintBtn: document.getElementById('rc-print-btn'),
+        receiptPrintable: document.getElementById('receipt-printable'),
+        rcLhHeader: document.getElementById('rc-lh-header'),
+        rcDefaultHeader: document.getElementById('rc-default-header'),
+        rcTitleBar: document.getElementById('rc-title-bar'),
+        rcLhSignature: document.getElementById('rc-lh-signature'),
+        rcLhFooter: document.getElementById('rc-lh-footer'),
         docTemplateModal: document.getElementById('doc-template-modal'),
         dtplModalTitle: document.getElementById('dtpl-modal-title'),
         dtplClose: document.getElementById('dtpl-close'),
@@ -1359,16 +1372,61 @@
         dtplCancelBtn: document.getElementById('dtpl-cancel-btn'),
         dtplSaveBtn: document.getElementById('dtpl-save-btn'),
         docViewModal: document.getElementById('doc-view-modal'),
+        dvModalHeading: document.getElementById('dv-modal-heading'),
+        dvModalSub: document.getElementById('dv-modal-sub'),
+        dvWarningsBar: document.getElementById('dv-warnings-bar'),
         dvClose: document.getElementById('dv-close'),
+        dvSheet: document.getElementById('dv-sheet'),
+        dvLhWatermark: document.getElementById('dv-lh-watermark'),
+        dvLhHeader: document.getElementById('dv-lh-header'),
         dvProfName: document.getElementById('dv-prof-name'),
         dvProfCrp: document.getElementById('dv-prof-crp'),
         dvDocTitle: document.getElementById('dv-doc-title'),
         dvDocCat: document.getElementById('dv-doc-cat'),
         dvDocBody: document.getElementById('dv-doc-body'),
         dvIssuedDate: document.getElementById('dv-issued-date'),
+        dvSignImgWrap: document.getElementById('dv-sign-img-wrap'),
+        dvSignImg: document.getElementById('dv-sign-img'),
+        dvSignSpace: document.getElementById('dv-sign-space'),
         dvSignName: document.getElementById('dv-sign-name'),
         dvSignCrp: document.getElementById('dv-sign-crp'),
+        dvLhFooterWrap: document.getElementById('dv-lh-footer-wrap'),
+        dvLhFooter: document.getElementById('dv-lh-footer'),
         dvPrintBtn: document.getElementById('dv-print-btn'),
+        dvIssueSaveBtn: document.getElementById('dv-issue-save-btn'),
+        letterheadPrintModal: document.getElementById('letterhead-print-modal'),
+        lpmTitle: document.getElementById('lpm-title'),
+        lpmClose: document.getElementById('lpm-close'),
+        lpmCancelBtn: document.getElementById('lpm-cancel-btn'),
+        lpmPrintBtn: document.getElementById('lpm-print-btn'),
+        lpmSheetHost: document.getElementById('lpm-sheet-host'),
+        recEvoPrintAllBtn: document.getElementById('rec-evo-print-all-btn'),
+        lhError: document.getElementById('lh-error'),
+        lhOk: document.getElementById('lh-ok'),
+        lhShowLogo: document.getElementById('lh-show-logo'),
+        lhShowWatermark: document.getElementById('lh-show-watermark'),
+        lhShowSignature: document.getElementById('lh-show-signature'),
+        lhApplyReceipts: document.getElementById('lh-apply-receipts'),
+        lhLogoPreviewImg: document.getElementById('lh-logo-preview-img'),
+        lhLogoEmpty: document.getElementById('lh-logo-empty'),
+        lhLogoFile: document.getElementById('lh-logo-file'),
+        lhLogoUploadBtn: document.getElementById('lh-logo-upload-btn'),
+        lhLogoRemoveBtn: document.getElementById('lh-logo-remove-btn'),
+        lhSigPreviewImg: document.getElementById('lh-sig-preview-img'),
+        lhSigEmpty: document.getElementById('lh-sig-empty'),
+        lhSigFile: document.getElementById('lh-sig-file'),
+        lhSigUploadBtn: document.getElementById('lh-sig-upload-btn'),
+        lhSigRemoveBtn: document.getElementById('lh-sig-remove-btn'),
+        lhHeaderName: document.getElementById('lh-header-name'),
+        lhHeaderCrp: document.getElementById('lh-header-crp'),
+        lhHeaderSpecialty: document.getElementById('lh-header-specialty'),
+        lhHeaderContact: document.getElementById('lh-header-contact'),
+        lhHeaderAddress: document.getElementById('lh-header-address'),
+        lhFooterText: document.getElementById('lh-footer-text'),
+        lhFooterCount: document.getElementById('lh-footer-count'),
+        lhSaveBtn: document.getElementById('lh-save-btn'),
+        lhTestPrintBtn: document.getElementById('lh-test-print-btn'),
+        lhA4Preview: document.getElementById('lh-a4-preview'),
         ptbrCalBackdrop: document.getElementById('ptbr-cal-backdrop'),
         ptbrCalPopover: document.getElementById('ptbr-cal-popover'),
         calPopPrev: document.getElementById('cal-pop-prev'),
@@ -2641,6 +2699,7 @@
           var apiErr = new Error(data.error || 'Erro ao comunicar com o servidor.');
           apiErr.status = res.status;
           apiErr.details = data.details || null;
+          apiErr.retryAfter = Number(res.headers && typeof res.headers.get === 'function' ? res.headers.get('retry-after') : 0) || 0;
           throw apiErr;
         }
         if (method !== 'GET' && method !== 'HEAD' && !(options && options.skipCacheInvalidation)) {
@@ -2677,6 +2736,9 @@
         }
         syncAgendaMobileMoreBadge();
         el.ovwPendingCard.classList.toggle('metric-card-alert', n > 0);
+        if (el.ovwPendingActionWrap) {
+          el.ovwPendingActionWrap.classList.toggle('hidden', n <= 0);
+        }
         el.ovwPendingActionBtn.classList.toggle('hidden', n <= 0);
         if (n > 0) {
           el.ovwPendingSub.textContent = n === 1 ? '1 pedido aguardando resposta' : n + ' pedidos aguardando resposta';
@@ -2847,13 +2909,25 @@
         }
       }
 
+      function getGreetingPrefixByHour(hour) {
+        if (hour < 12) return 'Bom dia';
+        if (hour < 18) return 'Boa tarde';
+        return 'Boa noite';
+      }
+
       function updateOverviewGreeting() {
         if (!el.ovwGreeting) return;
         var rawName = (state.profile && (state.profile.displayName || state.profile.name))
           ? String(state.profile.displayName || state.profile.name).trim()
           : '';
-        var firstName = rawName ? rawName.split(/s+/)[0] : '';
-        el.ovwGreeting.textContent = firstName ? ('Olá, ' + firstName + '!') : 'Olá!';
+        var tokens = rawName ? rawName.split(/\s+/).filter(Boolean) : [];
+        var isTitlePrefix = tokens.length >= 2 && /^(?:dr\.?|dra\.?|prof\.?|profa\.?|psic\.?|psi\.?)$/i.test(tokens[0]);
+        var greetingName = isTitlePrefix ? (tokens[0] + ' ' + tokens[1]) : (tokens[0] || '');
+        var prefix = getGreetingPrefixByHour(new Date().getHours());
+        var nextGreeting = greetingName ? (prefix + ', ' + greetingName + '!') : (prefix + '!');
+        if (el.ovwGreeting.textContent !== nextGreeting) {
+          el.ovwGreeting.textContent = nextGreeting;
+        }
       }
 
       function renderProfileHeader() {
@@ -2869,22 +2943,27 @@
         if (p.googleCalendarConnected) {
           el.gcalBadge.textContent = 'Google Calendar: Conectado';
           el.gcalBadge.className = 'badge topbar-secondary';
+          if (el.topbarGcalReconnectBtn) el.topbarGcalReconnectBtn.classList.add('hidden');
           if (el.mobileGcalBadge) {
             el.mobileGcalBadge.textContent = 'Google Calendar: Conectado';
             el.mobileGcalBadge.className = 'badge';
           }
+          if (el.mobileGcalReconnectBtn) el.mobileGcalReconnectBtn.classList.add('hidden');
         } else {
           el.gcalBadge.textContent = 'Google Calendar: Desconectado';
           el.gcalBadge.className = 'badge badge-warn topbar-secondary';
+          if (el.topbarGcalReconnectBtn) el.topbarGcalReconnectBtn.classList.remove('hidden');
           if (el.mobileGcalBadge) {
             el.mobileGcalBadge.textContent = 'Google Calendar: Desconectado';
             el.mobileGcalBadge.className = 'badge badge-warn';
           }
+          if (el.mobileGcalReconnectBtn) el.mobileGcalReconnectBtn.classList.remove('hidden');
         }
 
         var fullPublicUrl = window.location.origin + p.publicBookingPath;
         el.publicLink.href = fullPublicUrl;
-        el.publicLink.textContent = fullPublicUrl;
+        el.publicLink.title = fullPublicUrl;
+        el.publicLink.textContent = fullPublicUrl.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
 
         el.cfgName.value = displayName;
         el.cfgCrp.value = p.crp || '';
@@ -2963,10 +3042,10 @@
       }
 
       function switchSettingsPane(pane) {
-        var validPane = ['profile', 'link', 'schedule', 'gcal', 'finance', 'evo-templates', 'documents', 'sessions'].includes(pane) ? pane : 'profile';
+        var validPane = ['profile', 'link', 'schedule', 'gcal', 'finance', 'evo-templates', 'documents', 'letterhead', 'sessions'].includes(pane) ? pane : 'profile';
         var prevPane = state.settingsPane;
         state.settingsPane = validPane;
-        var paneNames = ['profile', 'link', 'schedule', 'gcal', 'finance', 'evo-templates', 'documents', 'sessions'];
+        var paneNames = ['profile', 'link', 'schedule', 'gcal', 'finance', 'evo-templates', 'documents', 'letterhead', 'sessions'];
         // Pass 1: immediately hide every inactive settings pane & cancel pending animations
         paneNames.forEach(function (name) {
           var paneEl = document.getElementById('cfg-pane-' + name);
@@ -2993,7 +3072,7 @@
           activePaneEl.classList.remove('hidden');
           activePaneEl.setAttribute('aria-hidden', 'false');
         }
-        el.settingsFooter.classList.toggle('hidden', validPane === 'documents' || validPane === 'evo-templates' || validPane === 'sessions');
+        el.settingsFooter.classList.toggle('hidden', validPane === 'documents' || validPane === 'evo-templates' || validPane === 'letterhead' || validPane === 'sessions');
         if (prevPane !== validPane) {
           if (window.VernaMotion && typeof window.VernaMotion.markNavigation === 'function') {
             window.VernaMotion.markNavigation('cfg:' + validPane);
@@ -4756,6 +4835,412 @@
         }
       }
 
+      /* ---------- Análises Operacionais Inteligentes (.ai-brief-card) ---------- */
+      var AI_BRIEF_CURRENCY_RE = /-?R\$\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?/g;
+      var aiInsightSeq = { today: 0, finance: 0, occupancy: 0 };
+
+      function getAiBriefCardEl(scope) {
+        if (scope === 'today') return el.ovwAiBrief;
+        if (scope === 'finance') return el.finAiBrief;
+        if (scope === 'occupancy') return el.occAiBrief;
+        return null;
+      }
+
+      function getAiInsightUrl(scope) {
+        if (scope === 'finance') {
+          var monthIso = state.financeMonth || (__BOOT && __BOOT.ssrShell && __BOOT.ssrShell.currentMonthIso) || getLocalTodayIso().slice(0, 7);
+          return '/api/insights/finance?month=' + encodeURIComponent(monthIso);
+        }
+        return '/api/insights/' + encodeURIComponent(scope);
+      }
+
+      function appendTextWithCurrencyPrivacyBlur(container, text) {
+        var str = String(text || '');
+        AI_BRIEF_CURRENCY_RE.lastIndex = 0;
+        var lastIdx = 0;
+        var match;
+        while ((match = AI_BRIEF_CURRENCY_RE.exec(str)) !== null) {
+          if (match.index > lastIdx) {
+            container.appendChild(document.createTextNode(str.slice(lastIdx, match.index)));
+          }
+          var span = document.createElement('span');
+          span.className = 'privacy-blur';
+          span.textContent = match[0];
+          container.appendChild(span);
+          lastIdx = match.index + match[0].length;
+        }
+        if (lastIdx < str.length) {
+          container.appendChild(document.createTextNode(str.slice(lastIdx)));
+        }
+      }
+
+      var aiInsightCooldownTimers = { today: null, finance: null, occupancy: null };
+
+      function applyAiBriefCooldownState(scope, retryAfterSeconds) {
+        var card = getAiBriefCardEl(scope);
+        if (!card) return;
+        var refreshBtn = card.querySelector('[data-ai-refresh]');
+        var timeNode = card.querySelector('[data-ai-time]');
+        if (refreshBtn) {
+          refreshBtn.disabled = true;
+          refreshBtn.setAttribute('data-ai-cooldown', '1');
+          refreshBtn.title = 'Atualização automática ativa';
+        }
+        if (timeNode) {
+          timeNode.textContent = 'Atualização automática ativa';
+        }
+        if (aiInsightCooldownTimers[scope]) {
+          clearTimeout(aiInsightCooldownTimers[scope]);
+        }
+        var waitMs = Math.max(15, Math.min(Number(retryAfterSeconds) || 60, 300)) * 1000;
+        aiInsightCooldownTimers[scope] = setTimeout(function () {
+          aiInsightCooldownTimers[scope] = null;
+          if (refreshBtn) {
+            refreshBtn.removeAttribute('data-ai-cooldown');
+            refreshBtn.disabled = false;
+            refreshBtn.title = 'Atualizar leitura';
+          }
+        }, waitMs);
+      }
+
+      function setAiBriefLoading(scope, isLoading) {
+        var card = getAiBriefCardEl(scope);
+        if (!card) return;
+        card.classList.toggle('is-loading', Boolean(isLoading));
+        var refreshBtn = card.querySelector('[data-ai-refresh]');
+        if (refreshBtn) {
+          var inCooldown = refreshBtn.getAttribute('data-ai-cooldown') === '1';
+          refreshBtn.disabled = Boolean(isLoading) || inCooldown;
+        }
+      }
+
+      function formatAiHoursPt(hours) {
+        var n = Number(hours || 0);
+        if (!Number.isFinite(n)) return '0h';
+        var rounded = Math.round(n * 10) / 10;
+        return (Number.isInteger(rounded) ? String(rounded) : String(rounded).replace('.', ',')) + 'h';
+      }
+
+      function capitalizePt(str) {
+        var s = String(str || '');
+        return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+      }
+
+      function createAiArrowSvg() {
+        var svgNs = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(svgNs, 'svg');
+        svg.setAttribute('class', 'ai-brief-chip-arrow');
+        svg.setAttribute('width', '13');
+        svg.setAttribute('height', '13');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '2');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+        var line = document.createElementNS(svgNs, 'line');
+        line.setAttribute('x1', '5');
+        line.setAttribute('y1', '12');
+        line.setAttribute('x2', '19');
+        line.setAttribute('y2', '12');
+        var poly = document.createElementNS(svgNs, 'polyline');
+        poly.setAttribute('points', '12 5 19 12 12 19');
+        svg.appendChild(line);
+        svg.appendChild(poly);
+        return svg;
+      }
+
+      function renderAiBriefCard(scope, data) {
+        var card = getAiBriefCardEl(scope);
+        if (!card || !data) return;
+        card.classList.add('is-hydrated');
+
+        var timeNode = card.querySelector('[data-ai-time]');
+        if (timeNode && data.generatedTimeLabel) {
+          timeNode.textContent = 'Atualizado às ' + data.generatedTimeLabel;
+        }
+
+        var headlineNode = card.querySelector('[data-ai-headline]');
+        if (headlineNode) {
+          headlineNode.textContent = '';
+          appendTextWithCurrencyPrivacyBlur(headlineNode, data.headline || '');
+        }
+
+        var occBar = card.querySelector('[data-ai-occ-bar]');
+        if (occBar) {
+          var occ = data.occupancySummary || null;
+          if (occ && typeof occ.occupancyPct === 'number') {
+            occBar.classList.remove('hidden');
+            var pctNode = occBar.querySelector('[data-ai-occ-pct]');
+            var hoursNode = occBar.querySelector('[data-ai-occ-hours]');
+            var pillsNode = occBar.querySelector('[data-ai-occ-pills]');
+            var fillNode = occBar.querySelector('[data-ai-occ-fill]');
+            var safePct = Math.max(0, Math.min(100, Math.round(occ.occupancyPct)));
+            if (pctNode) pctNode.textContent = safePct + '%';
+            if (hoursNode) {
+              hoursNode.textContent = formatAiHoursPt(occ.bookedHours) + ' agendadas de ' + formatAiHoursPt(occ.configuredHours);
+            }
+            if (fillNode) fillNode.style.width = safePct + '%';
+            if (pillsNode) {
+              pillsNode.textContent = '';
+              if (occ.busiestWeekday) {
+                var p1 = document.createElement('span');
+                p1.className = 'ai-brief-occ-pill';
+                p1.textContent = 'Mais cheio: ' + capitalizePt(occ.busiestWeekday) + ' (' + occ.busiestWeekdayPct + '%)';
+                pillsNode.appendChild(p1);
+              }
+              if (occ.quietestWeekday && occ.quietestWeekday !== occ.busiestWeekday) {
+                var p2 = document.createElement('span');
+                p2.className = 'ai-brief-occ-pill';
+                p2.textContent = 'Mais ocioso: ' + capitalizePt(occ.quietestWeekday) + ' (' + occ.quietestWeekdayPct + '%)';
+                pillsNode.appendChild(p2);
+              }
+            }
+          } else {
+            occBar.classList.add('hidden');
+          }
+        }
+
+        var hlList = card.querySelector('[data-ai-highlights]');
+        if (hlList) {
+          var items = Array.isArray(data.highlights) ? data.highlights : [];
+          hlList.textContent = '';
+          items.forEach(function (text) {
+            var li = document.createElement('li');
+            li.className = 'ai-brief-highlight-item';
+            var span = document.createElement('span');
+            appendTextWithCurrencyPrivacyBlur(span, text);
+            li.appendChild(span);
+            hlList.appendChild(li);
+          });
+          hlList.classList.toggle('hidden', items.length === 0);
+        }
+
+        var actWrap = card.querySelector('[data-ai-actions]');
+        if (actWrap) {
+          var actions = Array.isArray(data.actions) ? data.actions : [];
+          actWrap.textContent = '';
+          actions.forEach(function (chip) {
+            if (!chip || !chip.label || !chip.action) return;
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'ai-brief-chip';
+            btn.setAttribute('data-ai-action', String(chip.action));
+            if (chip.target) btn.setAttribute('data-ai-target', String(chip.target));
+            if (chip.dateIso) btn.setAttribute('data-ai-date', String(chip.dateIso));
+            if (chip.time) btn.setAttribute('data-ai-time', String(chip.time));
+            var lbl = document.createElement('span');
+            lbl.textContent = String(chip.label);
+            btn.appendChild(lbl);
+            btn.appendChild(createAiArrowSvg());
+            actWrap.appendChild(btn);
+          });
+          actWrap.classList.toggle('hidden', actions.length === 0);
+        }
+      }
+
+      async function loadInsightForScope(scope, options) {
+        var opts = options || {};
+        var card = getAiBriefCardEl(scope);
+        if (!card) return;
+        var reqSeq = ++aiInsightSeq[scope];
+        var url = getAiInsightUrl(scope);
+        var silent = Boolean(opts.silent);
+        var cached = getCachedEntry(url);
+        var needsSsrUpgrade = Boolean(cached && cached.data && cached.data._ssrLocalSeed === true);
+        if (cached && cached.data && !opts.force) {
+          renderAiBriefCard(scope, cached.data);
+          if (!cached.isStale && !needsSsrUpgrade) return;
+        }
+        if (!silent && !cached) {
+          setAiBriefLoading(scope, true);
+        }
+        try {
+          var data = await fetchDedupedGet(url);
+          if (reqSeq !== aiInsightSeq[scope]) return;
+          if (data) {
+            panelMemoryCache.set(url, {
+              data: data,
+              hash: stableJsonFingerprint(data),
+              updatedAt: Date.now()
+            });
+            renderAiBriefCard(scope, data);
+          }
+        } catch (_err) {
+          // Mantém última leitura ou texto calmo sem quebrar a tela
+        } finally {
+          if (reqSeq === aiInsightSeq[scope]) {
+            setAiBriefLoading(scope, false);
+          }
+        }
+      }
+
+      async function refreshInsightForScope(scope) {
+        var card = getAiBriefCardEl(scope);
+        if (!card) return;
+        var reqSeq = ++aiInsightSeq[scope];
+        setAiBriefLoading(scope, true);
+        try {
+          var bodyObj = {};
+          if (scope === 'finance') {
+            bodyObj.month = state.financeMonth || getLocalTodayIso().slice(0, 7);
+          }
+          var data = await apiFetch('/api/insights/' + encodeURIComponent(scope) + '/refresh', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(bodyObj)
+          });
+          if (reqSeq !== aiInsightSeq[scope]) return;
+          var url = getAiInsightUrl(scope);
+          panelMemoryCache.set(url, {
+            data: data,
+            hash: stableJsonFingerprint(data),
+            updatedAt: Date.now()
+          });
+          renderAiBriefCard(scope, data);
+        } catch (err) {
+          var isRateLimited = Boolean(err && err.status === 429);
+          var msg = (err && err.message) ? err.message : 'Não foi possível atualizar a leitura agora.';
+          if (isRateLimited) {
+            applyAiBriefCooldownState(scope, err.retryAfter);
+          }
+          if (window.VernaMotion && typeof window.VernaMotion.showToast === 'function') {
+            window.VernaMotion.showToast(msg, isRateLimited ? 'warn' : 'error');
+          } else {
+            showAlert(msg, isRateLimited ? 'warn' : 'error');
+          }
+        } finally {
+          if (reqSeq === aiInsightSeq[scope]) {
+            setAiBriefLoading(scope, false);
+          }
+        }
+      }
+
+      function handleAiBriefActionClick(btn) {
+        var action = btn.getAttribute('data-ai-action') || '';
+        var target = btn.getAttribute('data-ai-target') || '';
+        var dateIso = btn.getAttribute('data-ai-date') || '';
+        var timeVal = btn.getAttribute('data-ai-time') || '';
+
+        if (action === 'open-tab' && target) {
+          switchTab(target);
+          return;
+        }
+        if (action === 'open-new-appointment') {
+          openNewAppointmentScreen({
+            date: dateIso || getLocalTodayIso(),
+            time: timeVal || '09:00'
+          });
+          return;
+        }
+        if (action === 'finance-filter' && target) {
+          if (el.finFilterStatus) {
+            el.finFilterStatus.value = target;
+          }
+          document.querySelectorAll('.fin-status-tab-btn').forEach(function (tabBtn) {
+            var active = tabBtn.getAttribute('data-fin-status') === target;
+            tabBtn.classList.toggle('active', active);
+            tabBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
+          loadFinance(false, true).catch(function () {});
+          return;
+        }
+        if (action === 'focus-unconfirmed') {
+          var queue = (state.myDayData && Array.isArray(state.myDayData.queue)) ? state.myDayData.queue : [];
+          var unconfirmed = queue.find(function (item) {
+            return (item.isUpcoming || item.isCurrent) && !item.presenceConfirmedAt && item.status === 'CONFIRMED';
+          }) || queue[0];
+          if (unconfirmed) {
+            renderMyDayFocusAppt(unconfirmed);
+            if (el.mydayQueueList) {
+              var idx = queue.indexOf(unconfirmed);
+              el.mydayQueueList.querySelectorAll('.myday-queue-item').forEach(function (node, i) {
+                node.classList.toggle('is-selected', i === idx);
+              });
+            }
+          }
+          if (el.ovwDayCard && typeof el.ovwDayCard.scrollIntoView === 'function') {
+            el.ovwDayCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+          return;
+        }
+        if (action === 'open-pending-evolutions') {
+          var q = (state.myDayData && Array.isArray(state.myDayData.queue)) ? state.myDayData.queue : [];
+          var pendingEvoToday = q.find(function (item) {
+            return item.status === 'COMPLETED' && !item.hasEvolution;
+          });
+          if (pendingEvoToday) {
+            renderMyDayFocusAppt(pendingEvoToday);
+            if (el.ovwDayCard && typeof el.ovwDayCard.scrollIntoView === 'function') {
+              el.ovwDayCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+            return;
+          }
+          switchTab('patients');
+        }
+      }
+
+      function readAiBriefCollapsedMap() {
+        try {
+          var raw = window.localStorage.getItem(AI_BRIEF_COLLAPSED_STORAGE_KEY);
+          var parsed = raw ? JSON.parse(raw) : null;
+          return parsed && typeof parsed === 'object' ? parsed : {};
+        } catch (_e) {
+          return {};
+        }
+      }
+
+      function writeAiBriefCollapsedMap(map) {
+        try {
+          window.localStorage.setItem(AI_BRIEF_COLLAPSED_STORAGE_KEY, JSON.stringify(map || {}));
+        } catch (_err) {
+          // ignore storage errors
+        }
+      }
+
+      function initAiBriefCards() {
+        var collapsedMap = readAiBriefCollapsedMap();
+        ['today', 'finance', 'occupancy'].forEach(function (scope) {
+          var card = getAiBriefCardEl(scope);
+          if (!card) return;
+          if (collapsedMap[scope] === true) {
+            card.classList.add('is-collapsed');
+            var colBtn = card.querySelector('[data-ai-collapse]');
+            if (colBtn) {
+              colBtn.setAttribute('aria-expanded', 'false');
+              colBtn.title = 'Expandir leitura';
+            }
+          }
+
+          card.addEventListener('click', function (ev) {
+            var refreshBtn = ev.target && ev.target.closest ? ev.target.closest('[data-ai-refresh]') : null;
+            if (refreshBtn) {
+              ev.preventDefault();
+              refreshInsightForScope(scope);
+              return;
+            }
+            var collapseBtn = ev.target && ev.target.closest ? ev.target.closest('[data-ai-collapse]') : null;
+            if (collapseBtn) {
+              ev.preventDefault();
+              var nextCollapsed = !card.classList.contains('is-collapsed');
+              card.classList.toggle('is-collapsed', nextCollapsed);
+              collapseBtn.setAttribute('aria-expanded', nextCollapsed ? 'false' : 'true');
+              collapseBtn.title = nextCollapsed ? 'Expandir leitura' : 'Recolher leitura';
+              var nextMap = readAiBriefCollapsedMap();
+              nextMap[scope] = nextCollapsed;
+              writeAiBriefCollapsedMap(nextMap);
+              return;
+            }
+            var chipBtn = ev.target && ev.target.closest ? ev.target.closest('[data-ai-action]') : null;
+            if (chipBtn) {
+              ev.preventDefault();
+              handleAiBriefActionClick(chipBtn);
+            }
+          });
+        });
+      }
+
       function renderOverviewData(data) {
         setMetricCardsLoading(
           [el.ovwTodayCount, el.ovwPendingCount, el.ovwMonthReceived, el.ovwMonthPending],
@@ -4763,7 +5248,13 @@
         );
         if (el.mydayFocusSkeleton) el.mydayFocusSkeleton.classList.add('hidden');
         updateOverviewGreeting();
-        el.ovwDateLabel.textContent = data.todayFullLabel || formatFullDatePtFromIso(data.todayDateIso || getLocalTodayIso());
+        var ssrTodayLabel = __BOOT && __BOOT.ssrShell && __BOOT.ssrShell.todayDateIso === data.todayDateIso
+          ? __BOOT.ssrShell.todayDateLabel
+          : '';
+        var nextDateLabel = ssrTodayLabel || formatFullDatePtFromIso(data.todayDateIso || getLocalTodayIso()) || data.todayFullLabel || '';
+        if (el.ovwDateLabel && nextDateLabel && el.ovwDateLabel.textContent !== nextDateLabel) {
+          el.ovwDateLabel.textContent = nextDateLabel;
+        }
 
         setMetricDisplay(el.ovwTodayCount, String(data.todayCount || 0));
         setMetricDisplay(el.ovwPendingCount, String(data.pendingApprovalsCount || 0));
@@ -4941,6 +5432,7 @@
         try {
           await Promise.all([
             loadEvolutionTemplates(false).catch(function () {}),
+            loadInsightForScope('today', { force: Boolean(forceRefresh), silent: !forceRefresh }).catch(function () {}),
             swrFetch('/api/panel/overview', renderOverviewData, {
               force: Boolean(forceRefresh),
               revealEl: el.ovwDayCard,
@@ -5075,7 +5567,20 @@
           updateNewConsultationSummary();
           return;
         }
-        el.ncFreeSlots.textContent = 'Carregando horários...';
+        el.ncFreeSlots.textContent = '';
+        var slotSkWrap = document.createElement('div');
+        slotSkWrap.style.display = 'flex';
+        slotSkWrap.style.gap = '6px';
+        slotSkWrap.setAttribute('aria-busy', 'true');
+        slotSkWrap.setAttribute('aria-label', 'Buscando horários livres');
+        for (var skI = 0; skI < 4; skI += 1) {
+          var skP = document.createElement('div');
+          skP.className = 'skeleton-pill skeleton-shimmer';
+          skP.style.width = '58px';
+          skP.style.height = '32px';
+          slotSkWrap.appendChild(skP);
+        }
+        el.ncFreeSlots.appendChild(slotSkWrap);
         try {
           var data = await apiFetch('/api/panel/slots-preview?date=' + encodeURIComponent(dateIso));
           state.ncBusyIntervals = data.busyIntervals || [];
@@ -6015,10 +6520,11 @@
         }));
         if (el.adPresession) {
           el.adPresession.textContent = '';
-          var loadingMsg = document.createElement('span');
-          loadingMsg.className = 'item-meta';
-          loadingMsg.textContent = 'Carregando resumo pré-sessão...';
-          el.adPresession.appendChild(loadingMsg);
+          var preSk = document.createElement('div');
+          preSk.className = 'skeleton-cell-bar skeleton-shimmer w-md';
+          preSk.style.height = '14px';
+          preSk.setAttribute('aria-hidden', 'true');
+          el.adPresession.appendChild(preSk);
           el.adPresession.classList.remove('hidden');
         }
         if (el.adTranscriptToggle && el.adTranscriptPanel) {
@@ -6029,7 +6535,7 @@
         if (el.adTranscriptInput) {
           el.adTranscriptInput.value = '';
           el.adTranscriptInput.disabled = true;
-          el.adTranscriptInput.placeholder = 'Carregando transcrição...';
+          el.adTranscriptInput.placeholder = 'Transcrição da sessão (se houver)...';
         }
         updateTranscriptBadge(Boolean(appt.hasTranscript));
         openOverlay(el.apptDetailModal);
@@ -9306,6 +9812,7 @@
 
       async function loadAvailability(forceRefresh) {
         var reqSeq = ++state.availabilityLoadSeq;
+        loadInsightForScope('occupancy', { force: forceRefresh === true, silent: !forceRefresh }).catch(function () {});
         await swrFetch(
           '/api/panel/availability',
           function (data) {
@@ -10019,15 +10526,23 @@
           var ageNum = calcAgeYears(p.birthDate);
           if (ageNum !== null) ageText = ageNum === 1 ? '1 ano' : ageNum + ' anos';
         }
+        var cleanCrp = (prof.crp || '').trim();
         var map = {
           paciente_nome: p.name || 'Paciente',
           paciente_cpf: formatCpfDocDisplay(p.cpf),
           paciente_idade: ageText,
-          profissional_nome: prof.name || 'Profissional',
-          profissional_crp: prof.crp || 'não informado',
+          profissional_nome: prof.displayName || prof.name || 'Profissional',
+          profissional_crp: cleanCrp,
           data_hoje: formatDateBr(getLocalTodayIso())
         };
-        return String(body || '').replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/gi, function (match, key) {
+        var out = String(body || '');
+        if (!cleanCrp) {
+          out = out
+            .replace(/\s*\(\s*CRP\s*\{\{\s*profissional_crp\s*\}\}\s*\)/gi, '')
+            .replace(/\s*[—–\-·|]\s*CRP\s*\{\{\s*profissional_crp\s*\}\}/gi, '')
+            .replace(/\bCRP\s*:?\s*\{\{\s*profissional_crp\s*\}\}/gi, '');
+        }
+        return out.replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/gi, function (match, key) {
           var k = String(key || '').toLowerCase();
           return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : match;
         });
@@ -10096,6 +10611,14 @@
           var actions = document.createElement('div');
           actions.className = 'item-actions';
 
+          var printEvoBtn = document.createElement('button');
+          printEvoBtn.type = 'button';
+          printEvoBtn.className = 'btn btn-secondary btn-sm';
+          printEvoBtn.textContent = 'Imprimir';
+          printEvoBtn.addEventListener('click', function () {
+            openEvolutionPrintModal([evo], 'Evolução clínica');
+          });
+
           var editBtn = document.createElement('button');
           editBtn.type = 'button';
           editBtn.className = 'btn btn-secondary btn-sm';
@@ -10112,6 +10635,7 @@
             requestDeleteEvolution(evo);
           });
 
+          actions.appendChild(printEvoBtn);
           actions.appendChild(editBtn);
           actions.appendChild(delBtn);
 
@@ -10333,18 +10857,947 @@
         renderPatientDocuments();
       }
 
-      function openDocumentViewModal(doc) {
+      /* ---------- Papel Timbrado Personalizável & Impressão A4 Unificada ---------- */
+      var LETTERHEAD_ACCENT_MAP = {
+        green: '#134a31',
+        graphite: '#27272a',
+        navy: '#1e3a5f'
+      };
+      state.letterhead = state.letterhead || null;
+      state.lhFormLayout = 'classic';
+      state.lhFormColor = 'green';
+      state.lhFormFontSize = '11pt';
+      state.lhFormScale = 'md';
+      state.lhPreviewMode = 'doc';
+      state.dvFontSizeOverride = null;
+      state.dvCurrentDoc = null;
+      state.dvIsDraft = false;
+
+      function formatLetterheadPhoneContact(raw) {
+        var input = String(raw || '').trim();
+        if (!input) return '';
+        function fmtSeg(seg) {
+          var t = seg.trim();
+          if (!t) return '';
+          if (/[@/]/.test(t) || /[a-zA-Z]/.test(t)) {
+            return t.replace(/(?:^|[\s(:])(?:\+?55)?(\d{10,11})(?!\d)/g, function (m, d) {
+              var prefix = m.slice(0, m.length - d.length).replace(/\+?55$/, '');
+              var formatted = d.length === 11
+                ? '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7)
+                : '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6);
+              return prefix + formatted;
+            });
+          }
+          var digits = t.replace(/\D/g, '');
+          if ((digits.length === 12 || digits.length === 13) && digits.indexOf('55') === 0) {
+            digits = digits.slice(2);
+          }
+          if (digits.length === 11) {
+            return '(' + digits.slice(0, 2) + ') ' + digits.slice(2, 7) + '-' + digits.slice(7);
+          }
+          if (digits.length === 10) {
+            return '(' + digits.slice(0, 2) + ') ' + digits.slice(2, 6) + '-' + digits.slice(6);
+          }
+          return t;
+        }
+        if (/[·|]/.test(input)) {
+          var sep = input.indexOf('·') !== -1 ? ' · ' : ' | ';
+          return input.split(/\s*[·|]\s*/).map(fmtSeg).filter(Boolean).join(sep);
+        }
+        return fmtSeg(input);
+      }
+
+      function normalizeDocFontSize(raw) {
+        if (raw === '10pt' || raw === '12pt' || raw === '13pt') return raw;
+        return '11pt';
+      }
+
+      function slugifyPdfBaseName(label) {
+        var cleaned = String(label || 'Documento-CFP')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-zA-Z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 48);
+        return cleaned || 'Documento-CFP';
+      }
+
+      function cleanDocumentBodyForPrint(rawContent, profName) {
+        var text = String(rawContent || '');
+        if (!text) return '';
+        // Never print literal "CRP não informado"
+        text = text
+          .replace(/\s*\(\s*CRP\s*:?\s*n[aã]o\s+informado\s*\)/gi, '')
+          .replace(/\s*[—–\-·|]\s*CRP\s*:?\s*n[aã]o\s+informado\b/gi, '')
+          .replace(/\bCRP\s*:?\s*n[aã]o\s+informado\b/gi, '');
+
+        var escapedProf = String(profName || '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        var isHtml = /<(p|br|div|ul|ol|li|h3|blockquote|strong|em|u)\b/i.test(text);
+        if (isHtml) {
+          // Strip redundant legacy trailing signature paragraphs (<p>Psicólogo(a)...</p> + <p>Prof Name</p> + <p>Local e data: ...</p>)
+          var sigTailRe = /<p>\s*Psic[oó]logo\(a\)[^<]{0,80}<\/p>\s*$/i;
+          if (sigTailRe.test(text)) {
+            text = text.replace(sigTailRe, '').trim();
+            if (escapedProf) {
+              text = text.replace(new RegExp('<p>\\s*(?:<strong>)?' + escapedProf + '(?:<\\/strong>)?\\s*<\\/p>\\s*$', 'i'), '').trim();
+            }
+            text = text.replace(/<p>\s*Local\s+e\s+data\s*:[^<]{0,80}<\/p>\s*$/i, '').trim();
+          }
+          return text;
+        }
+        var lines = text.replace(/\r\n?/g, '\n').split('\n');
+        while (lines.length > 0 && !lines[lines.length - 1].trim()) lines.pop();
+        if (lines.length > 0 && /^Psic[oó]logo\(a\)\b/i.test(lines[lines.length - 1].trim())) {
+          lines.pop();
+          while (lines.length > 0 && !lines[lines.length - 1].trim()) lines.pop();
+          if (lines.length > 0 && escapedProf && new RegExp('^' + escapedProf + '$', 'i').test(lines[lines.length - 1].trim())) {
+            lines.pop();
+            while (lines.length > 0 && !lines[lines.length - 1].trim()) lines.pop();
+          }
+          if (lines.length > 0 && /^Local\s+e\s+data\s*:/i.test(lines[lines.length - 1].trim())) {
+            lines.pop();
+            while (lines.length > 0 && !lines[lines.length - 1].trim()) lines.pop();
+          }
+        }
+        return lines.join('\n');
+      }
+
+      function buildFallbackLetterheadConfig() {
         var prof = state.profile || {};
-        el.dvProfName.textContent = prof.name || 'Profissional';
-        el.dvProfCrp.textContent = prof.crp ? 'CRP: ' + prof.crp : '';
+        var contactParts = [];
+        if (prof.phone) contactParts.push(formatLetterheadPhoneContact(prof.phone));
+        if (prof.publicEmail) contactParts.push(prof.publicEmail);
+        var headerName = prof.displayName || prof.name || 'Profissional';
+        return {
+          layout: 'classic',
+          accentColor: 'green',
+          accentHex: '#134a31',
+          fontSize: '11pt',
+          showLogo: true,
+          logoScale: 'md',
+          showWatermark: false,
+          showSignature: true,
+          applyToReceipts: true,
+          headerName: null,
+          headerCrp: null,
+          headerSpecialty: null,
+          headerContact: null,
+          headerAddress: null,
+          footerText: null,
+          resolved: {
+            headerName: headerName,
+            headerCrp: prof.crp || '',
+            headerSpecialty: prof.headline || '',
+            headerContact: contactParts.join(' · '),
+            headerAddress: prof.clinicAddress || '',
+            footerText: '',
+            accentHex: '#134a31'
+          },
+          hasLogo: false,
+          logoVersion: 0,
+          logoUrl: null,
+          hasSignature: false,
+          signatureVersion: 0,
+          signatureUrl: null
+        };
+      }
+
+      function getEffectiveLetterheadConfig(fromForm) {
+        var base = state.letterhead || buildFallbackLetterheadConfig();
+        var prof = state.profile || {};
+        var fallback = buildFallbackLetterheadConfig().resolved;
+        if (!fromForm) {
+          var colorKey = base.accentColor || 'green';
+          var hex = LETTERHEAD_ACCENT_MAP[colorKey] || '#134a31';
+          var r = base.resolved || {};
+          return {
+            layout: base.layout || 'classic',
+            accentColor: colorKey,
+            accentHex: hex,
+            fontSize: normalizeDocFontSize(base.fontSize),
+            showLogo: base.showLogo !== false,
+            logoScale: base.logoScale || 'md',
+            showWatermark: Boolean(base.showWatermark),
+            showSignature: base.showSignature !== false,
+            applyToReceipts: base.applyToReceipts !== false,
+            headerName: r.headerName || base.headerName || fallback.headerName,
+            headerCrp: r.headerCrp || base.headerCrp || fallback.headerCrp,
+            headerSpecialty: r.headerSpecialty || base.headerSpecialty || fallback.headerSpecialty,
+            headerContact: formatLetterheadPhoneContact(r.headerContact || base.headerContact || fallback.headerContact),
+            headerAddress: r.headerAddress || base.headerAddress || fallback.headerAddress,
+            footerText: (r.footerText !== undefined ? r.footerText : (base.footerText || '')) || '',
+            hasLogo: Boolean(base.hasLogo && base.logoUrl),
+            logoUrl: base.logoUrl || null,
+            hasSignature: Boolean(base.hasSignature && base.signatureUrl),
+            signatureUrl: base.signatureUrl || null
+          };
+        }
+        var formColor = state.lhFormColor || 'green';
+        var formHex = LETTERHEAD_ACCENT_MAP[formColor] || '#134a31';
+        var hName = el.lhHeaderName ? el.lhHeaderName.value.trim() : '';
+        var hCrp = el.lhHeaderCrp ? el.lhHeaderCrp.value.trim() : '';
+        var hSpec = el.lhHeaderSpecialty ? el.lhHeaderSpecialty.value.trim() : '';
+        var hContact = el.lhHeaderContact ? el.lhHeaderContact.value.trim() : '';
+        var hAddr = el.lhHeaderAddress ? el.lhHeaderAddress.value.trim() : '';
+        var fText = el.lhFooterText ? el.lhFooterText.value.trim() : '';
+        return {
+          layout: state.lhFormLayout || 'classic',
+          accentColor: formColor,
+          accentHex: formHex,
+          fontSize: normalizeDocFontSize(state.lhFormFontSize),
+          showLogo: el.lhShowLogo ? Boolean(el.lhShowLogo.checked) : true,
+          logoScale: state.lhFormScale || 'md',
+          showWatermark: el.lhShowWatermark ? Boolean(el.lhShowWatermark.checked) : false,
+          showSignature: el.lhShowSignature ? Boolean(el.lhShowSignature.checked) : true,
+          applyToReceipts: el.lhApplyReceipts ? Boolean(el.lhApplyReceipts.checked) : true,
+          headerName: hName || prof.displayName || prof.name || 'Profissional',
+          headerCrp: hCrp || prof.crp || '',
+          headerSpecialty: hSpec || prof.headline || '',
+          headerContact: formatLetterheadPhoneContact(hContact || fallback.headerContact),
+          headerAddress: hAddr || prof.clinicAddress || '',
+          footerText: fText,
+          hasLogo: Boolean(base.hasLogo && base.logoUrl),
+          logoUrl: base.logoUrl || null,
+          hasSignature: Boolean(base.hasSignature && base.signatureUrl),
+          signatureUrl: base.signatureUrl || null
+        };
+      }
+
+      function buildLetterheadHeaderEl(cfg) {
+        var layout = cfg.layout || 'classic';
+        var header = document.createElement('div');
+        header.className = 'lh-header lh-header-' + layout;
+
+        var shouldShowLogo = layout !== 'minimal' && cfg.showLogo && cfg.hasLogo && cfg.logoUrl;
+        if (shouldShowLogo) {
+          var img = document.createElement('img');
+          img.className = 'lh-header-logo lh-logo-' + (cfg.logoScale || 'md');
+          img.src = cfg.logoUrl;
+          img.alt = 'Logo do consultório';
+          img.decoding = 'async';
+          header.appendChild(img);
+        }
+
+        var metaHost = layout === 'editorial' ? document.createElement('div') : header;
+        if (layout === 'editorial') {
+          metaHost.className = 'lh-header-meta-col';
+        }
+
+        // Professional Name + CRP side-by-side cleanly (omits CRP completely if empty)
+        var headingRow = document.createElement('div');
+        headingRow.className = 'lh-prof-heading';
+        var nameEl = document.createElement('span');
+        nameEl.className = 'lh-prof-name';
+        nameEl.textContent = cfg.headerName || 'Profissional';
+        headingRow.appendChild(nameEl);
+
+        if (cfg.headerCrp && cfg.headerCrp.trim()) {
+          var crpEl = document.createElement('span');
+          crpEl.className = 'lh-prof-crp-inline';
+          var crpTxt = cfg.headerCrp.trim();
+          crpEl.textContent = /^crp/i.test(crpTxt) ? crpTxt : 'CRP ' + crpTxt;
+          headingRow.appendChild(crpEl);
+        }
+        metaHost.appendChild(headingRow);
+
+        if (cfg.headerSpecialty) {
+          var specEl = document.createElement('div');
+          specEl.className = 'lh-prof-spec';
+          specEl.textContent = cfg.headerSpecialty;
+          metaHost.appendChild(specEl);
+        }
+        if (cfg.headerContact) {
+          var contEl = document.createElement('div');
+          contEl.className = 'lh-prof-contact';
+          contEl.textContent = cfg.headerContact;
+          metaHost.appendChild(contEl);
+        }
+        if (cfg.headerAddress) {
+          var addrEl = document.createElement('div');
+          addrEl.className = 'lh-prof-contact';
+          addrEl.textContent = cfg.headerAddress;
+          metaHost.appendChild(addrEl);
+        }
+
+        if (layout === 'editorial') {
+          header.appendChild(metaHost);
+        }
+        return header;
+      }
+
+      function buildLetterheadWatermarkEl(cfg) {
+        if (!cfg.showWatermark || !cfg.hasLogo || !cfg.logoUrl) return null;
+        var wm = document.createElement('div');
+        wm.className = 'lh-watermark';
+        wm.setAttribute('aria-hidden', 'true');
+        var img = document.createElement('img');
+        img.src = cfg.logoUrl;
+        img.alt = '';
+        img.decoding = 'async';
+        wm.appendChild(img);
+        return wm;
+      }
+
+      function buildLetterheadSignatureEl(cfg) {
+        var sig = document.createElement('div');
+        sig.className = 'lh-signature-block';
+        if (cfg.showSignature && cfg.hasSignature && cfg.signatureUrl) {
+          var imgWrap = document.createElement('div');
+          imgWrap.className = 'lh-sig-img-wrap';
+          var sigImg = document.createElement('img');
+          sigImg.className = 'lh-sig-img';
+          sigImg.src = cfg.signatureUrl;
+          sigImg.alt = 'Assinatura profissional';
+          sigImg.decoding = 'async';
+          imgWrap.appendChild(sigImg);
+          sig.appendChild(imgWrap);
+        } else {
+          var spaceEl = document.createElement('div');
+          spaceEl.className = 'lh-sig-space';
+          spaceEl.setAttribute('aria-hidden', 'true');
+          sig.appendChild(spaceEl);
+        }
+        var rule = document.createElement('div');
+        rule.className = 'lh-sig-rule';
+        rule.setAttribute('aria-hidden', 'true');
+        sig.appendChild(rule);
+
+        var nameStrong = document.createElement('strong');
+        nameStrong.className = 'lh-sig-name';
+        nameStrong.textContent = cfg.headerName || 'Profissional';
+        sig.appendChild(nameStrong);
+
+        var crpLine = document.createElement('div');
+        crpLine.className = 'lh-sig-crp';
+        var crpVal = (cfg.headerCrp || '').trim();
+        crpLine.textContent = crpVal
+          ? 'Psicólogo(a) · ' + (/^crp/i.test(crpVal) ? crpVal : 'CRP ' + crpVal)
+          : 'Psicólogo(a)';
+        sig.appendChild(crpLine);
+        return sig;
+      }
+
+      function buildLetterheadFooterEl(cfg, issuedDateBr) {
+        if (!issuedDateBr && !cfg.footerText) return null;
+        var wrap = document.createElement('div');
+        wrap.className = 'lh-sheet-footer-block';
+        if (issuedDateBr) {
+          var issuedEl = document.createElement('div');
+          issuedEl.className = 'lh-footer-issued';
+          issuedEl.textContent = 'Emitido em ' + issuedDateBr;
+          wrap.appendChild(issuedEl);
+        }
+        if (cfg.footerText) {
+          var customEl = document.createElement('div');
+          customEl.className = 'lh-footer-custom';
+          customEl.textContent = cfg.footerText;
+          wrap.appendChild(customEl);
+        }
+        return wrap;
+      }
+
+      function waitForImagesInContainer(rootEl) {
+        if (!rootEl) return Promise.resolve();
+        var imgs = Array.prototype.slice.call(rootEl.querySelectorAll('img')).filter(function (img) {
+          var src = img.getAttribute('src');
+          return Boolean(src && src.trim().length > 0 && !img.closest('.hidden'));
+        });
+        if (imgs.length === 0) return Promise.resolve();
+        var tasks = imgs.map(function (img) {
+          if (img.complete && img.naturalWidth > 0) {
+            return typeof img.decode === 'function' ? img.decode().catch(function () {}) : Promise.resolve();
+          }
+          return new Promise(function (resolve) {
+            var done = function () {
+              img.removeEventListener('load', done);
+              img.removeEventListener('error', done);
+              if (typeof img.decode === 'function') {
+                img.decode().catch(function () {}).finally(resolve);
+              } else {
+                resolve();
+              }
+            };
+            img.addEventListener('load', done, { once: true });
+            img.addEventListener('error', done, { once: true });
+          });
+        });
+        return Promise.race([
+          Promise.all(tasks),
+          new Promise(function (resolve) { setTimeout(resolve, 1800); })
+        ]);
+      }
+
+      function wrapInPrintShell(sheetEl) {
+        var table = document.createElement('table');
+        table.className = 'lh-print-shell';
+
+        var thead = document.createElement('thead');
+        var thr = document.createElement('tr');
+        var thd = document.createElement('td');
+        var topSpacer = document.createElement('div');
+        topSpacer.className = 'lh-print-spacer-top';
+        topSpacer.setAttribute('aria-hidden', 'true');
+        thd.appendChild(topSpacer);
+        thr.appendChild(thd);
+        thead.appendChild(thr);
+
+        var tbody = document.createElement('tbody');
+        var tbr = document.createElement('tr');
+        var tbd = document.createElement('td');
+        tbd.className = 'lh-print-body-cell';
+        tbd.appendChild(sheetEl);
+        tbr.appendChild(tbd);
+        tbody.appendChild(tbr);
+
+        var tfoot = document.createElement('tfoot');
+        var tfr = document.createElement('tr');
+        var tfd = document.createElement('td');
+        var botSpacer = document.createElement('div');
+        botSpacer.className = 'lh-print-spacer-bottom';
+        botSpacer.setAttribute('aria-hidden', 'true');
+        tfd.appendChild(botSpacer);
+        tfr.appendChild(tfd);
+        tfoot.appendChild(tfr);
+
+        table.appendChild(thead);
+        table.appendChild(tbody);
+        table.appendChild(tfoot);
+        return table;
+      }
+
+      async function printSheetWhenImagesReady(rootEl, suggestedTitle) {
+        await waitForImagesInContainer(rootEl);
+        var cleanTitle = typeof suggestedTitle === 'string' ? suggestedTitle.trim() : '';
+        if (!cleanTitle) {
+          window.print();
+          return;
+        }
+        var originalTitle = document.title;
+        var restored = false;
+        var fallbackTimer = null;
+        function restoreTitle() {
+          if (restored) return;
+          restored = true;
+          if (fallbackTimer) {
+            clearTimeout(fallbackTimer);
+            fallbackTimer = null;
+          }
+          window.removeEventListener('afterprint', restoreTitle);
+          document.title = originalTitle;
+        }
+        document.title = cleanTitle;
+        window.addEventListener('afterprint', restoreTitle, { once: true });
+        try {
+          window.print();
+        } finally {
+          fallbackTimer = setTimeout(restoreTitle, 3000);
+        }
+      }
+
+      function buildLetterheadSampleSheet(cfg, mode, isCompactPreview) {
+        var sheet = document.createElement('div');
+        sheet.className = 'lh-sheet' + (isCompactPreview ? ' lh-sheet-preview' : '');
+        sheet.style.setProperty('--lh-accent', cfg.accentHex || '#134a31');
+        sheet.style.setProperty('--doc-font-size', normalizeDocFontSize(cfg.fontSize));
+
+        var wm = buildLetterheadWatermarkEl(cfg);
+        if (wm) sheet.appendChild(wm);
+        sheet.appendChild(buildLetterheadHeaderEl(cfg));
+
+        var titleEl = document.createElement('h3');
+        titleEl.className = 'lh-doc-title';
+        var subEl = document.createElement('div');
+        subEl.className = 'lh-doc-subtitle';
+        var bodyWrap = document.createElement('div');
+        bodyWrap.className = 'doc-print-body rich-clinical-body';
+
+        if (mode === 'evo') {
+          titleEl.textContent = 'Registro de Evolução Clínica';
+          subEl.textContent = 'Prontuário Psicológico · Res. CFP nº 01/2009';
+          sheet.appendChild(titleEl);
+          sheet.appendChild(subEl);
+
+          var patBar = document.createElement('div');
+          patBar.className = 'lh-patient-meta';
+          var p1 = document.createElement('span');
+          p1.textContent = 'Paciente: Mariana Costa (exemplo)';
+          var p2 = document.createElement('span');
+          p2.textContent = 'Data: ' + formatDateBr(getLocalTodayIso());
+          patBar.appendChild(p1);
+          patBar.appendChild(p2);
+          sheet.appendChild(patBar);
+
+          var entry = document.createElement('div');
+          entry.className = 'lh-evo-entry';
+          var pA = document.createElement('p');
+          pA.textContent = 'Paciente compareceu pontualmente à sessão, relatando melhora progressiva na rotina de sono e redução de episódios ansiosos ao longo da semana.';
+          var pB = document.createElement('p');
+          pB.textContent = 'Foram trabalhadas estratégias cognitivas de regulação emocional e definido plano prático para a próxima semana.';
+          entry.appendChild(pA);
+          entry.appendChild(pB);
+          bodyWrap.appendChild(entry);
+          sheet.appendChild(bodyWrap);
+        } else {
+          titleEl.textContent = 'Declaração de Acompanhamento Psicológico';
+          subEl.textContent = 'Documento Psicológico · Res. CFP nº 06/2019';
+          sheet.appendChild(titleEl);
+          sheet.appendChild(subEl);
+
+          var pDoc1 = document.createElement('p');
+          pDoc1.textContent = 'Declaro, para os devidos fins, que Mariana Costa encontra-se em acompanhamento psicológico regular neste consultório, com frequência semanal.';
+          var pDoc2 = document.createElement('p');
+          pDoc2.textContent = 'Este documento possui validade exclusiva para a finalidade solicitada pela pessoa atendida.';
+          bodyWrap.appendChild(pDoc1);
+          bodyWrap.appendChild(pDoc2);
+          sheet.appendChild(bodyWrap);
+        }
+
+        sheet.appendChild(buildLetterheadSignatureEl(cfg));
+
+        var sampleFoot = buildLetterheadFooterEl(cfg, formatDateBr(getLocalTodayIso()));
+        if (sampleFoot) {
+          sheet.appendChild(sampleFoot);
+        }
+        return sheet;
+      }
+
+      function renderLetterheadLivePreview() {
+        if (!el.lhA4Preview) return;
+        var cfg = getEffectiveLetterheadConfig(true);
+        el.lhA4Preview.textContent = '';
+        el.lhA4Preview.appendChild(buildLetterheadSampleSheet(cfg, state.lhPreviewMode || 'doc', true));
+      }
+
+      function updateLetterheadFooterCounter() {
+        if (!el.lhFooterText || !el.lhFooterCount) return;
+        var len = el.lhFooterText.value.length;
+        el.lhFooterCount.textContent = len + '/240';
+        el.lhFooterCount.classList.toggle('is-near-limit', len >= 210);
+      }
+
+      function hydrateLetterheadForm(data) {
+        if (!data) return;
+        state.lhFormLayout = data.layout || 'classic';
+        state.lhFormColor = data.accentColor || 'green';
+        state.lhFormFontSize = normalizeDocFontSize(data.fontSize);
+        state.lhFormScale = data.logoScale || 'md';
+
+        document.querySelectorAll('[data-lh-layout]').forEach(function (btn) {
+          var active = btn.getAttribute('data-lh-layout') === state.lhFormLayout;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        document.querySelectorAll('[data-lh-color]').forEach(function (btn) {
+          var active = btn.getAttribute('data-lh-color') === state.lhFormColor;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        document.querySelectorAll('[data-lh-font-size]').forEach(function (btn) {
+          var active = btn.getAttribute('data-lh-font-size') === state.lhFormFontSize;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        document.querySelectorAll('[data-lh-scale]').forEach(function (btn) {
+          btn.classList.toggle('active', btn.getAttribute('data-lh-scale') === state.lhFormScale);
+        });
+
+        if (el.lhShowLogo) el.lhShowLogo.checked = data.showLogo !== false;
+        if (el.lhShowWatermark) el.lhShowWatermark.checked = Boolean(data.showWatermark);
+        if (el.lhShowSignature) el.lhShowSignature.checked = data.showSignature !== false;
+        if (el.lhApplyReceipts) el.lhApplyReceipts.checked = data.applyToReceipts !== false;
+
+        if (el.lhHeaderName) el.lhHeaderName.value = data.headerName || '';
+        if (el.lhHeaderCrp) el.lhHeaderCrp.value = data.headerCrp || '';
+        if (el.lhHeaderSpecialty) el.lhHeaderSpecialty.value = data.headerSpecialty || '';
+        if (el.lhHeaderContact) el.lhHeaderContact.value = data.headerContact || '';
+        if (el.lhHeaderAddress) el.lhHeaderAddress.value = data.headerAddress || '';
+        if (el.lhFooterText) el.lhFooterText.value = data.footerText || '';
+        updateLetterheadFooterCounter();
+
+        if (el.lhLogoPreviewImg && el.lhLogoEmpty && el.lhLogoRemoveBtn) {
+          if (data.hasLogo && data.logoUrl) {
+            el.lhLogoPreviewImg.src = data.logoUrl;
+            el.lhLogoPreviewImg.classList.remove('hidden');
+            el.lhLogoEmpty.classList.add('hidden');
+            el.lhLogoRemoveBtn.classList.remove('hidden');
+          } else {
+            el.lhLogoPreviewImg.src = '';
+            el.lhLogoPreviewImg.classList.add('hidden');
+            el.lhLogoEmpty.classList.remove('hidden');
+            el.lhLogoRemoveBtn.classList.add('hidden');
+          }
+        }
+        if (el.lhSigPreviewImg && el.lhSigEmpty && el.lhSigRemoveBtn) {
+          if (data.hasSignature && data.signatureUrl) {
+            el.lhSigPreviewImg.src = data.signatureUrl;
+            el.lhSigPreviewImg.classList.remove('hidden');
+            el.lhSigEmpty.classList.add('hidden');
+            el.lhSigRemoveBtn.classList.remove('hidden');
+          } else {
+            el.lhSigPreviewImg.src = '';
+            el.lhSigPreviewImg.classList.add('hidden');
+            el.lhSigEmpty.classList.remove('hidden');
+            el.lhSigRemoveBtn.classList.add('hidden');
+          }
+        }
+        renderLetterheadLivePreview();
+      }
+
+      async function loadLetterheadSettings(forceRefresh) {
+        return swrFetch(
+          '/api/letterhead',
+          function (data) {
+            state.letterhead = data || buildFallbackLetterheadConfig();
+            hydrateLetterheadForm(state.letterhead);
+          },
+          { force: forceRefresh === true }
+        );
+      }
+
+      async function ensureLetterheadLoaded() {
+        if (state.letterhead) return state.letterhead;
+        try {
+          var data = await fetchDedupedGet('/api/letterhead');
+          state.letterhead = data || buildFallbackLetterheadConfig();
+          return state.letterhead;
+        } catch (_err) {
+          return buildFallbackLetterheadConfig();
+        }
+      }
+
+      async function uploadLetterheadAsset(assetType, file) {
+        if (!file) return;
+        if (file.size > 5 * 1024 * 1024) {
+          showBoxError(el.lhError, 'A imagem excede o limite máximo de 5 MB.');
+          return;
+        }
+        showBoxError(el.lhError, '');
+        if (el.lhOk) {
+          el.lhOk.textContent = '';
+          el.lhOk.className = 'alert alert-ok';
+        }
+        var btn = assetType === 'logo' ? el.lhLogoUploadBtn : el.lhSigUploadBtn;
+        setActionButtonBusy(btn, true, 'Enviando...');
+        var ok = false;
+        try {
+          var fd = new FormData();
+          fd.append('file', file);
+          var res = await fetch('/api/letterhead/' + assetType, {
+            method: 'POST',
+            credentials: 'same-origin',
+            body: fd
+          });
+          var body = await res.json().catch(function () { return {}; });
+          if (!res.ok) {
+            throw new Error(body.error || 'Não foi possível enviar a imagem.');
+          }
+          state.letterhead = body;
+          panelMemoryCache.delete('/api/letterhead');
+          setCachedEntry('/api/letterhead', body);
+          hydrateLetterheadForm(body);
+          ok = true;
+          showAlert(assetType === 'logo' ? 'Logo atualizada no papel timbrado.' : 'Assinatura atualizada no papel timbrado.', 'ok');
+        } catch (err) {
+          showBoxError(el.lhError, err.message || 'Erro ao enviar imagem.');
+        } finally {
+          var fileInput = assetType === 'logo' ? el.lhLogoFile : el.lhSigFile;
+          if (fileInput) fileInput.value = '';
+          setActionButtonBusy(btn, false, null, ok ? { successLabel: 'Enviado' } : undefined);
+        }
+      }
+
+      async function removeLetterheadAsset(assetType) {
+        showBoxError(el.lhError, '');
+        var btn = assetType === 'logo' ? el.lhLogoRemoveBtn : el.lhSigRemoveBtn;
+        setActionButtonBusy(btn, true, 'Removendo...');
+        try {
+          var updated = await apiFetch('/api/letterhead/' + assetType, {
+            method: 'DELETE',
+            credentials: 'same-origin'
+          });
+          state.letterhead = updated;
+          setCachedEntry('/api/letterhead', updated);
+          hydrateLetterheadForm(updated);
+          showAlert(assetType === 'logo' ? 'Logo removida do papel timbrado.' : 'Assinatura removida do papel timbrado.', 'ok');
+        } catch (err) {
+          showBoxError(el.lhError, err.message || 'Não foi possível remover a imagem.');
+        } finally {
+          setActionButtonBusy(btn, false);
+        }
+      }
+
+      async function saveLetterheadSettings() {
+        showBoxError(el.lhError, '');
+        setActionButtonBusy(el.lhSaveBtn, true, 'Salvando...');
+        var ok = false;
+        try {
+          var payload = {
+            layout: state.lhFormLayout || 'classic',
+            accentColor: state.lhFormColor || 'green',
+            fontSize: normalizeDocFontSize(state.lhFormFontSize),
+            showLogo: el.lhShowLogo ? Boolean(el.lhShowLogo.checked) : true,
+            logoScale: state.lhFormScale || 'md',
+            showWatermark: el.lhShowWatermark ? Boolean(el.lhShowWatermark.checked) : false,
+            showSignature: el.lhShowSignature ? Boolean(el.lhShowSignature.checked) : true,
+            applyToReceipts: el.lhApplyReceipts ? Boolean(el.lhApplyReceipts.checked) : true,
+            headerName: el.lhHeaderName ? (el.lhHeaderName.value.trim() || null) : null,
+            headerCrp: el.lhHeaderCrp ? (el.lhHeaderCrp.value.trim() || null) : null,
+            headerSpecialty: el.lhHeaderSpecialty ? (el.lhHeaderSpecialty.value.trim() || null) : null,
+            headerContact: el.lhHeaderContact ? (el.lhHeaderContact.value.trim() || null) : null,
+            headerAddress: el.lhHeaderAddress ? (el.lhHeaderAddress.value.trim() || null) : null,
+            footerText: el.lhFooterText ? (el.lhFooterText.value.trim() || null) : null
+          };
+          var updated = await apiFetch('/api/letterhead', {
+            method: 'PUT',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          state.letterhead = updated;
+          setCachedEntry('/api/letterhead', updated);
+          hydrateLetterheadForm(updated);
+          ok = true;
+          showAlert('Papel timbrado salvo com sucesso.', 'ok');
+        } catch (err) {
+          showBoxError(el.lhError, err.message || 'Não foi possível salvar o papel timbrado.');
+        } finally {
+          setActionButtonBusy(el.lhSaveBtn, false, null, ok ? { successLabel: 'Salvo' } : undefined);
+        }
+      }
+
+      async function openEvolutionPrintModal(evolutions, headingTitle) {
+        if (!el.letterheadPrintModal || !el.lpmSheetHost) return;
+        var list = Array.isArray(evolutions) ? evolutions : [];
+        if (list.length === 0) {
+          showAlert('Nenhuma evolução clínica registrada para imprimir.', 'error');
+          return;
+        }
+        await ensureLetterheadLoaded();
+        var cfg = getEffectiveLetterheadConfig(false);
+        var patName = (el.pfName && el.pfName.value.trim()) || (el.pfTitle && el.pfTitle.textContent) || 'Paciente';
+        var patCpf = (el.pfCpf && el.pfCpf.value.trim()) || '';
+
+        if (el.lpmTitle) el.lpmTitle.textContent = headingTitle || 'Impressão de Evoluções';
+        el.lpmSheetHost.textContent = '';
+
+        var sheet = document.createElement('div');
+        sheet.className = 'lh-sheet';
+        sheet.style.setProperty('--lh-accent', cfg.accentHex || '#134a31');
+        sheet.style.setProperty('--doc-font-size', normalizeDocFontSize(cfg.fontSize));
+
+        var wm = buildLetterheadWatermarkEl(cfg);
+        if (wm) sheet.appendChild(wm);
+        sheet.appendChild(buildLetterheadHeaderEl(cfg));
+
+        var docTitle = document.createElement('h3');
+        docTitle.className = 'lh-doc-title';
+        docTitle.textContent = list.length > 1 ? 'Histórico de Evoluções Clínicas' : 'Evolução Clínica';
+        var docSub = document.createElement('div');
+        docSub.className = 'lh-doc-subtitle';
+        docSub.textContent = 'Prontuário Psicológico · Res. CFP nº 01/2009';
+        sheet.appendChild(docTitle);
+        sheet.appendChild(docSub);
+
+        var patMeta = document.createElement('div');
+        patMeta.className = 'lh-patient-meta';
+        var pNameSpan = document.createElement('span');
+        pNameSpan.textContent = 'Paciente: ' + patName;
+        patMeta.appendChild(pNameSpan);
+        if (patCpf) {
+          var pCpfSpan = document.createElement('span');
+          pCpfSpan.textContent = 'CPF: ' + patCpf;
+          patMeta.appendChild(pCpfSpan);
+        }
+        var pCountSpan = document.createElement('span');
+        pCountSpan.textContent = list.length === 1 ? '1 registro' : list.length + ' registros';
+        patMeta.appendChild(pCountSpan);
+        sheet.appendChild(patMeta);
+
+        var bodyWrap = document.createElement('div');
+        bodyWrap.className = 'doc-print-body lh-privacy-body';
+        list.forEach(function (evo) {
+          var entry = document.createElement('div');
+          entry.className = 'lh-evo-entry';
+          var head = document.createElement('div');
+          head.className = 'lh-evo-entry-head';
+          var dTag = document.createElement('span');
+          dTag.className = 'lh-evo-date-tag';
+          dTag.textContent = formatDateBr(evo.sessionDate);
+          head.appendChild(dTag);
+          if (evo.title) {
+            var tStrong = document.createElement('strong');
+            tStrong.textContent = evo.title;
+            head.appendChild(tStrong);
+          }
+          var evoBody = document.createElement('div');
+          evoBody.className = 'rich-clinical-body';
+          renderRichContent(evoBody, evo.content || '');
+          entry.appendChild(head);
+          entry.appendChild(evoBody);
+          bodyWrap.appendChild(entry);
+        });
+        sheet.appendChild(bodyWrap);
+
+        sheet.appendChild(buildLetterheadSignatureEl(cfg));
+        var evoFoot = buildLetterheadFooterEl(cfg, formatDateBr(getLocalTodayIso()));
+        if (evoFoot) {
+          sheet.appendChild(evoFoot);
+        }
+
+        var evoDateIso = list.length === 1 && list[0] && list[0].sessionDate
+          ? String(list[0].sessionDate).slice(0, 10)
+          : getLocalTodayIso();
+        state.lpmSuggestedTitle = list.length > 1
+          ? 'Historico-Evolucoes-' + getLocalTodayIso()
+          : 'Evolucao-Clinica-' + evoDateIso;
+
+        el.lpmSheetHost.appendChild(wrapInPrintShell(sheet));
+        openOverlay(el.letterheadPrintModal);
+      }
+
+      function syncDocViewFontButtons(size) {
+        var norm = normalizeDocFontSize(size);
+        document.querySelectorAll('[data-dv-font-size]').forEach(function (btn) {
+          btn.classList.toggle('active', btn.getAttribute('data-dv-font-size') === norm);
+        });
+        if (el.dvSheet) {
+          el.dvSheet.style.setProperty('--doc-font-size', norm);
+        }
+      }
+
+      function applyDocumentLetterheadDom(doc, isDraft) {
+        var cfg = getEffectiveLetterheadConfig(false);
+        var activeFontSize = normalizeDocFontSize(state.dvFontSizeOverride || cfg.fontSize || '11pt');
+        if (el.dvSheet) {
+          el.dvSheet.style.setProperty('--lh-accent', cfg.accentHex || '#134a31');
+          el.dvSheet.style.setProperty('--doc-font-size', activeFontSize);
+        }
+        syncDocViewFontButtons(activeFontSize);
+
+        if (el.dvModalHeading) {
+          el.dvModalHeading.textContent = isDraft ? 'Pré-visualização A4 (rascunho)' : 'Visualização A4 do documento';
+        }
+        if (el.dvModalSub) {
+          el.dvModalSub.textContent = isDraft
+            ? 'Revise o papel timbrado, fonte e assinatura antes de emitir e salvar no prontuário.'
+            : 'Prévia fiel do papel timbrado pronto para impressão ou PDF.';
+        }
+
+        // Warnings outside the printed paper (unfilled brackets or missing CRP)
+        if (el.dvWarningsBar) {
+          var warnings = [];
+          var plainCheck = String(doc.content || '').replace(/<[^>]+>/g, ' ');
+          if (/\[[^\]\n]{2,140}\]/.test(plainCheck)) {
+            warnings.push('Existem trechos entre colchetes ([...]) ainda não preenchidos no texto.');
+          }
+          if (!cfg.headerCrp || !cfg.headerCrp.trim()) {
+            warnings.push('Seu CRP ainda não está preenchido em Configurações (será omitido da folha impressa).');
+          }
+          if (warnings.length > 0) {
+            el.dvWarningsBar.textContent = warnings.join(' ');
+            el.dvWarningsBar.classList.remove('hidden');
+          } else {
+            el.dvWarningsBar.textContent = '';
+            el.dvWarningsBar.classList.add('hidden');
+          }
+        }
+
+        if (el.dvIssueSaveBtn && el.dvPrintBtn) {
+          el.dvIssueSaveBtn.classList.toggle('hidden', !isDraft);
+          el.dvPrintBtn.className = isDraft ? 'btn btn-secondary' : 'btn btn-primary';
+        }
+
+        if (el.dvLhWatermark) {
+          el.dvLhWatermark.textContent = '';
+          if (cfg.showWatermark && cfg.hasLogo && cfg.logoUrl) {
+            var wImg = document.createElement('img');
+            wImg.src = cfg.logoUrl;
+            wImg.alt = '';
+            wImg.decoding = 'async';
+            el.dvLhWatermark.appendChild(wImg);
+            el.dvLhWatermark.classList.remove('hidden');
+          } else {
+            el.dvLhWatermark.classList.add('hidden');
+          }
+        }
+        if (el.dvLhHeader) {
+          el.dvLhHeader.textContent = '';
+          el.dvLhHeader.appendChild(buildLetterheadHeaderEl(cfg));
+        }
+        el.dvProfName.textContent = cfg.headerName;
+        el.dvProfCrp.textContent = cfg.headerCrp ? 'CRP: ' + cfg.headerCrp : '';
         el.dvDocTitle.textContent = doc.title;
-        el.dvDocCat.textContent = DOC_CATEGORY_LABELS[doc.category] || doc.category;
+
+        // Single title: hide category subtitle when it repeats the document title
+        var catLabel = DOC_CATEGORY_LABELS[doc.category] || '';
+        var normTitle = String(doc.title || '').trim().toLowerCase();
+        var normCat = String(catLabel || '').trim().toLowerCase();
+        if (catLabel && normCat && normCat !== normTitle) {
+          el.dvDocCat.textContent = catLabel;
+          el.dvDocCat.classList.remove('hidden');
+        } else {
+          el.dvDocCat.textContent = '';
+          el.dvDocCat.classList.add('hidden');
+        }
+
         el.dvDocBody.className = 'doc-print-body rich-clinical-body';
-        renderRichContent(el.dvDocBody, doc.content || '');
-        el.dvIssuedDate.textContent = doc.issuedDateBr || formatDateBr((doc.issuedAt || '').slice(0, 10));
-        el.dvSignName.textContent = prof.name || 'Profissional';
-        el.dvSignCrp.textContent = prof.crp ? 'Psicólogo(a) — CRP ' + prof.crp : 'Psicólogo(a)';
+        var cleanedBody = cleanDocumentBodyForPrint(doc.content || '', cfg.headerName);
+        renderRichContent(el.dvDocBody, cleanedBody);
+
+        var hasDigitalSig = Boolean(cfg.showSignature && cfg.hasSignature && cfg.signatureUrl);
+        if (el.dvSignImgWrap && el.dvSignImg) {
+          if (hasDigitalSig) {
+            el.dvSignImg.src = cfg.signatureUrl;
+            el.dvSignImgWrap.classList.remove('hidden');
+          } else {
+            el.dvSignImg.src = '';
+            el.dvSignImgWrap.classList.add('hidden');
+          }
+        }
+        if (el.dvSignSpace) {
+          el.dvSignSpace.classList.toggle('hidden', hasDigitalSig);
+        }
+        el.dvSignName.textContent = cfg.headerName;
+        var crpClean = (cfg.headerCrp || '').trim();
+        el.dvSignCrp.textContent = crpClean
+          ? 'Psicólogo(a) · ' + (/^crp/i.test(crpClean) ? crpClean : 'CRP ' + crpClean)
+          : 'Psicólogo(a)';
+
+        el.dvIssuedDate.textContent = doc.issuedDateBr || formatDateBr((doc.issuedAt || '').slice(0, 10) || getLocalTodayIso());
+        if (el.dvLhFooter) {
+          if (cfg.footerText) {
+            el.dvLhFooter.textContent = cfg.footerText;
+            el.dvLhFooter.classList.remove('hidden');
+          } else {
+            el.dvLhFooter.textContent = '';
+            el.dvLhFooter.classList.add('hidden');
+          }
+        }
+      }
+
+      function openDocumentViewModal(doc, options) {
+        var opts = options || {};
+        var isDraft = Boolean(opts.isDraft);
+        state.dvCurrentDoc = doc;
+        state.dvIsDraft = isDraft;
+        state.dvFontSizeOverride = null;
+        var docIso = (doc && doc.issuedAt ? String(doc.issuedAt).slice(0, 10) : '') || getLocalTodayIso();
+        var titleSlug = slugifyPdfBaseName(doc && (doc.title || DOC_CATEGORY_LABELS[doc.category]));
+        state.dvSuggestedTitle = titleSlug + '-' + docIso;
+        applyDocumentLetterheadDom(doc, isDraft);
         openOverlay(el.docViewModal);
+        var readyPromise = state.letterhead
+          ? Promise.resolve(state.letterhead)
+          : ensureLetterheadLoaded().then(function () {
+              if (isOverlayOpen(el.docViewModal) && state.dvCurrentDoc === doc) {
+                applyDocumentLetterheadDom(doc, isDraft);
+              }
+            });
+        if (opts.autoPrint) {
+          readyPromise.then(function () {
+            printSheetWhenImagesReady(el.dvSheet, state.dvSuggestedTitle).catch(function () { window.print(); });
+          });
+        }
       }
 
       function requestDeleteIssuedDocument(doc) {
@@ -10405,10 +11858,18 @@
 
           var viewBtn = document.createElement('button');
           viewBtn.type = 'button';
-          viewBtn.className = 'btn btn-primary btn-sm';
-          viewBtn.textContent = 'Visualizar / Imprimir';
+          viewBtn.className = 'btn btn-secondary btn-sm';
+          viewBtn.textContent = 'Visualizar A4';
           viewBtn.addEventListener('click', function () {
-            openDocumentViewModal(doc);
+            openDocumentViewModal(doc, { isDraft: false });
+          });
+
+          var printDocBtn = document.createElement('button');
+          printDocBtn.type = 'button';
+          printDocBtn.className = 'btn btn-primary btn-sm';
+          printDocBtn.textContent = 'Imprimir / PDF';
+          printDocBtn.addEventListener('click', function () {
+            openDocumentViewModal(doc, { isDraft: false, autoPrint: true });
           });
 
           var delBtn = document.createElement('button');
@@ -10420,6 +11881,7 @@
           });
 
           actions.appendChild(viewBtn);
+          actions.appendChild(printDocBtn);
           actions.appendChild(delBtn);
 
           card.appendChild(main);
@@ -10435,7 +11897,11 @@
         var monthIso = state.financeMonth || getLocalTodayIso().slice(0, 7);
         state.financeMonth = monthIso;
         var mParts = monthIso.split('-');
-        el.finMonthLabel.textContent = MONTHS_PT[Number(mParts[1]) - 1] + ' de ' + mParts[0];
+        var nextFinLabel = MONTHS_PT[Number(mParts[1]) - 1] + ' de ' + mParts[0];
+        if (el.finMonthLabel && el.finMonthLabel.textContent !== nextFinLabel) {
+          el.finMonthLabel.textContent = nextFinLabel;
+        }
+        loadInsightForScope('finance', { force: forceRefresh === true, silent: !forceRefresh }).catch(function () {});
 
         var qs = new URLSearchParams({
           month: monthIso,
@@ -10668,17 +12134,60 @@
         });
       }
 
-      function openReceiptModal(item) {
+      function applyReceiptLetterheadDom(item) {
         var prof = state.profile || {};
-        el.rcProfName.textContent = prof.name || 'Profissional';
-        el.rcProfCrp.textContent = prof.crp ? 'CRP: ' + prof.crp : '';
+        var cfg = getEffectiveLetterheadConfig(false);
+        var useLetterhead = Boolean(cfg.applyToReceipts);
+
+        if (el.receiptPrintable) {
+          el.receiptPrintable.style.setProperty('--lh-accent', cfg.accentHex || '#134a31');
+        }
+        if (el.rcLhHeader && el.rcDefaultHeader && el.rcTitleBar) {
+          if (useLetterhead) {
+            el.rcLhHeader.textContent = '';
+            el.rcLhHeader.appendChild(buildLetterheadHeaderEl(cfg));
+            el.rcLhHeader.classList.remove('hidden');
+            el.rcDefaultHeader.classList.add('hidden');
+            el.rcTitleBar.classList.remove('hidden');
+          } else {
+            el.rcLhHeader.textContent = '';
+            el.rcLhHeader.classList.add('hidden');
+            el.rcDefaultHeader.classList.remove('hidden');
+            el.rcTitleBar.classList.add('hidden');
+          }
+        }
+        el.rcProfName.textContent = cfg.headerName || prof.displayName || prof.name || 'Profissional';
+        el.rcProfCrp.textContent = (cfg.headerCrp || prof.crp) ? 'CRP: ' + (cfg.headerCrp || prof.crp) : '';
         el.rcPatientName.textContent = item.patient.name || 'Paciente';
         el.rcPatientCpf.textContent = item.patient.cpf ? formatCpf(item.patient.cpf) : 'Não informado';
         el.rcSessionDate.textContent = formatDateBr(item.dateIso) + ' às ' + formatTimeDisplay(item.time);
         el.rcAmount.textContent = item.priceCents !== null && item.priceCents !== undefined ? formatBrlFromCents(item.priceCents) : 'R$ 0,00';
         el.rcMethod.textContent = item.paymentMethod ? (PAYMENT_METHOD_LABELS[item.paymentMethod] || item.paymentMethod) : 'Não informado';
         el.rcPaidAt.textContent = item.paidAt ? formatDateBr(item.paidAt.slice(0, 10)) : formatDateBr(getLocalTodayIso());
+
+        if (el.rcLhSignature) {
+          el.rcLhSignature.textContent = '';
+          if (useLetterhead && cfg.showSignature && cfg.hasSignature && cfg.signatureUrl) {
+            el.rcLhSignature.appendChild(buildLetterheadSignatureEl(cfg));
+          }
+        }
+        if (el.rcLhFooter) {
+          el.rcLhFooter.textContent = (useLetterhead && cfg.footerText) ? cfg.footerText : 'Emitido via VernaPsi';
+        }
+      }
+
+      function openReceiptModal(item) {
+        var rcIso = (item && item.dateIso ? String(item.dateIso).slice(0, 10) : '') || getLocalTodayIso();
+        state.rcSuggestedTitle = 'Recibo-' + rcIso;
+        applyReceiptLetterheadDom(item);
         openOverlay(el.receiptModal);
+        if (!state.letterhead) {
+          ensureLetterheadLoaded().then(function () {
+            if (isOverlayOpen(el.receiptModal)) {
+              applyReceiptLetterheadDom(item);
+            }
+          });
+        }
       }
 
       /* ---------- Navegação de abas & sub-rotas ---------- */
@@ -10814,7 +12323,7 @@
 
       function getTabPrefetchPlan(tabName) {
         if (tabName === 'overview') {
-          return { urls: ['/api/panel/overview'], agendaWindow: null };
+          return { urls: ['/api/panel/overview', '/api/insights/today'], agendaWindow: null };
         }
         if (tabName === 'requests') {
           return { urls: ['/api/panel/booking-requests'], agendaWindow: null };
@@ -10823,10 +12332,10 @@
           return { urls: [getCurrentPatientsCacheUrl()], agendaWindow: null };
         }
         if (tabName === 'finance') {
-          return { urls: [getCurrentFinanceCacheUrl()], agendaWindow: null };
+          return { urls: [getCurrentFinanceCacheUrl(), getAiInsightUrl('finance')], agendaWindow: null };
         }
         if (tabName === 'availability') {
-          return { urls: ['/api/panel/availability'], agendaWindow: null };
+          return { urls: ['/api/panel/availability', '/api/insights/occupancy'], agendaWindow: null };
         }
         if (tabName === 'agenda') {
           var cursorIso = state.agendaCursorIso || getLocalTodayIso();
@@ -10846,6 +12355,7 @@
           var settingsUrls = [];
           if (state.settingsPane === 'documents') settingsUrls.push('/api/panel/document-templates');
           if (state.settingsPane === 'evo-templates') settingsUrls.push('/api/panel/evolution-templates');
+          if (state.settingsPane === 'letterhead') settingsUrls.push('/api/letterhead');
           if (state.settingsPane === 'sessions') settingsUrls.push('/api/panel/sessions');
           return { urls: settingsUrls, agendaWindow: null };
         }
@@ -11012,6 +12522,9 @@
           }
           if (state.settingsPane === 'evo-templates') {
             jobs.push(loadEvolutionTemplates());
+          }
+          if (state.settingsPane === 'letterhead') {
+            jobs.push(loadLetterheadSettings());
           }
           if (state.settingsPane === 'sessions') {
             jobs.push(loadActiveSessions());
@@ -11199,16 +12712,6 @@
       if (el.mobileQuickAddBtn) {
         el.mobileQuickAddBtn.addEventListener('click', function () { openNewAppointmentScreen(); });
       }
-      el.ovwCopyLinkBtn.addEventListener('click', async function () {
-        if (!state.profile) return;
-        var url = window.location.origin + state.profile.publicBookingPath;
-        try {
-          await navigator.clipboard.writeText(url);
-          flashButtonCopied(el.ovwCopyLinkBtn, 'Copiado!', 'Copiar link');
-        } catch {
-          showAlert('Copie manualmente o link: ' + url, 'ok');
-        }
-      });
       el.ovwPendingActionBtn.addEventListener('click', function () { switchTab('requests'); });
       el.ovwSeeAllRequestsBtn.addEventListener('click', function () { switchTab('requests'); });
       el.agendaRequestsBtn.addEventListener('click', function () { switchTab('requests'); });
@@ -11822,7 +13325,7 @@
         [
           el.agendaItemModal, el.rescheduleModal, el.blockRangeModal, el.blockEditModal, el.waitlistModal,
           el.apptDetailModal, el.pixChargeModal, el.payModal, el.receiptModal, el.docTemplateModal,
-          el.docViewModal, el.evoTplModal, el.intakeLinkModal, el.monthlyClosingModal
+          el.docViewModal, el.letterheadPrintModal, el.evoTplModal, el.intakeLinkModal, el.monthlyClosingModal
         ].forEach(function (m) {
           if (isOverlayOpen(m)) closeOverlay(m);
         });
@@ -12748,6 +14251,7 @@
         el.receiptModal,
         el.docTemplateModal,
         el.docViewModal,
+        el.letterheadPrintModal,
         el.intakeLinkModal,
         el.monthlyClosingModal,
         el.evoTplModal
@@ -12833,7 +14337,9 @@
       });
 
       el.rcClose.addEventListener('click', function () { closeOverlay(el.receiptModal); });
-      el.rcPrintBtn.addEventListener('click', function () { window.print(); });
+      el.rcPrintBtn.addEventListener('click', function () {
+        printSheetWhenImagesReady(el.receiptPrintable, state.rcSuggestedTitle || ('Recibo-' + getLocalTodayIso())).catch(function () { window.print(); });
+      });
 
       /* ---------- Listeners Horários & Bloqueios ---------- */
       document.querySelectorAll('[data-ov-reason]').forEach(function (btn) {
@@ -12983,6 +14489,9 @@
           }
           if (pane === 'evo-templates') {
             loadEvolutionTemplates().catch(function (e) { showAlert(e.message, 'error'); });
+          }
+          if (pane === 'letterhead') {
+            loadLetterheadSettings().catch(function (e) { showAlert(e.message, 'error'); });
           }
           if (pane === 'sessions') {
             loadActiveSessions().catch(function (e) { showAlert(e.message, 'error'); });
@@ -13365,7 +14874,7 @@
           insertTextAtCursor(el.pdocContent, computeDocVarsPreview(rawToken));
         });
       });
-      el.pdocIssueBtn.addEventListener('click', async function () {
+      async function issueAndSaveCurrentDocument() {
         if (!state.currentPatientId) return;
         showBoxError(el.pdocError, '');
         var title = el.pdocTitle.value.trim();
@@ -13381,6 +14890,7 @@
           return;
         }
         el.pdocIssueBtn.disabled = true;
+        if (el.dvIssueSaveBtn) el.dvIssueSaveBtn.disabled = true;
         try {
           var res = await apiFetch('/api/panel/patients/' + encodeURIComponent(state.currentPatientId) + '/documents', {
             method: 'POST',
@@ -13395,21 +14905,196 @@
           showAlert('Documento emitido e salvo com sucesso.', 'ok');
           await loadPatientDocuments();
           if (res && res.document) {
-            openDocumentViewModal(res.document);
+            openDocumentViewModal(res.document, { isDraft: false });
           }
         } catch (err) {
           showBoxError(el.pdocError, err.message);
         } finally {
           el.pdocIssueBtn.disabled = false;
+          if (el.dvIssueSaveBtn) el.dvIssueSaveBtn.disabled = false;
         }
+      }
+
+      if (el.pdocPreviewBtn) {
+        el.pdocPreviewBtn.addEventListener('click', function () {
+          showBoxError(el.pdocError, '');
+          var title = el.pdocTitle.value.trim() || (DOC_CATEGORY_LABELS[el.pdocCategory.value] || 'Documento psicológico');
+          var content = getRichFieldValue(el.pdocContent);
+          if (!content) {
+            showBoxError(el.pdocError, 'Informe o texto do documento para pré-visualizar a folha A4.');
+            focusRichField(el.pdocContent);
+            return;
+          }
+          openDocumentViewModal({
+            title: title,
+            category: el.pdocCategory.value,
+            content: content,
+            issuedAt: getLocalTodayIso(),
+            issuedDateBr: formatDateBr(getLocalTodayIso())
+          }, { isDraft: true });
+        });
+      }
+
+      el.pdocIssueBtn.addEventListener('click', issueAndSaveCurrentDocument);
+
+      if (el.dvIssueSaveBtn) {
+        el.dvIssueSaveBtn.addEventListener('click', issueAndSaveCurrentDocument);
+      }
+
+      document.querySelectorAll('[data-dv-font-size]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.dvFontSizeOverride = normalizeDocFontSize(btn.getAttribute('data-dv-font-size'));
+          syncDocViewFontButtons(state.dvFontSizeOverride);
+        });
       });
 
       el.dvClose.addEventListener('click', function () {
         closeOverlay(el.docViewModal);
       });
       el.dvPrintBtn.addEventListener('click', function () {
-        window.print();
+        printSheetWhenImagesReady(el.dvSheet, state.dvSuggestedTitle || ('Documento-CFP-' + getLocalTodayIso())).catch(function () { window.print(); });
       });
+
+      if (el.lpmClose) {
+        el.lpmClose.addEventListener('click', function () { closeOverlay(el.letterheadPrintModal); });
+      }
+      if (el.lpmCancelBtn) {
+        el.lpmCancelBtn.addEventListener('click', function () { closeOverlay(el.letterheadPrintModal); });
+      }
+      if (el.lpmPrintBtn) {
+        el.lpmPrintBtn.addEventListener('click', function () {
+          printSheetWhenImagesReady(el.lpmSheetHost, state.lpmSuggestedTitle || 'Papel-Timbrado-VernaPsi').catch(function () { window.print(); });
+        });
+      }
+      if (el.recEvoPrintAllBtn) {
+        el.recEvoPrintAllBtn.addEventListener('click', function () {
+          openEvolutionPrintModal(state.patientEvolutions || [], 'Histórico de Evoluções').catch(function (e) {
+            if (e && e.message) showAlert(e.message, 'error');
+          });
+        });
+      }
+
+      /* ---------- Listeners Papel Timbrado (Configurações) ---------- */
+      document.querySelectorAll('[data-lh-layout]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.lhFormLayout = btn.getAttribute('data-lh-layout') || 'classic';
+          document.querySelectorAll('[data-lh-layout]').forEach(function (b) {
+            var active = b === btn;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
+          renderLetterheadLivePreview();
+        });
+      });
+      document.querySelectorAll('[data-lh-color]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.lhFormColor = btn.getAttribute('data-lh-color') || 'green';
+          document.querySelectorAll('[data-lh-color]').forEach(function (b) {
+            var active = b === btn;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
+          renderLetterheadLivePreview();
+        });
+      });
+      document.querySelectorAll('[data-lh-font-size]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.lhFormFontSize = normalizeDocFontSize(btn.getAttribute('data-lh-font-size'));
+          document.querySelectorAll('[data-lh-font-size]').forEach(function (b) {
+            var active = b === btn;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
+          renderLetterheadLivePreview();
+        });
+      });
+      document.querySelectorAll('[data-lh-scale]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.lhFormScale = btn.getAttribute('data-lh-scale') || 'md';
+          document.querySelectorAll('[data-lh-scale]').forEach(function (b) {
+            b.classList.toggle('active', b === btn);
+          });
+          renderLetterheadLivePreview();
+        });
+      });
+      document.querySelectorAll('[data-lh-preview]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.lhPreviewMode = btn.getAttribute('data-lh-preview') || 'doc';
+          document.querySelectorAll('[data-lh-preview]').forEach(function (b) {
+            b.classList.toggle('active', b === btn);
+          });
+          renderLetterheadLivePreview();
+        });
+      });
+      [
+        el.lhShowLogo,
+        el.lhShowWatermark,
+        el.lhShowSignature,
+        el.lhApplyReceipts
+      ].forEach(function (chk) {
+        if (chk) chk.addEventListener('change', renderLetterheadLivePreview);
+      });
+      [
+        el.lhHeaderName,
+        el.lhHeaderCrp,
+        el.lhHeaderSpecialty,
+        el.lhHeaderContact,
+        el.lhHeaderAddress
+      ].forEach(function (inp) {
+        if (inp) inp.addEventListener('input', renderLetterheadLivePreview);
+      });
+      if (el.lhFooterText) {
+        el.lhFooterText.addEventListener('input', function () {
+          updateLetterheadFooterCounter();
+          renderLetterheadLivePreview();
+        });
+      }
+      if (el.lhLogoUploadBtn && el.lhLogoFile) {
+        el.lhLogoUploadBtn.addEventListener('click', function () {
+          el.lhLogoFile.value = '';
+          el.lhLogoFile.click();
+        });
+        el.lhLogoFile.addEventListener('change', function () {
+          var file = el.lhLogoFile.files && el.lhLogoFile.files[0];
+          if (file) uploadLetterheadAsset('logo', file);
+        });
+      }
+      if (el.lhLogoRemoveBtn) {
+        el.lhLogoRemoveBtn.addEventListener('click', function () {
+          removeLetterheadAsset('logo');
+        });
+      }
+      if (el.lhSigUploadBtn && el.lhSigFile) {
+        el.lhSigUploadBtn.addEventListener('click', function () {
+          el.lhSigFile.value = '';
+          el.lhSigFile.click();
+        });
+        el.lhSigFile.addEventListener('change', function () {
+          var file = el.lhSigFile.files && el.lhSigFile.files[0];
+          if (file) uploadLetterheadAsset('signature', file);
+        });
+      }
+      if (el.lhSigRemoveBtn) {
+        el.lhSigRemoveBtn.addEventListener('click', function () {
+          removeLetterheadAsset('signature');
+        });
+      }
+      if (el.lhSaveBtn) {
+        el.lhSaveBtn.addEventListener('click', function () {
+          saveLetterheadSettings();
+        });
+      }
+      if (el.lhTestPrintBtn) {
+        el.lhTestPrintBtn.addEventListener('click', function () {
+          if (!el.letterheadPrintModal || !el.lpmSheetHost) return;
+          var cfg = getEffectiveLetterheadConfig(true);
+          state.lpmSuggestedTitle = 'Papel-Timbrado-VernaPsi';
+          if (el.lpmTitle) el.lpmTitle.textContent = 'Prévia de impressão A4';
+          el.lpmSheetHost.textContent = '';
+          el.lpmSheetHost.appendChild(wrapInPrintShell(buildLetterheadSampleSheet(cfg, state.lhPreviewMode || 'doc', false)));
+          openOverlay(el.letterheadPrintModal);
+        });
+      }
 
       el.cfgSlug.addEventListener('input', function () {
         el.cfgSlug.classList.remove('is-invalid');
@@ -15151,12 +16836,29 @@
 
       async function init() {
         enforcePwaStandaloneNav();
+        initAiBriefCards();
         applyPrivacyMode(loadPrivacyMode(), false);
         applySidebarMini(loadSidebarMini(), false);
         applyAgendaSidebarOpen(state.agendaSidebarOpen, false);
         syncAgendaLayerCheckboxes();
         applyAgendaLayerAttributes();
         syncAgendaDayOptsUI();
+        if (__BOOT && __BOOT.ssrShell) {
+          if (__BOOT.ssrShell.currentMonthIso && !state.financeMonth) {
+            state.financeMonth = __BOOT.ssrShell.currentMonthIso;
+          }
+          if (__BOOT.ssrShell.initialTodayInsight) {
+            var seededTodayInsight = Object.assign({}, __BOOT.ssrShell.initialTodayInsight);
+            if (seededTodayInsight.source === 'local') {
+              seededTodayInsight._ssrLocalSeed = true;
+            }
+            panelMemoryCache.set('/api/insights/today', {
+              data: seededTodayInsight,
+              hash: stableJsonFingerprint(seededTodayInsight),
+              updatedAt: Date.now()
+            });
+          }
+        }
         state.agendaCursorIso = getLocalTodayIso();
         state.agendaMiniMonthIso = state.agendaCursorIso.slice(0, 7);
         state.weekStartIso = getSundayIsoFromIso(state.agendaCursorIso);

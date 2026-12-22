@@ -1,8 +1,127 @@
 import { PublicSiteConfig } from '../../config/public-url';
+import type { OperationalInsightResult } from '../insights/insights.service';
 import {
   VERNAPSI_APP_HEAD_ASSETS,
   renderSocialMetaTags,
 } from '../legal/brand-theme';
+
+export interface PanelSsrShellData {
+  greeting: string;
+  todayDateLabel: string;
+  todayDateIso: string;
+  currentMonthIso: string;
+  currentMonthLabel: string;
+  pendingRequestsCount: number;
+  publicBookingUrl: string;
+  displayName: string;
+  topSub: string;
+  avatarUrl: string | null;
+  initials: string;
+  googleCalendarConnected: boolean;
+  initialTodayInsight?: OperationalInsightResult | null;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatPublicUrlDisplay(url: string): string {
+  return url.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+}
+
+function escapeHtmlWithCurrencyPrivacyBlur(value: string): string {
+  const currencyRe = /-?R\$\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?/g;
+  let out = '';
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = currencyRe.exec(value)) !== null) {
+    out += escapeHtml(value.slice(lastIndex, match.index));
+    out += `<span class="privacy-blur">${escapeHtml(match[0])}</span>`;
+    lastIndex = match.index + match[0].length;
+  }
+  out += escapeHtml(value.slice(lastIndex));
+  return out;
+}
+
+function renderAiBriefCardMarkup(params: {
+  id: string;
+  scope: 'today' | 'finance' | 'occupancy';
+  title: string;
+  emptyHeadline: string;
+  initialInsight?: OperationalInsightResult | null;
+  showOccupancyBar?: boolean;
+}): string {
+  const ins = params.initialInsight ?? null;
+  const headlineHtml = ins
+    ? escapeHtmlWithCurrencyPrivacyBlur(ins.headline)
+    : escapeHtml(params.emptyHeadline);
+  const timeText = ins ? `Atualizado às ${escapeHtml(ins.generatedTimeLabel)}` : 'Leitura operacional';
+  const highlightsHtml = ins && ins.highlights.length > 0
+    ? ins.highlights
+        .map(
+          (item) =>
+            `<li class="ai-brief-highlight-item"><span>${escapeHtmlWithCurrencyPrivacyBlur(item)}</span></li>`,
+        )
+        .join('')
+    : '';
+  const actionsHtml = ins && ins.actions.length > 0
+    ? ins.actions
+        .map((chip) => {
+          const attrs = [
+            `class="ai-brief-chip"`,
+            `type="button"`,
+            `data-ai-action="${escapeHtml(chip.action)}"`,
+            chip.target ? `data-ai-target="${escapeHtml(chip.target)}"` : '',
+            chip.dateIso ? `data-ai-date="${escapeHtml(chip.dateIso)}"` : '',
+            chip.time ? `data-ai-time="${escapeHtml(chip.time)}"` : '',
+          ]
+            .filter(Boolean)
+            .join(' ');
+          return `<button ${attrs}><span>${escapeHtml(chip.label)}</span><svg class="ai-brief-chip-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></button>`;
+        })
+        .join('')
+    : '';
+
+  const occBarHtml = params.showOccupancyBar
+    ? `\n            <div class="ai-brief-occupancy-bar hidden" data-ai-occ-bar>
+              <div class="ai-brief-occ-top">
+                <span class="ai-brief-occ-pct" data-ai-occ-pct>0%</span>
+                <span class="ai-brief-occ-hours" data-ai-occ-hours></span>
+                <div class="ai-brief-occ-pills" data-ai-occ-pills></div>
+              </div>
+              <div class="ai-brief-occ-track" aria-hidden="true"><div class="ai-brief-occ-fill" data-ai-occ-fill></div></div>
+            </div>`
+    : '';
+
+  return `<aside id="${params.id}" class="ai-brief-card${ins ? ' is-hydrated' : ''}" data-ai-scope="${params.scope}" aria-label="${escapeHtml(params.title)}">
+          <div class="ai-brief-head">
+            <div class="ai-brief-title-group">
+              <span class="ai-brief-indicator" aria-hidden="true"></span>
+              <span class="ai-brief-kicker">${escapeHtml(params.title)}</span>
+              <span class="ai-brief-meta" data-ai-meta><span class="ai-brief-status-dot" aria-hidden="true"></span><span data-ai-time>${timeText}</span></span>
+            </div>
+            <div class="ai-brief-controls">
+              <button class="ai-brief-ctrl-btn" type="button" data-ai-refresh="${params.scope}" aria-label="Atualizar ${escapeHtml(params.title)}" title="Atualizar leitura">
+                <svg class="ai-brief-refresh-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                <span>Atualizar</span>
+              </button>
+              <button class="ai-brief-ctrl-btn ai-brief-collapse-btn" type="button" data-ai-collapse="${params.scope}" aria-expanded="true" aria-label="Recolher ou expandir ${escapeHtml(params.title)}" title="Recolher leitura">
+                <svg class="ai-brief-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="ai-brief-body">
+            <p class="ai-brief-headline" data-ai-headline>${headlineHtml}</p>${occBarHtml}
+            <ul class="ai-brief-highlights${highlightsHtml ? '' : ' hidden'}" data-ai-highlights>${highlightsHtml}</ul>
+            <div class="ai-brief-actions${actionsHtml ? '' : ' hidden'}" data-ai-actions>${actionsHtml}</div>
+          </div>
+        </aside>`;
+}
 
 export type PanelInitialTab =
   | 'overview'
@@ -50,10 +169,23 @@ export function renderPanelPage(options?: {
   initialView?: 'login' | 'app';
   site?: PublicSiteConfig;
   bootstrapProfile?: Record<string, unknown>;
+  ssrShell?: PanelSsrShellData;
   isAdmin?: boolean;
 }): string {
   const activeTab: PanelInitialTab = options?.initialTab ?? 'overview';
   const initialView = options?.initialView;
+  const ssrShell = options?.ssrShell;
+  const pendingRequestsCount = Math.max(0, ssrShell?.pendingRequestsCount ?? 0);
+  const ssrDisplayName = ssrShell?.displayName || 'Meu Dia';
+  const ssrTopSub = ssrShell?.topSub || '';
+  const ssrAvatarUrl = ssrShell?.avatarUrl ?? null;
+  const ssrInitials = ssrShell?.initials || 'VP';
+  const hasSsrProfile = Boolean(ssrShell || options?.bootstrapProfile);
+  const ssrGcalConnected = ssrShell?.googleCalendarConnected === true;
+  const ssrPublicBookingUrl = ssrShell?.publicBookingUrl || '';
+  const ssrGreeting = ssrShell?.greeting || 'Olá!';
+  const ssrTodayDateLabel = ssrShell?.todayDateLabel || '';
+  const ssrCurrentMonthLabel = ssrShell?.currentMonthLabel || '';
   const adminShortcutMarkup =
     initialView === 'app' && options?.isAdmin === true
       ? `\n        <a class="nav-ext-link" href="/admin">\n          <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>\n          <span class="nav-label">Administração</span>\n        </a>`
@@ -68,6 +200,20 @@ export function renderPanelPage(options?: {
     initialTab: activeTab,
     initialView: initialView ?? 'app',
     isAdmin: options?.isAdmin === true,
+    ...(ssrShell
+      ? {
+          ssrShell: {
+            greeting: ssrShell.greeting,
+            todayDateLabel: ssrShell.todayDateLabel,
+            todayDateIso: ssrShell.todayDateIso,
+            currentMonthIso: ssrShell.currentMonthIso,
+            currentMonthLabel: ssrShell.currentMonthLabel,
+            pendingRequestsCount: pendingRequestsCount,
+            publicBookingUrl: ssrShell.publicBookingUrl,
+            initialTodayInsight: ssrShell.initialTodayInsight ?? null,
+          },
+        }
+      : {}),
   })}</script>`;
   const initialTitle =
     initialView === 'login' ? 'Entrar · VernaPsi' : PANEL_SSR_TITLES[activeTab];
@@ -101,8 +247,8 @@ export function renderPanelPage(options?: {
   <meta name="robots" content="noindex, nofollow" />
   <title>${initialTitle}</title>${loginMetaTags}
   ${VERNAPSI_APP_HEAD_ASSETS}
-  <link rel="stylesheet" href="/panel-base.css?v=2" />
-  <link rel="stylesheet" href="/panel-motion.css?v=10" />
+  <link rel="stylesheet" href="/panel-base.css?v=8" />
+  <link rel="stylesheet" href="/panel-motion.css?v=14" />
   <link rel="stylesheet" href="/panel-editor.css?v=1" />
   <script>
     (function () {
@@ -201,7 +347,7 @@ export function renderPanelPage(options?: {
         <a class="${navCls('requests')}" data-tab="requests" href="/painel/pedidos" data-vm-tooltip="Pedidos de agendamento" title="Pedidos de agendamento">
           <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
           <span class="nav-label">Pedidos</span>
-          <span id="nav-requests-badge" class="nav-badge hidden">0</span>
+          <span id="nav-requests-badge" class="nav-badge${pendingRequestsCount > 0 ? '' : ' hidden'}" data-last-count="${pendingRequestsCount}">${pendingRequestsCount}</span>
         </a>
         <a class="${navCls('patients')}" data-tab="patients" href="/painel/pacientes">
           <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -221,16 +367,16 @@ export function renderPanelPage(options?: {
         </a>${adminShortcutMarkup}
       </nav>
       <div class="sidebar-mobile-controls">
-        <span id="mobile-gcal-badge" class="badge">Google Calendar</span>
+        <span id="mobile-gcal-badge" class="badge${hasSsrProfile && !ssrGcalConnected ? ' badge-warn' : ''}">${hasSsrProfile ? (ssrGcalConnected ? 'Google Calendar: Conectado' : 'Google Calendar: Desconectado') : 'Google Calendar'}</span>
         <div class="sidebar-mobile-controls-actions">
           <button id="mobile-privacy-toggle-btn" class="btn btn-secondary btn-sm" type="button">Privacidade</button>
-          <a class="btn btn-secondary btn-sm" href="/auth/google">Reconectar</a>
+          <a id="mobile-gcal-reconnect-btn" class="btn btn-secondary btn-sm${hasSsrProfile && ssrGcalConnected ? ' hidden' : ''}" href="/auth/google">Reconectar</a>
         </div>
         <button id="mobile-logout-btn" class="btn btn-secondary btn-sm" style="width:100%;" type="button">Sair</button>
       </div>
       <div class="sidebar-footer">
         <strong>Link público do paciente</strong>
-        <a id="public-link" href="#" target="_blank" rel="noopener noreferrer"></a>
+        <a id="public-link" href="${ssrPublicBookingUrl ? escapeHtml(ssrPublicBookingUrl) : '#'}" title="${escapeHtml(ssrPublicBookingUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(formatPublicUrlDisplay(ssrPublicBookingUrl))}</a>
         <button id="copy-link-btn" class="btn btn-secondary btn-sm" style="width:100%;" type="button">Copiar link</button>
       </div>
     </aside>
@@ -243,11 +389,11 @@ export function renderPanelPage(options?: {
           </button>
           <img class="topbar-mobile-icon" src="/vernapsiicon.png?v=2" width="28" height="28" decoding="async" alt="VernaPsi" />
           <span id="mobile-screen-title" class="mobile-screen-title">${initialMobileTitle}</span>
-          <img id="top-avatar" src="/vernapsiicon.png?v=2" class="avatar avatar-brand-icon" width="44" height="44" decoding="async" alt="Foto do profissional" referrerpolicy="no-referrer" />
-          <span id="top-avatar-initials" class="avatar-initials hidden" aria-hidden="true">VP</span>
+          <img id="top-avatar" src="${ssrAvatarUrl ? escapeHtml(ssrAvatarUrl) : '/vernapsiicon.png?v=2'}" class="avatar${ssrAvatarUrl ? '' : hasSsrProfile ? ' hidden' : ' avatar-brand-icon'}" width="44" height="44" decoding="async" alt="${escapeHtml(ssrAvatarUrl ? `Foto de ${ssrDisplayName}` : 'Foto do profissional')}" referrerpolicy="no-referrer" />
+          <span id="top-avatar-initials" class="avatar-initials${!ssrAvatarUrl && hasSsrProfile ? '' : ' hidden'}" aria-hidden="true">${escapeHtml(ssrInitials)}</span>
           <div>
-            <h1 id="top-name" class="prof-name">Meu Dia</h1>
-            <p id="top-sub" class="prof-sub"></p>
+            <h1 id="top-name" class="prof-name">${escapeHtml(ssrDisplayName)}</h1>
+            <p id="top-sub" class="prof-sub">${escapeHtml(ssrTopSub)}</p>
           </div>
         </div>
         <div class="topbar-actions">
@@ -256,8 +402,8 @@ export function renderPanelPage(options?: {
             <svg id="privacy-icon-closed" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
             <span id="privacy-toggle-label">Privacidade</span>
           </button>
-          <span id="gcal-badge" class="badge topbar-secondary">Google Calendar</span>
-          <a class="btn btn-secondary btn-sm topbar-secondary" href="/auth/google">Reconectar</a>
+          <span id="gcal-badge" class="badge${hasSsrProfile && !ssrGcalConnected ? ' badge-warn' : ''} topbar-secondary">${hasSsrProfile ? (ssrGcalConnected ? 'Google Calendar: Conectado' : 'Google Calendar: Desconectado') : 'Google Calendar'}</span>
+          <a id="topbar-gcal-reconnect-btn" class="btn btn-secondary btn-sm topbar-secondary${hasSsrProfile && ssrGcalConnected ? ' hidden' : ''}" href="/auth/google">Reconectar</a>
           <button id="new-appt-open-btn" class="btn btn-primary btn-sm${activeTab === 'new-appointment' ? ' hidden' : ''}" type="button">+ Nova consulta</button>
           <button id="mobile-quick-add-btn" class="mobile-quick-add-btn${activeTab === 'new-appointment' ? ' hidden' : ''}" type="button" aria-label="Nova consulta" title="Nova consulta">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -274,10 +420,10 @@ export function renderPanelPage(options?: {
         <div class="summary-hero">
           <div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <h2 id="ovw-greeting">Olá!</h2>
+              <h2 id="ovw-greeting">${escapeHtml(ssrGreeting)}</h2>
               <span id="myday-pending-evo-badge" class="badge badge-warn hidden">0 evoluções pendentes</span>
             </div>
-            <p id="ovw-date-label">Carregando data...</p>
+            <p id="ovw-date-label">${escapeHtml(ssrTodayDateLabel)}</p>
           </div>
           <div class="ovw-hero-actions">
             <button id="ovw-focus-toggle-btn" class="btn btn-secondary btn-sm ovw-action-chip" type="button" aria-pressed="false">
@@ -288,10 +434,6 @@ export function renderPanelPage(options?: {
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
               <span>Atualizar</span>
             </button>
-            <button id="ovw-copy-link-btn" class="btn btn-secondary btn-sm ovw-action-chip" type="button">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-              <span>Copiar link</span>
-            </button>
           </div>
         </div>
 
@@ -301,12 +443,12 @@ export function renderPanelPage(options?: {
             <div id="ovw-today-count" class="metric-value">0</div>
             <div class="metric-sub">Confirmadas e realizadas</div>
           </div>
-          <div id="ovw-pending-card" class="metric-card">
+          <div id="ovw-pending-card" class="metric-card${pendingRequestsCount > 0 ? ' metric-card-alert' : ''}">
             <div class="metric-label">Pedidos pendentes</div>
-            <div id="ovw-pending-count" class="metric-value">0</div>
-            <div id="ovw-pending-sub" class="metric-sub">Aguardando aprovação</div>
-            <div class="metric-card-action">
-              <button id="ovw-pending-action-btn" class="btn btn-secondary btn-sm hidden" type="button">Aprovar pedidos</button>
+            <div id="ovw-pending-count" class="metric-value">${pendingRequestsCount}</div>
+            <div id="ovw-pending-sub" class="metric-sub">${pendingRequestsCount > 0 ? (pendingRequestsCount === 1 ? '1 pedido aguardando resposta' : `${pendingRequestsCount} pedidos aguardando resposta`) : 'Tudo em dia'}</div>
+            <div id="ovw-pending-action-wrap" class="metric-card-action${pendingRequestsCount > 0 ? '' : ' hidden'}">
+              <button id="ovw-pending-action-btn" class="btn btn-secondary btn-sm${pendingRequestsCount > 0 ? '' : ' hidden'}" type="button">Aprovar pedidos</button>
             </div>
           </div>
           <div class="metric-card">
@@ -317,9 +459,17 @@ export function renderPanelPage(options?: {
           <div class="metric-card">
             <div class="metric-label">A receber</div>
             <div id="ovw-month-pending" class="metric-value privacy-blur">R$ 0,00</div>
-            <div id="ovw-month-overdue" class="metric-sub">Em atraso: R$ 0,00</div>
+            <div id="ovw-month-overdue" class="metric-sub">Em atraso: <span class="privacy-blur">R$ 0,00</span></div>
           </div>
         </div>
+
+        ${renderAiBriefCardMarkup({
+          id: 'ovw-ai-brief',
+          scope: 'today',
+          title: 'Resumo do dia',
+          emptyHeadline: 'Resumo operacional do seu dia pronto para leitura.',
+          initialInsight: ssrShell?.initialTodayInsight ?? null,
+        })}
 
         <div class="ovw-unified-grid">
           <div id="ovw-primary-col" class="ovw-col-stack">
@@ -344,7 +494,7 @@ export function renderPanelPage(options?: {
               <div id="myday-focus-empty" class="empty-state hidden" style="padding:28px 14px;">
                 <div class="empty-state-title">Nenhum atendimento programado para hoje</div>
                 <div class="empty-state-sub">Quando houver sessões confirmadas hoje, a fila do dia e o foco clínico aparecerão aqui.</div>
-                <button id="ovw-focus-empty-new-btn" class="btn btn-primary btn-sm" type="button" style="margin-top:12px;">+ Nova consulta</button>
+                <button id="ovw-focus-empty-new-btn" class="btn btn-secondary btn-sm" type="button" style="margin-top:12px;">+ Nova consulta</button>
               </div>
 
               <div id="myday-active-wrap" class="hidden">
@@ -704,7 +854,7 @@ export function renderPanelPage(options?: {
           <div class="agenda-subbar-group">
             <button id="agenda-requests-btn" class="subbar-chip btn-warn" type="button">
               <span>Pedidos de agendamento</span>
-              <span id="agenda-requests-badge" class="badge badge-danger hidden">0</span>
+              <span id="agenda-requests-badge" class="badge badge-danger${pendingRequestsCount > 0 ? '' : ' hidden'}">${pendingRequestsCount}</span>
             </button>
             <button id="agenda-waitlist-btn" class="subbar-chip" type="button">
               <span>Lista de espera</span>
@@ -961,7 +1111,7 @@ export function renderPanelPage(options?: {
           <div class="fin-month-controls">
             <div class="fin-month-nav">
               <button id="fin-prev-month" class="btn btn-secondary btn-sm" type="button" aria-label="Mês anterior">&lsaquo;</button>
-              <strong id="fin-month-label"></strong>
+              <strong id="fin-month-label">${escapeHtml(ssrCurrentMonthLabel)}</strong>
               <button id="fin-next-month" class="btn btn-secondary btn-sm" type="button" aria-label="Próximo mês">&rsaquo;</button>
             </div>
             <div class="fin-actions-group">
@@ -996,6 +1146,12 @@ export function renderPanelPage(options?: {
             <div class="metric-sub">Sessões já ocorridas sem pagamento</div>
           </div>
         </div>
+        ${renderAiBriefCardMarkup({
+          id: 'fin-ai-brief',
+          scope: 'finance',
+          title: 'Análise do caixa',
+          emptyHeadline: 'Leitura comparativa de recebimentos e projeção do mês.',
+        })}
         <p class="fin-fiscal-note">Relatório auxiliar para conferência e lançamento. Não substitui a emissão oficial do recibo no aplicativo Receita Saúde ou Carnê-Leão Web (e-CAC).</p>
 
         <div class="filters">
@@ -1024,7 +1180,7 @@ export function renderPanelPage(options?: {
                 <th>Data e horário</th>
                 <th>Valor</th>
                 <th>Situação</th>
-                <th>Ações</th>
+                <th class="fin-th-actions">Ações</th>
               </tr>
             </thead>
             <tbody id="fin-tbody"></tbody>
@@ -1354,7 +1510,10 @@ export function renderPanelPage(options?: {
                     <h3 class="form-block-title" style="margin:0;">Evoluções das sessões</h3>
                     <p class="item-meta" style="margin:2px 0 0;">Registre a evolução clínica por atendimento.</p>
                   </div>
-                  <button id="rec-evo-new-btn" class="btn btn-primary btn-sm" type="button">+ Nova evolução</button>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                    <button id="rec-evo-print-all-btn" class="btn btn-secondary btn-sm" type="button">Imprimir histórico</button>
+                    <button id="rec-evo-new-btn" class="btn btn-primary btn-sm" type="button">+ Nova evolução</button>
+                  </div>
                 </div>
 
                 <div id="rec-evo-form-box" class="hidden" style="padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);margin-bottom:14px;">
@@ -1440,7 +1599,8 @@ export function renderPanelPage(options?: {
                   </div>
                 </div>
                 <div class="modal-actions">
-                  <button id="pdoc-issue-btn" class="btn btn-primary" type="button">Emitir e salvar</button>
+                  <button id="pdoc-preview-btn" class="btn btn-secondary" type="button">Pré-visualizar folha A4</button>
+                  <button id="pdoc-issue-btn" class="btn btn-primary" type="button">Emitir e salvar documento</button>
                 </div>
               </div>
 
@@ -1455,6 +1615,17 @@ export function renderPanelPage(options?: {
 
       <!-- TAB: HORÁRIOS -->
       <section id="tab-availability"${secCls('availability', 'panel-card')}>
+        <div class="availability-page-head">
+          <h1 class="availability-page-title">Horários e Bloqueios</h1>
+          <p class="item-meta" style="margin:2px 0 0;">Configure sua grade semanal, exceções pontuais e liberação de feriados nacionais.</p>
+        </div>
+        ${renderAiBriefCardMarkup({
+          id: 'occ-ai-brief',
+          scope: 'occupancy',
+          title: 'Ocupação da grade',
+          emptyHeadline: 'Leitura de ocupação dos próximos 7 dias e ritmo por turno.',
+          showOccupancyBar: true,
+        })}
         <div class="section-header">
           <h2 class="section-title">Grade semanal de atendimento</h2>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -1567,6 +1738,7 @@ export function renderPanelPage(options?: {
             <div class="settings-nav-group">Prontuário e documentos</div>
             <button id="cfg-nav-evo-templates" class="settings-nav-btn" data-cfg-pane="evo-templates" type="button">Modelos de evolução</button>
             <button id="cfg-nav-documents" class="settings-nav-btn" data-cfg-pane="documents" type="button">Modelos de documento</button>
+            <button id="cfg-nav-letterhead" class="settings-nav-btn" data-cfg-pane="letterhead" type="button">Papel timbrado</button>
             <div class="settings-nav-group">Segurança</div>
             <button id="cfg-nav-sessions" class="settings-nav-btn" data-cfg-pane="sessions" type="button">Sessões ativas</button>
           </aside>
@@ -1918,6 +2090,202 @@ export function renderPanelPage(options?: {
               <div id="doc-tpl-list" class="list"></div>
             </div>
 
+            <div id="cfg-pane-letterhead" class="form-block hidden" style="margin-bottom:0;">
+              <div class="section-header" style="margin-bottom:14px;">
+                <div>
+                  <h3 class="form-block-title" style="margin:0;">Papel timbrado</h3>
+                  <p class="item-meta" style="margin:2px 0 0;">Personalize o cabeçalho, logo, assinatura e rodapé aplicados em documentos CFP, evoluções impressas e recibos.</p>
+                </div>
+              </div>
+
+              <div id="lh-error" class="alert alert-error"></div>
+              <div id="lh-ok" class="alert alert-ok"></div>
+
+              <div class="lh-editor-grid">
+                <div class="lh-controls-col">
+                  <div class="lh-section">
+                    <div class="lh-section-label">Modelo de cabeçalho</div>
+                    <div class="lh-layout-cards" role="radiogroup" aria-label="Modelo de cabeçalho do papel timbrado">
+                      <button id="lh-layout-classic" class="lh-layout-card active" type="button" data-lh-layout="classic" aria-pressed="true">
+                        <span class="lh-mini-wire lh-mini-classic" aria-hidden="true">
+                          <span class="lh-mw-logo"></span>
+                          <span class="lh-mw-line lh-mw-w60"></span>
+                          <span class="lh-mw-line lh-mw-w40"></span>
+                          <span class="lh-mw-rule"></span>
+                        </span>
+                        <span class="lh-layout-name">Clássico centralizado</span>
+                      </button>
+                      <button id="lh-layout-editorial" class="lh-layout-card" type="button" data-lh-layout="editorial" aria-pressed="false">
+                        <span class="lh-mini-wire lh-mini-editorial" aria-hidden="true">
+                          <span class="lh-mw-row">
+                            <span class="lh-mw-logo"></span>
+                            <span class="lh-mw-col">
+                              <span class="lh-mw-line lh-mw-w80"></span>
+                              <span class="lh-mw-line lh-mw-w55"></span>
+                            </span>
+                          </span>
+                          <span class="lh-mw-rule"></span>
+                        </span>
+                        <span class="lh-layout-name">Editorial lateral</span>
+                      </button>
+                      <button id="lh-layout-minimal" class="lh-layout-card" type="button" data-lh-layout="minimal" aria-pressed="false">
+                        <span class="lh-mini-wire lh-mini-minimal" aria-hidden="true">
+                          <span class="lh-mw-line lh-mw-w70"></span>
+                          <span class="lh-mw-line lh-mw-w45"></span>
+                          <span class="lh-mw-rule lh-mw-rule-short"></span>
+                        </span>
+                        <span class="lh-layout-name">Minimalista tipográfico</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="lh-section">
+                    <div class="lh-section-label">Cor de destaque na folha</div>
+                    <div class="lh-color-swatches" role="radiogroup" aria-label="Cor de destaque do papel timbrado">
+                      <button id="lh-color-green" class="lh-color-btn active" type="button" data-lh-color="green" aria-pressed="true">
+                        <span class="lh-color-dot" style="background:#134a31;" aria-hidden="true"></span>
+                        <span>Verde VernaPsi</span>
+                      </button>
+                      <button id="lh-color-graphite" class="lh-color-btn" type="button" data-lh-color="graphite" aria-pressed="false">
+                        <span class="lh-color-dot" style="background:#27272a;" aria-hidden="true"></span>
+                        <span>Grafite neutro</span>
+                      </button>
+                      <button id="lh-color-navy" class="lh-color-btn" type="button" data-lh-color="navy" aria-pressed="false">
+                        <span class="lh-color-dot" style="background:#1e3a5f;" aria-hidden="true"></span>
+                        <span>Azul marinho</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="lh-section">
+                    <div class="lh-section-label">Tamanho da fonte do documento</div>
+                    <div class="lh-scale-pills" role="radiogroup" aria-label="Tamanho da fonte do documento">
+                      <button id="lh-font-10pt" class="lh-scale-pill" type="button" data-lh-font-size="10pt" aria-pressed="false">10pt · Compacta</button>
+                      <button id="lh-font-11pt" class="lh-scale-pill active" type="button" data-lh-font-size="11pt" aria-pressed="true">11pt · Padrão</button>
+                      <button id="lh-font-12pt" class="lh-scale-pill" type="button" data-lh-font-size="12pt" aria-pressed="false">12pt · Confortável</button>
+                      <button id="lh-font-13pt" class="lh-scale-pill" type="button" data-lh-font-size="13pt" aria-pressed="false">13pt · Grande</button>
+                    </div>
+                  </div>
+
+                  <div class="lh-section">
+                    <div class="lh-section-head">
+                      <span class="lh-section-label" style="margin:0;">Logo do consultório</span>
+                      <label class="day-toggle" for="lh-show-logo">
+                        <input id="lh-show-logo" type="checkbox" checked />
+                        <span>Exibir logo</span>
+                      </label>
+                    </div>
+                    <div class="lh-asset-row">
+                      <div class="lh-checkerboard lh-logo-preview-box">
+                        <img id="lh-logo-preview-img" class="hidden" src="" alt="Prévia da logo do consultório" />
+                        <span id="lh-logo-empty" class="lh-asset-empty">Sem logo</span>
+                      </div>
+                      <div class="lh-asset-controls">
+                        <div class="lh-asset-actions">
+                          <input id="lh-logo-file" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+                          <button id="lh-logo-upload-btn" class="btn btn-secondary btn-sm" type="button">Enviar logo</button>
+                          <button id="lh-logo-remove-btn" class="btn btn-secondary btn-sm hidden" type="button">Remover</button>
+                        </div>
+                        <div class="lh-scale-row">
+                          <span class="item-meta" style="font-size:0.78rem;">Tamanho:</span>
+                          <div class="lh-scale-pills" role="group" aria-label="Tamanho da logo">
+                            <button id="lh-scale-sm" class="lh-scale-pill" type="button" data-lh-scale="sm">Pequena</button>
+                            <button id="lh-scale-md" class="lh-scale-pill active" type="button" data-lh-scale="md">Média</button>
+                            <button id="lh-scale-lg" class="lh-scale-pill" type="button" data-lh-scale="lg">Grande</button>
+                          </div>
+                        </div>
+                        <label class="check-row" style="margin-top:4px;font-size:0.83rem;">
+                          <input id="lh-show-watermark" type="checkbox" />
+                          <span>Marca d'água sutil no centro da folha</span>
+                        </label>
+                        <div class="item-meta" style="font-size:0.75rem;">PNG com fundo transparente, JPEG ou WebP até 5 MB.</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="lh-section">
+                    <div class="lh-section-head">
+                      <span class="lh-section-label" style="margin:0;">Assinatura digitalizada (opcional)</span>
+                      <label class="day-toggle" for="lh-show-signature">
+                        <input id="lh-show-signature" type="checkbox" checked />
+                        <span>Exibir acima da linha</span>
+                      </label>
+                    </div>
+                    <div class="lh-asset-row">
+                      <div class="lh-checkerboard lh-sig-preview-box">
+                        <img id="lh-sig-preview-img" class="hidden" src="" alt="Prévia da assinatura digitalizada" />
+                        <span id="lh-sig-empty" class="lh-asset-empty">Sem assinatura</span>
+                      </div>
+                      <div class="lh-asset-controls">
+                        <div class="lh-asset-actions">
+                          <input id="lh-sig-file" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+                          <button id="lh-sig-upload-btn" class="btn btn-secondary btn-sm" type="button">Enviar assinatura</button>
+                          <button id="lh-sig-remove-btn" class="btn btn-secondary btn-sm hidden" type="button">Remover</button>
+                        </div>
+                        <div class="item-meta" style="font-size:0.75rem;line-height:1.45;">Imagem visual para impressão e PDF; não substitui certificado digital ICP-Brasil quando exigido.</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="lh-section">
+                    <div class="lh-section-label">Cabeçalho e rodapé</div>
+                    <div class="grid-2" style="gap:12px;">
+                      <div class="field">
+                        <label for="lh-header-name">Nome profissional no timbre</label>
+                        <input id="lh-header-name" type="text" maxlength="120" lang="pt-BR" spellcheck="true" placeholder="Usa seu nome profissional se vazio" />
+                      </div>
+                      <div class="field">
+                        <label for="lh-header-crp">CRP</label>
+                        <input id="lh-header-crp" type="text" maxlength="40" spellcheck="false" placeholder="Ex.: 08/12345" />
+                      </div>
+                    </div>
+                    <div class="field" style="margin-top:10px;">
+                      <label for="lh-header-specialty">Especialidade ou abordagem</label>
+                      <input id="lh-header-specialty" type="text" maxlength="160" lang="pt-BR" spellcheck="true" placeholder="Ex.: Psicologia Clínica · Terapia Cognitivo-Comportamental" />
+                    </div>
+                    <div class="grid-2" style="gap:12px;margin-top:10px;">
+                      <div class="field">
+                        <label for="lh-header-contact">Contatos no cabeçalho</label>
+                        <input id="lh-header-contact" type="text" maxlength="200" spellcheck="false" placeholder="Telefone, e-mail profissional ou site" />
+                      </div>
+                      <div class="field">
+                        <label for="lh-header-address">Endereço / Cidade-UF</label>
+                        <input id="lh-header-address" type="text" maxlength="240" lang="pt-BR" spellcheck="true" placeholder="Rua, sala, bairro · Cidade/UF" />
+                      </div>
+                    </div>
+                    <div class="field" style="margin-top:10px;">
+                      <div class="cfg-field-head">
+                        <label for="lh-footer-text">Texto de rodapé (opcional)</label>
+                        <span id="lh-footer-count" class="cfg-char-count">0/240</span>
+                      </div>
+                      <textarea id="lh-footer-text" rows="2" maxlength="240" lang="pt-BR" spellcheck="true" placeholder="Ex.: Documento confidencial — uso exclusivo para fins psicológicos conforme Res. CFP nº 06/2019."></textarea>
+                    </div>
+                    <label class="day-toggle" for="lh-apply-receipts" style="margin-top:12px;">
+                      <input id="lh-apply-receipts" type="checkbox" checked />
+                      <span>Aplicar timbre também nos recibos do Financeiro</span>
+                    </label>
+                  </div>
+
+                  <div class="lh-actions-bar">
+                    <button id="lh-save-btn" class="btn btn-primary" type="button">Salvar papel timbrado</button>
+                  </div>
+                </div>
+
+                <div class="lh-preview-col">
+                  <div class="lh-preview-toolbar">
+                    <div class="lh-preview-pills" role="group" aria-label="Tipo de documento na prévia">
+                      <button id="lh-prev-mode-doc" class="lh-scale-pill active" type="button" data-lh-preview="doc">Documento CFP</button>
+                      <button id="lh-prev-mode-evo" class="lh-scale-pill" type="button" data-lh-preview="evo">Evolução clínica</button>
+                    </div>
+                    <button id="lh-test-print-btn" class="btn btn-secondary btn-sm" type="button">Testar impressão</button>
+                  </div>
+                  <div class="lh-a4-stage">
+                    <div id="lh-a4-preview" class="lh-a4-frame"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <div id="cfg-pane-sessions" class="form-block hidden" style="margin-bottom:0;">
               <div class="section-header" style="margin-bottom:10px;">
                 <div>
@@ -1967,7 +2335,7 @@ export function renderPanelPage(options?: {
       <button id="mbn-more-btn" class="${mbnMoreCls}" type="button" aria-label="Mais opções">
         <span class="mbn-icon-wrap">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
-          <span id="mbn-more-badge" class="mbn-dot hidden" aria-hidden="true"></span>
+          <span id="mbn-more-badge" class="mbn-dot${pendingRequestsCount > 0 ? '' : ' hidden'}" aria-hidden="true"></span>
         </span>
         <span>Mais</span>
       </button>
@@ -2093,21 +2461,32 @@ export function renderPanelPage(options?: {
         <h2 class="section-title">Recibo de atendimento</h2>
         <button id="rc-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
       </div>
-      <div id="receipt-printable" class="receipt-sheet">
-        <div class="receipt-header">
-          <img class="receipt-brand-logo" src="/vernapsilogo2.png?v=2" width="92" height="52" decoding="async" alt="VernaPsi" />
-          <h3 style="margin:0 0 4px;color:var(--primary);font-size:1.15rem;">Recibo de Sessão de Psicologia</h3>
-          <div id="rc-prof-name" style="font-weight:700;"></div>
-          <div id="rc-prof-crp" class="item-meta"></div>
-        </div>
-        <div class="receipt-row"><span>Paciente</span><strong id="rc-patient-name"></strong></div>
-        <div class="receipt-row"><span>CPF do paciente</span><strong id="rc-patient-cpf"></strong></div>
-        <div class="receipt-row"><span>Data da sessão</span><strong id="rc-session-date"></strong></div>
-        <div class="receipt-row"><span>Valor pago</span><strong id="rc-amount" style="color:var(--primary);"></strong></div>
-        <div class="receipt-row"><span>Forma de pagamento</span><strong id="rc-method"></strong></div>
-        <div class="receipt-row" style="border-bottom:none;"><span>Data do pagamento</span><strong id="rc-paid-at"></strong></div>
-        <div class="receipt-footer-brand">Emitido via VernaPsi</div>
-      </div>
+      <table class="lh-print-shell">
+        <thead><tr><td><div class="lh-print-spacer-top" aria-hidden="true"></div></td></tr></thead>
+        <tbody><tr><td class="lh-print-body-cell">
+          <div id="receipt-printable" class="receipt-sheet">
+            <div id="rc-lh-header" class="lh-receipt-head-slot"></div>
+            <div id="rc-default-header" class="receipt-header">
+              <img class="receipt-brand-logo" src="/vernapsilogo2.png?v=2" width="92" height="52" decoding="async" alt="VernaPsi" />
+              <h3 style="margin:0 0 4px;color:var(--primary);font-size:1.15rem;">Recibo de Sessão de Psicologia</h3>
+              <div id="rc-prof-name" style="font-weight:700;"></div>
+              <div id="rc-prof-crp" class="item-meta"></div>
+            </div>
+            <div id="rc-title-bar" class="lh-doc-title-bar hidden">
+              <h3>Recibo de Sessão de Psicologia</h3>
+            </div>
+            <div class="receipt-row"><span>Paciente</span><strong id="rc-patient-name"></strong></div>
+            <div class="receipt-row"><span>CPF do paciente</span><strong id="rc-patient-cpf"></strong></div>
+            <div class="receipt-row"><span>Data da sessão</span><strong id="rc-session-date"></strong></div>
+            <div class="receipt-row"><span>Valor pago</span><strong id="rc-amount" style="color:var(--primary);"></strong></div>
+            <div class="receipt-row"><span>Forma de pagamento</span><strong id="rc-method"></strong></div>
+            <div class="receipt-row" style="border-bottom:none;"><span>Data do pagamento</span><strong id="rc-paid-at"></strong></div>
+            <div id="rc-lh-signature" class="lh-receipt-sig-slot"></div>
+            <div id="rc-lh-footer" class="receipt-footer-brand">Emitido via VernaPsi</div>
+          </div>
+        </td></tr></tbody>
+        <tfoot><tr><td><div class="lh-print-spacer-bottom" aria-hidden="true"></div></td></tr></tfoot>
+      </table>
       <div class="no-print modal-actions" style="margin-top:14px;">
         <button id="rc-print-btn" class="btn btn-primary" type="button">Imprimir / Salvar PDF</button>
       </div>
@@ -2159,29 +2538,75 @@ export function renderPanelPage(options?: {
     </div>
   </div>
 
-  <!-- MODAL: VISUALIZAR E IMPRIMIR DOCUMENTO EMITIDO -->
+  <!-- MODAL: VISUALIZAR E IMPRIMIR DOCUMENTO (FOLHA A4 REAL — RASCUNHO OU EMITIDO) -->
   <div id="doc-view-modal" class="modal-backdrop hidden">
-    <div class="modal-card">
-      <div class="section-header no-print" style="margin-bottom:12px;">
-        <h2 class="section-title">Documento emitido</h2>
-        <button id="dv-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
+    <div class="modal-card modal-card-a4">
+      <div class="section-header no-print dv-modal-topbar">
+        <div>
+          <h2 id="dv-modal-heading" class="section-title">Visualização A4 do documento</h2>
+          <p id="dv-modal-sub" class="item-meta" style="margin:2px 0 0;font-size:0.78rem;">Prévia fiel do papel timbrado pronto para impressão ou PDF.</p>
+        </div>
+        <div class="dv-topbar-controls">
+          <div class="lh-scale-pills" role="group" aria-label="Ajustar tamanho da fonte na folha">
+            <button class="lh-scale-pill" type="button" data-dv-font-size="10pt">10pt</button>
+            <button class="lh-scale-pill active" type="button" data-dv-font-size="11pt">11pt</button>
+            <button class="lh-scale-pill" type="button" data-dv-font-size="12pt">12pt</button>
+            <button class="lh-scale-pill" type="button" data-dv-font-size="13pt">13pt</button>
+          </div>
+          <button id="dv-close" class="btn btn-secondary btn-sm" type="button" aria-label="Fechar">&times;</button>
+        </div>
       </div>
-      <div class="doc-print-sheet">
-        <div class="doc-print-header">
-          <div id="dv-prof-name" style="font-weight:800;font-size:1.05rem;color:var(--primary);"></div>
-          <div id="dv-prof-crp" class="item-meta"></div>
-          <h3 id="dv-doc-title" style="margin:12px 0 2px;font-size:1.18rem;"></h3>
-          <div id="dv-doc-cat" class="item-meta" style="font-size:0.8rem;"></div>
-        </div>
-        <div id="dv-doc-body" class="doc-print-body"></div>
-        <div class="doc-print-signature">
-          <div>Emitido em <span id="dv-issued-date"></span></div>
-          <strong id="dv-sign-name" style="display:block;margin-top:16px;color:var(--text);"></strong>
-          <div id="dv-sign-crp"></div>
-        </div>
+      <div id="dv-warnings-bar" class="dv-warnings-bar no-print hidden" role="note"></div>
+      <div class="lh-a4-modal-stage">
+        <table class="lh-print-shell">
+          <thead><tr><td><div class="lh-print-spacer-top" aria-hidden="true"></div></td></tr></thead>
+          <tbody><tr><td class="lh-print-body-cell">
+            <div id="dv-sheet" class="doc-print-sheet lh-sheet">
+              <div id="dv-lh-watermark" class="lh-watermark hidden" aria-hidden="true"></div>
+              <div id="dv-lh-header" class="lh-header-slot"></div>
+              <div class="doc-print-title-block">
+                <div id="dv-prof-name" class="hidden"></div>
+                <div id="dv-prof-crp" class="hidden"></div>
+                <h3 id="dv-doc-title" class="lh-doc-title"></h3>
+                <div id="dv-doc-cat" class="lh-doc-subtitle hidden"></div>
+              </div>
+              <div id="dv-doc-body" class="doc-print-body"></div>
+              <div class="doc-print-signature lh-signature-block">
+                <div id="dv-sign-img-wrap" class="lh-sig-img-wrap hidden">
+                  <img id="dv-sign-img" class="lh-sig-img" src="" alt="Assinatura profissional" />
+                </div>
+                <div id="dv-sign-space" class="lh-sig-space" aria-hidden="true"></div>
+                <div class="lh-sig-rule" aria-hidden="true"></div>
+                <strong id="dv-sign-name" class="lh-sig-name"></strong>
+                <div id="dv-sign-crp" class="lh-sig-crp"></div>
+              </div>
+              <div id="dv-lh-footer-wrap" class="lh-sheet-footer-block">
+                <div class="lh-footer-issued">Emitido em <span id="dv-issued-date"></span></div>
+                <div id="dv-lh-footer" class="lh-footer-custom hidden"></div>
+              </div>
+            </div>
+          </td></tr></tbody>
+          <tfoot><tr><td><div class="lh-print-spacer-bottom" aria-hidden="true"></div></td></tr></tfoot>
+        </table>
       </div>
       <div class="no-print modal-actions" style="margin-top:14px;">
         <button id="dv-print-btn" class="btn btn-primary" type="button">Imprimir / Salvar PDF</button>
+        <button id="dv-issue-save-btn" class="btn btn-primary hidden" type="button">Emitir e salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPRESSÃO TIMBRADA (EVOLUÇÕES / PRÉVIA A4) -->
+  <div id="letterhead-print-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="lpm-title">
+    <div class="modal-card modal-card-wide">
+      <div class="section-header no-print" style="margin-bottom:12px;">
+        <h2 id="lpm-title" class="section-title">Pré-visualização de impressão</h2>
+        <button id="lpm-close" class="btn btn-secondary btn-sm" type="button" aria-label="Fechar">&times;</button>
+      </div>
+      <div id="lpm-sheet-host"></div>
+      <div class="no-print modal-actions" style="margin-top:14px;">
+        <button id="lpm-cancel-btn" class="btn btn-secondary" type="button">Fechar</button>
+        <button id="lpm-print-btn" class="btn btn-primary" type="button">Imprimir / Salvar PDF</button>
       </div>
     </div>
   </div>
@@ -2657,10 +3082,10 @@ export function renderPanelPage(options?: {
     </div>
   </div>${ssrBootstrapTag}
 
-  <script src="/panel-motion.js?v=8"></script>
+  <script src="/panel-motion.js?v=9"></script>
   <script src="/panel-editor.js?v=1"></script>
   ${panelBootTag.trimStart()}
-  <script src="/panel-app.js?v=2"></script>
+  <script src="/panel-app.js?v=7"></script>
 </body>
 </html>`;
 }

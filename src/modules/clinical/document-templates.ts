@@ -34,11 +34,6 @@ export const DEFAULT_CFP_DOCUMENT_TEMPLATES: DefaultDocumentTemplateDef[] = [
       'Atesto, para os devidos fins, conforme a Resolução CFP nº 06/2019, que {{paciente_nome}}, inscrito(a) no CPF nº {{paciente_cpf}}, encontra-se em acompanhamento psicológico sob meus cuidados profissionais.',
       '',
       'Em decorrência do quadro psicológico avaliado na presente data, recomenda-se afastamento de suas atividades pelo período de [informar quantidade de dias ou período], a contar de {{data_hoje}}.',
-      '',
-      'Local e data: {{data_hoje}}.',
-      '',
-      '{{profissional_nome}}',
-      'Psicólogo(a) — CRP {{profissional_crp}}',
     ].join('\n'),
   },
   {
@@ -48,11 +43,6 @@ export const DEFAULT_CFP_DOCUMENT_TEMPLATES: DefaultDocumentTemplateDef[] = [
       'Declaro, para fins de comprovação junto à instituição solicitante, conforme a Resolução CFP nº 06/2019, que {{paciente_nome}}, CPF nº {{paciente_cpf}}, realiza acompanhamento psicológico regular sob minha responsabilidade profissional, com frequência [informar periodicidade, ex.: semanal].',
       '',
       'Esta declaração não possui caráter de atestado de afastamento nem contém registro de sintomas, diagnósticos ou informações sigilosas.',
-      '',
-      'Local e data: {{data_hoje}}.',
-      '',
-      '{{profissional_nome}}',
-      'Psicólogo(a) — CRP {{profissional_crp}}',
     ].join('\n'),
   },
   {
@@ -60,11 +50,6 @@ export const DEFAULT_CFP_DOCUMENT_TEMPLATES: DefaultDocumentTemplateDef[] = [
     category: 'DECLARACAO_COMPARECIMENTO',
     body: [
       'Declaro, para fins de justificativa de ausência, conforme a Resolução CFP nº 06/2019, que {{paciente_nome}}, CPF nº {{paciente_cpf}}, compareceu a atendimento psicológico na data de {{data_hoje}}, no horário das [hh:mm] às [hh:mm].',
-      '',
-      'Local e data: {{data_hoje}}.',
-      '',
-      '{{profissional_nome}}',
-      'Psicólogo(a) — CRP {{profissional_crp}}',
     ].join('\n'),
   },
   {
@@ -88,11 +73,6 @@ export const DEFAULT_CFP_DOCUMENT_TEMPLATES: DefaultDocumentTemplateDef[] = [
       '',
       '5. CONCLUSÃO',
       '[Apresentar conclusão objetiva respondendo à demanda, com indicação de encaminhamentos quando pertinente.]',
-      '',
-      'Local e data: {{data_hoje}}.',
-      '',
-      '{{profissional_nome}}',
-      'Psicólogo(a) — CRP {{profissional_crp}}',
     ].join('\n'),
   },
   {
@@ -116,11 +96,6 @@ export const DEFAULT_CFP_DOCUMENT_TEMPLATES: DefaultDocumentTemplateDef[] = [
       '',
       '5. CONCLUSÃO E ENCAMINHAMENTOS',
       '[Apresentar considerações finais e orientações compartilhadas com a equipe.]',
-      '',
-      'Local e data: {{data_hoje}}.',
-      '',
-      '{{profissional_nome}}',
-      'Psicólogo(a) — CRP {{profissional_crp}}',
     ].join('\n'),
   },
 ];
@@ -172,16 +147,26 @@ export function renderDocumentVariables(
   const now = ctx.now ?? new Date();
   const todayBr = DateTime.fromJSDate(now, { zone }).toFormat('dd/MM/yyyy');
 
+  const cleanCrp = ctx.professionalCrp?.trim() || '';
   const vars: Record<string, string> = {
     paciente_nome: ctx.patientName.trim() || 'Paciente',
     paciente_cpf: formatCpfDisplay(ctx.patientCpf),
     paciente_idade: computeAgeLabel(ctx.patientBirthDate, zone, now),
     profissional_nome: ctx.professionalName.trim() || 'Profissional',
-    profissional_crp: ctx.professionalCrp?.trim() || 'não informado',
+    profissional_crp: cleanCrp,
     data_hoje: todayBr,
   };
 
-  return body.replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/gi, (match, key: string) => {
+  let out = body;
+  if (!cleanCrp) {
+    // Never emit literal "CRP não informado" — omit empty CRP token and adjacent separator cleanly
+    out = out
+      .replace(/\s*\(\s*CRP\s*\{\{\s*profissional_crp\s*\}\}\s*\)/gi, '')
+      .replace(/\s*[—–\-·|]\s*CRP\s*\{\{\s*profissional_crp\s*\}\}/gi, '')
+      .replace(/\bCRP\s*:?\s*\{\{\s*profissional_crp\s*\}\}/gi, '');
+  }
+
+  return out.replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/gi, (match, key: string) => {
     const normalizedKey = key.toLowerCase();
     return Object.prototype.hasOwnProperty.call(vars, normalizedKey)
       ? vars[normalizedKey]!

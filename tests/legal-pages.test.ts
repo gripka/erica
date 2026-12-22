@@ -674,10 +674,10 @@ function assertNoInlineHandlersAndValidScripts(html: string, cspHeader: string |
     expect(loginRes.body.length).toBeLessThan(panelRes.body.length / 5);
     expect(loginRes.body).not.toContain('panel-app.js');
     expect(panelRes.body).toContain('<script nonce="');
-    expect(panelRes.body).toContain('src="/panel-app.js?v=2"');
-    const panelBaseCssRes = await app.inject({ method: 'GET', url: '/panel-base.css?v=2' });
+    expect(panelRes.body).toContain('src="/panel-app.js?v=7"');
+    const panelBaseCssRes = await app.inject({ method: 'GET', url: '/panel-base.css?v=8' });
     expect(panelBaseCssRes.statusCode).toBe(200);
-    expect(panelRes.body).toContain('<link rel="stylesheet" href="/panel-base.css?v=2" />');
+    expect(panelRes.body).toContain('<link rel="stylesheet" href="/panel-base.css?v=8" />');
     expect(panelBaseCssRes.body).toContain('@view-transition');
     expect(panelBaseCssRes.body).toContain('#134a31');
     expect(panelBaseCssRes.body).toContain('#f8f7f3');

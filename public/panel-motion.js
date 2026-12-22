@@ -28,7 +28,6 @@
   var sidebarTooltipTarget = null;
   var sidebarTooltipBound = false;
   var stickyDepthBound = false;
-  var sidebarIndicatorCtrl = null;
   var mobileNavIndicatorCtrl = null;
   var mobileSwipeBound = false;
 
@@ -1420,8 +1419,7 @@
   function syncSegmentedControls(instant) {
     var targets = [
       { sel: '.view-toggle', item: 'button', r: 8 },
-      { sel: '.fin-status-tabs', item: 'button', r: 7 },
-      { sel: '.pf-nav', item: '.pf-nav-btn', r: 9 }
+      { sel: '.fin-status-tabs', item: 'button', r: 7 }
     ];
     targets.forEach(function (cfg) {
       document.querySelectorAll(cfg.sel).forEach(function (container) {
@@ -1621,84 +1619,6 @@
     return true;
   }
 
-  /* ---------- Desktop Sidebar Sliding Active Indicator (respects .sidebar-mini & data-pill-init) ---------- */
-  function initSidebarActiveIndicator() {
-    var navList = document.querySelector('.sidebar .nav-list');
-    if (!navList) return null;
-    if (sidebarIndicatorCtrl) {
-      sidebarIndicatorCtrl.update(false);
-      return sidebarIndicatorCtrl;
-    }
-
-    var pill = navList.querySelector(':scope > .vm-sidebar-active-pill');
-    if (!pill) {
-      pill = document.createElement('div');
-      pill.className = 'vm-sidebar-active-pill';
-      pill.setAttribute('aria-hidden', 'true');
-      navList.insertBefore(pill, navList.firstChild);
-    }
-
-    function update(instant) {
-      if (global.innerWidth <= 860 || navList.offsetWidth === 0 || navList.offsetHeight === 0) {
-        navList.classList.remove('vm-nav-pill-ready');
-        return;
-      }
-      var active = navList.querySelector('.nav-item.active');
-      if (!active || active.offsetWidth === 0 || active.offsetHeight === 0) {
-        navList.classList.remove('vm-nav-pill-ready');
-        return;
-      }
-      var initialized = Boolean(navList.dataset && navList.dataset.pillInit === '1');
-      var shouldSnap = Boolean(instant || !initialized || prefersReducedMotion());
-      if (shouldSnap) {
-        navList.classList.add('vm-nav-pill-instant');
-      }
-      pill.style.width = active.offsetWidth + 'px';
-      pill.style.height = active.offsetHeight + 'px';
-      pill.style.transform = 'translate3d(' + active.offsetLeft + 'px, ' + active.offsetTop + 'px, 0)';
-      navList.classList.add('vm-nav-pill-ready');
-      if (shouldSnap) {
-        if (navList.dataset) navList.dataset.pillInit = '1';
-        scheduleRaf(function () {
-          scheduleRaf(function () {
-            navList.classList.remove('vm-nav-pill-instant');
-          });
-        });
-      }
-    }
-
-    if (typeof global.ResizeObserver === 'function') {
-      try {
-        var ro = new global.ResizeObserver(function () {
-          update(true);
-        });
-        ro.observe(navList);
-      } catch (_err) {
-        // ignore observer errors
-      }
-    }
-
-    var sidebar = document.querySelector('.sidebar');
-    if (sidebar) {
-      sidebar.addEventListener('transitionend', function (ev) {
-        if (ev && ev.propertyName === 'width') {
-          update(true);
-        }
-      });
-    }
-    var collapseBtn = document.getElementById('sidebar-collapse-btn');
-    if (collapseBtn) {
-      collapseBtn.addEventListener('click', function () {
-        scheduleRaf(function () { update(true); });
-        global.setTimeout(function () { update(true); }, 240);
-      });
-    }
-
-    sidebarIndicatorCtrl = { update: update };
-    scheduleRaf(function () { update(true); });
-    return sidebarIndicatorCtrl;
-  }
-
   /* ---------- Mobile Bottom Nav Sliding Active Pill (data-pill-init) ---------- */
   function initMobileBottomNavIndicator() {
     var nav = document.getElementById('mobile-bottom-nav');
@@ -1768,7 +1688,6 @@
   }
 
   function syncNavIndicators(instant) {
-    if (sidebarIndicatorCtrl) sidebarIndicatorCtrl.update(Boolean(instant));
     if (mobileNavIndicatorCtrl) mobileNavIndicatorCtrl.update(Boolean(instant));
   }
 
@@ -2014,7 +1933,6 @@
     syncSegmentedControls(true);
     initGlidingMenus();
     initSidebarTooltips();
-    initSidebarActiveIndicator();
     initMobileBottomNavIndicator();
     initMobileSwipeDismiss();
     initStickyDepthObservers();
@@ -2035,7 +1953,7 @@
   }
 
   global.VernaMotion = {
-    version: '8',
+    version: '9',
     prefersReducedMotion: prefersReducedMotion,
     isOverlayOpen: isOverlayOpen,
     openOverlay: openOverlay,
@@ -2064,7 +1982,6 @@
     setButtonBusy: setButtonBusy,
     initSegmentedControl: initSegmentedControl,
     syncSegmentedControls: syncSegmentedControls,
-    initSidebarActiveIndicator: initSidebarActiveIndicator,
     initMobileBottomNavIndicator: initMobileBottomNavIndicator,
     syncNavIndicators: syncNavIndicators,
     initMobileSwipeDismiss: initMobileSwipeDismiss,
