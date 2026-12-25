@@ -1567,7 +1567,7 @@ ${VERNAPSI_APP_TOKENS}
             </div>
             <label class="lgpd-box">
               <input id="lgpd-consent" type="checkbox" required />
-              <span>Autorizo o uso dos meus dados de contato exclusivamente para o agendamento e confirmação da consulta, conforme a LGPD. Nenhuma informação clínica é solicitada nesta página.</span>
+              <span>Concordo com o uso dos meus dados de contato para confirmar este agendamento. Nenhuma informação clínica é solicitada aqui.</span>
             </label>
             <div class="actions">
               <button id="submit-btn" class="btn btn-primary" type="submit">Confirmar agendamento</button>
@@ -1621,15 +1621,15 @@ ${VERNAPSI_APP_TOKENS}
       </div>
     </div>
     <footer class="footer-note">
-      <a class="footer-brand" href="/" aria-label="VernaPsi — Agendamento e gestão psicológica">
+      <a class="footer-brand" href="/" aria-label="VernaPsi">
         <img class="footer-brand-logo" src="/vernapsiicon.png?v=2" width="22" height="22" decoding="async" alt="VernaPsi" />
         <span>VernaPsi</span>
       </a>
-      <div>Privacidade protegida conforme a LGPD &bull; Horário de Brasília</div>
+      <div>Horário de Brasília</div>
       <div class="footer-links" aria-label="Documentos legais">
         <a href="/privacidade">Política de Privacidade</a>
         <span aria-hidden="true">&middot;</span>
-        <a href="/termos">Termos de Serviço</a>
+        <a href="/termos">Termos de Uso</a>
       </div>
     </footer>
   </main>

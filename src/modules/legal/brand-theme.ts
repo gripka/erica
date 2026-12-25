@@ -235,6 +235,12 @@ export const VERNAPSI_BASE_CSS = `
       box-sizing: border-box;
     }
 
+    .site-header > .wrap,
+    .site-footer > .wrap {
+      max-width: min(1560px, 100%);
+      padding-inline: clamp(20px, 3vw, 56px);
+    }
+
     .site-header {
       position: sticky;
       top: 0;
@@ -854,7 +860,7 @@ export function renderVernaPsiFooter(
         <a href="/acesso">Tenho um convite</a>
         <a href="/privacidade">Política de Privacidade</a>
         <a href="/termos">Termos de Uso</a>
-        <a href="mailto:${site.contactEmail}">${site.contactEmail}</a>
+        <a href="mailto:${site.generalContactEmail}">${site.generalContactEmail}</a>
       </nav>
     </div>
   </footer>`;

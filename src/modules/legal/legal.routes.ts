@@ -350,7 +350,7 @@ export async function registerLegalRoutes(
   });
 
   app.get('/sitemap.xml', async (_request, reply) => {
-    const lastmod = '2026-12-16';
+    const lastmod = '2026-12-25';
     const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>

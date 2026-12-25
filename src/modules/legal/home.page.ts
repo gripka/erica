@@ -22,22 +22,22 @@ const HOME_FAQ_ITEMS: HomeFaqItem[] = [
   {
     question: 'A agenda evita choques com meus compromissos pessoais no Google Calendar?',
     answer:
-      'Sim. Ao conectar sua conta Google, o VernaPsi cruza seus compromissos automaticamente antes de mostrar horários livres no seu link de agendamento. Consultas confirmadas entram na agenda do consultório e sessões online já nascem com link do Google Meet.',
+      'Sim. Ao conectar sua conta Google, o VernaPsi cria ou usa um calendário separado para o consultório e verifica seus compromissos antes de abrir horários no link público. Assim você não mistura sua vida pessoal com as consultas, e sessões online já nascem com link do Google Meet.',
   },
   {
     question: 'Como funciona o agendamento online para os meus pacientes?',
     answer:
-      'Você recebe um link exclusivo do seu consultório para colocar na bio ou enviar por mensagem. O paciente escolhe dia, horário e modalidade dentro do expediente que você definir, sem troca interminável de mensagens.',
+      'Você recebe um link próprio do consultório para colocar na bio ou enviar por mensagem. O paciente escolhe dia, horário e modalidade dentro do expediente que você definir — com feriados nacionais, estaduais e municipais bloqueados automaticamente, sem idas e vindas no WhatsApp.',
   },
   {
     question: 'O prontuário segue as normas do CFP para registros e documentos?',
     answer:
-      'Sim. A ficha reúne anamnese, histórico clínico, evoluções por sessão e documentos psicológicos alinhados à Resolução CFP nº 06/2019. Os registros ficam criptografados e podem ser exportados a qualquer momento para cumprir o prazo legal de guarda da Resolução CFP nº 01/2009.',
+      'Sim. A ficha reúne anamnese, histórico clínico, evoluções por sessão e documentos psicológicos alinhados à Resolução CFP nº 06/2019. Os registros ficam protegidos por criptografia, isolados até quando há recepção na clínica, e podem ser exportados quando você precisar cumprir a guarda da Resolução CFP nº 01/2009.',
   },
   {
     question: 'Posso atender online e presencial no mesmo consultório?',
     answer:
-      'Sim. Você escolhe se oferece atendimento online, presencial ou ambos. Nas sessões online o link do Google Meet é gerado automaticamente; nas presenciais o endereço do consultório aparece no resumo da consulta.',
+      'Sim. Você escolhe se oferece atendimento online, presencial ou ambos. Nas sessões online o link do Google Meet é criado automaticamente; nas presenciais o endereço do consultório aparece no resumo da consulta e, em salas compartilhadas, o horário da sala é reservado sem conflito.',
   },
   {
     question: 'Como funciona o papel timbrado nos atestados, declarações e recibos?',
@@ -47,12 +47,12 @@ const HOME_FAQ_ITEMS: HomeFaqItem[] = [
   {
     question: 'Consigo acompanhar agenda e pacientes pelo celular?',
     answer:
-      'Sim. O painel foi desenhado para funcionar com a mesma clareza no computador e no celular, permitindo consultar o mês ou o dia, aprovar pedidos, abrir fichas e adicionar o atalho direto na tela inicial do aparelho.',
+      'Sim. O painel foi pensado para funcionar com a mesma clareza no computador e no celular, permitindo consultar o mês ou o dia, aprovar pedidos, abrir fichas e manter o atalho direto na tela inicial do aparelho.',
   },
   {
     question: 'Os dados clínicos dos meus pacientes continuam sendo meus?',
     answer:
-      'Integralmente seus. Na relação com seus pacientes, você é o Controlador dos dados pela LGPD e o VernaPsi atua apenas como operador técnico. Você pode exportar seus registros, revogar o acesso Google em segundos e solicitar a exclusão definitiva da conta quando quiser.',
+      'Integralmente seus. Seu prontuário fica sob a sua guarda exclusiva, nunca é compartilhado com outros profissionais nem usado para anúncios ou treinamento de inteligência artificial. Você pode exportar seus registros, desconectar sua conta Google em segundos ou encerrar a conta quando quiser.',
   },
 ];
 
@@ -91,7 +91,7 @@ export function renderHomePage(
         name: 'VernaPsi',
         url: `${site.baseUrl}/`,
         logo: `${site.baseUrl}/vernapsiicon.png?v=2`,
-        email: site.contactEmail,
+        email: site.generalContactEmail,
       },
       {
         '@type': 'WebSite',
@@ -174,6 +174,19 @@ export function renderHomePage(
 
     main.main-content {
       overflow-x: clip;
+    }
+
+    /* Editorial width rhythm on large monitors (QuadHD / 4K): reading rails stay ~1180px while showcases expand up to 1480px */
+    .container-wide {
+      width: 100%;
+      max-width: 1480px;
+      margin-inline: auto;
+      padding-inline: clamp(20px, 3.2vw, 52px);
+      box-sizing: border-box;
+    }
+
+    .site-footer {
+      margin-top: 0;
     }
 
     /* Buttons (explicitly styled CTAs, zero raw underlined links) */
@@ -782,9 +795,10 @@ export function renderHomePage(
       display: block;
     }
 
-    /* Security & LGPD band */
+    /* Security & privacy band (full-bleed white alternating surface) */
     .security-band {
-      background: var(--paper-subtle);
+      width: 100%;
+      background: var(--surface);
       border-top: 1px solid var(--rule);
       border-bottom: 1px solid var(--rule);
     }
@@ -942,21 +956,24 @@ export function renderHomePage(
       color: var(--ink-soft);
     }
 
-    /* Closing CTA box */
+    /* Full-bleed closing emerald CTA band */
     .cta-section {
-      padding-block: 12px clamp(20px, 4vw, 44px);
+      width: 100%;
+      padding-block: clamp(56px, 6.5vw, 88px);
+      background: linear-gradient(135deg, var(--brand) 0%, var(--brand-deep) 100%);
+      color: #ffffff;
     }
 
     .cta-box {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 28px 40px;
-      padding: clamp(32px, 5vw, 52px);
-      border-radius: 22px;
-      background: linear-gradient(135deg, var(--brand) 0%, var(--brand-deep) 100%);
+      gap: 28px 48px;
+      padding: 0;
+      border-radius: 0;
+      background: transparent;
       color: #ffffff;
-      box-shadow: 0 22px 48px rgba(19, 74, 49, 0.22);
+      box-shadow: none;
     }
 
     .cta-actions {
@@ -981,9 +998,10 @@ export function renderHomePage(
     }
 
     .formats-band {
+      width: 100%;
       border-top: 1px solid var(--rule);
       border-bottom: 1px solid var(--rule);
-      background: var(--paper-subtle);
+      background: var(--surface);
     }
 
     .formats-grid {
@@ -1929,14 +1947,14 @@ export function renderHomePage(
 
   <main class="main-content">
     <section class="hero">
-      <div class="container hero-grid">
+      <div class="container-wide hero-grid">
         <div class="hero-copy reveal-stagger">
           <div class="hero-eyebrow hero-anim">
             <span class="hero-eyebrow-dot" aria-hidden="true"></span>
-            <span>Para psicólogos no Brasil</span>
+            <span>Para psicólogos e clínicas no Brasil</span>
           </div>
           <h1 class="hero-title hero-anim">Agenda, prontuário, documentos e financeiro pensados para a calma do seu consultório.</h1>
-          <p class="hero-lead hero-anim">Seu paciente escolhe o horário pelo seu link, a consulta entra no Google Calendar com sala do Meet e você acompanha evoluções, documentos em PDF com a sua logo e recebimentos por Pix sem depender de planilha.</p>
+          <p class="hero-lead hero-anim">Seu paciente escolhe o horário sem idas e vindas no WhatsApp, a consulta entra em um calendário separado no Google Calendar com sala do Meet e você acompanha evoluções sigilosas, PDFs com a sua logo e recebimentos sem planilha.</p>
           <div class="hero-actions hero-anim">
             <a class="btn btn-primary btn-lg" href="/painel">Acessar painel</a>
             <a class="btn btn-secondary btn-lg" href="#fluxo">Ver como funciona</a>
@@ -1944,11 +1962,11 @@ export function renderHomePage(
           <ul class="hero-highlights hero-anim">
             <li>
               <svg class="hero-check" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
-              <span>Google Calendar e Google Meet integrados</span>
+              <span>Google Calendar separado para consultas, Google Meet e feriados locais</span>
             </li>
             <li>
               <svg class="hero-check" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
-              <span>Prontuário CFP com Modo Privacidade em 1 clique</span>
+              <span>Prontuário CFP criptografado e isolado até em clínicas com recepção</span>
             </li>
             <li>
               <svg class="hero-check" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
@@ -1956,7 +1974,7 @@ export function renderHomePage(
             </li>
             <li>
               <svg class="hero-check" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
-              <span>Financeiro com Pix, recibo e apoio ao Receita Saúde</span>
+              <span>Financeiro claro com Pix, recibo, repasses e apoio ao Receita Saúde</span>
             </li>
           </ul>
         </div>
@@ -2005,7 +2023,7 @@ export function renderHomePage(
     </section>
 
     <section id="formatos" class="landing-section formats-band" aria-labelledby="formatos-heading">
-      <div class="container">
+      <div class="container-wide">
         <div class="section-head scroll-reveal">
           <h2 id="formatos-heading" class="section-title">Para o jeito que você trabalha.</h2>
           <p class="section-sub">O VernaPsi acompanha a fase do seu consultório sem encher a tela de menus que você não usa.</p>
@@ -2014,7 +2032,7 @@ export function renderHomePage(
           <article class="format-item">
             <h3 class="format-title">Atendimento autônomo</h3>
             <p class="format-lead">Para quem atende sozinho</p>
-            <p class="format-desc">Agenda ligada ao Google Calendar e Meet, link próprio para o paciente pedir horário, prontuário reservado, documentos em PDF com seu papel timbrado e financeiro com Pix e recibo.</p>
+            <p class="format-desc">Agenda ligada a um calendário separado no Google Calendar e Meet, link próprio para o paciente escolher horário, prontuário reservado, documentos em PDF com seu papel timbrado e financeiro com Pix e recibo.</p>
           </article>
           <article class="format-item is-highlight">
             <h3 class="format-title">Sala compartilhada</h3>
@@ -2024,7 +2042,7 @@ export function renderHomePage(
           <article class="format-item">
             <h3 class="format-title">Clínica completa</h3>
             <p class="format-lead">Para equipes, salas e recepção</p>
-            <p class="format-desc">Várias salas, visão por sala na agenda, acesso separado para recepção organizar horários e pagamentos sem nunca abrir prontuários, página da clínica e fechamento de repasses.</p>
+            <p class="format-desc">Várias salas, visão por sala na agenda, acesso separado para a recepção organizar horários e pagamentos sem nunca abrir prontuários, página da clínica e fechamento de repasses.</p>
           </article>
         </div>
         <div class="formats-foot scroll-reveal">
@@ -2037,7 +2055,7 @@ export function renderHomePage(
     </section>
 
     <section id="fluxo" class="landing-section" aria-labelledby="fluxo-heading">
-      <div class="container">
+      <div class="container-wide">
         <div class="section-head scroll-reveal">
           <span class="section-kicker">Rotina do consultório</span>
           <h2 id="fluxo-heading" class="section-title">Da marcação ao recibo, com menos ruído entre uma sessão e outra.</h2>
@@ -2049,11 +2067,11 @@ export function renderHomePage(
             <div class="showcase-copy">
               <span class="showcase-step">01 · Agenda, feriados e celular</span>
               <h3 class="showcase-title">Agenda que acompanha o seu ritmo, sem choque de horários.</h3>
-              <p class="showcase-desc">Envie seu link próprio de agendamento com opção de aprovação manual antes de confirmar. No painel, você remarca arrastando para outro dia ou hora e controla feriados e bloqueios no computador ou no celular.</p>
+              <p class="showcase-desc">Envie seu link próprio de agendamento sem idas e vindas no WhatsApp, com opção de aprovar pedidos antes de confirmar. No painel, você remarca arrastando na grade e configura feriados nacionais, estaduais e municipais com bloqueio automático no link público.</p>
               <ul class="showcase-points">
                 <li>
                   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
-                  <span>Cruzamento automático com o Google Calendar para evitar choques de horário</span>
+                  <span>Calendário separado no Google Calendar para não misturar consultas e compromissos pessoais</span>
                 </li>
                 <li>
                   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
@@ -2061,7 +2079,7 @@ export function renderHomePage(
                 </li>
                 <li>
                   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
-                  <span>Feriados, bloqueios pontuais e remarcação rápida direto na grade</span>
+                  <span>Feriados nacionais, estaduais e municipais configuráveis com bloqueio automático</span>
                 </li>
               </ul>
             </div>
@@ -2283,7 +2301,7 @@ export function renderHomePage(
               <ul class="showcase-points">
                 <li>
                   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
-                  <span>Seus dados protegidos com sigilo e separados por conta profissional</span>
+                  <span>Seus prontuários protegidos por criptografia e isolados até quando há recepção na clínica</span>
                 </li>
                 <li>
                   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>
@@ -2461,22 +2479,22 @@ export function renderHomePage(
     </section>
 
     <section id="seguranca" class="landing-section security-band" aria-labelledby="seguranca-heading">
-      <div class="container">
+      <div class="container-wide">
         <div class="section-head scroll-reveal">
           <span class="section-kicker">Segurança e sigilo</span>
           <h2 id="seguranca-heading" class="section-title">Sigilo clínico tratado com seriedade na prática.</h2>
-          <p class="section-sub">Seus registros pertencem a você e ficam protegidos por camadas de segurança pensadas para dados sensíveis de saúde.</p>
+          <p class="section-sub">Os registros dos seus pacientes ficam sob a sua guarda, protegidos por criptografia e separados até quando você trabalha em equipe.</p>
         </div>
 
         <div class="security-grid">
           <div class="security-card scroll-reveal">
-            <h3 class="security-card-title">Dados clínicos criptografados</h3>
-            <p class="security-card-text">Prontuários, anamneses e evoluções são armazenados de forma criptografada e separados por conta profissional, impedindo acesso cruzado entre consultórios.</p>
+            <h3 class="security-card-title">Prontuário criptografado e individual</h3>
+            <p class="security-card-text">Anamneses, evoluções e documentos clínicos são protegidos por criptografia e ficam restritos ao psicólogo responsável — nem colegas de sala nem a recepção conseguem abri-los.</p>
           </div>
 
           <div class="security-card scroll-reveal">
             <h3 class="security-card-title">Modo Privacidade em um clique</h3>
-            <p class="security-card-text">Oculte nomes de pacientes e valores financeiros na tela sempre que precisar mostrar o calendário ou compartilhar o espaço de trabalho.</p>
+            <p class="security-card-text">Oculte nomes de pacientes e valores financeiros na tela sempre que precisar mostrar o calendário ou atender em um espaço compartilhado.</p>
           </div>
 
           <div class="security-card scroll-reveal">
@@ -2486,7 +2504,7 @@ export function renderHomePage(
 
           <div class="security-card scroll-reveal">
             <h3 class="security-card-title">Seus dados sempre sob seu controle</h3>
-            <p class="security-card-text">Você é o Controlador dos dados dos seus pacientes pela LGPD, pode exportar os registros da ficha quando quiser e desconectar sua conta Google em segundos, seguindo a política Google Limited Use.</p>
+            <p class="security-card-text">Você pode exportar suas fichas e evoluções quando quiser, desconectar o Google Calendar em segundos e manter total autonomia sobre o histórico do seu consultório.</p>
           </div>
         </div>
 
@@ -2511,7 +2529,7 @@ export function renderHomePage(
     </section>
 
     <section class="cta-section">
-      <div class="container">
+      <div class="container-wide">
         <div class="cta-box scroll-reveal">
           <div>
             <h2 class="cta-title">Organize seu consultório com mais calma no dia a dia.</h2>

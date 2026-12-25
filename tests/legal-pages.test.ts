@@ -192,7 +192,7 @@ describe('Public Brand Pages (/, /privacidade, /termos, /robots.txt, /sitemap.xm
     expect(sitemapRes.body).toContain('<loc>https://agenda.ngtserver.com.br/planos</loc>');
     expect(sitemapRes.body).toContain('<loc>https://agenda.ngtserver.com.br/privacidade</loc>');
     expect(sitemapRes.body).toContain('<loc>https://agenda.ngtserver.com.br/termos</loc>');
-    expect(sitemapRes.body).toContain('<lastmod>2026-12-16</lastmod>');
+    expect(sitemapRes.body).toContain('<lastmod>2026-12-25</lastmod>');
     expect(sitemapRes.body).not.toContain('/painel');
     expect(sitemapRes.body).not.toContain('/login');
   });
@@ -273,7 +273,7 @@ function assertNoInlineHandlersAndValidScripts(html: string, cspHeader: string |
     expect(html).toContain('href="/painel"');
     expect(html).toContain('href="/privacidade"');
     expect(html).toContain('href="/termos"');
-    expect(html).toContain('privacidade@ngtserver.com.br');
+    expect(html).toContain('contato@ngtserver.com.br');
 
     // Real optimized WebP screenshots, interactive Normal x Privacy comparator, lazy loading, dimensions, alt text, and zero-scroll lightbox
     expect(html).toContain('/images/landing/desktop-agenda.webp?v=3');
@@ -414,7 +414,12 @@ function assertNoInlineHandlersAndValidScripts(html: string, cspHeader: string |
     expect(html).toContain('nenhum nome ou dado clínico é exposto');
     expect(html).toContain('Modo Privacidade');
     expect(html).toContain('Resolução CFP nº 06/2019');
-    expect(html).toContain('Google Limited Use');
+    expect(html).toContain('calendário separado no Google Calendar');
+    expect(html).toContain('isolados até quando há recepção');
+    expect(html).toContain('container-wide');
+    expect(html).toContain('max-width: min(1560px, 100%)');
+    expect(visibleText).not.toContain('Google Limited Use');
+    expect(visibleText).not.toContain('Controlador dos dados');
     expect(html).toContain('Pix');
     expect(html).toContain('Google Calendar');
     expect(html).toContain('Google Meet');
@@ -637,7 +642,9 @@ function assertNoInlineHandlersAndValidScripts(html: string, cspHeader: string |
     const html = res.body;
 
     expect(html).toContain('Política de Privacidade');
-    expect(html).toContain('16 de dezembro de 2026');
+    expect(html).toContain('25 de dezembro de 2026');
+    expect(html).toContain('Como o VernaPsi protege os dados de psicólogos, clínicas e pacientes');
+    expect(html).not.toContain('papéis na LGPD, criptografia de prontuários, regras do CFP e conformidade com a Google API Limited Use');
     expect(html).toContain('<meta name="robots" content="index, follow, max-image-preview:large" />');
     expect(html).toContain('VernaPsi');
     expect(html).not.toContain('Clarea');
@@ -671,7 +678,11 @@ function assertNoInlineHandlersAndValidScripts(html: string, cspHeader: string |
     expect(html).not.toContain('24 horas');
     expect(html).not.toContain('professional_id');
     expect(html).toContain('Google API Services User Data Policy');
+    expect(html).toContain('https://developers.google.com/terms/api-services-user-data-policy');
     expect(html).toContain('Limited Use');
+    expect(html).toContain('nenhum membro administrativo ou colega tem acesso a prontuários');
+    expect(html).toContain('Sala ocupada');
+    expect(html).toContain('localmente dentro da própria plataforma');
     expect(html).toContain('https://myaccount.google.com/permissions');
     expect(html).toContain('art. 33 da LGPD');
     expect(html).toContain('Resolução CFP nº 01/2009');
@@ -716,7 +727,11 @@ function assertNoInlineHandlersAndValidScripts(html: string, cspHeader: string |
     const html = res.body;
 
     expect(html).toContain('Termos de Uso');
-    expect(html).toContain('16 de dezembro de 2026');
+    expect(html).toContain('25 de dezembro de 2026');
+    expect(html).toContain('Condições de uso do VernaPsi para psicólogos autônomos, consultórios compartilhados e clínicas');
+    expect(html).toContain('caráter estritamente auxiliar');
+    expect(html).toContain('Receita Saúde');
+    expect(html).toContain('sala compartilhada');
     expect(html).toContain('<meta name="robots" content="index, follow, max-image-preview:large" />');
     expect(html).toContain('VernaPsi');
     expect(html).not.toContain('Clarea');
@@ -846,11 +861,11 @@ function assertNoInlineHandlersAndValidScripts(html: string, cspHeader: string |
     expect(panelRes.body).toContain('<script nonce="');
     expect(panelRes.body).toContain('src="/vendor/gsap.min.js?v=1"');
     expect(panelRes.body).toContain('src="/vendor/gsap-flip.min.js?v=1"');
-    expect(panelRes.body).toContain('src="/panel-app.js?v=33"');
+    expect(panelRes.body).toContain('src="/panel-app.js?v=37"');
     expect(panelRes.body).not.toMatch(/cdnjs|jsdelivr|unpkg/i);
-    const panelBaseCssRes = await app.inject({ method: 'GET', url: '/panel-base.css?v=35' });
+    const panelBaseCssRes = await app.inject({ method: 'GET', url: '/panel-base.css?v=40' });
     expect(panelBaseCssRes.statusCode).toBe(200);
-    expect(panelRes.body).toContain('<link rel="stylesheet" href="/panel-base.css?v=35" />');
+    expect(panelRes.body).toContain('<link rel="stylesheet" href="/panel-base.css?v=40" />');
     expect(panelBaseCssRes.body).toContain('@view-transition');
     expect(panelBaseCssRes.body).toContain('#134a31');
     expect(panelBaseCssRes.body).toContain('#f8f7f3');
@@ -906,7 +921,9 @@ function assertNoInlineHandlersAndValidScripts(html: string, cspHeader: string |
     expect(bookingRes.body).toContain('href="/privacidade"');
     expect(bookingRes.body).toContain('href="/termos"');
     expect(bookingRes.body).toContain('Política de Privacidade');
-    expect(bookingRes.body).toContain('Termos de Serviço');
+    expect(bookingRes.body).toContain('Termos de Uso');
+    expect(bookingRes.body).toContain('Horário de Brasília');
+    expect(bookingRes.body).not.toContain('Privacidade protegida conforme a LGPD');
     expect(bookingRes.body).toContain('overflow-x: clip');
     expect(bookingRes.body).toContain('booking-reveal');
     expect(bookingRes.body).toContain('bookingShimmer');
@@ -956,7 +973,15 @@ function assertNoInlineHandlersAndValidScripts(html: string, cspHeader: string |
       const res = await app.inject({ method: 'GET', url: routePath });
       expect(res.statusCode).toBe(200);
       expect(res.body).toContain('vernapsi.com.br');
-      expect(res.body).toContain('privacidade@vernapsi.com.br');
+      if (routePath === '/') {
+        expect(res.body).toContain('contato@vernapsi.com.br');
+      } else if (routePath === '/privacidade') {
+        expect(res.body).toContain('privacidade@vernapsi.com.br');
+        expect(res.body).toContain('suporte@vernapsi.com.br');
+      } else if (routePath === '/termos') {
+        expect(res.body).toContain('suporte@vernapsi.com.br');
+        expect(res.body).toContain('contato@vernapsi.com.br');
+      }
       expect(res.body).toContain(`href="https://vernapsi.com.br${routePath}"`);
       expect(res.body).not.toContain('ngtserver');
 
