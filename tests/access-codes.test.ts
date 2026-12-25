@@ -46,7 +46,7 @@ function createFakeAccessCodesDb() {
   let seq = 0;
   const uuid = () => {
     seq += 1;
-    return `00000000-0000-4000-7000-${String(seq).padStart(12, '0')}`;
+    return `00000000-0000-4000-8000-${String(seq).padStart(12, '0')}`;
   };
 
   function makeProf(overrides: Partial<any> = {}) {

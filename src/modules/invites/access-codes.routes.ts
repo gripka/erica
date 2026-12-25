@@ -2,6 +2,7 @@ import { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { AppEnv } from '../../config/env';
 import { resolveAllowedOrigins, resolvePublicSiteConfig } from '../../config/public-url';
+import { getClientIp } from '../../lib/client-ip';
 import {
   isSecureCookieRequest,
   parseCookies,
@@ -48,11 +49,7 @@ const waitlistRequestSchema = z.object({
 });
 
 function getClientMeta(request: FastifyRequest) {
-  const cfIpHeader = request.headers['cf-connecting-ip'];
-  const ip =
-    typeof cfIpHeader === 'string' && cfIpHeader.trim().length > 0
-      ? cfIpHeader.trim()
-      : request.ip;
+  const ip = getClientIp(request);
   const uaHeader = request.headers['user-agent'];
   const userAgent = typeof uaHeader === 'string' ? uaHeader : null;
   return { ip, userAgent };
@@ -78,6 +75,12 @@ export async function registerAccessCodeRoutes(
     allowedOrigins:
       deps.allowedOrigins ?? resolveAllowedOrigins(deps.env.APP_BASE_URL),
     requireOriginHeader: deps.env.NODE_ENV !== 'test',
+  });
+  const loginCsrfProtect = createCsrfProtectionHook({
+    allowedOrigins:
+      deps.allowedOrigins ?? resolveAllowedOrigins(deps.env.APP_BASE_URL),
+    requireOriginHeader: deps.env.NODE_ENV !== 'test',
+    requireSessionCookie: false,
   });
   const codeLimiter =
     deps.accessCodeRateLimiter ??
@@ -307,7 +310,10 @@ export async function registerAccessCodeRoutes(
     },
   );
 
-  app.post('/auth/password-login', async (request, reply) => {
+  app.post(
+    '/auth/password-login',
+    { preHandler: loginCsrfProtect },
+    async (request, reply) => {
     const meta = getClientMeta(request);
     const rate = pwdLoginLimiter.consume(`pwd-login:${meta.ip}`);
     if (!rate.allowed) {

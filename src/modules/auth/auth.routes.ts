@@ -5,6 +5,7 @@ import {
   resolveAllowedOrigins,
   sanitizePanelReturnPath,
 } from '../../config/public-url';
+import { getClientIp } from '../../lib/client-ip';
 import {
   isSecureCookieRequest,
   parseCookies,
@@ -127,11 +128,7 @@ export async function registerAuthRoutes(
 
     const cookies = parseCookies(request.headers.cookie);
     const stateCookieValue = cookies[OAUTH_STATE_COOKIE_NAME];
-    const cfIpHeader = request.headers['cf-connecting-ip'];
-    const clientIp =
-      typeof cfIpHeader === 'string' && cfIpHeader.trim().length > 0
-        ? cfIpHeader.trim()
-        : request.ip;
+    const clientIp = getClientIp(request);
     const uaHeader = request.headers['user-agent'];
     const userAgent = typeof uaHeader === 'string' ? uaHeader : null;
 

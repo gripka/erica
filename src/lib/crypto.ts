@@ -143,11 +143,18 @@ export interface ClinicalEncryptionKeySet {
 }
 
 export function resolveClinicalEncryptionKeys(env: {
+  NODE_ENV?: string;
   CLINICAL_DATA_ENCRYPTION_KEY?: string;
   TOKEN_ENCRYPTION_KEY?: string;
   SESSION_SECRET?: string;
   ADMIN_API_KEY: string;
 }): ClinicalEncryptionKeySet {
+  if (env.NODE_ENV === 'production' && !env.CLINICAL_DATA_ENCRYPTION_KEY) {
+    throw new ClinicalCryptoError(
+      'CLINICAL_DATA_ENCRYPTION_KEY é obrigatória em produção.',
+    );
+  }
+
   const candidates = [
     env.CLINICAL_DATA_ENCRYPTION_KEY,
     env.TOKEN_ENCRYPTION_KEY

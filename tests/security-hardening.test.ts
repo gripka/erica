@@ -950,7 +950,7 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
     };
 
     const app = await buildApp({
-      env: makeEnv(),
+      env: makeEnv({ ENABLE_LEGACY_SCHEDULE_ADMIN: 'true' }),
       prisma,
       googleOAuthClient: fakeGoogleOAuth,
     });
@@ -1377,7 +1377,7 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
     };
 
     const app = await buildApp({
-      env: makeEnv(),
+      env: makeEnv({ ENABLE_LEGACY_SCHEDULE_ADMIN: 'true' }),
       prisma,
       googleOAuthClient: fakeGoogleOAuth,
     });
@@ -1632,8 +1632,8 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
 
       if (target.url === '/painel') {
         expect(res.headers['cache-control']).toBe('no-store');
-        expect(res.body).toContain('<link rel="stylesheet" href="/panel-base.css?v=40" />');
-        expect(res.body.indexOf('/panel-base.css?v=40')).toBeLessThan(
+        expect(res.body).toContain('<link rel="stylesheet" href="/panel-base.css?v=41" />');
+        expect(res.body.indexOf('/panel-base.css?v=41')).toBeLessThan(
           res.body.indexOf('/panel-motion.css?v=35'),
         );
         expect(res.body).not.toContain('<style>');
@@ -1642,7 +1642,7 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
         expect(res.body).toMatch(/<script\s+nonce="[^"]+"\s+type="application\/json"\s+id="vernapsi-boot">/);
         expect(res.body).toMatch(/<script\s+nonce="[^"]+"\s+src="\/vendor\/gsap\.min\.js\?v=1"><\/script>/);
         expect(res.body).toMatch(/<script\s+nonce="[^"]+"\s+src="\/vendor\/gsap-flip\.min\.js\?v=1"><\/script>/);
-        expect(res.body).toMatch(/<script\s+nonce="[^"]+"\s+src="\/panel-app\.js\?v=37"><\/script>/);
+        expect(res.body).toMatch(/<script\s+nonce="[^"]+"\s+src="\/panel-app\.js\?v=38"><\/script>/);
         expect(res.body.indexOf('/vendor/gsap.min.js?v=1')).toBeLessThan(res.body.indexOf('/panel-motion.js?v=15'));
         expect(res.body.indexOf('/vendor/gsap-flip.min.js?v=1')).toBeLessThan(res.body.indexOf('/panel-motion.js?v=15'));
         expect(res.body).not.toMatch(/cdnjs|jsdelivr|unpkg/i);
@@ -1687,7 +1687,7 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
     }
 
     // Versioned static assets return immutable long-lived Cache-Control
-    const versionedAppJs = await disabledApp.inject({ method: 'GET', url: '/panel-app.js?v=37' });
+    const versionedAppJs = await disabledApp.inject({ method: 'GET', url: '/panel-app.js?v=38' });
     expect(versionedAppJs.statusCode).toBe(200);
     expect(versionedAppJs.headers['content-type']).toContain('application/javascript');
     expect(versionedAppJs.headers['cache-control']).toBe('public, max-age=31536000, immutable');
@@ -1699,7 +1699,7 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
     expect(versionedAppJs.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
     const versionedAppJs304 = await disabledApp.inject({
       method: 'GET',
-      url: '/panel-app.js?v=37',
+      url: '/panel-app.js?v=38',
       headers: { 'if-none-match': String(versionedAppJs.headers['etag'] || '') },
     });
     expect(versionedAppJs304.statusCode).toBe(304);
@@ -1718,7 +1718,7 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
     expect(xssBootMatch![1]).toContain('\\u003c/script\\u003e');
     expect(xssBootMatch![1]).not.toContain('<');
 
-    const versionedBaseCss = await disabledApp.inject({ method: 'GET', url: '/panel-base.css?v=40' });
+    const versionedBaseCss = await disabledApp.inject({ method: 'GET', url: '/panel-base.css?v=41' });
     expect(versionedBaseCss.statusCode).toBe(200);
     expect(versionedBaseCss.headers['content-type']).toContain('text/css');
     expect(versionedBaseCss.headers['cache-control']).toBe('public, max-age=31536000, immutable');
@@ -1728,7 +1728,7 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
     expect(versionedBaseCss.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
     const versionedBaseCss304 = await disabledApp.inject({
       method: 'GET',
-      url: '/panel-base.css?v=40',
+      url: '/panel-base.css?v=41',
       headers: { 'if-none-match': String(versionedBaseCss.headers['etag'] || '') },
     });
     expect(versionedBaseCss304.statusCode).toBe(304);
@@ -2114,5 +2114,152 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
     const panelMarkupOnly = panelRes.body.replace(/<script[\s\S]*?<\/script>/gi, '');
     expect(panelMarkupOnly).not.toMatch(/\son[a-z]+\s*=/i);
     expect(panelRes.body).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
+  });
+
+  it('enforces Ondas 1+2 security hardening: HSTS, CSP form-action, /admin no-store, password-login CSRF, fail-closed clinical key, legacy schedule-admin gate, and OG LRU + safe redirects', async () => {
+    // SEC-09: Fail-closed clinical key in production
+    expect(() =>
+      loadEnv({
+        NODE_ENV: 'production',
+        DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/test',
+        ADMIN_API_KEY: TEST_ADMIN_KEY,
+        WHATSAPP_PROVIDER: 'disabled',
+        CALENDAR_PROVIDER: 'local',
+        CLINICAL_DATA_ENCRYPTION_KEY: undefined,
+      }),
+    ).toThrow(/CLINICAL_DATA_ENCRYPTION_KEY/);
+
+    expect(() =>
+      resolveClinicalEncryptionKeys({
+        NODE_ENV: 'production',
+        ADMIN_API_KEY: TEST_ADMIN_KEY,
+        CLINICAL_DATA_ENCRYPTION_KEY: undefined,
+      }),
+    ).toThrow(ClinicalCryptoError);
+
+    // SEC-08 & SEC-14: OG LRU cache + safe manual redirect validation
+    const {
+      clearOgImageCache,
+      fetchSafeGoogleAvatarBuffer,
+      getCachedOgImage,
+      getOgImageCacheSize,
+      setCachedOgImage,
+    } = await import('../src/modules/public-booking/booking-og-image');
+
+    clearOgImageCache();
+    for (let i = 0; i < 65; i += 1) {
+      setCachedOgImage(`k-${i}`, Buffer.from(`png-${i}`));
+    }
+    expect(getOgImageCacheSize()).toBe(60);
+    expect(getCachedOgImage('k-0')).toBeNull();
+    expect(getCachedOgImage('k-64')?.toString()).toBe('png-64');
+    clearOgImageCache();
+
+    // Redirect to evil external host must be rejected
+    const evilRedirectFetch = vi.fn().mockResolvedValue(
+      new Response(null, {
+        status: 302,
+        headers: { location: 'http://169.254.169.254/latest/meta-data/' },
+      }),
+    );
+    const blockedAvatar = await fetchSafeGoogleAvatarBuffer(
+      'https://lh3.googleusercontent.com/a/test-avatar',
+      evilRedirectFetch as unknown as typeof fetch,
+    );
+    expect(blockedAvatar).toBeNull();
+    expect(evilRedirectFetch).toHaveBeenCalledTimes(1);
+    expect(evilRedirectFetch.mock.calls[0]?.[1]?.redirect).toBe('manual');
+
+    // Redirect staying inside lh[3-6].googleusercontent.com is allowed
+    const safeRedirectFetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(null, {
+          status: 302,
+          headers: { location: 'https://lh4.googleusercontent.com/a/final-avatar' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(Buffer.from([0x89, 0x50, 0x4e, 0x47]), {
+          status: 200,
+          headers: { 'content-type': 'image/png', 'content-length': '4' },
+        }),
+      );
+    const okAvatar = await fetchSafeGoogleAvatarBuffer(
+      'https://lh3.googleusercontent.com/a/start-avatar',
+      safeRedirectFetch as unknown as typeof fetch,
+    );
+    expect(okAvatar).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    expect(safeRedirectFetch).toHaveBeenCalledTimes(2);
+
+    // SEC-01, SEC-02, SEC-05, SEC-06, SEC-10, SEC-12 on production app instance
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        findUnique: vi.fn().mockResolvedValue(null),
+      },
+    } as unknown as PrismaClient;
+
+    const app = await buildApp({
+      env: makeEnv({
+        NODE_ENV: 'production',
+        APP_BASE_URL: 'https://vernapsi.com.br',
+      }),
+      prisma,
+    });
+
+    // HSTS + CSP form-action 'self' on HTML response
+    const homeRes = await app.inject({ method: 'GET', url: '/' });
+    expect(homeRes.statusCode).toBe(200);
+    expect(homeRes.headers['strict-transport-security']).toBe(
+      'max-age=31536000; includeSubDomains',
+    );
+    expect(homeRes.headers['content-security-policy']).toContain("form-action 'self'");
+
+    // /admin stealth 404 still sends Cache-Control: no-store + Vary: Cookie
+    const adminRes = await app.inject({ method: 'GET', url: '/admin' });
+    expect(adminRes.statusCode).toBe(404);
+    expect(adminRes.headers['cache-control']).toBe('no-store');
+    expect(String(adminRes.headers['vary'] ?? '')).toContain('Cookie');
+
+    // Legacy schedule-admin route is disabled by default (404 even with valid x-api-key)
+    const legacyAdminRes = await app.inject({
+      method: 'GET',
+      url: '/api/admin/professionals/inexistente/schedule',
+      headers: { 'x-api-key': TEST_ADMIN_KEY },
+    });
+    expect(legacyAdminRes.statusCode).toBe(404);
+
+    // POST /auth/password-login requires same-origin CSRF check even without session cookie
+    const pwdNoOrigin = await app.inject({
+      method: 'POST',
+      url: '/auth/password-login',
+      payload: { email: 'user@exemplo.com', password: 'wrong-password' },
+    });
+    expect(pwdNoOrigin.statusCode).toBe(403);
+
+    const pwdEvilOrigin = await app.inject({
+      method: 'POST',
+      url: '/auth/password-login',
+      headers: { origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' },
+      payload: { email: 'user@exemplo.com', password: 'wrong-password' },
+    });
+    expect(pwdEvilOrigin.statusCode).toBe(403);
+
+    const pwdAllowedOrigin = await app.inject({
+      method: 'POST',
+      url: '/auth/password-login',
+      headers: { origin: 'https://vernapsi.com.br', 'sec-fetch-site': 'same-origin' },
+      payload: { email: 'user@exemplo.com', password: 'wrong-password' },
+    });
+    expect(pwdAllowedOrigin.statusCode).not.toBe(403);
+
+    // Raw spoofed CF-Connecting-IP header is ignored in favor of trustProxy-sanitized request.ip
+    const { isTrustedProxyAddress } = await import('../src/lib/client-ip');
+    expect(isTrustedProxyAddress('127.0.0.1')).toBe(true);
+    expect(isTrustedProxyAddress('::ffff:172.18.0.1')).toBe(true);
+    expect(isTrustedProxyAddress('203.0.113.55')).toBe(false);
+
+    await app.close();
   });
 });

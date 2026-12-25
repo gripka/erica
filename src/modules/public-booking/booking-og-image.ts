@@ -9,6 +9,61 @@ export const BOOKING_OG_CACHE_CONTROL =
 const OG_FONT_FAMILY = 'Inter, DejaVu Sans, Liberation Sans, sans-serif';
 const SAFE_GOOGLE_AVATAR_RE = /^https:\/\/lh[3-6]\.googleusercontent\.com\//i;
 const MAX_AVATAR_FETCH_BYTES = 2_000_000;
+const MAX_AVATAR_REDIRECTS = 2;
+const OG_IMAGE_LRU_MAX_ENTRIES = 60;
+
+class OgImageLruCache {
+  private readonly entries = new Map<string, Buffer>();
+
+  constructor(private readonly maxEntries = OG_IMAGE_LRU_MAX_ENTRIES) {}
+
+  get(key: string): Buffer | null {
+    const existing = this.entries.get(key);
+    if (!existing) return null;
+    // Refresh recency order
+    this.entries.delete(key);
+    this.entries.set(key, existing);
+    return existing;
+  }
+
+  set(key: string, value: Buffer): void {
+    if (this.entries.has(key)) {
+      this.entries.delete(key);
+    }
+    this.entries.set(key, value);
+    while (this.entries.size > this.maxEntries) {
+      const oldestKey = this.entries.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.entries.delete(oldestKey);
+    }
+  }
+
+  clear(): void {
+    this.entries.clear();
+  }
+
+  get size(): number {
+    return this.entries.size;
+  }
+}
+
+const ogImageCache = new OgImageLruCache(OG_IMAGE_LRU_MAX_ENTRIES);
+
+export function getCachedOgImage(key: string): Buffer | null {
+  return ogImageCache.get(key);
+}
+
+export function setCachedOgImage(key: string, png: Buffer): void {
+  ogImageCache.set(key, png);
+}
+
+export function clearOgImageCache(): void {
+  ogImageCache.clear();
+}
+
+export function getOgImageCacheSize(): number {
+  return ogImageCache.size;
+}
 
 export function escapeSvgXml(value: string): string {
   return String(value ?? '')
@@ -162,28 +217,58 @@ export function resolveOgDisplayHost(baseUrl?: string | null): string {
 
 export async function fetchSafeGoogleAvatarBuffer(
   url: string | null | undefined,
+  fetchFn: typeof fetch = globalThis.fetch,
 ): Promise<Buffer | null> {
-  if (process.env.NODE_ENV === 'test') return null;
-  const trimmed = (url ?? '').trim();
-  if (!trimmed || !SAFE_GOOGLE_AVATAR_RE.test(trimmed)) return null;
+  if (process.env.NODE_ENV === 'test' && fetchFn === globalThis.fetch) return null;
+  let currentUrl = (url ?? '').trim();
+  if (!currentUrl || !SAFE_GOOGLE_AVATAR_RE.test(currentUrl)) return null;
 
   try {
-    const response = await fetch(trimmed, {
-      method: 'GET',
-      redirect: 'follow',
-      signal: AbortSignal.timeout(1800),
-      headers: { Accept: 'image/webp,image/png,image/jpeg' },
-    });
-    if (!response.ok) return null;
-    const lenHeader = Number(response.headers.get('content-length') ?? '0');
-    if (Number.isFinite(lenHeader) && lenHeader > MAX_AVATAR_FETCH_BYTES) {
-      return null;
+    for (let redirectCount = 0; redirectCount <= MAX_AVATAR_REDIRECTS; redirectCount += 1) {
+      const response = await fetchFn(currentUrl, {
+        method: 'GET',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(1800),
+        headers: { Accept: 'image/webp,image/png,image/jpeg' },
+      });
+
+      if (
+        response.status === 301 ||
+        response.status === 302 ||
+        response.status === 303 ||
+        response.status === 307 ||
+        response.status === 308
+      ) {
+        if (redirectCount >= MAX_AVATAR_REDIRECTS) {
+          return null;
+        }
+        const location = response.headers.get('location')?.trim();
+        if (!location) return null;
+        let resolved: string;
+        try {
+          resolved = new URL(location, currentUrl).toString();
+        } catch {
+          return null;
+        }
+        if (!SAFE_GOOGLE_AVATAR_RE.test(resolved)) {
+          return null;
+        }
+        currentUrl = resolved;
+        continue;
+      }
+
+      if (!response.ok) return null;
+      const lenHeader = Number(response.headers.get('content-length') ?? '0');
+      if (Number.isFinite(lenHeader) && lenHeader > MAX_AVATAR_FETCH_BYTES) {
+        return null;
+      }
+      const arrayBuffer = await response.arrayBuffer();
+      if (arrayBuffer.byteLength === 0 || arrayBuffer.byteLength > MAX_AVATAR_FETCH_BYTES) {
+        return null;
+      }
+      return Buffer.from(arrayBuffer);
     }
-    const arrayBuffer = await response.arrayBuffer();
-    if (arrayBuffer.byteLength === 0 || arrayBuffer.byteLength > MAX_AVATAR_FETCH_BYTES) {
-      return null;
-    }
-    return Buffer.from(arrayBuffer);
+    return null;
   } catch {
     return null;
   }

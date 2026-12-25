@@ -20,8 +20,10 @@ import {
 } from '../letterhead/letterhead-processor';
 import {
   BOOKING_OG_CACHE_CONTROL,
+  getCachedOgImage,
   renderClinicOgCardPng,
   resolveOgDisplayHost,
+  setCachedOgImage,
 } from '../public-booking/booking-og-image';
 import { ClinicFinanceService } from './clinic-finance.service';
 import { renderClinicInvitePage } from './clinic-invite.page';
@@ -224,15 +226,20 @@ export async function registerClinicRoutes(
         .send();
     }
 
-    const png = await renderClinicOgCardPng({
-      slug: ogData.slug,
-      name: ogData.name,
-      description: ogData.description,
-      address: ogData.address,
-      logoBuffer: ogData.logoBuffer,
-      initials: ogData.initials,
-      siteHost: resolveOgDisplayHost(site.baseUrl),
-    });
+    const cacheKey = `clinic:${ogData.slug}:${ogData.ogVersion}`;
+    let png = getCachedOgImage(cacheKey);
+    if (!png) {
+      png = await renderClinicOgCardPng({
+        slug: ogData.slug,
+        name: ogData.name,
+        description: ogData.description,
+        address: ogData.address,
+        logoBuffer: ogData.logoBuffer,
+        initials: ogData.initials,
+        siteHost: resolveOgDisplayHost(site.baseUrl),
+      });
+      setCachedOgImage(cacheKey, png);
+    }
 
     return reply
       .status(200)

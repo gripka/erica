@@ -8,8 +8,10 @@ import { SlotUnavailableError } from '../../providers/calendar/local-calendar.pr
 import {
   BOOKING_OG_CACHE_CONTROL,
   fetchSafeGoogleAvatarBuffer,
+  getCachedOgImage,
   renderProfessionalOgCardPng,
   resolveOgDisplayHost,
+  setCachedOgImage,
 } from './booking-og-image';
 import { renderPublicBookingPage } from './public-booking.page';
 import {
@@ -44,9 +46,7 @@ const createPublicAppointmentSchema = z.object({
     .or(z.literal('')),
   modality: z.nativeEnum(AppointmentModality).optional(),
   lgpdConsent: z.literal(true, {
-    errorMap: () => ({
-      message: 'É necessário aceitar o aviso de privacidade conforme a LGPD.',
-    }),
+    message: 'É necessário aceitar o aviso de privacidade conforme a LGPD.',
   }),
 });
 
@@ -56,6 +56,7 @@ export async function registerPublicBookingRoutes(
     publicBookingService: PublicBookingService;
     publicBookingRateLimiter?: MemoryRateLimiter;
     publicReadRateLimiter?: MemoryRateLimiter;
+    ogImageRateLimiter?: MemoryRateLimiter;
     env?: Pick<AppEnv, 'APP_BASE_URL' | 'PRIVACY_CONTACT_EMAIL'>;
   },
 ): Promise<void> {
@@ -69,6 +70,9 @@ export async function registerPublicBookingRoutes(
   const publicReadLimiter =
     deps.publicReadRateLimiter ??
     new MemoryRateLimiter({ windowMs: 60_000, maxRequests: 60 });
+  const ogImageRateLimiter =
+    deps.ogImageRateLimiter ??
+    new MemoryRateLimiter({ windowMs: 60_000, maxRequests: 20 });
   app.register(async (publicApp) => {
     publicApp.setErrorHandler((error, _request, reply) => {
       if (error instanceof PublicBookingError) {
@@ -188,7 +192,7 @@ export async function registerPublicBookingRoutes(
           .send('Not Found');
       }
 
-      const rate = publicReadLimiter.consume(`pub-og:${request.ip}:${params.data.slug}`);
+      const rate = ogImageRateLimiter.consume(`pub-og:${request.ip}:${params.data.slug}`);
       if (!rate.allowed) {
         return reply
           .header('retry-after', String(rate.retryAfterSeconds))
@@ -217,24 +221,29 @@ export async function registerPublicBookingRoutes(
           .send();
       }
 
-      const avatarBuffer =
-        ogData.meta.avatarMode === 'custom'
-          ? ogData.customAvatarBuffer
-          : ogData.meta.avatarMode === 'google'
-            ? await fetchSafeGoogleAvatarBuffer(ogData.meta.avatarUrl)
-            : null;
+      const cacheKey = `pro:${ogData.meta.slug}:${ogData.meta.ogVersion}`;
+      let png = getCachedOgImage(cacheKey);
+      if (!png) {
+        const avatarBuffer =
+          ogData.meta.avatarMode === 'custom'
+            ? ogData.customAvatarBuffer
+            : ogData.meta.avatarMode === 'google'
+              ? await fetchSafeGoogleAvatarBuffer(ogData.meta.avatarUrl)
+              : null;
 
-      const png = await renderProfessionalOgCardPng({
-        slug: ogData.meta.slug,
-        name: ogData.meta.name,
-        crp: ogData.meta.crp,
-        headline: ogData.meta.headline,
-        offersOnline: ogData.meta.offersOnline,
-        offersInPerson: ogData.meta.offersInPerson,
-        initials: ogData.meta.initials,
-        avatarBuffer,
-        siteHost: resolveOgDisplayHost(site.baseUrl),
-      });
+        png = await renderProfessionalOgCardPng({
+          slug: ogData.meta.slug,
+          name: ogData.meta.name,
+          crp: ogData.meta.crp,
+          headline: ogData.meta.headline,
+          offersOnline: ogData.meta.offersOnline,
+          offersInPerson: ogData.meta.offersInPerson,
+          initials: ogData.meta.initials,
+          avatarBuffer,
+          siteHost: resolveOgDisplayHost(site.baseUrl),
+        });
+        setCachedOgImage(cacheKey, png);
+      }
 
       return reply
         .status(200)

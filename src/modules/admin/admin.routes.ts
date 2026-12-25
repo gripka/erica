@@ -9,6 +9,7 @@ import {
   resolveAllowedOrigins,
   resolvePublicSiteConfig,
 } from '../../config/public-url';
+import { getClientIp } from '../../lib/client-ip';
 import { MemoryRateLimiter } from '../../lib/rate-limit';
 import {
   createCsrfProtectionHook,
@@ -77,7 +78,7 @@ const updateSubscriptionBodySchema = z.object({
   restoreDefaults: z.boolean().optional(),
   adminNote: z.string().max(500).nullable().optional(),
   reason: z
-    .string({ required_error: 'Informe o motivo da alteração.' })
+    .string({ error: 'Informe o motivo da alteração.' })
     .trim()
     .min(5, 'Informe o motivo da alteração (mínimo de 5 caracteres).')
     .max(400),
@@ -132,11 +133,7 @@ const extendTrialBodySchema = z.object({
 });
 
 function extractRequestMeta(request: FastifyRequest) {
-  const cfIpHeader = request.headers['cf-connecting-ip'];
-  const ip =
-    typeof cfIpHeader === 'string' && cfIpHeader.trim().length > 0
-      ? cfIpHeader.trim()
-      : request.ip;
+  const ip = getClientIp(request);
   const uaHeader = request.headers['user-agent'];
   const userAgent = typeof uaHeader === 'string' ? uaHeader : null;
   return { ip, userAgent };

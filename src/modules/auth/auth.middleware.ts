@@ -115,6 +115,7 @@ const MUTATING_HTTP_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 export function createCsrfProtectionHook(options: {
   allowedOrigins: Iterable<string>;
   requireOriginHeader?: boolean;
+  requireSessionCookie?: boolean;
 }) {
   const allowedSet = new Set(
     Array.from(options.allowedOrigins)
@@ -122,6 +123,7 @@ export function createCsrfProtectionHook(options: {
       .filter((origin) => origin.length > 0),
   );
   const requireOriginHeader = options.requireOriginHeader ?? true;
+  const requireSessionCookie = options.requireSessionCookie ?? true;
 
   return async function csrfProtectionHook(
     request: FastifyRequest,
@@ -131,9 +133,11 @@ export function createCsrfProtectionHook(options: {
       return;
     }
 
-    const cookies = parseCookies(request.headers.cookie);
-    if (!cookies[SESSION_COOKIE_NAME]) {
-      return;
+    if (requireSessionCookie) {
+      const cookies = parseCookies(request.headers.cookie);
+      if (!cookies[SESSION_COOKIE_NAME]) {
+        return;
+      }
     }
 
     const secFetchSiteRaw = request.headers['sec-fetch-site'];

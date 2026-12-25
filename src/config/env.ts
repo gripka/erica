@@ -29,6 +29,7 @@ const envSchema = z
       .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
     WHATSAPP_PROVIDER: z.enum(['disabled', 'mock', 'evolution']).default('mock'),
     ENABLE_DEV_ROUTES: booleanFromEnv.default(false),
+    ENABLE_LEGACY_SCHEDULE_ADMIN: booleanFromEnv.default(false),
     EVOLUTION_API_URL: z
       .string()
       .optional()
@@ -165,17 +166,26 @@ const envSchema = z
       }),
   })
   .superRefine((data, ctx) => {
+    if (data.NODE_ENV === 'production' && !data.CLINICAL_DATA_ENCRYPTION_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CLINICAL_DATA_ENCRYPTION_KEY'],
+        message:
+          'CLINICAL_DATA_ENCRYPTION_KEY é obrigatória em produção (64 caracteres hexadecimais).',
+      });
+    }
+
     if (data.WHATSAPP_PROVIDER === 'evolution') {
       if (!data.EVOLUTION_API_URL) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           path: ['EVOLUTION_API_URL'],
           message: 'EVOLUTION_API_URL é obrigatório quando WHATSAPP_PROVIDER=evolution',
         });
       }
       if (!data.EVOLUTION_API_KEY) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           path: ['EVOLUTION_API_KEY'],
           message: 'EVOLUTION_API_KEY é obrigatório quando WHATSAPP_PROVIDER=evolution',
         });
@@ -190,7 +200,7 @@ const envSchema = z
 
       if (!hasKeyFile && !hasInlineCreds) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           path: ['CALENDAR_PROVIDER'],
           message:
             'Configure GOOGLE_SERVICE_ACCOUNT_KEY_FILE ou GOOGLE_SERVICE_ACCOUNT_EMAIL + GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY quando CALENDAR_PROVIDER=google',

@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { DEFAULT_TIMEZONE } from './config/constants';
 import { AppEnv } from './config/env';
 import { resolveAllowedOrigins } from './config/public-url';
+import { isTrustedProxyAddress } from './lib/client-ip';
 import { resolveClinicalEncryptionKeys } from './lib/crypto';
 import { registerAdminRoutes } from './modules/admin/admin.routes';
 import { AdminService } from './modules/admin/admin.service';
@@ -126,6 +127,8 @@ function isSensitiveNoStorePath(url: string): boolean {
     pathOnly.startsWith('/api/public/intake/') ||
     pathOnly === '/auth' ||
     pathOnly.startsWith('/auth/') ||
+    pathOnly === '/admin' ||
+    pathOnly.startsWith('/admin/') ||
     pathOnly === '/api/admin' ||
     pathOnly.startsWith('/api/admin/') ||
     pathOnly === '/api/clinic' ||
@@ -143,7 +146,7 @@ function isSensitiveNoStorePath(url: string): boolean {
 
 export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> {
   const app = Fastify({
-    trustProxy: (_address, hop) => hop < 1,
+    trustProxy: (address, hop) => hop < 1 && isTrustedProxyAddress(address),
     logger: {
       level: deps.env.NODE_ENV === 'test' ? 'silent' : 'info',
       redact: {
@@ -184,6 +187,12 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     reply.header('x-frame-options', 'DENY');
     reply.header('referrer-policy', 'strict-origin-when-cross-origin');
     reply.header('permissions-policy', 'camera=(), microphone=(), geolocation=()');
+    if (deps.env.NODE_ENV === 'production') {
+      reply.header(
+        'strict-transport-security',
+        'max-age=31536000; includeSubDomains',
+      );
+    }
 
     const originHeader = request.headers.origin;
     const isAllowedOrigin =
@@ -217,6 +226,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
           "frame-ancestors 'none'",
           "object-src 'none'",
           "base-uri 'self'",
+          "form-action 'self'",
         ].join('; '),
       );
       if (typeof payload === 'string') {
@@ -439,10 +449,12 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     schedulingService,
     botService,
   });
-  await registerScheduleAdminRoutes(app, {
-    env: deps.env,
-    scheduleAdminService,
-  });
+  if (deps.env.ENABLE_LEGACY_SCHEDULE_ADMIN) {
+    await registerScheduleAdminRoutes(app, {
+      env: deps.env,
+      scheduleAdminService,
+    });
+  }
 
   if (deps.env.ENABLE_DEV_ROUTES) {
     await registerDevRoutes(app, {
