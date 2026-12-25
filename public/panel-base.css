@@ -8503,6 +8503,24 @@
   border-radius: 12px;
   box-shadow: none;
   padding: 20px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+#ovw-kpi-strip .metric-card {
+  min-width: 0;
+  overflow: hidden;
+}
+
+#ovw-pending-action-wrap {
+  margin-top: 6px;
+  width: 100%;
+}
+
+#ovw-pending-action-btn {
+  max-width: 100%;
+  white-space: nowrap;
 }
 
 #ovw-day-card .form-block {
@@ -15332,17 +15350,18 @@ select:focus {
     gap: 10px;
   }
 
-  #ovw-workspace-card .ovw-ws-actions,
-  #ovw-reception-board .ovw-rec-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  #ovw-workspace-card .ovw-workspace-actions,
+  #ovw-reception-board .ovw-reception-actions {
+    display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     width: 100%;
   }
 
   #ovw-workspace-card .btn,
   #ovw-reception-board .btn {
-    min-height: 40px;
+    flex: 1 1 auto;
+    min-height: 38px;
     justify-content: center;
   }
 
@@ -16075,15 +16094,17 @@ select:focus {
     gap: 12px;
   }
 
-  #requests-list .item-actions {
+  #requests-list .item-actions,
+  #requests-list .appt-row-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
     width: 100%;
   }
 
-  #requests-list .item-actions .btn {
-    min-height: 40px;
+  #requests-list .item-actions .btn,
+  #requests-list .appt-row-actions .btn {
+    min-height: 38px;
     justify-content: center;
   }
 
@@ -16241,5 +16262,402 @@ select:focus {
 
   #holidays-list.holidays-rows:not(.is-single-item) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ============================================================================
+ * POPULATED CARDS CONTAINMENT: MEU DIA & PEDIDOS (ALL PROFILES, 360px -> 4K)
+ * ============================================================================ */
+
+#ovw-pending-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ovw-pending-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 13px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ovw-pending-item:hover {
+    border-color: var(--primary-border);
+    background: #f9fbfa;
+  }
+}
+
+.ovw-pending-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ovw-pending-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 0;
+  overflow: hidden;
+}
+
+.ovw-pending-name {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.ovw-pending-meta {
+  font-size: 0.77rem;
+  color: var(--muted);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.ovw-pending-when {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.ovw-pending-datetime {
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ovw-pending-mod {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  background: var(--surface-muted);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+.ovw-pending-mod.is-in-person {
+  background: #fdf8ec;
+  color: #8a5a10;
+  border-color: rgba(180, 125, 25, 0.24);
+}
+
+.ovw-pending-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--vm-divider, rgba(19, 74, 49, 0.08));
+  min-width: 0;
+}
+
+.ovw-pending-actions .btn {
+  height: var(--ctrl-h-sm, 32px);
+  min-height: 32px;
+  padding: 0 12px;
+}
+
+/* Pedidos (/painel/pedidos) responsive 5-col layout (no payment column duplication) */
+#requests-list > .appt-row.is-request {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+@media (min-width: 1280px) {
+  #requests-list > .appt-row.is-request {
+    display: grid;
+    grid-template-columns: minmax(144px, 168px) minmax(200px, 1fr) auto auto auto;
+    align-items: center;
+    column-gap: 14px;
+  }
+
+  #requests-list > .appt-row.is-request .appt-col-badges {
+    display: contents;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1279px) {
+  #requests-list > .appt-row.is-request {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+  }
+
+  #requests-list > .appt-row.is-request .appt-col-time {
+    flex: 0 0 auto;
+    min-width: 132px;
+  }
+
+  #requests-list > .appt-row.is-request .appt-col-patient {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+
+  #requests-list > .appt-row.is-request .appt-col-badges {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  #requests-list > .appt-row.is-request .appt-row-actions {
+    margin-left: auto;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 900px) {
+  #requests-list > .appt-row.is-request {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  #requests-list > .appt-row.is-request .appt-col-badges {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+
+  #requests-list > .appt-row.is-request .appt-row-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  #requests-list > .appt-row.is-request .appt-row-actions .btn {
+    min-height: 38px;
+    height: 38px;
+    justify-content: center;
+  }
+}
+
+/* Aniversariantes do mês containment */
+#ovw-birthdays-list {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.birthday-row {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.birthday-info {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.birthday-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.birthday-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  font-size: 0.88rem;
+}
+
+.birthday-today-badge {
+  flex-shrink: 0;
+}
+
+.birthday-meta {
+  font-size: 0.78rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.birthday-action {
+  flex-shrink: 0;
+}
+
+/* Fila do dia containment (6-10 sessions, long names, room/professional) */
+.myday-queue-strip {
+  max-height: 228px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding-right: 2px;
+  min-width: 0;
+}
+
+.myday-queue-item {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.myday-queue-left {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.myday-queue-time {
+  font-weight: 700;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.myday-queue-patient {
+  font-size: 0.84rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.myday-queue-sub {
+  font-size: 0.74rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.myday-queue-right {
+  flex-shrink: 0;
+}
+
+.myday-focus-head > div {
+  min-width: 0;
+  max-width: 100%;
+}
+
+#myday-patient-name {
+  overflow-wrap: anywhere;
+}
+
+.myday-session-meta,
+#myday-session-meta {
+  overflow-wrap: anywhere;
+}
+
+.ad-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Pulso da clínica / sala compartilhada containment */
+.ovw-workspace-card {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.ovw-workspace-title,
+.ovw-workspace-desc {
+  overflow-wrap: anywhere;
+}
+
+.ovw-workspace-actions {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+/* Dia da Clínica (receptionist) containment */
+.ovw-reception-board {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ovw-reception-head {
+  flex-wrap: wrap;
+}
+
+.ovw-reception-row {
+  min-width: 0;
+}
+
+.ovw-reception-patient {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.ovw-reception-meta {
+  overflow-wrap: anywhere;
+}
+
+.ovw-reception-actions {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 768px) {
+  .ovw-pending-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .ovw-pending-actions .btn {
+    height: 38px;
+    min-height: 38px;
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 420px) {
+  .ovw-pending-top {
+    flex-wrap: wrap;
+  }
+
+  .ovw-pending-when {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    text-align: left;
+    width: 100%;
   }
 }

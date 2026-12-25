@@ -66,7 +66,7 @@
       };
 
       function createPaymentBadge(appt) {
-        if (!appt || appt.status === 'CANCELLED') return null;
+        if (!appt || appt.status === 'CANCELLED' || appt.status === 'PENDING') return null;
         var st = appt.paymentStatus || 'PENDING';
         var label = PAYMENT_STATUS_LABELS[st] || 'Pendente';
         var badge = document.createElement('span');
@@ -7325,6 +7325,22 @@
           meta.appendChild(priceSpan);
         }
 
+        if (appt.modality === 'IN_PERSON' && appt.roomName) {
+          meta.appendChild(document.createTextNode(' • '));
+          var roomMetaSpan = document.createElement('span');
+          roomMetaSpan.className = 'appt-meta-room';
+          roomMetaSpan.textContent = appt.roomName;
+          meta.appendChild(roomMetaSpan);
+        }
+
+        if (appt.professionalName && (isClinicModeActive() || mode === 'request')) {
+          meta.appendChild(document.createTextNode(' • '));
+          var profMetaSpan = document.createElement('span');
+          profMetaSpan.className = 'appt-meta-prof';
+          profMetaSpan.textContent = appt.professionalName;
+          meta.appendChild(profMetaSpan);
+        }
+
         if (appt.notes) {
           meta.appendChild(document.createTextNode(' • Obs.: '));
           var notesSpan = document.createElement('span');
@@ -7360,18 +7376,20 @@
         }
         badgesWrap.appendChild(statusCol);
 
-        var payCol = document.createElement('div');
-        payCol.className = 'appt-col-pay';
-        var payBadge = createPaymentBadge(appt);
-        if (payBadge) {
-          payCol.appendChild(payBadge);
-        } else {
-          var noPay = document.createElement('span');
-          noPay.className = 'appt-pay-empty';
-          noPay.textContent = '—';
-          payCol.appendChild(noPay);
+        if (mode !== 'request') {
+          var payCol = document.createElement('div');
+          payCol.className = 'appt-col-pay';
+          var payBadge = createPaymentBadge(appt);
+          if (payBadge) {
+            payCol.appendChild(payBadge);
+          } else {
+            var noPay = document.createElement('span');
+            noPay.className = 'appt-pay-empty';
+            noPay.textContent = '—';
+            payCol.appendChild(noPay);
+          }
+          badgesWrap.appendChild(payCol);
         }
-        badgesWrap.appendChild(payCol);
 
         var actions = document.createElement('div');
         actions.className = 'appt-row-actions';
@@ -7440,6 +7458,121 @@
           });
         }
         return row;
+      }
+
+      function buildOverviewPendingItem(appt, onRefresh) {
+        var item = document.createElement('div');
+        item.className = 'ovw-pending-item';
+        item.setAttribute('role', 'button');
+        item.setAttribute('tabindex', '0');
+        tagApptLayerElement(item, appt);
+
+        var top = document.createElement('div');
+        top.className = 'ovw-pending-top';
+
+        var info = document.createElement('div');
+        info.className = 'ovw-pending-info';
+
+        var nameEl = document.createElement('div');
+        nameEl.className = 'ovw-pending-name privacy-blur';
+        nameEl.textContent = (appt.patient && appt.patient.name) || 'Paciente';
+        info.appendChild(nameEl);
+
+        var metaEl = document.createElement('div');
+        metaEl.className = 'ovw-pending-meta';
+        var phoneDigits = appt.patient ? extractBrPhoneDigits(appt.patient.phone) : '';
+        var phoneText = phoneDigits ? formatBrPhone(phoneDigits) : '';
+        if (phoneText) {
+          var phoneSpan = document.createElement('span');
+          phoneSpan.className = 'privacy-blur';
+          phoneSpan.textContent = phoneText;
+          metaEl.appendChild(phoneSpan);
+        }
+        var extraParts = [];
+        if (appt.modality === 'IN_PERSON' && appt.roomName) {
+          extraParts.push(appt.roomName);
+        }
+        if (appt.professionalName && isClinicModeActive()) {
+          extraParts.push(appt.professionalName);
+        }
+        if (extraParts.length > 0) {
+          if (phoneText) {
+            metaEl.appendChild(document.createTextNode(' · '));
+          }
+          var extraSpan = document.createElement('span');
+          extraSpan.textContent = extraParts.join(' · ');
+          metaEl.appendChild(extraSpan);
+        }
+        if (metaEl.childNodes.length > 0) {
+          info.appendChild(metaEl);
+        }
+
+        var when = document.createElement('div');
+        when.className = 'ovw-pending-when';
+
+        var dateShort = formatDateBr(appt.dateIso).slice(0, 5);
+        var timeCompact = formatTimeRangeDisplay(appt.time, appt.endTime, '–');
+        var dtEl = document.createElement('div');
+        dtEl.className = 'ovw-pending-datetime';
+        dtEl.textContent = (dateShort ? dateShort + ' · ' : '') + timeCompact;
+        when.appendChild(dtEl);
+
+        var modTag = document.createElement('span');
+        modTag.className = 'ovw-pending-mod' + (appt.modality === 'IN_PERSON' ? ' is-in-person' : '');
+        modTag.textContent = appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online';
+        when.appendChild(modTag);
+
+        top.appendChild(info);
+        top.appendChild(when);
+
+        var actions = document.createElement('div');
+        actions.className = 'ovw-pending-actions';
+
+        var handleActionRefresh = async function () {
+          if (window.VernaMotion && typeof window.VernaMotion.collapseAndRemove === 'function') {
+            await window.VernaMotion.collapseAndRemove(item, { keepInDom: true });
+          }
+          clearPanelMemoryCache('/api/panel/overview');
+          clearPanelMemoryCache('/api/panel/booking-requests');
+          if (typeof onRefresh === 'function') {
+            await onRefresh();
+          }
+        };
+
+        var approveBtn = document.createElement('button');
+        approveBtn.type = 'button';
+        approveBtn.className = 'btn btn-primary btn-sm';
+        approveBtn.textContent = 'Aprovar';
+        approveBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          requestStatusChange(appt, 'CONFIRMED', handleActionRefresh);
+        });
+        actions.appendChild(approveBtn);
+
+        var rejectBtn = document.createElement('button');
+        rejectBtn.type = 'button';
+        rejectBtn.className = 'btn btn-danger btn-sm';
+        rejectBtn.textContent = 'Recusar';
+        rejectBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          requestRejectBooking(appt, handleActionRefresh);
+        });
+        actions.appendChild(rejectBtn);
+
+        item.appendChild(top);
+        item.appendChild(actions);
+
+        item.addEventListener('click', function () {
+          openApptDetailModal(appt, handleActionRefresh);
+        });
+        item.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            openApptDetailModal(appt, handleActionRefresh);
+          }
+        });
+
+        return item;
       }
 
       function renderAppointmentDetailSummary(container, appt) {
@@ -8317,18 +8450,32 @@
               btn.className = 'myday-queue-item' + (selected && selected.id === item.id ? ' is-selected' : '');
 
               var left = document.createElement('div');
+              left.className = 'myday-queue-left';
               var tLine = document.createElement('div');
-              tLine.style.fontWeight = '700';
-              tLine.style.fontSize = '0.88rem';
+              tLine.className = 'myday-queue-time';
               tLine.textContent = formatTimeRangeDisplay(item.time, item.endTime, ' – ');
               var pLine = document.createElement('div');
-              pLine.className = 'privacy-blur';
-              pLine.style.fontSize = '0.86rem';
+              pLine.className = 'myday-queue-patient privacy-blur';
               pLine.textContent = (item.patient && item.patient.name) || 'Paciente';
               left.appendChild(tLine);
               left.appendChild(pLine);
 
+              var qSubParts = [];
+              if (item.modality === 'IN_PERSON' && item.roomName) {
+                qSubParts.push(item.roomName);
+              }
+              if (item.professionalName && isClinicModeActive()) {
+                qSubParts.push(item.professionalName);
+              }
+              if (qSubParts.length > 0) {
+                var qSub = document.createElement('div');
+                qSub.className = 'myday-queue-sub';
+                qSub.textContent = qSubParts.join(' · ');
+                left.appendChild(qSub);
+              }
+
               var right = document.createElement('div');
+              right.className = 'myday-queue-right';
               var pill = document.createElement('span');
               pill.className = 'status-pill status-' + item.status;
               pill.textContent = STATUS_LABELS[item.status] || item.status;
@@ -8378,11 +8525,11 @@
           );
         } else {
           pendingList.forEach(function (appt) {
-            el.ovwPendingList.appendChild(buildAppointmentRow(appt, {
-              showDate: true,
-              mode: 'request',
-              onRefresh: loadOverview
-            }));
+            el.ovwPendingList.appendChild(
+              buildOverviewPendingItem(appt, function () {
+                return loadOverview(true);
+              })
+            );
           });
         }
 
@@ -8409,27 +8556,24 @@
               bRow.className = 'birthday-row';
 
               var bLeft = document.createElement('div');
+              bLeft.className = 'birthday-info';
               var bTitle = document.createElement('div');
-              bTitle.style.display = 'flex';
-              bTitle.style.alignItems = 'center';
-              bTitle.style.gap = '8px';
-              bTitle.style.flexWrap = 'wrap';
+              bTitle.className = 'birthday-title-row';
 
               var bName = document.createElement('strong');
-              bName.className = 'privacy-blur';
+              bName.className = 'birthday-name privacy-blur';
               bName.textContent = b.name;
               bTitle.appendChild(bName);
 
               if (b.isToday) {
                 var todayTag = document.createElement('span');
-                todayTag.className = 'badge';
+                todayTag.className = 'badge birthday-today-badge';
                 todayTag.textContent = 'Hoje';
                 bTitle.appendChild(todayTag);
               }
 
               var bMeta = document.createElement('div');
-              bMeta.className = 'item-meta';
-              bMeta.style.fontSize = '0.8rem';
+              bMeta.className = 'item-meta birthday-meta';
               bMeta.textContent = b.dayMonthLabel + (b.ageTurning ? ' • ' + b.ageTurning + ' anos' : '');
 
               bLeft.appendChild(bTitle);
@@ -8438,7 +8582,7 @@
 
               if (b.whatsappUrl) {
                 var bWa = document.createElement('a');
-                bWa.className = 'btn btn-secondary btn-sm';
+                bWa.className = 'btn btn-secondary btn-sm birthday-action';
                 bWa.href = b.whatsappUrl;
                 bWa.target = '_blank';
                 bWa.rel = 'noopener noreferrer';
@@ -8512,10 +8656,10 @@
               var main = document.createElement('div');
               main.className = 'ovw-reception-main';
               var pat = document.createElement('strong');
-              pat.className = 'privacy-blur';
+              pat.className = 'ovw-reception-patient privacy-blur';
               pat.textContent = item.patientName || 'Paciente';
               var meta = document.createElement('span');
-              meta.className = 'item-meta';
+              meta.className = 'ovw-reception-meta item-meta';
               meta.textContent = (item.professionalName || 'Profissional') +
                 ' · ' + (item.modality === 'IN_PERSON' ? (item.roomName || 'Presencial') : 'Online');
               main.appendChild(pat);
@@ -8545,6 +8689,10 @@
                 });
                 acts.appendChild(undoBtn);
               } else {
+                var stPillRec = document.createElement('span');
+                stPillRec.className = 'status-pill status-' + (item.status || 'CONFIRMED');
+                stPillRec.textContent = STATUS_LABELS[item.status] || 'Confirmada';
+                acts.appendChild(stPillRec);
                 var chkBtn = document.createElement('button');
                 chkBtn.type = 'button';
                 chkBtn.className = 'btn btn-primary btn-sm';
@@ -24228,10 +24376,17 @@
         }
 
         el.mydaySessionMeta.textContent = '';
-        el.mydaySessionMeta.appendChild(document.createTextNode(
-          formatTimeRangeDisplay(appt.time, appt.endTime, ' – ') +
-          ' • ' + (appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online')
-        ));
+        var focusMetaParts = [
+          formatTimeRangeDisplay(appt.time, appt.endTime, ' – '),
+          appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online'
+        ];
+        if (appt.modality === 'IN_PERSON' && appt.roomName) {
+          focusMetaParts.push(appt.roomName);
+        }
+        if (appt.professionalName && isClinicModeActive()) {
+          focusMetaParts.push(appt.professionalName);
+        }
+        el.mydaySessionMeta.appendChild(document.createTextNode(focusMetaParts.join(' • ')));
         if (appt.priceCents !== null && appt.priceCents !== undefined) {
           el.mydaySessionMeta.appendChild(document.createTextNode(' • '));
           var priceSpan = document.createElement('span');
