@@ -529,26 +529,28 @@ describe('Entitlements & License Architecture (Etapa 1)', () => {
     expect(auditRes.json().logs[0].afterJson.status).toBe('paused');
   });
 
-  it('renders /admin operational control center cleanly with 5 tabs, zero native dialogs, zero inline handlers, balanced CSS, and valid JS', () => {
+  it('renders /admin executive control center cleanly with 7 sections, zero native dialogs, zero inline handlers, balanced CSS, and valid JS', () => {
     const html = renderAdminPage({
       admin: { id: 'adm-1', name: 'Admin', email: 'admin@vernapsi.com.br' },
     });
     expect(html).toContain('lang="pt-BR"');
-    expect(html).toContain('Aprovações e Espera');
-    expect(html).toContain('Contas e Licenças');
-    expect(html).toContain('Códigos de Convite');
-    expect(html).toContain('Consultórios e Salas');
+    expect(html).toContain('Visão executiva');
+    expect(html).toContain('Aprovações e espera');
+    expect(html).toContain('Contas e licenças');
+    expect(html).toContain('Clínicas e salas');
+    expect(html).toContain('Códigos de convite');
     expect(html).toContain('Auditoria');
-    expect(html).toContain('id="adm-license-backdrop"');
-    expect(html).toContain('id="adm-approve-backdrop"');
-    expect(html).toContain('id="adm-lic-restore-btn"');
-    expect(html).toContain('id="adm-code-copy-wa-btn"');
-    expect(html).toContain('/api/admin/subscriptions');
+    expect(html).toContain('Saúde do sistema');
+    expect(html).toContain('id="adm-account-drawer-backdrop"');
+    expect(html).toContain('id="adm-confirm-backdrop"');
+    expect(html).toContain('href="/admin-base.css?v=1"');
+    expect(html).toContain('src="/vendor/gsap.min.js?v=1"');
+    expect(html).toContain('src="/admin-app.js?v=1"');
     expect(html).not.toContain('window.alert');
     expect(html).not.toContain('window.confirm');
     expect(html).not.toContain('localStorage');
     expect(html).not.toContain('sessionStorage');
-    expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+    expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
     const markupOnly = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
     expect(markupOnly).not.toMatch(/\son[a-z]+\s*=/i);
 

@@ -1,5 +1,8 @@
 import { PrismaClient } from '@prisma/client';
 import { FastifyInstance, FastifyRequest } from 'fastify';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { z } from 'zod';
 import { AppEnv } from '../../config/env';
 import {
@@ -114,6 +117,20 @@ const waitlistStatusBodySchema = z.object({
   status: z.enum(['pending', 'invited', 'dismissed']),
 });
 
+const executiveRangeQuerySchema = z.object({
+  range: z.enum(['7d', '30d', '90d', '12m']).default('30d'),
+});
+
+const exportQuerySchema = z.object({
+  dataset: z.enum(['accounts', 'waitlist', 'audit', 'executive']).default('executive'),
+  range: z.enum(['7d', '30d', '90d', '12m']).default('30d'),
+});
+
+const extendTrialBodySchema = z.object({
+  days: z.coerce.number().int().min(1).max(365),
+  reason: z.string().trim().max(300).optional(),
+});
+
 function extractRequestMeta(request: FastifyRequest) {
   const cfIpHeader = request.headers['cf-connecting-ip'];
   const ip =
@@ -177,6 +194,37 @@ export async function registerAdminRoutes(
     },
   );
 
+  // Stealth admin-only static assets (404 for non-admins, immutable private cache + ETag for admins)
+  const registerAdminStaticAsset = (
+    routePath: string,
+    fileName: string,
+    contentType: string,
+  ) => {
+    const absPath = path.resolve(process.cwd(), 'public', fileName);
+    let cachedBuf: Buffer | null = null;
+    let cachedEtag: string | null = null;
+    app.get(routePath, { preHandler: requireAdmin }, async (request, reply) => {
+      if (!cachedBuf || !cachedEtag) {
+        cachedBuf = readFileSync(absPath);
+        cachedEtag = `"${createHash('sha256').update(cachedBuf).digest('hex').slice(0, 16)}"`;
+      }
+      reply
+        .header('content-type', contentType)
+        .header('etag', cachedEtag)
+        .header('cache-control', 'private, max-age=31536000, immutable')
+        .header('x-content-type-options', 'nosniff')
+        .header('x-robots-tag', 'noindex, nofollow')
+        .header('vary', 'Cookie');
+      if (request.headers['if-none-match'] === cachedEtag) {
+        return reply.status(304).send();
+      }
+      return reply.status(200).send(cachedBuf);
+    });
+  };
+
+  registerAdminStaticAsset('/admin-base.css', 'admin-base.css', 'text/css; charset=utf-8');
+  registerAdminStaticAsset('/admin-app.js', 'admin-app.js', 'application/javascript; charset=utf-8');
+
   // Scoped admin JSON API plugin: requireAdmin runs BEFORE csrfProtect so unauthorized probes always get 404
   app.register(async (adminApi) => {
     adminApi.addHook('preHandler', requireAdmin);
@@ -210,6 +258,96 @@ export async function registerAdminRoutes(
     adminApi.get('/api/admin/overview', async (_request, reply) => {
       const data = await deps.adminService.getOverview();
       return reply.status(200).send(data);
+    });
+
+    adminApi.get('/api/admin/executive-summary', async (request, reply) => {
+      const query = executiveRangeQuerySchema.safeParse(request.query ?? {});
+      if (!query.success) {
+        return reply.status(400).send({
+          error: 'Período inválido. Use 7d, 30d, 90d ou 12m.',
+        });
+      }
+      const data = await deps.adminService.getExecutiveSummary(query.data.range);
+      return reply.status(200).send(data);
+    });
+
+    adminApi.get('/api/admin/system-health', async (_request, reply) => {
+      const data = await deps.adminService.getSystemHealth();
+      return reply.status(200).send(data);
+    });
+
+    adminApi.get('/api/admin/export', async (request, reply) => {
+      const query = exportQuerySchema.safeParse(request.query ?? {});
+      if (!query.success) {
+        return reply.status(400).send({
+          error: 'Parâmetros de exportação inválidos.',
+        });
+      }
+      let waitlistRows: Array<any> = [];
+      if (query.data.dataset === 'waitlist' && deps.accessCodesService) {
+        const res = await deps.accessCodesService.listWaitlistRequests('all');
+        waitlistRows = Array.isArray(res?.requests) ? res.requests : [];
+      }
+      const { filename, csv } = await deps.adminService.exportDatasetCsv({
+        currentAdminId: request.professional!.id,
+        dataset: query.data.dataset,
+        range: query.data.range,
+        waitlistRows,
+      });
+      return reply
+        .status(200)
+        .header('content-type', 'text/csv; charset=utf-8')
+        .header('content-disposition', `attachment; filename="${filename}"`)
+        .header('x-content-type-options', 'nosniff')
+        .send(csv);
+    });
+
+    adminApi.get('/api/admin/accounts/:id/summary', async (request, reply) => {
+      const params = accountIdParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.status(400).send({ error: 'Identificador de conta inválido.' });
+      }
+      const data = await deps.adminService.getAccountSummary({
+        currentAdminId: request.professional!.id,
+        targetId: params.data.id,
+      });
+      return reply.status(200).send(data);
+    });
+
+    adminApi.post('/api/admin/accounts/:id/subscription', async (request, reply) => {
+      const params = accountIdParamsSchema.safeParse(request.params);
+      const body = updateSubscriptionBodySchema.safeParse(request.body ?? {});
+      if (!params.success || !body.success) {
+        const firstIssue = body.success ? undefined : body.error.issues[0]?.message;
+        return reply.status(400).send({
+          error: firstIssue ?? 'Dados inválidos para atualização da licença.',
+        });
+      }
+      const updated = await deps.adminService.upsertAccountSubscription({
+        actorId: request.professional!.id,
+        targetId: params.data.id,
+        payload: body.data,
+        meta: extractRequestMeta(request),
+      });
+      return reply.status(200).send(updated);
+    });
+
+    adminApi.post('/api/admin/accounts/:id/extend-trial', async (request, reply) => {
+      const params = accountIdParamsSchema.safeParse(request.params);
+      const body = extendTrialBodySchema.safeParse(request.body ?? {});
+      if (!params.success || !body.success) {
+        return reply.status(400).send({
+          error: 'Informe uma quantidade válida de dias para estender o teste.',
+        });
+      }
+      const updated = await deps.adminService.extendAccountTrial({
+        actorId: request.professional!.id,
+        targetId: params.data.id,
+        days: body.data.days,
+        reason: body.data.reason,
+        meta: extractRequestMeta(request),
+      });
+      return reply.status(200).send(updated);
     });
 
     adminApi.get('/api/admin/accounts', async (request, reply) => {

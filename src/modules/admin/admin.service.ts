@@ -2,6 +2,8 @@ import { AppointmentStatus, PrismaClient } from '@prisma/client';
 import { DateTime } from 'luxon';
 import { DEFAULT_TIMEZONE } from '../../config/constants';
 import { AppEnv } from '../../config/env';
+import { resolvePublicSiteConfig } from '../../config/public-url';
+import { maskEmail } from '../../lib/phone';
 import { EmailLogger, EmailProvider } from '../../providers/email/email.provider';
 import { maskIpAddress, parseDeviceLabel } from '../auth/auth.service';
 import {
@@ -33,6 +35,199 @@ export type AdminAccountStatusFilter =
   | 'suspended';
 
 export type AdminAccountAction = 'approve' | 'suspend' | 'reactivate';
+
+export type AdminExecutiveRange = '7d' | '30d' | '90d' | '12m';
+
+export type AdminExportDataset = 'accounts' | 'waitlist' | 'audit' | 'executive';
+
+export interface AdminKpiMetric {
+  current: number;
+  previous: number;
+  deltaPct: number | null;
+  sparkline: number[];
+}
+
+export interface AdminExecutiveSummaryResponse {
+  range: AdminExecutiveRange;
+  generatedAt: string;
+  kpis: {
+    activeAccounts: AdminKpiMetric & {
+      breakdown: {
+        active: number;
+        trial: number;
+        expiringSoon: number;
+        pending: number;
+        suspended: number;
+      };
+    };
+    newSignups: AdminKpiMetric & {
+      approvalRatePct: number;
+    };
+    platformSessions: AdminKpiMetric & {
+      onlineCount: number;
+      inPersonCount: number;
+    };
+    featureAdoption: AdminKpiMetric & {
+      googleConnectedPct: number;
+      publicBookingPct: number;
+      localHolidaysPct: number;
+      activeWithSessionsPct: number;
+    };
+  };
+  planCohorts: Array<{
+    planTier: PlanTier;
+    label: string;
+    accountsCount: number;
+    sharePct: number;
+    activeCount: number;
+    trialCount: number;
+    roomsCount: number;
+    membersCount: number;
+    sessionsInPeriod: number;
+    googleConnectedPct: number;
+    avgSessionsPerAccount: number;
+  }>;
+  activitySeries: Array<{
+    key: string;
+    label: string;
+    signups: number;
+    sessions: number;
+    publicBookings: number;
+    waitlistRequests: number;
+  }>;
+  activationFunnel: Array<{
+    key: string;
+    label: string;
+    count: number;
+    pctOfTotal: number;
+    stepConversionPct: number | null;
+  }>;
+  attentionQueue: {
+    pendingAccountsCount: number;
+    pendingWaitlistCount: number;
+    expiringTrialsCount: number;
+    totalUrgent: number;
+    pendingAccounts: Array<{
+      id: string;
+      name: string;
+      email: string | null;
+      crp: string | null;
+      createdAt: string;
+    }>;
+    pendingWaitlist: Array<{
+      id: string;
+      name: string;
+      email: string;
+      desiredPlan: PlanTier;
+      createdAt: string;
+    }>;
+    expiringTrials: Array<{
+      id: string;
+      subscriptionId: string;
+      name: string;
+      email: string | null;
+      planTier: PlanTier;
+      daysRemaining: number;
+      currentPeriodEnd: string | null;
+      isExpired: boolean;
+    }>;
+  };
+  recentAudit: AdminAuditLogEntry[];
+}
+
+export interface AdminSystemHealthResponse {
+  checkedAt: string;
+  database: {
+    status: 'connected' | 'degraded';
+    latencyMs: number;
+    migrationsApplied: number | null;
+  };
+  runtime: {
+    uptimeSeconds: number;
+    nodeVersion: string;
+    environment: string;
+    appVersion: string;
+    memory: {
+      rssMb: number;
+      heapUsedMb: number;
+      heapTotalMb: number;
+    };
+  };
+  sessions: {
+    activeCount: number;
+  };
+  entities: {
+    professionals: number;
+    clinics: number;
+    rooms: number;
+    inviteCodes: number;
+    waitlistRequests: number;
+    auditLogs: number;
+  };
+  services: Array<{
+    key: string;
+    label: string;
+    status: 'ok' | 'warn' | 'off';
+    detail: string;
+  }>;
+}
+
+export interface AdminAccountDetailedSummary {
+  id: string;
+  name: string;
+  displayName: string | null;
+  email: string | null;
+  crp: string | null;
+  slug: string;
+  role: string;
+  accountStatus: string;
+  googleCalendarConnected: boolean;
+  isBookingOpen: boolean;
+  createdAt: string;
+  approvedAt: string | null;
+  lastAccessAt: string | null;
+  isSelf: boolean;
+  workspace: {
+    clinicId: string;
+    clinicName: string;
+    role: string;
+  } | null;
+  subscription: AdminSubscriptionSummary | null;
+  stats: {
+    sessions30d: number;
+    sessionsTotal: number;
+    patientsCount: number;
+    roomsCount: number;
+    membersCount: number;
+    activeSessionsCount: number;
+  };
+  auditHistory: AdminAuditLogEntry[];
+}
+
+export function sanitizeCsvCell(raw: unknown): string {
+  const str = raw === null || raw === undefined ? '' : String(raw);
+  const cleaned = str.replace(/\r\n/g, ' ').replace(/[\r\n]/g, ' ');
+  const neutralized = /^[\s]*[=+\-@\t\r]/.test(cleaned)
+    ? `'${cleaned}`
+    : cleaned;
+  const escaped = neutralized.replace(/"/g, '""');
+  return `"${escaped}"`;
+}
+
+export function buildSafeCsv(headers: string[], rows: unknown[][]): string {
+  const lines = [
+    headers.map((h) => sanitizeCsvCell(h)).join(','),
+    ...rows.map((row) => row.map((cell) => sanitizeCsvCell(cell)).join(',')),
+  ];
+  return `\uFEFF${lines.join('\r\n')}\r\n`;
+}
+
+function computeDeltaPct(current: number, previous: number): number | null {
+  if (previous <= 0) {
+    return current > 0 ? 100 : 0;
+  }
+  return Math.round(((current - previous) / previous) * 100);
+}
 
 export class AdminServiceError extends Error {
   constructor(
@@ -237,8 +432,9 @@ function buildApprovalEmail(params: {
   appBaseUrl: string;
   planLabel: string;
   trialEndsLabel: string | null;
-}): { subject: string; text: string; html: string } {
-  const baseUrl = params.appBaseUrl.replace(/\/+$/, '');
+}): { subject: string; text: string; html: string; replyTo: string } {
+  const site = resolvePublicSiteConfig(params.appBaseUrl);
+  const baseUrl = site.baseUrl;
   const loginUrl = `${baseUrl}/login`;
   const firstName = params.name.trim().split(/\s+/)[0] || 'profissional';
   const subject = 'Seu acesso ao VernaPsi foi liberado';
@@ -254,7 +450,7 @@ function buildApprovalEmail(params: {
     '',
     `Entre com sua conta Google em: ${loginUrl}`,
     '',
-    'Qualquer dúvida, responda a este e-mail.',
+    `Qualquer dúvida, responda a este e-mail ou escreva para ${site.supportEmail}.`,
     'Equipe VernaPsi',
   ].join('\n');
 
@@ -262,6 +458,8 @@ function buildApprovalEmail(params: {
   const safePlanLabel = escapeEmailHtml(params.planLabel);
   const safeTrialLine = escapeEmailHtml(trialLineText);
   const safeLoginUrl = escapeEmailHtml(loginUrl);
+  const safeSupportEmail = escapeEmailHtml(site.supportEmail);
+  const safeHost = escapeEmailHtml(site.host);
 
   const html = `<!doctype html>
 <html lang="pt-BR">
@@ -290,6 +488,7 @@ function buildApprovalEmail(params: {
               </table>
               <a href="${safeLoginUrl}" style="display:inline-block;padding:12px 22px;background:#134a31;color:#f8f7f3;text-decoration:none;border-radius:9px;font-size:14px;font-weight:600;">Entrar no VernaPsi</a>
               <p style="margin:20px 0 0;font-size:13px;line-height:1.5;color:#62756a;">Se o botão não abrir, copie este endereço:<br>${safeLoginUrl}</p>
+              <p style="margin:18px 0 0;padding-top:14px;border-top:1px solid rgba(19,74,49,0.08);font-size:11px;line-height:1.5;color:#62756a;">VernaPsi &middot; ${safeHost} &middot; Suporte: <a href="mailto:${safeSupportEmail}" style="color:#134a31;text-decoration:none;">${safeSupportEmail}</a></p>
             </td>
           </tr>
         </table>
@@ -299,7 +498,7 @@ function buildApprovalEmail(params: {
 </body>
 </html>`;
 
-  return { subject, text, html };
+  return { subject, text, html, replyTo: site.supportEmail };
 }
 
 export class AdminService {
@@ -1002,15 +1201,43 @@ export class AdminService {
           });
           const mailResult = await this.emailProvider.sendEmail({
             to: target.email,
+            replyTo: content.replyTo,
             subject: content.subject,
             text: content.text,
             html: content.html,
           });
           emailSent = Boolean(mailResult?.sent);
+          if (emailSent) {
+            this.logger?.info?.(
+              {
+                provider: this.emailProvider.name,
+                kind: 'account_approval',
+                targetProfessionalId: target.id,
+                recipientHint: maskEmail(target.email),
+                messageId: mailResult?.messageId,
+              },
+              'E-mail de aprovação de conta enviado com sucesso.',
+            );
+          } else {
+            this.logger?.warn?.(
+              {
+                provider: this.emailProvider.name,
+                kind: 'account_approval',
+                targetProfessionalId: target.id,
+                recipientHint: maskEmail(target.email),
+                skippedReason: mailResult?.skippedReason ?? 'provider_not_sent',
+              },
+              'E-mail de aprovação de conta não enviado pelo provedor.',
+            );
+          }
         } catch (error) {
           emailSent = false;
           this.logger?.warn(
-            { errName: error instanceof Error ? error.name : 'UnknownError' },
+            {
+              errName: error instanceof Error ? error.name : 'UnknownError',
+              targetProfessionalId: target.id,
+              recipientHint: maskEmail(target.email),
+            },
             'Falha ao enviar e-mail de aprovação de conta',
           );
         }
@@ -1143,15 +1370,43 @@ export class AdminService {
         });
         const mailResult = await this.emailProvider.sendEmail({
           to: target.email,
+          replyTo: content.replyTo,
           subject: content.subject,
           text: content.text,
           html: content.html,
         });
         emailSent = Boolean(mailResult?.sent);
+        if (emailSent) {
+          this.logger?.info?.(
+            {
+              provider: this.emailProvider.name,
+              kind: 'resend_account_approval',
+              targetProfessionalId: target.id,
+              recipientHint: maskEmail(target.email),
+              messageId: mailResult?.messageId,
+            },
+            'Reenvio de e-mail de acesso concluído com sucesso.',
+          );
+        } else {
+          this.logger?.warn?.(
+            {
+              provider: this.emailProvider.name,
+              kind: 'resend_account_approval',
+              targetProfessionalId: target.id,
+              recipientHint: maskEmail(target.email),
+              skippedReason: mailResult?.skippedReason ?? 'provider_not_sent',
+            },
+            'Reenvio de e-mail de acesso não concluído pelo provedor.',
+          );
+        }
       } catch (error) {
         emailSent = false;
         this.logger?.warn(
-          { errName: error instanceof Error ? error.name : 'UnknownError' },
+          {
+            errName: error instanceof Error ? error.name : 'UnknownError',
+            targetProfessionalId: target.id,
+            recipientHint: maskEmail(target.email),
+          },
           'Falha ao reenviar e-mail de acesso',
         );
       }
@@ -1771,5 +2026,1173 @@ export class AdminService {
     });
 
     return { clinics };
+  }
+
+  /**
+   * LGPD/CFP isolation: executive analytics strictly from aggregate counts and
+   * professional/workspace metadata. Zero patient PII or clinical records queried.
+   */
+  async getExecutiveSummary(
+    range: AdminExecutiveRange = '30d',
+    now = new Date(),
+  ): Promise<AdminExecutiveSummaryResponse> {
+    const tz = this.env.TZ || DEFAULT_TIMEZONE;
+    const zonedNow = DateTime.fromJSDate(now, { zone: tz });
+
+    interface TimeBucket {
+      key: string;
+      label: string;
+      startMs: number;
+      endMs: number;
+    }
+
+    const buckets: TimeBucket[] = [];
+    let periodStartDt: DateTime;
+    let prevPeriodStartDt: DateTime;
+
+    if (range === '7d' || range === '30d') {
+      const days = range === '7d' ? 7 : 30;
+      periodStartDt = zonedNow.minus({ days: days - 1 }).startOf('day');
+      prevPeriodStartDt = periodStartDt.minus({ days });
+      for (let i = 0; i < days; i += 1) {
+        const d = periodStartDt.plus({ days: i });
+        buckets.push({
+          key: d.toISODate() || String(i),
+          label: d.setLocale('pt-BR').toFormat('dd/MM'),
+          startMs: d.startOf('day').toMillis(),
+          endMs: d.endOf('day').toMillis(),
+        });
+      }
+    } else if (range === '90d') {
+      const weeks = 13;
+      periodStartDt = zonedNow.minus({ weeks: weeks - 1 }).startOf('week');
+      prevPeriodStartDt = periodStartDt.minus({ weeks });
+      for (let i = 0; i < weeks; i += 1) {
+        const w = periodStartDt.plus({ weeks: i });
+        buckets.push({
+          key: w.toISODate() || String(i),
+          label: `Sem ${w.setLocale('pt-BR').toFormat('dd/MM')}`,
+          startMs: w.startOf('week').toMillis(),
+          endMs: w.endOf('week').toMillis(),
+        });
+      }
+    } else {
+      const months = 12;
+      periodStartDt = zonedNow.minus({ months: months - 1 }).startOf('month');
+      prevPeriodStartDt = periodStartDt.minus({ months });
+      for (let i = 0; i < months; i += 1) {
+        const m = periodStartDt.plus({ months: i });
+        const shortM = m.setLocale('pt-BR').toFormat('LLL/yy').replace('.', '');
+        buckets.push({
+          key: m.toFormat('yyyy-MM'),
+          label: shortM.charAt(0).toUpperCase() + shortM.slice(1),
+          startMs: m.startOf('month').toMillis(),
+          endMs: m.endOf('month').toMillis(),
+        });
+      }
+    }
+
+    const periodStart = periodStartDt.toJSDate();
+    const prevPeriodStart = prevPeriodStartDt.toJSDate();
+    const sevenDaysLaterMs = now.getTime() + 7 * 86_400_000;
+
+    const prismaAny = this.prisma as unknown as {
+      subscription?: { findMany?: (args: unknown) => Promise<Array<any>> };
+      clinic?: { findMany?: (args: unknown) => Promise<Array<any>> };
+      clinicMember?: { findMany?: (args: unknown) => Promise<Array<any>> };
+      availabilityRule?: { findMany?: (args: unknown) => Promise<Array<any>> };
+      professionalHoliday?: { findMany?: (args: unknown) => Promise<Array<any>> };
+      accessWaitlistRequest?: { findMany?: (args: unknown) => Promise<Array<any>> };
+    };
+
+    const [
+      profRows,
+      subRows,
+      clinicRows,
+      memberRows,
+      apptRows,
+      availRuleRows,
+      localHolidayRows,
+      waitlistRows,
+      auditRes,
+    ] = await Promise.all([
+      this.prisma.professional.findMany({
+        where: { isActive: true },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          crp: true,
+          accountStatus: true,
+          googleCalendarConnected: true,
+          isBookingOpen: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 2000,
+      }),
+      typeof prismaAny.subscription?.findMany === 'function'
+        ? prismaAny.subscription
+            .findMany({
+              select: {
+                id: true,
+                professionalId: true,
+                clinicId: true,
+                planTier: true,
+                status: true,
+                trialStartedAt: true,
+                currentPeriodEnd: true,
+                graceUntil: true,
+                manualLockUntil: true,
+                createdAt: true,
+              },
+              take: 3000,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      typeof prismaAny.clinic?.findMany === 'function'
+        ? prismaAny.clinic
+            .findMany({
+              where: { isActive: true },
+              select: {
+                id: true,
+                name: true,
+                ownerProfessionalId: true,
+                billingMode: true,
+                subscription: {
+                  select: {
+                    id: true,
+                    planTier: true,
+                    status: true,
+                    currentPeriodEnd: true,
+                    graceUntil: true,
+                    manualLockUntil: true,
+                  },
+                },
+                rooms: { where: { isActive: true }, select: { id: true } },
+                members: { where: { status: 'active' }, select: { id: true, professionalId: true } },
+              },
+              take: 500,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      typeof prismaAny.clinicMember?.findMany === 'function'
+        ? prismaAny.clinicMember
+            .findMany({
+              where: { status: 'active' },
+              select: { professionalId: true, clinicId: true, role: true },
+              take: 3000,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      this.prisma.appointment
+        .findMany({
+          where: {
+            createdAt: { gte: prevPeriodStart },
+            status: { not: AppointmentStatus.CANCELLED },
+          },
+          select: {
+            professionalId: true,
+            modality: true,
+            lgpdConsentAt: true,
+            createdAt: true,
+          },
+          take: 50_000,
+        })
+        .catch(() => []),
+      typeof prismaAny.availabilityRule?.findMany === 'function'
+        ? prismaAny.availabilityRule
+            .findMany({
+              where: { isActive: true },
+              select: { professionalId: true },
+              take: 5000,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      typeof prismaAny.professionalHoliday?.findMany === 'function'
+        ? prismaAny.professionalHoliday
+            .findMany({
+              where: { scope: { in: ['state', 'municipal', 'custom'] } },
+              select: { professionalId: true },
+              take: 5000,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      typeof prismaAny.accessWaitlistRequest?.findMany === 'function'
+        ? prismaAny.accessWaitlistRequest
+            .findMany({
+              select: {
+                id: true,
+                name: true,
+                email: true,
+                desiredPlan: true,
+                status: true,
+                createdAt: true,
+              },
+              orderBy: { createdAt: 'desc' },
+              take: 1000,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      this.listAuditLogs({ limit: 6 }).catch(() => ({ logs: [], subscriptionLogs: [] })),
+    ]);
+
+    const profs = Array.isArray(profRows) ? profRows : [];
+    const subs = Array.isArray(subRows) ? subRows : [];
+    const clinics = Array.isArray(clinicRows) ? clinicRows : [];
+    const members = Array.isArray(memberRows) ? memberRows : [];
+    const appts = Array.isArray(apptRows) ? apptRows : [];
+    const waitlist = Array.isArray(waitlistRows) ? waitlistRows : [];
+
+    // Resolve effective subscription per professional (workspace subscription overrides when billingMode covers members)
+    const subByProf = new Map<string, any>();
+    for (const s of subs) {
+      if (s?.professionalId) {
+        subByProf.set(s.professionalId, s);
+      }
+    }
+    const clinicById = new Map<string, any>();
+    for (const c of clinics) {
+      if (c?.id) clinicById.set(c.id, c);
+    }
+    for (const m of members) {
+      if (!m?.professionalId || !m?.clinicId) continue;
+      const clinic = clinicById.get(m.clinicId);
+      if (clinic?.billingMode === 'workspace_covers_members' && clinic.subscription) {
+        subByProf.set(m.professionalId, clinic.subscription);
+      }
+    }
+
+    // Adoption sets
+    const profsWithSchedule = new Set<string>();
+    for (const r of Array.isArray(availRuleRows) ? availRuleRows : []) {
+      if (r?.professionalId) profsWithSchedule.add(r.professionalId);
+    }
+    const profsWithLocalHolidays = new Set<string>();
+    for (const h of Array.isArray(localHolidayRows) ? localHolidayRows : []) {
+      if (h?.professionalId) profsWithLocalHolidays.add(h.professionalId);
+    }
+
+    const periodStartMs = periodStart.getTime();
+    const prevPeriodStartMs = prevPeriodStart.getTime();
+
+    // Activity series buckets
+    const seriesMap = buckets.map((b) => ({
+      key: b.key,
+      label: b.label,
+      startMs: b.startMs,
+      endMs: b.endMs,
+      signups: 0,
+      sessions: 0,
+      publicBookings: 0,
+      waitlistRequests: 0,
+    }));
+
+    const findBucketIndex = (ms: number): number => {
+      for (let i = 0; i < seriesMap.length; i += 1) {
+        if (ms >= seriesMap[i]!.startMs && ms <= seriesMap[i]!.endMs) {
+          return i;
+        }
+      }
+      return -1;
+    };
+
+    // Sessions metrics
+    let sessionsCurrent = 0;
+    let sessionsPrevious = 0;
+    let onlineCount = 0;
+    let inPersonCount = 0;
+    const sessionsByProfCurrent = new Map<string, number>();
+
+    for (const a of appts) {
+      const createdMs = a?.createdAt instanceof Date ? a.createdAt.getTime() : Date.parse(String(a?.createdAt ?? ''));
+      if (!Number.isFinite(createdMs)) continue;
+      if (createdMs >= periodStartMs) {
+        sessionsCurrent += 1;
+        if (String(a.modality) === 'IN_PERSON') inPersonCount += 1;
+        else onlineCount += 1;
+        if (a.professionalId) {
+          sessionsByProfCurrent.set(
+            a.professionalId,
+            (sessionsByProfCurrent.get(a.professionalId) ?? 0) + 1,
+          );
+        }
+        const bi = findBucketIndex(createdMs);
+        if (bi >= 0) {
+          seriesMap[bi]!.sessions += 1;
+          if (a.lgpdConsentAt) {
+            seriesMap[bi]!.publicBookings += 1;
+          }
+        }
+      } else if (createdMs >= prevPeriodStartMs) {
+        sessionsPrevious += 1;
+      }
+    }
+
+    // Account metrics, cohorts, trials & funnel
+    let activeCount = 0;
+    let activeBeforePeriod = 0;
+    let pendingCount = 0;
+    let suspendedCount = 0;
+    let trialCount = 0;
+    let expiringSoonCount = 0;
+    let signupsCurrent = 0;
+    let signupsPrevious = 0;
+    let signupsCurrentApproved = 0;
+    let googleConnectedActive = 0;
+    let publicBookingActive = 0;
+    let localHolidaysActive = 0;
+    let configuredActive = 0;
+    let activeWithSessions = 0;
+
+    const pendingAccountsList: AdminExecutiveSummaryResponse['attentionQueue']['pendingAccounts'] = [];
+    const expiringTrialsList: AdminExecutiveSummaryResponse['attentionQueue']['expiringTrials'] = [];
+
+    const cohortAcc: Record<
+      PlanTier,
+      {
+        accountsCount: number;
+        activeCount: number;
+        trialCount: number;
+        roomsCount: number;
+        membersCount: number;
+        sessionsInPeriod: number;
+        googleConnectedCount: number;
+      }
+    > = {
+      solo: { accountsCount: 0, activeCount: 0, trialCount: 0, roomsCount: 0, membersCount: 0, sessionsInPeriod: 0, googleConnectedCount: 0 },
+      shared_room: { accountsCount: 0, activeCount: 0, trialCount: 0, roomsCount: 0, membersCount: 0, sessionsInPeriod: 0, googleConnectedCount: 0 },
+      clinic: { accountsCount: 0, activeCount: 0, trialCount: 0, roomsCount: 0, membersCount: 0, sessionsInPeriod: 0, googleConnectedCount: 0 },
+    };
+
+    for (const c of clinics) {
+      const cTier = normalizePlanTier(c?.subscription?.planTier ?? 'shared_room');
+      const rCount = Array.isArray(c?.rooms) ? c.rooms.length : 0;
+      const mCount = Array.isArray(c?.members) ? c.members.length : 0;
+      cohortAcc[cTier].roomsCount += rCount;
+      cohortAcc[cTier].membersCount += mCount;
+    }
+
+    for (const p of profs) {
+      const createdMs = p.createdAt instanceof Date ? p.createdAt.getTime() : Date.parse(String(p.createdAt));
+      if (createdMs >= periodStartMs) {
+        signupsCurrent += 1;
+        if (p.accountStatus === 'active') signupsCurrentApproved += 1;
+        const bi = findBucketIndex(createdMs);
+        if (bi >= 0) seriesMap[bi]!.signups += 1;
+      } else if (createdMs >= prevPeriodStartMs) {
+        signupsPrevious += 1;
+      }
+
+      if (p.accountStatus === 'active') {
+        activeCount += 1;
+        if (createdMs < periodStartMs) activeBeforePeriod += 1;
+        if (p.googleCalendarConnected) googleConnectedActive += 1;
+        if (p.isBookingOpen) publicBookingActive += 1;
+        if (profsWithLocalHolidays.has(p.id)) localHolidaysActive += 1;
+        if (p.googleCalendarConnected || profsWithSchedule.has(p.id)) configuredActive += 1;
+        if ((sessionsByProfCurrent.get(p.id) ?? 0) > 0) activeWithSessions += 1;
+      } else if (p.accountStatus === 'pending_approval') {
+        pendingCount += 1;
+        if (pendingAccountsList.length < 5) {
+          pendingAccountsList.push({
+            id: p.id,
+            name: p.name,
+            email: p.email ?? null,
+            crp: p.crp ?? null,
+            createdAt: p.createdAt instanceof Date ? p.createdAt.toISOString() : String(p.createdAt),
+          });
+        }
+      } else if (p.accountStatus === 'suspended') {
+        suspendedCount += 1;
+      }
+
+      const sub = subByProf.get(p.id) ?? null;
+      const tier = normalizePlanTier(sub?.planTier ?? 'solo');
+      const subStatus = normalizeSubscriptionStatus(sub?.status ?? 'active');
+      const access = sub ? evaluateSubscriptionAccess(sub, now) : null;
+
+      cohortAcc[tier].accountsCount += 1;
+      if (p.accountStatus === 'active') cohortAcc[tier].activeCount += 1;
+      if (subStatus === 'trialing') cohortAcc[tier].trialCount += 1;
+      if (p.googleCalendarConnected) cohortAcc[tier].googleConnectedCount += 1;
+      cohortAcc[tier].sessionsInPeriod += sessionsByProfCurrent.get(p.id) ?? 0;
+
+      if (subStatus === 'trialing' && sub) {
+        trialCount += 1;
+        const endMs = sub.currentPeriodEnd instanceof Date
+          ? sub.currentPeriodEnd.getTime()
+          : sub.currentPeriodEnd
+            ? Date.parse(String(sub.currentPeriodEnd))
+            : null;
+        if (endMs !== null && Number.isFinite(endMs) && endMs <= sevenDaysLaterMs) {
+          expiringSoonCount += 1;
+          expiringTrialsList.push({
+            id: p.id,
+            subscriptionId: sub.id,
+            name: p.name,
+            email: p.email ?? null,
+            planTier: tier,
+            daysRemaining: access?.trialDaysRemaining ?? Math.max(0, Math.ceil((endMs - now.getTime()) / 86_400_000)),
+            currentPeriodEnd: new Date(endMs).toISOString(),
+            isExpired: endMs < now.getTime(),
+          });
+        }
+      }
+    }
+
+    expiringTrialsList.sort((a, b) => a.daysRemaining - b.daysRemaining);
+
+    // Waitlist metrics
+    let pendingWaitlistCount = 0;
+    const pendingWaitlistTop: AdminExecutiveSummaryResponse['attentionQueue']['pendingWaitlist'] = [];
+    for (const w of waitlist) {
+      const createdMs = w?.createdAt instanceof Date ? w.createdAt.getTime() : Date.parse(String(w?.createdAt ?? ''));
+      if (Number.isFinite(createdMs) && createdMs >= periodStartMs) {
+        const bi = findBucketIndex(createdMs);
+        if (bi >= 0) seriesMap[bi]!.waitlistRequests += 1;
+      }
+      if (w?.status === 'pending') {
+        pendingWaitlistCount += 1;
+        if (pendingWaitlistTop.length < 5) {
+          pendingWaitlistTop.push({
+            id: w.id,
+            name: w.name,
+            email: w.email,
+            desiredPlan: normalizePlanTier(w.desiredPlan ?? 'solo'),
+            createdAt: w.createdAt instanceof Date ? w.createdAt.toISOString() : String(w.createdAt),
+          });
+        }
+      }
+    }
+
+    // Build compact sparklines (up to 12 points sampled evenly from seriesMap)
+    const sampleSparkline = (values: number[]): number[] => {
+      if (values.length <= 12) return values;
+      const out: number[] = [];
+      const step = values.length / 12;
+      for (let i = 0; i < 12; i += 1) {
+        const start = Math.floor(i * step);
+        const end = Math.max(start + 1, Math.floor((i + 1) * step));
+        let sum = 0;
+        for (let j = start; j < end && j < values.length; j += 1) sum += values[j]!;
+        out.push(sum);
+      }
+      return out;
+    };
+
+    // Cumulative active sparkline
+    let runningActive = activeBeforePeriod;
+    const activeTrendPoints = seriesMap.map((b) => {
+      runningActive += b.signups;
+      return runningActive;
+    });
+
+    const pct = (part: number, whole: number): number =>
+      whole > 0 ? Math.round((part / whole) * 100) : 0;
+
+    const googleConnectedPct = pct(googleConnectedActive, activeCount);
+    const publicBookingPct = pct(publicBookingActive, activeCount);
+    const localHolidaysPct = pct(localHolidaysActive, activeCount);
+    const activeWithSessionsPct = pct(activeWithSessions, activeCount);
+    const compositeAdoptionPct = activeCount > 0
+      ? Math.round((googleConnectedPct + publicBookingPct + activeWithSessionsPct) / 3)
+      : 0;
+
+    const totalAccountsForShare = Math.max(1, profs.length);
+    const planCohorts = PLAN_TIERS.map((tier) => {
+      const c = cohortAcc[tier];
+      return {
+        planTier: tier,
+        label: PLAN_TIER_LABELS[tier],
+        accountsCount: c.accountsCount,
+        sharePct: profs.length > 0 ? Math.round((c.accountsCount / totalAccountsForShare) * 100) : 0,
+        activeCount: c.activeCount,
+        trialCount: c.trialCount,
+        roomsCount: c.roomsCount,
+        membersCount: c.membersCount,
+        sessionsInPeriod: c.sessionsInPeriod,
+        googleConnectedPct: pct(c.googleConnectedCount, c.accountsCount),
+        avgSessionsPerAccount:
+          c.accountsCount > 0
+            ? Math.round((c.sessionsInPeriod / c.accountsCount) * 10) / 10
+            : 0,
+      };
+    });
+
+    const leadsTotal = waitlist.length + profs.length;
+    const funnelRaw = [
+      { key: 'leads', label: 'Lista de espera e leads', count: leadsTotal },
+      { key: 'accounts', label: 'Contas criadas', count: profs.length },
+      { key: 'active', label: 'Contas aprovadas e ativas', count: activeCount },
+      { key: 'configured', label: 'Google Calendar ou grade configurada', count: configuredActive },
+      { key: 'sessions', label: 'Ativas com sessões no período', count: activeWithSessions },
+    ];
+    const funnelBase = Math.max(1, funnelRaw[0]!.count);
+    const activationFunnel = funnelRaw.map((stage, idx) => {
+      const prevCount = idx > 0 ? funnelRaw[idx - 1]!.count : null;
+      return {
+        key: stage.key,
+        label: stage.label,
+        count: stage.count,
+        pctOfTotal: Math.round((stage.count / funnelBase) * 100),
+        stepConversionPct:
+          prevCount === null ? null : prevCount > 0 ? Math.round((stage.count / prevCount) * 100) : 0,
+      };
+    });
+
+    return {
+      range,
+      generatedAt: now.toISOString(),
+      kpis: {
+        activeAccounts: {
+          current: activeCount,
+          previous: activeBeforePeriod,
+          deltaPct: computeDeltaPct(activeCount, activeBeforePeriod),
+          sparkline: sampleSparkline(activeTrendPoints),
+          breakdown: {
+            active: activeCount,
+            trial: trialCount,
+            expiringSoon: expiringSoonCount,
+            pending: pendingCount,
+            suspended: suspendedCount,
+          },
+        },
+        newSignups: {
+          current: signupsCurrent,
+          previous: signupsPrevious,
+          deltaPct: computeDeltaPct(signupsCurrent, signupsPrevious),
+          sparkline: sampleSparkline(seriesMap.map((b) => b.signups)),
+          approvalRatePct: pct(signupsCurrentApproved, signupsCurrent),
+        },
+        platformSessions: {
+          current: sessionsCurrent,
+          previous: sessionsPrevious,
+          deltaPct: computeDeltaPct(sessionsCurrent, sessionsPrevious),
+          sparkline: sampleSparkline(seriesMap.map((b) => b.sessions)),
+          onlineCount,
+          inPersonCount,
+        },
+        featureAdoption: {
+          current: compositeAdoptionPct,
+          previous: compositeAdoptionPct,
+          deltaPct: 0,
+          sparkline: [googleConnectedPct, publicBookingPct, localHolidaysPct, activeWithSessionsPct],
+          googleConnectedPct,
+          publicBookingPct,
+          localHolidaysPct,
+          activeWithSessionsPct,
+        },
+      },
+      planCohorts,
+      activitySeries: seriesMap.map((b) => ({
+        key: b.key,
+        label: b.label,
+        signups: b.signups,
+        sessions: b.sessions,
+        publicBookings: b.publicBookings,
+        waitlistRequests: b.waitlistRequests,
+      })),
+      activationFunnel,
+      attentionQueue: {
+        pendingAccountsCount: pendingCount,
+        pendingWaitlistCount,
+        expiringTrialsCount: expiringSoonCount,
+        totalUrgent: pendingCount + pendingWaitlistCount + expiringSoonCount,
+        pendingAccounts: pendingAccountsList,
+        pendingWaitlist: pendingWaitlistTop,
+        expiringTrials: expiringTrialsList.slice(0, 5),
+      },
+      recentAudit: auditRes.logs.slice(0, 6),
+    };
+  }
+
+  /**
+   * Operational observability endpoint (no secrets, no env leaks, no patient data).
+   */
+  async getSystemHealth(now = new Date()): Promise<AdminSystemHealthResponse> {
+    const dbStart = performance.now();
+    let dbConnected = true;
+    try {
+      await this.prisma.$queryRaw`SELECT 1`;
+    } catch {
+      dbConnected = false;
+    }
+    const dbLatencyMs = Math.max(1, Math.round(performance.now() - dbStart));
+
+    let migrationsApplied: number | null = null;
+    try {
+      const migRows = (await this.prisma.$queryRaw`
+        SELECT COUNT(*)::int AS count FROM "_prisma_migrations" WHERE finished_at IS NOT NULL
+      `) as Array<{ count?: number | bigint }>;
+      if (Array.isArray(migRows) && migRows[0] && migRows[0].count !== undefined) {
+        migrationsApplied = Number(migRows[0].count);
+      }
+    } catch {
+      migrationsApplied = null;
+    }
+
+    const prismaAny = this.prisma as unknown as {
+      clinic?: { count?: (args: unknown) => Promise<number> };
+      clinicRoom?: { count?: (args: unknown) => Promise<number> };
+      accessInviteCode?: { count?: (args: unknown) => Promise<number> };
+      accessWaitlistRequest?: { count?: (args: unknown) => Promise<number> };
+      adminAuditLog?: { count?: (args: unknown) => Promise<number> };
+      session?: { count?: (args: unknown) => Promise<number> };
+    };
+
+    const [
+      professionals,
+      clinics,
+      rooms,
+      inviteCodes,
+      waitlistRequests,
+      auditLogs,
+      activeSessions,
+    ] = await Promise.all([
+      this.prisma.professional.count({ where: { isActive: true } }).catch(() => 0),
+      typeof prismaAny.clinic?.count === 'function'
+        ? prismaAny.clinic.count({ where: { isActive: true } }).catch(() => 0)
+        : Promise.resolve(0),
+      typeof prismaAny.clinicRoom?.count === 'function'
+        ? prismaAny.clinicRoom.count({ where: { isActive: true } }).catch(() => 0)
+        : Promise.resolve(0),
+      typeof prismaAny.accessInviteCode?.count === 'function'
+        ? prismaAny.accessInviteCode.count({}).catch(() => 0)
+        : Promise.resolve(0),
+      typeof prismaAny.accessWaitlistRequest?.count === 'function'
+        ? prismaAny.accessWaitlistRequest.count({}).catch(() => 0)
+        : Promise.resolve(0),
+      typeof prismaAny.adminAuditLog?.count === 'function'
+        ? prismaAny.adminAuditLog.count({}).catch(() => 0)
+        : Promise.resolve(0),
+      typeof prismaAny.session?.count === 'function'
+        ? prismaAny.session
+            .count({
+              where: { revokedAt: null, expiresAt: { gt: now } },
+            })
+            .catch(() => 0)
+        : Promise.resolve(0),
+    ]);
+
+    const mem = process.memoryUsage();
+    const emailConfigured = isEmailProviderConfigured(this.env);
+    const calendarMode = this.env.CALENDAR_PROVIDER || 'local';
+    const whatsappMode = this.env.WHATSAPP_PROVIDER || 'disabled';
+
+    return {
+      checkedAt: now.toISOString(),
+      database: {
+        status: dbConnected ? 'connected' : 'degraded',
+        latencyMs: dbLatencyMs,
+        migrationsApplied,
+      },
+      runtime: {
+        uptimeSeconds: Math.floor(process.uptime()),
+        nodeVersion: process.version,
+        environment: this.env.NODE_ENV,
+        appVersion: APP_VERSION,
+        memory: {
+          rssMb: bytesToMb(mem.rss),
+          heapUsedMb: bytesToMb(mem.heapUsed),
+          heapTotalMb: bytesToMb(mem.heapTotal),
+        },
+      },
+      sessions: {
+        activeCount: activeSessions,
+      },
+      entities: {
+        professionals,
+        clinics,
+        rooms,
+        inviteCodes,
+        waitlistRequests,
+        auditLogs,
+      },
+      services: [
+        {
+          key: 'postgres',
+          label: 'PostgreSQL',
+          status: dbConnected ? 'ok' : 'warn',
+          detail: dbConnected ? `Conectado (${dbLatencyMs} ms)` : 'Conexão degradada',
+        },
+        {
+          key: 'email',
+          label: 'E-mail transacional',
+          status: emailConfigured ? 'ok' : 'warn',
+          detail: emailConfigured ? `Ativo (${this.env.EMAIL_PROVIDER})` : `Não configurado (${this.env.EMAIL_PROVIDER})`,
+        },
+        {
+          key: 'calendar',
+          label: 'Google Calendar',
+          status: calendarMode === 'google' ? 'ok' : 'warn',
+          detail: calendarMode === 'google' ? 'Integração ativa' : `Modo ${calendarMode}`,
+        },
+        {
+          key: 'whatsapp',
+          label: 'WhatsApp',
+          status: whatsappMode === 'disabled' ? 'off' : 'ok',
+          detail: whatsappMode === 'disabled' ? 'Desativado intencionalmente' : `Ativo (${whatsappMode})`,
+        },
+      ],
+    };
+  }
+
+  /**
+   * Account operational summary for admin side drawer (strictly aggregate counts & metadata).
+   */
+  async getAccountSummary(params: {
+    currentAdminId: string;
+    targetId: string;
+    now?: Date;
+  }): Promise<AdminAccountDetailedSummary> {
+    const now = params.now ?? new Date();
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 86_400_000);
+
+    const prof = await this.prisma.professional.findUnique({
+      where: { id: params.targetId },
+      select: {
+        id: true,
+        name: true,
+        displayName: true,
+        email: true,
+        crp: true,
+        slug: true,
+        role: true,
+        accountStatus: true,
+        isActive: true,
+        googleCalendarConnected: true,
+        isBookingOpen: true,
+        createdAt: true,
+        approvedAt: true,
+        _count: {
+          select: {
+            patients: true,
+            appointments: true,
+          },
+        },
+        sessions: {
+          orderBy: { lastSeenAt: 'desc' },
+          take: 1,
+          select: { lastSeenAt: true },
+        },
+      },
+    });
+
+    if (!prof || !prof.isActive) {
+      throw new AdminServiceError('Conta profissional não encontrada.', 404);
+    }
+
+    const prismaAny = this.prisma as unknown as {
+      subscription?: { findFirst?: (args: unknown) => Promise<any> };
+      clinicMember?: { findFirst?: (args: unknown) => Promise<any> };
+      session?: { count?: (args: unknown) => Promise<number> };
+      adminAuditLog?: { findMany?: (args: unknown) => Promise<Array<any>> };
+    };
+
+    const [
+      sessions30d,
+      activeSessionsCount,
+      profSub,
+      membership,
+      auditRows,
+    ] = await Promise.all([
+      this.prisma.appointment
+        .count({
+          where: {
+            professionalId: prof.id,
+            createdAt: { gte: thirtyDaysAgo },
+            status: { not: AppointmentStatus.CANCELLED },
+          },
+        })
+        .catch(() => 0),
+      typeof prismaAny.session?.count === 'function'
+        ? prismaAny.session
+            .count({
+              where: {
+                professionalId: prof.id,
+                revokedAt: null,
+                expiresAt: { gt: now },
+              },
+            })
+            .catch(() => 0)
+        : Promise.resolve(0),
+      typeof prismaAny.subscription?.findFirst === 'function'
+        ? prismaAny.subscription
+            .findFirst({
+              where: { professionalId: prof.id },
+              include: {
+                professional: { select: { name: true, email: true, crp: true } },
+              },
+            })
+            .catch(() => null)
+        : Promise.resolve(null),
+      typeof prismaAny.clinicMember?.findFirst === 'function'
+        ? prismaAny.clinicMember
+            .findFirst({
+              where: {
+                professionalId: prof.id,
+                status: 'active',
+                clinic: { isActive: true },
+              },
+              include: {
+                clinic: {
+                  select: {
+                    id: true,
+                    name: true,
+                    billingMode: true,
+                    subscription: true,
+                    rooms: { where: { isActive: true }, select: { id: true } },
+                    members: { where: { status: 'active' }, select: { id: true } },
+                  },
+                },
+              },
+            })
+            .catch(() => null)
+        : Promise.resolve(null),
+      typeof prismaAny.adminAuditLog?.findMany === 'function'
+        ? prismaAny.adminAuditLog
+            .findMany({
+              where: { targetProfessionalId: prof.id },
+              orderBy: { createdAt: 'desc' },
+              take: 12,
+              include: {
+                actor: { select: { name: true, email: true } },
+                target: { select: { name: true, email: true } },
+              },
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+    ]);
+
+    const clinic = membership?.clinic ?? null;
+    const effectiveRawSub =
+      clinic && clinic.billingMode === 'workspace_covers_members' && clinic.subscription
+        ? {
+            ...clinic.subscription,
+            clinic: { id: clinic.id, name: clinic.name },
+            professional: { name: prof.name, email: prof.email, crp: prof.crp },
+          }
+        : profSub;
+
+    return {
+      id: prof.id,
+      name: prof.name,
+      displayName: (prof as { displayName?: string | null }).displayName ?? null,
+      email: prof.email ?? null,
+      crp: prof.crp ?? null,
+      slug: prof.slug,
+      role: prof.role,
+      accountStatus: prof.accountStatus,
+      googleCalendarConnected: prof.googleCalendarConnected,
+      isBookingOpen: prof.isBookingOpen,
+      createdAt: prof.createdAt.toISOString(),
+      approvedAt: prof.approvedAt ? prof.approvedAt.toISOString() : null,
+      lastAccessAt: prof.sessions[0]?.lastSeenAt
+        ? prof.sessions[0].lastSeenAt.toISOString()
+        : null,
+      isSelf: prof.id === params.currentAdminId,
+      workspace: clinic
+        ? { clinicId: clinic.id, clinicName: clinic.name, role: membership.role }
+        : null,
+      subscription: effectiveRawSub
+        ? this.formatSubscriptionSummary(effectiveRawSub, now)
+        : null,
+      stats: {
+        sessions30d,
+        sessionsTotal: prof._count.appointments,
+        patientsCount: prof._count.patients,
+        roomsCount: Array.isArray(clinic?.rooms) ? clinic.rooms.length : 0,
+        membersCount: Array.isArray(clinic?.members) ? clinic.members.length : 0,
+        activeSessionsCount,
+      },
+      auditHistory: (Array.isArray(auditRows) ? auditRows : []).map((row: any) => ({
+        id: row.id,
+        action: row.action,
+        actorName: row.actor?.name ?? null,
+        actorEmail: row.actor?.email ?? null,
+        targetName: row.target?.name ?? prof.name,
+        targetEmail: row.target?.email ?? row.targetEmail ?? prof.email ?? null,
+        metadata:
+          row.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata)
+            ? (row.metadata as Record<string, unknown>)
+            : null,
+        ipMasked: row.ipMasked ?? null,
+        userAgentSummary: row.userAgentSummary ?? null,
+        createdAt:
+          row.createdAt instanceof Date ? row.createdAt.toISOString() : String(row.createdAt),
+      })),
+    };
+  }
+
+  /**
+   * Ensures professional has a subscription row and updates plan/status/trial with full audit trail.
+   */
+  async upsertAccountSubscription(params: {
+    actorId: string;
+    targetId: string;
+    payload: UpdateAdminSubscriptionPayload;
+    meta?: AdminRequestMeta;
+    now?: Date;
+  }): Promise<AdminSubscriptionSummary> {
+    const now = params.now ?? new Date();
+    const prof = await this.prisma.professional.findUnique({
+      where: { id: params.targetId },
+      select: { id: true, name: true, email: true, isActive: true },
+    });
+    if (!prof || !prof.isActive) {
+      throw new AdminServiceError('Conta profissional não encontrada.', 404);
+    }
+
+    await ensureProfessionalSubscription(this.prisma, prof.id);
+    const subDelegate = (
+      this.prisma as unknown as {
+        subscription?: {
+          findFirst?: (args: unknown) => Promise<{ id: string; currentPeriodEnd: Date | null } | null>;
+        };
+      }
+    )?.subscription;
+    const ensured =
+      subDelegate && typeof subDelegate.findFirst === 'function'
+        ? await subDelegate.findFirst({
+            where: { professionalId: prof.id },
+            select: { id: true, currentPeriodEnd: true },
+          })
+        : null;
+    if (!ensured) {
+      throw new AdminServiceError('Assinatura da conta não encontrada.', 404);
+    }
+    const updated = await this.updateSubscription({
+      actorId: params.actorId,
+      subscriptionId: ensured.id,
+      payload: params.payload,
+      now,
+    });
+
+    await this.prisma.adminAuditLog
+      .create({
+        data: {
+          adminUserId: params.actorId,
+          action: 'subscription_updated',
+          targetProfessionalId: prof.id,
+          targetEmail: prof.email ?? null,
+          metadata: {
+            subscriptionId: updated.id,
+            planTier: updated.planTier,
+            status: updated.status,
+            currentPeriodEnd: updated.currentPeriodEnd,
+            reason: params.payload.reason,
+          },
+          ipMasked: maskIpAddress(params.meta?.ip),
+          userAgentSummary: parseDeviceLabel(params.meta?.userAgent),
+        },
+      })
+      .catch(() => {});
+
+    return updated;
+  }
+
+  /**
+   * Extends a professional's trial by +days (+7, +15, +30) with mandatory audit trail.
+   */
+  async extendAccountTrial(params: {
+    actorId: string;
+    targetId: string;
+    days: number;
+    reason?: string;
+    meta?: AdminRequestMeta;
+    now?: Date;
+  }): Promise<AdminSubscriptionSummary> {
+    const now = params.now ?? new Date();
+    const prof = await this.prisma.professional.findUnique({
+      where: { id: params.targetId },
+      select: { id: true, name: true, email: true, isActive: true },
+    });
+    if (!prof || !prof.isActive) {
+      throw new AdminServiceError('Conta profissional não encontrada.', 404);
+    }
+
+    await ensureProfessionalSubscription(this.prisma, prof.id);
+    const subDelegate = (
+      this.prisma as unknown as {
+        subscription?: {
+          findFirst?: (args: unknown) => Promise<{ id: string; currentPeriodEnd: Date | null } | null>;
+        };
+      }
+    )?.subscription;
+    const ensured =
+      subDelegate && typeof subDelegate.findFirst === 'function'
+        ? await subDelegate.findFirst({
+            where: { professionalId: prof.id },
+            select: { id: true, currentPeriodEnd: true },
+          })
+        : null;
+    if (!ensured) {
+      throw new AdminServiceError('Assinatura da conta não encontrada.', 404);
+    }
+    const baseMs =
+      ensured.currentPeriodEnd && ensured.currentPeriodEnd.getTime() > now.getTime()
+        ? ensured.currentPeriodEnd.getTime()
+        : now.getTime();
+    const nextEndIso = new Date(baseMs + params.days * 86_400_000).toISOString();
+    const reasonText =
+      params.reason && params.reason.trim().length >= 5
+        ? params.reason.trim()
+        : `Extensão de período de testes em +${params.days} dias via console executivo.`;
+
+    const updated = await this.updateSubscription({
+      actorId: params.actorId,
+      subscriptionId: ensured.id,
+      payload: {
+        status: 'trialing',
+        currentPeriodEnd: nextEndIso,
+        reason: reasonText,
+      },
+      now,
+    });
+
+    await this.prisma.adminAuditLog
+      .create({
+        data: {
+          adminUserId: params.actorId,
+          action: 'trial_extended',
+          targetProfessionalId: prof.id,
+          targetEmail: prof.email ?? null,
+          metadata: {
+            daysAdded: params.days,
+            currentPeriodEnd: nextEndIso,
+            reason: reasonText,
+          },
+          ipMasked: maskIpAddress(params.meta?.ip),
+          userAgentSummary: parseDeviceLabel(params.meta?.userAgent),
+        },
+      })
+      .catch(() => {});
+
+    return updated;
+  }
+
+  /**
+   * Safe CSV export (UTF-8 BOM + CSV formula injection defense). Metadata/aggregates only.
+   */
+  async exportDatasetCsv(params: {
+    currentAdminId: string;
+    dataset: AdminExportDataset;
+    range?: AdminExecutiveRange;
+    waitlistRows?: Array<{
+      id: string;
+      name: string;
+      email: string;
+      desiredPlan: string;
+      status: string;
+      crp?: string | null;
+      notes?: string | null;
+      createdAt: string;
+    }>;
+  }): Promise<{ filename: string; csv: string }> {
+    const todayIso = DateTime.now().setZone(this.env.TZ || DEFAULT_TIMEZONE).toISODate() || 'export';
+
+    if (params.dataset === 'accounts') {
+      const { accounts } = await this.listAccounts({
+        currentAdminId: params.currentAdminId,
+        status: 'all',
+      });
+      const csv = buildSafeCsv(
+        [
+          'Nome',
+          'E-mail',
+          'CRP',
+          'Papel',
+          'Status conta',
+          'Plano',
+          'Status licença',
+          'Google Calendar',
+          'Pacientes (qtd)',
+          'Sessões (qtd)',
+          'Criado em',
+          'Último acesso',
+        ],
+        accounts.map((a) => [
+          a.displayName || a.name,
+          a.email ?? '',
+          a.crp ?? '',
+          a.role,
+          a.accountStatus,
+          a.subscription?.planTier ?? 'solo',
+          a.subscription?.status ?? 'active',
+          a.googleCalendarConnected ? 'Conectado' : 'Não conectado',
+          a.patientsCount,
+          a.appointmentsCount,
+          a.createdAt,
+          a.lastAccessAt ?? '',
+        ]),
+      );
+      return { filename: `vernapsi-admin-accounts-${todayIso}.csv`, csv };
+    }
+
+    if (params.dataset === 'waitlist') {
+      const rows = params.waitlistRows ?? [];
+      const csv = buildSafeCsv(
+        ['Nome', 'E-mail', 'CRP', 'Plano desejado', 'Status', 'Observação', 'Solicitado em'],
+        rows.map((w) => [
+          w.name,
+          w.email,
+          w.crp ?? '',
+          w.desiredPlan,
+          w.status,
+          w.notes ?? '',
+          w.createdAt,
+        ]),
+      );
+      return { filename: `vernapsi-admin-waitlist-${todayIso}.csv`, csv };
+    }
+
+    if (params.dataset === 'audit') {
+      const { logs } = await this.listAuditLogs({ limit: 100 });
+      const csv = buildSafeCsv(
+        ['Data/Hora', 'Ação', 'Administrador', 'Alvo', 'E-mail alvo', 'IP mascarado', 'Dispositivo'],
+        logs.map((l) => [
+          l.createdAt,
+          l.action,
+          l.actorName || l.actorEmail || '',
+          l.targetName || '',
+          l.targetEmail || '',
+          l.ipMasked || '',
+          l.userAgentSummary || '',
+        ]),
+      );
+      return { filename: `vernapsi-admin-audit-${todayIso}.csv`, csv };
+    }
+
+    const summary = await this.getExecutiveSummary(params.range ?? '30d');
+    const csv = buildSafeCsv(
+      [
+        'Período',
+        'Plano',
+        'Contas',
+        'Participação (%)',
+        'Ativas',
+        'Em teste',
+        'Salas',
+        'Membros',
+        'Sessões no período',
+        'Google conectado (%)',
+        'Média sessões/conta',
+      ],
+      summary.planCohorts.map((c) => [
+        summary.range,
+        c.label,
+        c.accountsCount,
+        c.sharePct,
+        c.activeCount,
+        c.trialCount,
+        c.roomsCount,
+        c.membersCount,
+        c.sessionsInPeriod,
+        c.googleConnectedPct,
+        c.avgSessionsPerAccount,
+      ]),
+    );
+    return { filename: `vernapsi-admin-executive-${summary.range}-${todayIso}.csv`, csv };
   }
 }
