@@ -282,7 +282,7 @@ export function renderPanelPage(options?: {
       (!hasActiveClinic || clinicRole === 'owner' || clinicRole === 'admin'),
   );
   const clinicFinanceScopeToggleMarkup = canUseClinicFinanceManager
-    ? `\n        <div id="fin-scope-toggle" class="fin-scope-toggle" role="group" aria-label="Visão financeira">\n          <button type="button" class="fin-scope-btn active" data-fin-scope="personal" aria-pressed="true">Meu caixa</button>\n          <button type="button" class="fin-scope-btn" data-fin-scope="clinic" aria-pressed="false">Consolidado da clínica</button>\n        </div>`
+    ? `\n        <div id="fin-scope-toggle" class="fin-scope-toggle vm-segmented" role="group" aria-label="Visão financeira">\n          <button type="button" class="fin-scope-btn active" data-fin-scope="personal" aria-pressed="true">Meu caixa</button>\n          <button type="button" class="fin-scope-btn" data-fin-scope="clinic" aria-pressed="false">Consolidado da clínica</button>\n        </div>`
     : '';
   const clinicFinancePaneMarkup = canUseClinicFinanceManager
     ? `\n        <div id="fin-clinic-pane" class="fin-clinic-pane hidden"></div>`
@@ -413,6 +413,12 @@ export function renderPanelPage(options?: {
     wsMemberships.find((m) => m.clinicId === workspaceContext.clinicId) ??
     wsMemberships[0] ??
     null;
+  const initialMobileContext =
+    showWorkspaceSwitcher &&
+    effectiveWsMode === 'clinic' &&
+    activeWsClinic?.clinicName
+      ? activeWsClinic.clinicName
+      : '';
   const clinicRoleLabel = (r: string | null | undefined): string =>
     r === 'owner' || r === 'admin'
       ? 'Gestão'
@@ -601,8 +607,8 @@ export function renderPanelPage(options?: {
   <meta name="robots" content="noindex, nofollow" />
   <title>${initialTitle}</title>${loginMetaTags}
   ${VERNAPSI_APP_HEAD_ASSETS}
-  <link rel="stylesheet" href="/panel-base.css?v=35" />
-  <link rel="stylesheet" href="/panel-motion.css?v=31" />
+  <link rel="stylesheet" href="/panel-base.css?v=40" />
+  <link rel="stylesheet" href="/panel-motion.css?v=35" />
   <link rel="stylesheet" href="/panel-editor.css?v=1" />
   <script>
     (function () {
@@ -768,7 +774,10 @@ export function renderPanelPage(options?: {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
           </button>
           <img class="topbar-mobile-icon" src="/vernapsiicon.png?v=2" width="28" height="28" decoding="async" alt="VernaPsi" />
-          <span id="mobile-screen-title" class="mobile-screen-title">${initialMobileTitle}</span>
+          <span class="mobile-title-stack">
+            <span id="mobile-screen-title" class="mobile-screen-title">${initialMobileTitle}</span>
+            <span id="mobile-screen-context" class="mobile-screen-context${initialMobileContext ? '' : ' hidden'}">${escapeHtml(initialMobileContext)}</span>
+          </span>
           <img id="top-avatar" src="${ssrAvatarUrl ? escapeHtml(ssrAvatarUrl) : '/vernapsiicon.png?v=2'}" class="avatar topbar-identity${ssrAvatarUrl ? '' : hasSsrProfile ? ' hidden' : ' avatar-brand-icon'}" width="44" height="44" decoding="async" alt="${escapeHtml(ssrAvatarUrl ? `Foto de ${ssrDisplayName}` : 'Foto do profissional')}" referrerpolicy="no-referrer" />
           <span id="top-avatar-initials" class="avatar-initials topbar-identity${!ssrAvatarUrl && hasSsrProfile ? '' : ' hidden'}" aria-hidden="true">${escapeHtml(ssrInitials)}</span>
           <div class="topbar-identity">
@@ -971,7 +980,7 @@ export function renderPanelPage(options?: {
               <div class="section-header" style="margin-bottom:10px;">
                 <div>
                   <h2 class="section-title">Aniversariantes do mês</h2>
-                  <p class="item-meta" style="margin:2px 0 0;">Pacientes ativos com aniversário neste mês</p>
+                  <p id="ovw-birthdays-subtitle" class="item-meta" style="margin:2px 0 0;">Pacientes ativos com aniversário neste mês</p>
                 </div>
                 <span id="ovw-birthdays-badge" class="badge hidden">0</span>
               </div>
@@ -1052,7 +1061,7 @@ export function renderPanelPage(options?: {
                 </div>
                 <div class="field nc-dur-field">
                   <label>Duração</label>
-                  <div class="dur-pills">
+                  <div class="dur-pills vm-segmented vm-segmented--primary">
                     <button class="dur-btn" type="button" data-dur="30">30m</button>
                     <button class="dur-btn active" type="button" data-dur="50">50m</button>
                     <button class="dur-btn" type="button" data-dur="60">60m</button>
@@ -1229,13 +1238,13 @@ export function renderPanelPage(options?: {
           </div>
 
           <div class="agenda-header-controls">
-            <div class="type-filter-toggle" role="group" aria-label="Filtro por tipo">
+            <div id="type-filter-toggle" class="type-filter-toggle vm-segmented" role="group" aria-label="Filtro por tipo">
               <button id="agenda-type-all" class="active" type="button">Todos</button>
               <button id="agenda-type-sessions" type="button">Sessões</button>
               <button id="agenda-type-tasks" type="button">Tarefas</button>
             </div>
 
-            <div class="view-toggle" role="group" aria-label="Visão da agenda">
+            <div id="agenda-view-toggle" class="view-toggle vm-segmented vm-segmented--primary" role="group" aria-label="Visão da agenda">
               <button id="view-year-btn" type="button">Ano</button>
               <button id="view-month-btn" class="active" type="button">Mês</button>
               <button id="view-week-btn" type="button">Semana</button>
@@ -1309,7 +1318,7 @@ export function renderPanelPage(options?: {
 
         <div class="agenda-subbar">
           <div class="agenda-subbar-group">
-            <button id="agenda-requests-btn" class="subbar-chip btn-warn" type="button">
+            <button id="agenda-requests-btn" class="subbar-chip${pendingRequestsCount > 0 ? ' has-pending' : ''}" type="button">
               <span>Pedidos de agendamento</span>
               <span id="agenda-requests-badge" class="badge badge-danger${pendingRequestsCount > 0 ? '' : ' hidden'}">${pendingRequestsCount}</span>
             </button>
@@ -1438,6 +1447,17 @@ export function renderPanelPage(options?: {
             <span class="legend-item"><span class="legend-swatch is-blocked" aria-hidden="true"></span><span>Feriado bloqueado</span></span>
             <span class="legend-item"><span class="legend-swatch is-open" aria-hidden="true"></span><span>Feriado aberto para atendimento</span></span>
             <span class="legend-item"><span class="legend-swatch is-day-blocked" aria-hidden="true"></span><span>Horário ou dia bloqueado</span></span>
+          </div>
+          <div class="agenda-legend-mobile-wrap">
+            <button id="agenda-legend-mobile-btn" class="btn btn-ghost btn-sm agenda-legend-mobile-btn" type="button" aria-expanded="false" aria-controls="agenda-legend-mobile-popover" aria-label="Ver legenda de feriados e bloqueios">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              <span>Legenda</span>
+            </button>
+            <div id="agenda-legend-mobile-popover" class="agenda-legend-mobile-popover hidden" role="dialog" aria-label="Legenda de feriados e bloqueios">
+              <span class="legend-item"><span class="legend-swatch is-blocked" aria-hidden="true"></span><span>Feriado bloqueado</span></span>
+              <span class="legend-item"><span class="legend-swatch is-open" aria-hidden="true"></span><span>Feriado aberto para atendimento</span></span>
+              <span class="legend-item"><span class="legend-swatch is-day-blocked" aria-hidden="true"></span><span>Horário ou dia bloqueado</span></span>
+            </div>
           </div>
           <div class="month-weekdays">
             <span><span class="wd-full">Dom</span><span class="wd-compact" aria-hidden="true">D</span></span>
@@ -1625,6 +1645,18 @@ export function renderPanelPage(options?: {
                 <button id="fin-receita-csv-btn" class="btn btn-secondary btn-sm" type="button">Receita Saúde CSV</button>
                 <button id="fin-receita-pdf-btn" class="btn btn-secondary btn-sm" type="button">Receita Saúde PDF</button>
               </div>
+              <div id="fin-mobile-actions-wrap" class="fin-mobile-actions-wrap">
+                <button id="fin-mobile-actions-btn" class="btn btn-secondary btn-sm fin-mobile-actions-btn" type="button" aria-expanded="false" aria-haspopup="menu" aria-controls="fin-mobile-actions-menu">
+                  <span>Exportar / Fechamento</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div id="fin-mobile-actions-menu" class="fin-mobile-actions-menu hidden" role="menu" aria-label="Ações e exportações do financeiro">
+                  <button type="button" role="menuitem" data-fin-mobile-proxy="fin-closing-btn">Fechamento mensal</button>
+                  <button type="button" role="menuitem" data-fin-mobile-proxy="fin-consolidated-receipt-btn">Recibo mensal (convênio)</button>
+                  <button type="button" role="menuitem" data-fin-mobile-proxy="fin-receita-csv-btn">Receita Saúde CSV</button>
+                  <button type="button" role="menuitem" data-fin-mobile-proxy="fin-receita-pdf-btn">Receita Saúde PDF</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1659,7 +1691,7 @@ export function renderPanelPage(options?: {
         <div class="filters">
           <div class="field">
             <label for="fin-filter-status">Situação do pagamento</label>
-            <div id="fin-status-tabs" class="fin-status-tabs" role="group" aria-label="Filtrar situação do pagamento">
+            <div id="fin-status-tabs" class="fin-status-tabs vm-segmented" role="group" aria-label="Filtrar situação do pagamento">
               <button type="button" class="fin-status-tab-btn active" data-fin-status="ALL" aria-pressed="true">Todas</button>
               <button type="button" class="fin-status-tab-btn" data-fin-status="PENDING" aria-pressed="false">Pendentes</button>
               <button type="button" class="fin-status-tab-btn" data-fin-status="PAID" aria-pressed="false">Pagas</button>
@@ -2232,7 +2264,7 @@ export function renderPanelPage(options?: {
           emptyHeadline: 'Leitura de ocupação dos próximos 7 dias e ritmo por turno.',
           showOccupancyBar: true,
         })}
-        <div id="availability-subtabs" class="availability-subtabs" role="tablist" aria-label="Seções de horários e bloqueios">
+        <div id="availability-subtabs" class="availability-subtabs vm-segmented" role="tablist" aria-label="Seções de horários e bloqueios">
           <button id="avail-tab-weekly" class="avail-subtab-btn active" type="button" role="tab" aria-selected="true" aria-controls="avail-pane-weekly" data-avail-pane="weekly">Grade semanal</button>
           <button id="avail-tab-overrides" class="avail-subtab-btn" type="button" role="tab" aria-selected="false" aria-controls="avail-pane-overrides" data-avail-pane="overrides">Bloqueios e aberturas</button>
           <button id="avail-tab-holidays" class="avail-subtab-btn" type="button" role="tab" aria-selected="false" aria-controls="avail-pane-holidays" data-avail-pane="holidays">Feriados</button>
@@ -2347,7 +2379,7 @@ export function renderPanelPage(options?: {
                   <span>Mostrar passados</span>
                 </label>
                 <span id="holidays-summary" class="holidays-summary-plain hidden"></span>
-                <div id="holidays-scope-filter" class="holidays-scope-filter hidden" role="group" aria-label="Filtrar feriados por origem"></div>
+                <div id="holidays-scope-filter" class="holidays-scope-filter vm-segmented hidden" role="group" aria-label="Filtrar feriados por origem"></div>
               </div>
               <div class="holidays-subbar-right">
                 <select id="holidays-year-select" class="holidays-year-select" aria-label="Ano dos feriados"></select>
@@ -2372,6 +2404,26 @@ export function renderPanelPage(options?: {
         </div>
 
         <div class="settings-grid">
+          <div id="cfg-mobile-picker-wrap" class="cfg-mobile-picker-wrap">
+            <button id="cfg-mobile-picker-btn" class="cfg-mobile-picker-btn" type="button" aria-expanded="false" aria-haspopup="dialog" aria-controls="cfg-mobile-picker-sheet">
+              <span class="cfg-mobile-picker-text">
+                <span id="cfg-mobile-picker-group" class="cfg-mobile-picker-group">Consultório</span>
+                <span class="cfg-mobile-picker-sep" aria-hidden="true">&middot;</span>
+                <strong id="cfg-mobile-picker-label" class="cfg-mobile-picker-label">Perfil e endereço</strong>
+              </span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div id="cfg-mobile-picker-backdrop" class="modal-backdrop cfg-mobile-picker-backdrop hidden" aria-hidden="true">
+              <div id="cfg-mobile-picker-sheet" class="modal-card cfg-mobile-picker-sheet" role="dialog" aria-modal="true" aria-label="Selecionar seção de configurações">
+                <div class="section-header cfg-mobile-picker-head">
+                  <h3 class="section-title" style="font-size:1rem;">Configurações</h3>
+                  <button id="cfg-mobile-picker-close" class="btn btn-secondary btn-sm modal-close-btn" type="button" aria-label="Fechar seletor de configurações">&times;</button>
+                </div>
+                <div id="cfg-mobile-picker-list" class="cfg-mobile-picker-list"></div>
+              </div>
+            </div>
+          </div>
+
           <aside class="settings-nav" aria-label="Categorias de configurações">
             <div class="settings-nav-group">Consultório</div>
             <button id="cfg-nav-profile" class="settings-nav-btn active" data-cfg-pane="profile" type="button">Perfil e endereço</button>
@@ -2397,7 +2449,7 @@ export function renderPanelPage(options?: {
                     <button id="cfg-avatar-upload-btn" class="btn btn-secondary btn-sm" type="button">Enviar foto</button>
                     <button id="cfg-avatar-remove-btn" class="btn btn-secondary btn-sm hidden" type="button">Remover foto</button>
                   </div>
-                  <div class="cfg-avatar-pills" role="group" aria-label="Origem da foto do perfil">
+                  <div class="cfg-avatar-pills vm-segmented" role="group" aria-label="Origem da foto do perfil">
                     <button id="cfg-avatar-mode-custom" class="cfg-avatar-pill" data-avatar-mode="custom" type="button">Foto própria</button>
                     <button id="cfg-avatar-mode-google" class="cfg-avatar-pill" data-avatar-mode="google" type="button">Foto do Google</button>
                     <button id="cfg-avatar-mode-initials" class="cfg-avatar-pill" data-avatar-mode="initials" type="button">Iniciais</button>
@@ -4039,7 +4091,7 @@ export function renderPanelPage(options?: {
   <script src="/panel-motion.js?v=15"></script>
   <script src="/panel-editor.js?v=1"></script>
   ${panelBootTag.trimStart()}
-  <script src="/panel-app.js?v=33"></script>
+  <script src="/panel-app.js?v=37"></script>
 </body>
 </html>`;
 }

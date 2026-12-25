@@ -552,7 +552,7 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(panelAppJsRes.body).toContain('TAB_ATOMIC_HOLD_MS');
     expect(panelAppJsRes.body).toContain('revealTabSectionDom');
     expect(panelAppJsRes.body).toContain('createDocumentFragment');
-    expect(panelHtml.body).toContain('src="/panel-app.js?v=33"');
+    expect(panelHtml.body).toContain('src="/panel-app.js?v=37"');
     expect(loginHtml.body).not.toContain('panel-app.js');
     expect(loginHtml.body.length).toBeLessThan(panelHtml.body.length / 5);
 
@@ -839,8 +839,8 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(res.statusCode).toBe(200);
     const html = res.body;
 
-    // External base stylesheet (/panel-base.css?v=35) consolidated single source of truth, strictly BEFORE /panel-motion.css?v=31
-    const baseCssRes = await app.inject({ method: 'GET', url: '/panel-base.css?v=35' });
+    // External base stylesheet (/panel-base.css?v=40) consolidated single source of truth, strictly BEFORE /panel-motion.css?v=35
+    const baseCssRes = await app.inject({ method: 'GET', url: '/panel-base.css?v=40' });
     expect(baseCssRes.statusCode).toBe(200);
     expect(baseCssRes.headers['content-type']).toContain('text/css');
     expect(baseCssRes.headers['cache-control']).toBe('public, max-age=31536000, immutable');
@@ -850,12 +850,12 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(baseCssRes.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
     const baseCss304 = await app.inject({
       method: 'GET',
-      url: '/panel-base.css?v=35',
+      url: '/panel-base.css?v=40',
       headers: { 'if-none-match': String(baseCssRes.headers['etag']) },
     });
     expect(baseCss304.statusCode).toBe(304);
     const baseCss = baseCssRes.body;
-    const appJsRes = await app.inject({ method: 'GET', url: '/panel-app.js?v=33' });
+    const appJsRes = await app.inject({ method: 'GET', url: '/panel-app.js?v=37' });
     expect(appJsRes.statusCode).toBe(200);
     expect(appJsRes.headers['content-type']).toContain('application/javascript');
     expect(appJsRes.headers['cache-control']).toBe('public, max-age=31536000, immutable');
@@ -864,23 +864,23 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(appJsRes.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
     const appJs304 = await app.inject({
       method: 'GET',
-      url: '/panel-app.js?v=33',
+      url: '/panel-app.js?v=37',
       headers: { 'if-none-match': String(appJsRes.headers['etag']) },
     });
     expect(appJs304.statusCode).toBe(304);
     const appJs = appJsRes.body;
     expect(appJs).toContain('vernapsi-boot');
     expect(appJs).toContain('function setFinanceFilter(');
-    expect(html).toContain('<link rel="stylesheet" href="/panel-base.css?v=35" />');
-    expect(html.indexOf('/panel-base.css?v=35')).toBeLessThan(html.indexOf('/panel-motion.css?v=31'));
+    expect(html).toContain('<link rel="stylesheet" href="/panel-base.css?v=40" />');
+    expect(html.indexOf('/panel-base.css?v=40')).toBeLessThan(html.indexOf('/panel-motion.css?v=35'));
     expect(html).not.toContain('<style>');
     expect(html).toMatch(/<script\s+nonce="[^"]+"\s+type="application\/json"\s+id="vernapsi-boot">/);
-    expect(html).toMatch(/<script\s+nonce="[^"]+"\s+src="\/panel-app\.js\?v=33"><\/script>/);
+    expect(html).toMatch(/<script\s+nonce="[^"]+"\s+src="\/panel-app\.js\?v=37"><\/script>/);
     expect(html.indexOf('/vendor/gsap.min.js?v=1')).toBeLessThan(html.indexOf('/panel-motion.js?v=15'));
     expect(html.indexOf('/vendor/gsap-flip.min.js?v=1')).toBeLessThan(html.indexOf('/panel-motion.js?v=15'));
     expect(html.indexOf('/panel-motion.js?v=15')).toBeLessThan(html.indexOf('/panel-editor.js?v=1'));
     expect(html.indexOf('/panel-editor.js?v=1')).toBeLessThan(html.indexOf('id="vernapsi-boot"'));
-    expect(html.indexOf('id="vernapsi-boot"')).toBeLessThan(html.indexOf('src="/panel-app.js?v=33"'));
+    expect(html.indexOf('id="vernapsi-boot"')).toBeLessThan(html.indexOf('src="/panel-app.js?v=37"'));
     const bootTag = html.match(/<script\s+nonce="[^"]+"\s+type="application\/json"\s+id="vernapsi-boot">([\s\S]*?)<\/script>/);
     expect(bootTag).not.toBeNull();
     expect(bootTag![1]).not.toContain('</script>');
@@ -1527,8 +1527,32 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(appJs).toContain('selectedCalendarMissing');
     expect(appJs).toContain('function syncGoogleCalendarMissingBanners()');
 
+    // Stage 1 Unified Design System tokens, native <select> chevron, .vm-segmented & desktop resize guards
+    expect(baseCss).toContain('--ctrl-h: 38px;');
+    expect(baseCss).toContain('--ctrl-h-sm: 32px;');
+    expect(baseCss).toContain('--radius-ctrl: 10px;');
+    expect(baseCss).toContain('--radius-inner: 7px;');
+    expect(baseCss).toContain('--radius-card: 14px;');
+    expect(baseCss).toContain('--radius-popover: 12px;');
+    expect(baseCss).toContain('--radius-modal: 16px;');
+    expect(baseCss).toContain('appearance: none;');
+    expect(baseCss).toContain('.vm-segmented--primary');
+    expect(html).toContain('id="agenda-view-toggle" class="view-toggle vm-segmented vm-segmented--primary"');
+    expect(html).toContain('id="type-filter-toggle" class="type-filter-toggle vm-segmented"');
+    expect(html).toContain('class="availability-subtabs vm-segmented"');
+    expect(html).toContain('class="dur-pills vm-segmented vm-segmented--primary"');
+    expect(html).toContain('class="cfg-avatar-pills vm-segmented"');
+    expect(html).not.toContain('id="agenda-requests-btn" class="subbar-chip btn-warn"');
+    // Stage 1 closure: mobile-only Ações hidden on desktop, unified sliding pill & subpane motion + skeleton
+    expect(baseCss).toMatch(/\/\* Mobile-only "Ações"[\s\S]*?\.agenda-mobile-more-btn\s*\{\s*display:\s*none;\s*\}/);
+    expect(appJs).toContain('function initAllSlidingPills()');
+    expect(appJs).toContain('function syncSlidingPill(container, immediate)');
+    expect(appJs).toContain('function animateSubpaneEnter(paneEl)');
+    expect(appJs).toContain('function runSubpaneWithSkeleton(');
+    expect(appJs).toContain("clearProps: 'transform,opacity'");
+
     // Centralized motion engine (/panel-motion.css & /panel-motion.js), zero-pop F5 boot & SSR bootstrap
-    expect(html).toContain('href="/panel-motion.css?v=31"');
+    expect(html).toContain('href="/panel-motion.css?v=35"');
     expect(html).toContain('src="/panel-motion.js?v=15"');
     expect(html).toContain('width="32" height="32"');
     expect(res.headers['cache-control']).toBe('no-store');
@@ -1572,7 +1596,7 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
     expect(baseCss).not.toMatch(/\.modal-backdrop(?:\.is-open)?\s*\{[^}]*transition:[^;]*backdrop-filter/);
     expect(baseCss).not.toMatch(/\.color-swatch:hover\s*\{[^}]*transform:\s*scale\(/);
 
-    const motionCssRes = await app.inject({ method: 'GET', url: '/panel-motion.css?v=31' });
+    const motionCssRes = await app.inject({ method: 'GET', url: '/panel-motion.css?v=35' });
     expect(motionCssRes.statusCode).toBe(200);
     expect(motionCssRes.headers['content-type']).toContain('text/css');
     expect(motionCssRes.headers['cache-control']).toBe('public, max-age=31536000, immutable');
@@ -1698,7 +1722,7 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
 
     const motionCss304 = await app.inject({
       method: 'GET',
-      url: '/panel-motion.css?v=31',
+      url: '/panel-motion.css?v=35',
       headers: { 'if-none-match': String(motionCssRes.headers['etag']) },
     });
     expect(motionCss304.statusCode).toBe(304);
@@ -1977,7 +2001,7 @@ describe('Panel Private API (/api/panel/*) & Multi-Tenant Isolation', () => {
       });
       expect(authRes.statusCode).toBe(200);
       expect(authRes.headers['cache-control']).toBe('no-store');
-      expect(authRes.body).toContain('src="/panel-app.js?v=33"');
+      expect(authRes.body).toContain('src="/panel-app.js?v=37"');
       if (routePath === '/painel/pacientes') {
         expect(authRes.body).toContain('<div id="app-view" class="shell">');
         expect(authRes.body).toContain('<a class="nav-item active" data-tab="patients" href="/painel/pacientes">');
@@ -4491,15 +4515,15 @@ describe('Revocable DB Sessions, Idle Timeout & Multi-Tenant Isolation', () => {
       expect(res.headers['cache-control']).toBe('no-store');
       expect(String(res.headers['content-security-policy'] || '')).toMatch(/nonce-[^'"\s;]+/);
       expect(res.body).toContain('<html lang="pt-BR">');
-      expect(res.body).toContain('href="/panel-base.css?v=35"');
-      expect(res.body).toContain('href="/panel-motion.css?v=31"');
-      expect(res.body.indexOf('/panel-base.css?v=35')).toBeLessThan(
-        res.body.indexOf('/panel-motion.css?v=31'),
+      expect(res.body).toContain('href="/panel-base.css?v=40"');
+      expect(res.body).toContain('href="/panel-motion.css?v=35"');
+      expect(res.body.indexOf('/panel-base.css?v=40')).toBeLessThan(
+        res.body.indexOf('/panel-motion.css?v=35'),
       );
       expect(res.body).toContain('src="/vendor/gsap.min.js?v=1"');
       expect(res.body).toContain('src="/vendor/gsap-flip.min.js?v=1"');
       expect(res.body).toContain('src="/panel-motion.js?v=15"');
-      expect(res.body).toContain('src="/panel-app.js?v=33"');
+      expect(res.body).toContain('src="/panel-app.js?v=37"');
       const expectedTab = r.sectionId.replace(/^tab-/, '');
       const routeBoot = res.body.match(
         /<script\s+nonce="[^"]+"\s+type="application\/json"\s+id="vernapsi-boot">([\s\S]*?)<\/script>/,
@@ -4635,7 +4659,7 @@ describe('Revocable DB Sessions, Idle Timeout & Multi-Tenant Isolation', () => {
       panelRes.body.indexOf('class="agenda-day-opts-wrap'),
     );
 
-    const appJsRes = await app.inject({ method: 'GET', url: '/panel-app.js?v=33' });
+    const appJsRes = await app.inject({ method: 'GET', url: '/panel-app.js?v=37' });
     const motionJsRes = await app.inject({ method: 'GET', url: '/panel-motion.js?v=15' });
     expect(appJsRes.body).toContain('attachPatientSearchCombobox');
     expect(appJsRes.body).toContain('normalizeSearchText');
@@ -4654,8 +4678,8 @@ describe('Revocable DB Sessions, Idle Timeout & Multi-Tenant Isolation', () => {
     expect(panelRes.body).toContain('id="sidebar-collapse-btn"');
 
     const [baseCssRes, motionCssRes] = await Promise.all([
-      app.inject({ method: 'GET', url: '/panel-base.css?v=35' }),
-      app.inject({ method: 'GET', url: '/panel-motion.css?v=31' }),
+      app.inject({ method: 'GET', url: '/panel-base.css?v=40' }),
+      app.inject({ method: 'GET', url: '/panel-motion.css?v=35' }),
     ]);
     expect(baseCssRes.statusCode).toBe(200);
     expect(motionCssRes.statusCode).toBe(200);
@@ -4875,5 +4899,97 @@ describe('Revocable DB Sessions, Idle Timeout & Multi-Tenant Isolation', () => {
     expect(appJsRes.body).toContain('renderPsychologistMemberPortal');
     expect(baseCssRes.body).toMatch(/\.agenda-quick-filters-bar\s*\{[^}]*background:\s*transparent;/);
     expect(baseCssRes.body).toMatch(/\.sb-ws-rail\s*\{[^}]*width:\s*48px;[^}]*flex:\s*0 0 48px;/);
+
+    // Stage 2 — Mobile standardization (<= 900px, <= 768px, <= 480px) across all profiles
+    expect(panelRes.body).toContain('id="mobile-screen-context"');
+    expect(panelRes.body).toContain('id="ovw-birthdays-subtitle"');
+    expect(panelRes.body).toContain('id="agenda-legend-mobile-btn"');
+    expect(panelRes.body).toContain('id="agenda-legend-mobile-popover"');
+    expect(panelRes.body).toContain('id="fin-mobile-actions-btn"');
+    expect(panelRes.body).toContain('id="fin-mobile-actions-menu"');
+    expect(panelRes.body).toContain('data-fin-mobile-proxy="fin-closing-btn"');
+    expect(baseCssRes.body).toContain('STAGE 2 — MOBILE STANDARDIZATION & POLISH');
+    expect(baseCssRes.body).toMatch(/position:\s*fixed !important;\s*top:\s*0;\s*left:\s*0;\s*right:\s*0;/);
+    expect(baseCssRes.body).toContain('grid-auto-flow: column;');
+    expect(baseCssRes.body).toContain('.mbn-item:focus-visible .mbn-icon-wrap');
+    expect(baseCssRes.body).toContain('.ai-brief-ctrl-btn > span');
+    expect(baseCssRes.body).toContain('#patients-scroll-wrap .patients-table td');
+    expect(baseCssRes.body).toContain('#fin-scroll-wrap .finance-table td');
+    expect(baseCssRes.body).toContain('.holiday-row .holiday-remove-btn');
+    expect(baseCssRes.body).toContain('grid-template-columns: repeat(3, minmax(0, 1fr)) !important;');
+    expect(baseCssRes.body).toContain('border-radius: 18px 18px 0 0 !important;');
+    expect(baseCssRes.body).toContain('font-size: 16px;');
+    expect(appJsRes.body).toContain('function syncMobileWorkspaceContextSubtitle()');
+    expect(appJsRes.body).toContain('wireMobileUtilityPopovers');
+
+    // 6-point polish package assertions
+    // 1. Zero 404 /api/panel/availability-overrides and every /api/panel/... endpoint called in panel-app.js matches a real route in panel.routes.ts
+    expect(appJsRes.body).not.toContain('/api/panel/availability-overrides');
+    expect(appJsRes.body).toContain("apiFetch('/api/panel/availability?from='");
+    const routesSource = readFileSync(
+      path.resolve(process.cwd(), 'src/modules/panel/panel.routes.ts'),
+      'utf8',
+    );
+    const registeredPanelRoutes = Array.from(
+      routesSource.matchAll(/['"](\/api\/panel\/[^'"]+)['"]/g),
+      (m) => m[1]!,
+    );
+    const routeRegexes = registeredPanelRoutes.map(
+      (r) => new RegExp('^' + r.replace(/:[^/]+/g, '[^/]+') + '$'),
+    );
+    const calledPanelPaths = Array.from(
+      new Set(
+        Array.from(
+          appJsRes.body.matchAll(
+            /(?:apiFetch|fetchDedupedGet|fetch)\(\s*['"](\/api\/panel\/[^'"?]+)(?:\?[^'"]*)?['"]/g,
+          ),
+          (m) => m[1]!,
+        ),
+      ),
+    );
+    expect(calledPanelPaths.length).toBeGreaterThan(10);
+    for (const calledPath of calledPanelPaths) {
+      const matched = calledPath.endsWith('/')
+        ? registeredPanelRoutes.some((r) => r.startsWith(calledPath))
+        : routeRegexes.some((rx) => rx.test(calledPath));
+      expect(matched, `Expected ${calledPath} in panel-app.js to exist in panel.routes.ts`).toBe(true);
+    }
+
+    // 2. Financeiro mobile 2-row header (.fin-month-nav 3-col grid)
+    expect(baseCssRes.body).toContain('grid-template-columns: 38px minmax(0, 1fr) 38px;');
+    expect(panelRes.body).toContain('Exportar / Fechamento');
+
+    // 3. Configurações mobile grouped picker + compact avatar card + locked segmented track/button heights
+    expect(panelRes.body).toContain('id="cfg-mobile-picker-wrap"');
+    expect(panelRes.body).toContain('id="cfg-mobile-picker-btn"');
+    expect(panelRes.body).toContain('id="cfg-mobile-picker-sheet"');
+    expect(appJsRes.body).toContain('function syncSettingsMobilePickerLabel(pane)');
+    expect(appJsRes.body).toContain('function renderSettingsMobilePickerList()');
+    expect(baseCssRes.body).toContain('height: 42px !important;');
+    expect(baseCssRes.body).toContain('height: 34px !important;');
+
+    // 4. Compact holiday banner in Nova consulta + unified copy
+    expect(appJsRes.body).toContain(
+      'Bloqueado no link público. Libere para atendimento ou informe um horário manual.',
+    );
+    expect(appJsRes.body).not.toContain('Libere ao lado ou informe um horário manual');
+    expect(baseCssRes.body).toContain('.holiday-day-banner .holiday-banner-main');
+
+    // 5. Desktop patients table edge-to-edge without right scrollbar-gutter cut
+    expect(baseCssRes.body).toMatch(/#patients-scroll-wrap,\s*#fin-scroll-wrap,\s*\.table-scroll-wrap\s*\{[^}]*scrollbar-gutter:\s*auto;/);
+    expect(baseCssRes.body).toContain('min-width: 100%;');
+
+    // 6. Mobile drawer (#sidebar <= 860px) unified scroll, invisible scrollbar, no bottom-sheet grabber
+    expect(baseCssRes.body).toContain('#sidebar::-webkit-scrollbar');
+    expect(baseCssRes.body).toContain('scrollbar-width: none;');
+    expect(motionCssRes.body).toMatch(/\.vm-drawer-grabber\s*\{\s*display:\s*none !important;\s*\}/);
+
+    // QuadHD / 4K desktop layout expansion & full-bleed topbar
+    expect(baseCssRes.body).toContain('QUADHD / 4K WORKSPACE REFINEMENT');
+    expect(baseCssRes.body).toMatch(/@media\s*\(min-width:\s*861px\)\s*\{[\s\S]*?\.topbar\s*\{[^}]*max-width:\s*none;/);
+    expect(baseCssRes.body).toContain('max-width: 2360px;');
+    expect(baseCssRes.body).toContain('--panel-reading-max: 1320px;');
+    expect(baseCssRes.body).toContain('grid-template-columns: minmax(0, 1.55fr) minmax(380px, 0.85fr);');
+    expect(baseCssRes.body).toContain('grid-template-columns: repeat(3, minmax(0, 1fr));');
   });
 });

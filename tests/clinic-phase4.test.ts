@@ -1224,7 +1224,7 @@ describe('Etapa 4 — Página pública da clínica, Timbre compartilhado, Financ
     expect(finHtmlRes.body).toContain('id="cfr-save-btn"');
     expect(finHtmlRes.body).not.toMatch(/onclick\s*=/i);
 
-    const appJsRes = await app.inject({ method: 'GET', url: '/panel-app.js?v=33' });
+    const appJsRes = await app.inject({ method: 'GET', url: '/panel-app.js?v=37' });
     expect(appJsRes.statusCode).toBe(200);
     expect(appJsRes.body).toContain('data-action="open-clinic-finance-rule"');
     expect(appJsRes.body).toContain('openOverlay(cfrModal)');

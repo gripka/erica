@@ -68,6 +68,21 @@
       --panel-reading-max: 1200px;
       --appt-grid-cols: 152px minmax(180px, 1fr) 92px 110px 94px 190px;
       --appt-grid-cols-date: 162px minmax(180px, 1fr) 92px 110px 94px 190px;
+      /* Canonical Design System Tokens (Stage 1 Unified Panel) */
+      --ctrl-h: 38px;
+      --ctrl-h-sm: 32px;
+      --radius-ctrl: 10px;
+      --radius-inner: 7px;
+      --radius-card: 14px;
+      --radius-popover: 12px;
+      --radius-modal: 16px;
+      --surface-card: #ffffff;
+      --surface-track: #efede6;
+      --border-subtle: rgba(24, 24, 27, 0.08);
+      --border-ctrl: rgba(24, 24, 27, 0.14);
+      --border-ctrl-hover: rgba(24, 24, 27, 0.24);
+      --focus-ring: 0 0 0 3px rgba(19, 74, 49, 0.12);
+      --shadow-popover: 0 10px 30px rgba(24, 24, 27, 0.09), 0 2px 6px rgba(24, 24, 27, 0.04);
     }
 
     html.vm-booting *,
@@ -89,9 +104,7 @@
     }
 
     .main-area,
-    .table-scroll-wrap,
-    .timeline-wrap,
-    .patients-table-wrap {
+    .timeline-wrap {
       scrollbar-gutter: stable;
     }
 
@@ -14103,5 +14116,2130 @@ html.vm-sidebar-mini .shell .sb-ws-chevron {
   .sb-ws-btn,
   .sb-ws-opt {
     transition: none;
+  }
+}
+
+/* ==========================================================================
+   Stage 1: Unified Panel Design System & Desktop Resize Hardening (900-1640px)
+   ========================================================================== */
+
+/* 1. Unified 4-tier Button System */
+.btn {
+  height: var(--ctrl-h);
+  min-height: var(--ctrl-h);
+  padding: 0 14px;
+  border-radius: var(--radius-ctrl);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+}
+
+.btn-sm {
+  height: var(--ctrl-h-sm);
+  min-height: var(--ctrl-h-sm);
+  padding: 0 10px;
+  font-size: 0.8125rem;
+  border-radius: var(--radius-ctrl);
+}
+
+.btn-primary {
+  background: #134a31;
+  border-color: #134a31;
+  color: #ffffff;
+}
+
+.btn-secondary {
+  background: var(--surface-card);
+  border-color: var(--border-ctrl);
+  color: #18181b;
+}
+
+.btn-ghost,
+.btn-icon {
+  background: transparent;
+  border-color: transparent;
+  color: #52525b;
+}
+
+.btn-icon {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 8px;
+}
+
+.btn-danger {
+  background: transparent;
+  border-color: transparent;
+  color: #b91c1c;
+}
+
+.btn-danger-solid {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover:not(:disabled) {
+    background: #0f3d28;
+    border-color: #0f3d28;
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background: #f5f4ef;
+    border-color: var(--border-ctrl-hover);
+    color: #18181b;
+  }
+  .btn-ghost:hover:not(:disabled),
+  .btn-icon:hover:not(:disabled) {
+    background: rgba(24, 24, 27, 0.05);
+    color: #18181b;
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: #fef2f2;
+    border-color: rgba(185, 28, 28, 0.16);
+    color: #b91c1c;
+  }
+  .btn-danger-solid:hover:not(:disabled) {
+    background: #b91c1c;
+    border-color: #b91c1c;
+  }
+}
+
+.btn:focus-visible,
+button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* 2. Unified Inputs, Native <select> (with standardized chevron) & Dropdown Triggers */
+input[type="text"],
+input[type="email"],
+input[type="tel"],
+input[type="number"],
+input[type="password"],
+input[type="search"],
+input[type="url"],
+input[type="date"],
+input[type="time"],
+select:not(.sr-only):not(.vm-combobox-native-select) {
+  height: var(--ctrl-h);
+  min-height: var(--ctrl-h);
+  border-radius: var(--radius-ctrl);
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-ctrl);
+  font-size: 0.875rem;
+  color: #18181b;
+  box-sizing: border-box;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 12px;
+  padding-right: 12px;
+  line-height: 1.2;
+}
+
+textarea {
+  border-radius: var(--radius-ctrl);
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-ctrl);
+  font-size: 0.875rem;
+  color: #18181b;
+  box-sizing: border-box;
+}
+
+select:not(.sr-only):not(.vm-combobox-native-select):not(.time-ampm-select):not(.ptbr-cal-select) {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2352525b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 14px 14px;
+  cursor: pointer;
+}
+
+.time-ampm-select,
+.ptbr-cal-select {
+  height: 32px;
+  min-height: 32px;
+  border-radius: 8px;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):hover:not(:disabled):not(:focus),
+textarea:hover:not(:disabled):not(:focus),
+select:not(.sr-only):hover:not(:disabled):not(:focus) {
+  border-color: var(--border-ctrl-hover);
+}
+
+input:not([type="checkbox"]):not([type="radio"]):focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: #134a31;
+  box-shadow: var(--focus-ring);
+}
+
+/* Toolbar dropdown triggers & controls share exact 38px height and 10px radius */
+#patient-cols-btn,
+#agenda-filters-btn,
+#agenda-new-btn,
+#agenda-side-toggle-btn,
+#cal-today-btn,
+#cal-prev-btn,
+#cal-next-btn,
+#holidays-year-select,
+#holidays-refresh-btn,
+.vm-combobox-input {
+  height: var(--ctrl-h);
+  min-height: var(--ctrl-h);
+  border-radius: var(--radius-ctrl);
+  font-size: 0.875rem;
+  box-sizing: border-box;
+}
+
+#patient-cols-btn,
+#agenda-filters-btn,
+#agenda-new-btn {
+  background: var(--surface-card);
+  border: 1px solid var(--border-ctrl);
+  color: #18181b;
+  padding: 0 12px;
+  font-weight: 500;
+}
+
+#cal-prev-btn,
+#cal-next-btn {
+  width: var(--ctrl-h);
+  min-width: var(--ctrl-h);
+  padding: 0;
+  font-size: 1.05rem;
+}
+
+#patient-cols-btn svg,
+#agenda-new-btn svg {
+  color: #52525b;
+  flex-shrink: 0;
+}
+
+/* Agenda sub-bar: uniform 34px hairline white buttons (no oval yellow pill) */
+.agenda-subbar {
+  padding: 8px 0 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  gap: 8px;
+}
+
+.agenda-subbar-group {
+  gap: 8px;
+}
+
+.agenda-subbar .subbar-chip,
+.agenda-subbar .btn,
+.agenda-subbar .agenda-day-opts-btn {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 12px !important;
+  border-radius: var(--radius-ctrl);
+  border: 1px solid var(--border-ctrl);
+  background: var(--surface-card);
+  color: #18181b;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  box-sizing: border-box;
+  font-variant-numeric: tabular-nums;
+}
+
+#agenda-requests-btn,
+#agenda-waitlist-btn {
+  min-height: 34px;
+  height: 34px;
+  border-radius: var(--radius-ctrl);
+  background: var(--surface-card);
+  border: 1px solid var(--border-ctrl);
+  color: #18181b;
+}
+
+#agenda-requests-btn.has-pending {
+  border-color: rgba(217, 119, 6, 0.32);
+  background: var(--surface-card);
+  color: #18181b;
+}
+
+#agenda-requests-btn #agenda-requests-badge {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid rgba(217, 119, 6, 0.28);
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+#agenda-waitlist-btn #agenda-waitlist-badge {
+  background: var(--surface-track);
+  color: #52525b;
+  border: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .agenda-subbar .subbar-chip:hover,
+  .agenda-subbar .btn:hover,
+  #agenda-requests-btn:hover,
+  #agenda-waitlist-btn:hover {
+    background: #f5f4ef;
+    border-color: var(--border-ctrl-hover);
+    color: #18181b;
+  }
+  #agenda-requests-btn.has-pending:hover {
+    border-color: rgba(217, 119, 6, 0.48);
+    background: #fffbeb;
+    color: #78350f;
+  }
+}
+
+/* 3. Canonical Segmented Controls (.vm-segmented & .vm-segmented--primary) */
+.vm-segmented,
+.type-filter-toggle,
+.view-toggle,
+.availability-subtabs,
+.holidays-scope-filter,
+.hub-subtabs,
+.fin-scope-toggle,
+.fin-status-tabs,
+.nc-dur-field .dur-pills,
+.cfg-avatar-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  height: var(--ctrl-h);
+  min-height: var(--ctrl-h);
+  background: var(--surface-track);
+  border-radius: var(--radius-ctrl);
+  border: 1px solid rgba(24, 24, 27, 0.05);
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.vm-segmented > button,
+.type-filter-toggle > button,
+.view-toggle > button,
+.availability-subtabs > .avail-subtab-btn,
+.holidays-scope-filter > .holidays-scope-btn,
+.hub-subtabs > .hub-subtab-btn,
+.fin-scope-toggle > .fin-scope-btn,
+.fin-status-tabs > .fin-status-tab-btn,
+.nc-dur-field .dur-pills > .dur-btn,
+.cfg-avatar-pills > .cfg-avatar-pill {
+  appearance: none;
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--ctrl-h) - 8px);
+  min-height: calc(var(--ctrl-h) - 8px);
+  padding: 0 12px;
+  border-radius: var(--radius-inner);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  line-height: 1;
+  color: #52525b;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 140ms var(--ease-ui), background-color 140ms var(--ease-ui), box-shadow 140ms var(--ease-ui);
+}
+
+.nc-dur-field .dur-pills {
+  display: flex;
+  width: 100%;
+}
+
+.nc-dur-field .dur-pills > .dur-btn {
+  flex: 1 1 0;
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vm-segmented > button:not(.active):not(:disabled):hover,
+  .type-filter-toggle > button:not(.active):hover,
+  .view-toggle > button:not(.active):hover,
+  .availability-subtabs > .avail-subtab-btn:not(.active):hover,
+  .holidays-scope-filter > .holidays-scope-btn:not(.active):hover,
+  .hub-subtabs > .hub-subtab-btn:not(.active):hover,
+  .fin-scope-toggle > .fin-scope-btn:not(.active):hover,
+  .fin-status-tabs > .fin-status-tab-btn:not(.active):hover,
+  .nc-dur-field .dur-pills > .dur-btn:not(.active):hover,
+  .cfg-avatar-pills > .cfg-avatar-pill:not(.active):not(:disabled):hover {
+    color: #18181b;
+    background: rgba(24, 24, 27, 0.04);
+  }
+}
+
+/* Default variant active item (sub-tabs & segment filters) */
+.vm-segmented > button.active,
+.type-filter-toggle > button.active,
+.availability-subtabs > .avail-subtab-btn.active,
+.holidays-scope-filter > .holidays-scope-btn.active,
+.hub-subtabs > .hub-subtab-btn.active,
+.fin-scope-toggle > .fin-scope-btn.active,
+.fin-status-tabs > .fin-status-tab-btn.active,
+.cfg-avatar-pills > .cfg-avatar-pill.active {
+  background: var(--surface-card);
+  color: #134a31;
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.07), 0 0 0 1px rgba(24, 24, 27, 0.04);
+}
+
+/* Primary variant active item (Agenda views & duration pills) */
+.vm-segmented--primary > button.active,
+.view-toggle > button.active,
+.nc-dur-field .dur-pills > .dur-btn.active {
+  background: #134a31;
+  color: #ffffff;
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(19, 74, 49, 0.18);
+}
+
+/* Preserve GSAP sliding pill transparency when active (zero background/shadow fight) */
+.vm-segmented.has-sliding-pill > button,
+.vm-segmented.has-sliding-pill > button.active,
+.vm-segmented.has-sliding-pill > .vm-seg-btn,
+.vm-segmented.has-sliding-pill > .vm-seg-btn.active,
+.view-toggle.vm-segmented.has-sliding-pill > button.active,
+.type-filter-toggle.vm-segmented.has-sliding-pill > button.active,
+.availability-subtabs.vm-segmented.has-sliding-pill > .avail-subtab-btn.active,
+.holidays-scope-filter.vm-segmented.has-sliding-pill > .holidays-scope-btn.active,
+.hub-subtabs.vm-segmented.has-sliding-pill > .hub-subtab-btn.active,
+.fin-scope-toggle.vm-segmented.has-sliding-pill > .fin-scope-btn.active,
+.fin-status-tabs.vm-segmented.has-sliding-pill > .fin-status-tab-btn.active,
+.nc-dur-field .dur-pills.vm-segmented.has-sliding-pill > .dur-btn.active,
+.cfg-avatar-pills.vm-segmented.has-sliding-pill > .cfg-avatar-pill.active {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+  position: relative;
+  z-index: 1;
+}
+
+.vm-segmented.has-sliding-pill > button.active {
+  color: #134a31;
+}
+
+.vm-segmented--primary.has-sliding-pill > button.active,
+.view-toggle.vm-segmented.has-sliding-pill > button.active,
+.nc-dur-field .dur-pills.vm-segmented.has-sliding-pill > .dur-btn.active {
+  color: #ffffff;
+}
+
+/* Mobile-only "Ações" overflow toggle in Agenda: strictly hidden on desktop (> 768px) */
+.agenda-mobile-more-btn {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .agenda-mobile-more-btn {
+    display: inline-flex;
+    height: var(--ctrl-h);
+    min-height: var(--ctrl-h);
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+/* Sub-pane cold-load skeleton isolation (same non-destructive pattern as .is-tab-loading) */
+.is-subpane-loading > *:not(.vm-subpane-skeleton-host) {
+  display: none !important;
+}
+
+.vm-subpane-skeleton-host {
+  width: 100%;
+  min-width: 0;
+}
+
+/* 4. Unified Cards, Modals & Popovers */
+.card,
+#ovw-day-card,
+#ovw-secondary-col > .panel-card,
+#nc-form,
+#tab-patient-form .pf-pane > .form-block,
+#pf-form > .form-block,
+#settings-form > .form-block,
+.availability-side-card,
+.hub-kpi-card,
+#patients-scroll-wrap,
+#fin-scroll-wrap {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: none;
+}
+
+#ovw-day-card,
+#ovw-secondary-col > .panel-card,
+#nc-form,
+#tab-patient-form .pf-pane > .form-block,
+#pf-form > .form-block,
+#settings-form > .form-block,
+.availability-side-card {
+  padding: 20px 24px;
+}
+
+/* Unified Modals */
+.modal-backdrop {
+  background: rgba(24, 24, 27, 0.36);
+  backdrop-filter: blur(2px);
+}
+
+.modal-card {
+  border-radius: var(--radius-modal);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  padding: 0;
+  box-shadow: 0 20px 48px rgba(24, 24, 27, 0.16), 0 4px 12px rgba(24, 24, 27, 0.06);
+  max-height: 90vh;
+  max-height: 90dvh;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.modal-card > * {
+  padding-left: 24px;
+  padding-right: 24px;
+}
+
+.modal-card > .section-header:first-child {
+  padding: 18px 24px 14px;
+  margin: 0 0 16px !important;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.modal-card > .section-header:first-child .section-title,
+.modal-card > .section-header:first-child h2,
+.modal-card > .section-header:first-child h3 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 0;
+  color: #18181b;
+}
+
+.modal-card > .section-header:first-child > button[aria-label="Fechar"],
+.modal-card > .section-header:first-child > button.btn-sm:last-child {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  background: transparent;
+  border-color: transparent;
+  color: #52525b;
+  font-size: 1.15rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .modal-card > .section-header:first-child > button[aria-label="Fechar"]:hover,
+  .modal-card > .section-header:first-child > button.btn-sm:last-child:hover {
+    background: rgba(24, 24, 27, 0.05);
+    border-color: transparent;
+    color: #18181b;
+  }
+}
+
+.modal-card > :last-child:not(.modal-actions) {
+  padding-bottom: 20px;
+}
+
+.modal-card .modal-actions {
+  margin-top: 18px;
+  padding: 14px 24px 18px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.modal-card > form .modal-actions {
+  margin-left: -24px;
+  margin-right: -24px;
+  margin-bottom: -20px;
+}
+
+/* Unified Popovers & Floating Menus */
+.sb-workspace-popover,
+.cols-popover,
+.agenda-filters-popover,
+.agenda-new-menu,
+.agenda-day-opts-popover,
+.agenda-context-menu,
+.vm-combobox-menu,
+.him-city-dropdown {
+  background: var(--surface-card);
+  border: 1px solid rgba(24, 24, 27, 0.10);
+  border-radius: var(--radius-popover);
+  box-shadow: var(--shadow-popover);
+  padding: 6px;
+}
+
+.agenda-filters-popover,
+.agenda-day-opts-popover {
+  padding: 14px;
+}
+
+.sb-ws-opt,
+.cols-popover label,
+.agenda-new-menu button,
+.agenda-ctx-item,
+.vm-combobox-option,
+.him-city-option {
+  min-height: 34px;
+  border-radius: 8px;
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sb-ws-opt:hover,
+  .cols-popover label:hover,
+  .agenda-new-menu button:hover,
+  .agenda-ctx-item:hover,
+  .vm-combobox-option:hover,
+  .him-city-option:hover {
+    background: #f5f4ef;
+  }
+}
+
+/* 5. Desktop Resize Stability Audit (1640px -> 1280px -> 1024px -> 900px) */
+.main-area,
+.main-area > section,
+.ovw-unified-grid > *,
+#ovw-primary-col,
+#ovw-secondary-col,
+#tab-new-appointment .new-appt-grid > *,
+#tab-agenda > *,
+.agenda-layout > *,
+.availability-desktop-grid > *,
+.settings-grid > *,
+.patient-profile-grid > *,
+.hub-2col-equal > *,
+.table-scroll-wrap {
+  min-width: 0;
+}
+
+.table-scroll-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Keep toolbars wrapping cleanly without squishing controls on 1024-1280px */
+.agenda-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.agenda-top-bar .week-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.agenda-header-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+  min-width: 0;
+}
+
+.patients-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.patients-toolbar > * {
+  min-width: 0;
+}
+
+@media (max-width: 1280px) {
+  .agenda-header-controls {
+    margin-left: 0;
+  }
+  #patient-filter-status,
+  #patient-filter-group {
+    min-width: 170px;
+  }
+}
+
+@media (max-width: 1180px) {
+  #tab-new-appointment .new-appt-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .ovw-unified-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .availability-overrides-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  #holidays-list.holidays-rows {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 1100px) {
+  .nc-when-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .nc-when-row .nc-dur-field {
+    grid-column: 1 / -1;
+  }
+  #tab-settings .settings-grid,
+  .patient-profile-grid {
+    grid-template-columns: 196px minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+@media (max-width: 960px) {
+  #tab-settings .settings-grid,
+  .patient-profile-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vm-segmented > button,
+  .btn,
+  .modal-card,
+  .sb-workspace-popover,
+  .cols-popover,
+  .agenda-filters-popover,
+  .agenda-new-menu,
+  .agenda-context-menu,
+  .vm-combobox-menu,
+  .fin-mobile-actions-menu,
+  .agenda-legend-mobile-popover {
+    transition: none !important;
+  }
+}
+
+/* ============================================================================
+ * STAGE 2 — MOBILE STANDARDIZATION & POLISH (<= 900px, <= 768px, <= 480px)
+ * Desktop (> 900px) remains untouched.
+ * ============================================================================ */
+
+.mobile-title-stack,
+.mobile-screen-context,
+.agenda-legend-mobile-wrap,
+.fin-mobile-actions-wrap,
+.cfg-mobile-picker-wrap {
+  display: none;
+}
+
+/* Desktop table scroll wrap edge-to-edge (zero right gutter cut after PLANO) */
+#patients-scroll-wrap,
+#fin-scroll-wrap,
+.table-scroll-wrap {
+  scrollbar-gutter: auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-right: 0;
+}
+
+.table-scroll-wrap > table,
+#patients-scroll-wrap .patients-table,
+#fin-scroll-wrap .finance-table {
+  width: 100%;
+  min-width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+}
+
+#patients-scroll-wrap .patients-table thead th:first-child,
+#fin-scroll-wrap .finance-table thead th:first-child {
+  border-top-left-radius: calc(var(--radius-card) - 1px);
+}
+
+#patients-scroll-wrap .patients-table thead th:last-child,
+#fin-scroll-wrap .finance-table thead th:last-child {
+  border-top-right-radius: calc(var(--radius-card) - 1px);
+}
+
+/* Remove phantom vertical stretch on avatar card */
+.cfg-profile-photo-box,
+.cfg-avatar-controls {
+  height: auto;
+  min-height: 0;
+}
+
+/* Compact holiday banner in Nova consulta (desktop baseline) */
+.nc-slots-zone .holiday-day-banner:not(.holiday-slim-bar) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 0;
+  height: auto;
+  padding: 12px 14px;
+  gap: 12px;
+}
+
+.agenda-legend-mobile-popover,
+.fin-mobile-actions-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 95;
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-popover);
+  box-shadow: var(--shadow-popover);
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+}
+
+.agenda-legend-mobile-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  min-width: 224px;
+  font-size: 0.78rem;
+  color: var(--text);
+}
+
+.agenda-legend-mobile-popover.hidden,
+.fin-mobile-actions-menu.hidden {
+  display: none !important;
+}
+
+.fin-mobile-actions-menu {
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  min-width: 224px;
+  gap: 2px;
+}
+
+.fin-mobile-actions-menu > button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 500;
+  text-align: left;
+  padding: 10px 12px;
+  min-height: 40px;
+  border-radius: var(--radius-inner);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+}
+
+.fin-mobile-actions-menu > button:active {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+@media (max-width: 900px) {
+  #nc-visual-planner,
+  .desktop-only-planner,
+  #tab-new-appointment .nc-side-panel {
+    display: none !important;
+  }
+
+  #tab-new-appointment .new-appt-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .new-appt-mobile-status {
+    display: flex;
+  }
+
+  /* Compact holiday banner inside Nova consulta (no 280px vertical stretch) */
+  #nc-slots-zone,
+  .nc-slots-zone,
+  #nc-free-slots {
+    min-height: 0 !important;
+    height: auto !important;
+  }
+
+  .nc-slots-zone .holiday-day-banner,
+  .holiday-day-banner:not(.holiday-slim-bar) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 14px 16px;
+    min-height: 0 !important;
+    height: auto !important;
+  }
+
+  .holiday-day-banner .holiday-banner-main {
+    flex: 0 0 auto !important;
+    min-height: 0 !important;
+    height: auto !important;
+  }
+
+  .nc-slots-zone .holiday-day-banner .holiday-banner-actions,
+  .holiday-day-banner:not(.holiday-slim-bar) .holiday-banner-actions {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .nc-slots-zone .holiday-day-banner .holiday-banner-actions .btn,
+  .holiday-day-banner:not(.holiday-slim-bar) .holiday-banner-actions .btn {
+    width: 100%;
+    height: 40px;
+    min-height: 40px;
+    justify-content: center;
+  }
+}
+
+/* Mobile drawer (#sidebar <= 860px): unified single scroll, invisible scrollbar, no bottom-sheet handle */
+@media (max-width: 860px) {
+  #sidebar,
+  .sidebar {
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding-top: 0;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+
+  #sidebar::-webkit-scrollbar,
+  .sidebar::-webkit-scrollbar,
+  #sidebar .nav-list::-webkit-scrollbar,
+  .sidebar nav::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  #sidebar .brand {
+    position: sticky;
+    top: 0;
+    z-index: 8;
+    background: var(--surface);
+  }
+
+  #sidebar .nav-list,
+  .sidebar nav {
+    flex: 0 0 auto;
+    min-height: auto;
+    overflow: visible;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .vm-drawer-grabber {
+    display: none !important;
+  }
+}
+
+@media (max-width: 768px) {
+  html,
+  body,
+  .shell,
+  .main-area {
+    overflow-x: clip;
+    max-width: 100%;
+  }
+
+  .main-area {
+    padding: calc(64px + env(safe-area-inset-top, 0px)) 16px calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+    scrollbar-gutter: auto;
+  }
+
+  /* Full-width fixed mobile topbar (zero right gap while scrolling) */
+  .topbar {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    z-index: 40;
+    margin: 0 !important;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px !important;
+    min-height: 54px;
+    border: 0;
+    border-bottom: 1px solid rgba(19, 74, 49, 0.08);
+    border-radius: 0;
+    box-shadow: none;
+    background: rgba(248, 247, 243, 0.94);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .mobile-title-stack {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 1px;
+    line-height: 1.15;
+  }
+
+  .mobile-screen-title {
+    display: block;
+    font-size: 1.02rem;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    letter-spacing: -0.01em;
+  }
+
+  .mobile-screen-context {
+    display: block;
+    font-size: 0.69rem;
+    font-weight: 500;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mobile-screen-context.hidden {
+    display: none !important;
+  }
+
+  /* Bottom navigation: adaptive 4 or 5 columns + rounded icon focus only */
+  .mobile-bottom-nav {
+    display: grid;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: center;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    z-index: 35;
+    background: rgba(255, 255, 255, 0.98);
+    border-top: 1px solid var(--border);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mbn-item,
+  .mbn-item:focus,
+  .mbn-item:active,
+  .mbn-item:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  .mbn-item:focus-visible .mbn-icon-wrap {
+    box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px rgba(19, 74, 49, 0.35);
+  }
+
+  /* Mobile drawer workspace switcher containment */
+  #sidebar #sb-workspace-switcher-wrap {
+    width: 100%;
+    box-sizing: border-box;
+    position: relative;
+  }
+
+  #sidebar .sb-workspace-popover {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    top: calc(100% + 4px);
+    width: auto;
+    min-width: 0;
+    max-width: calc(100% - 24px);
+    z-index: 65;
+  }
+
+  /* Prevent iOS Safari auto-zoom on form fields */
+  #app-view input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  #app-view select,
+  #app-view textarea,
+  .modal-card input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  .modal-card select,
+  .modal-card textarea {
+    font-size: 16px;
+  }
+
+  /* Hide redundant screen titles already shown in mobile topbar */
+  #tab-agenda > .section-header > .section-title,
+  #tab-requests > .section-header > div:first-child,
+  #tab-finance > .section-header > div:first-child,
+  #tab-availability > .section-header > div:first-child,
+  #tab-settings > .section-header,
+  #tab-shared-room > .section-header > div:first-child > .section-title,
+  #tab-clinic > .section-header > div:first-child > .section-title,
+  #tab-patients > .section-header .section-title {
+    display: none;
+  }
+
+  /* Insight cards (.ai-brief-card): single-line compact header with icon-only refresh */
+  .ai-brief-card {
+    padding: 13px 14px;
+    min-height: 0;
+  }
+
+  .ai-brief-card.is-collapsed {
+    padding: 11px 14px;
+  }
+
+  .ai-brief-head {
+    flex-wrap: nowrap !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .ai-brief-card.is-collapsed .ai-brief-head {
+    margin-bottom: 4px;
+  }
+
+  .ai-brief-title-group {
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  .ai-brief-kicker {
+    font-size: 0.84rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ai-brief-meta {
+    display: none;
+  }
+
+  .ai-brief-controls {
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  .ai-brief-ctrl-btn {
+    width: 32px !important;
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 0 !important;
+    border-radius: 8px;
+  }
+
+  .ai-brief-ctrl-btn > span {
+    display: none !important;
+  }
+
+  .ai-brief-card.is-collapsed .ai-brief-headline {
+    white-space: normal !important;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    line-height: 1.42;
+  }
+
+  /* Meu Dia (#tab-overview) */
+  #tab-overview .summary-hero {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  #tab-overview .ovw-hero-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  #tab-overview .ovw-hero-actions .btn {
+    width: 100%;
+    min-height: 40px;
+    justify-content: center;
+  }
+
+  #tab-overview .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  #ovw-workspace-card .ovw-ws-actions,
+  #ovw-reception-board .ovw-rec-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  #ovw-workspace-card .btn,
+  #ovw-reception-board .btn {
+    min-height: 40px;
+    justify-content: center;
+  }
+
+  /* Agenda (#tab-agenda) */
+  #tab-agenda > .section-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  #tab-agenda .agenda-header-filters {
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  #tab-agenda .new-menu-wrap,
+  #tab-agenda .month-add-btn,
+  #tab-agenda .agenda-holiday-legend {
+    display: none !important;
+  }
+
+  .agenda-legend-mobile-wrap {
+    display: flex;
+    justify-content: flex-end;
+    position: relative;
+    margin: 0 0 6px;
+  }
+
+  .agenda-legend-mobile-btn {
+    height: 30px;
+    min-height: 30px;
+    padding: 0 8px;
+    font-size: 0.76rem;
+    color: var(--muted);
+    gap: 5px;
+  }
+
+  #tab-agenda #agenda-view-toggle {
+    grid-column: 1 / -1;
+    width: 100%;
+    max-width: 100%;
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    gap: 2px;
+    padding: 3px;
+  }
+
+  #tab-agenda #agenda-view-toggle::-webkit-scrollbar {
+    display: none;
+  }
+
+  #tab-agenda #agenda-view-toggle > button {
+    flex: 1 0 auto;
+    min-width: 52px;
+    height: 32px;
+    padding: 0 8px;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+
+  #tab-agenda .month-grid {
+    width: 100%;
+    max-width: 100%;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  #tab-agenda .month-cell {
+    min-width: 0;
+    padding: 5px 4px;
+  }
+
+  /* Agenda Salas (#rooms-grid) horizontal scroll + sticky hour column */
+  .rooms-timeline-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+  }
+
+  .rooms-sticky-head {
+    grid-template-columns: 48px repeat(var(--room-cols, 1), minmax(150px, 1fr));
+  }
+
+  .rooms-body-grid {
+    grid-template-columns: 48px repeat(var(--room-cols, 1), minmax(150px, 1fr));
+  }
+
+  .rooms-sticky-head > :first-child,
+  .rooms-body-grid > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: 12;
+    background: #ffffff;
+    border-right: 1px solid rgba(19, 74, 49, 0.08);
+  }
+
+  .rooms-sticky-head > :first-child {
+    z-index: 25;
+  }
+
+  /* Nova consulta (#tab-new-appointment) */
+  .nc-when-row {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px;
+  }
+
+  .nc-time-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .nc-dur-field .dur-pills {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    width: 100%;
+  }
+
+  .nc-dur-field .dur-pills > button {
+    width: 100%;
+    min-width: 0;
+    padding: 0 4px;
+    height: 34px;
+  }
+
+  .nc-footer-actions {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .nc-footer-actions .btn {
+    min-height: 44px;
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* Pacientes (#tab-patients) & Ficha do Paciente (#tab-patient-form) */
+  #tab-patients > .section-header {
+    align-items: center;
+    gap: 8px;
+  }
+
+  #tab-patients .patients-toolbar {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    align-items: stretch;
+  }
+
+  #tab-patients .patients-toolbar .patients-search-wrap {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  #patient-filter-status,
+  #patient-filter-group {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 40px !important;
+    min-height: 40px !important;
+  }
+
+  #tab-patients .patients-toolbar .cols-wrap {
+    display: none !important;
+  }
+
+  #patients-scroll-wrap {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+  }
+
+  #patients-scroll-wrap .patients-table td {
+    padding: 0 !important;
+    border-bottom: 0 !important;
+  }
+
+  #patients-scroll-wrap .patients-table tbody tr {
+    padding: 13px 14px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-card);
+    background: var(--surface-card);
+    box-shadow: var(--shadow-xs);
+  }
+
+  .pf-nav {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    gap: 6px;
+    padding: 4px !important;
+    background: var(--surface-track);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    margin-bottom: 12px;
+  }
+
+  .pf-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .pf-nav-btn {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    white-space: nowrap;
+    border-radius: var(--radius-ctrl) !important;
+    height: 36px;
+    padding: 0 12px !important;
+    font-size: 0.83rem;
+    border: 1px solid transparent;
+  }
+
+  .pf-nav-btn.active {
+    background: #ffffff !important;
+    color: var(--primary) !important;
+    border-color: var(--border-subtle) !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 20, 0.06);
+  }
+
+  /* Financeiro (#tab-finance) — clean 2-row header: Line 1 full-width month nav, Line 2 Export + Refresh */
+  #tab-finance > .section-header {
+    display: block;
+    margin-bottom: 12px;
+  }
+
+  #tab-finance .fin-month-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+  }
+
+  #tab-finance .fin-month-nav {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr) 38px;
+    align-items: center;
+    width: 100%;
+    height: 42px;
+    padding: 2px;
+    gap: 0;
+    background: #ffffff;
+    border: 1px solid var(--border-ctrl);
+    border-radius: var(--radius-ctrl);
+    box-sizing: border-box;
+  }
+
+  #tab-finance .fin-month-nav > button {
+    width: 36px !important;
+    min-width: 36px !important;
+    max-width: 36px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 !important;
+    border: 0;
+    background: transparent;
+    justify-self: center;
+    flex: none !important;
+  }
+
+  #tab-finance #fin-month-label {
+    font-size: 0.92rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: center;
+    padding: 0 4px;
+  }
+
+  #tab-finance .fin-actions-group {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+
+  #tab-finance .fin-primary-row {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    order: 2;
+  }
+
+  #tab-finance #fin-closing-btn,
+  #tab-finance .fin-export-row {
+    display: none !important;
+  }
+
+  #tab-finance #refresh-finance-btn {
+    width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 0 !important;
+    flex-shrink: 0;
+  }
+
+  #tab-finance .fin-mobile-actions-wrap {
+    display: flex;
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    order: 1;
+  }
+
+  #tab-finance .fin-mobile-actions-btn {
+    width: 100%;
+    height: 40px;
+    min-height: 40px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    white-space: nowrap;
+  }
+
+  #tab-finance .fin-mobile-actions-menu {
+    left: 0;
+    right: 0;
+    min-width: 100%;
+  }
+
+  #fin-scope-toggle,
+  #fin-status-tabs {
+    width: 100%;
+    max-width: 100%;
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #fin-scope-toggle::-webkit-scrollbar,
+  #fin-status-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  #fin-scope-toggle > button,
+  #fin-status-tabs > button {
+    flex: 1 0 auto;
+    white-space: nowrap;
+    padding: 0 10px;
+  }
+
+  #fin-scroll-wrap {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+  }
+
+  #fin-scroll-wrap .finance-table td {
+    padding: 0 !important;
+    border-bottom: 0 !important;
+  }
+
+  #fin-scroll-wrap .finance-table tbody tr {
+    padding: 13px 14px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-card);
+    background: var(--surface-card);
+    box-shadow: var(--shadow-xs);
+    gap: 6px 10px;
+  }
+
+  #fin-scroll-wrap .finance-table td.fin-cell-actions {
+    border-top: 1px solid var(--border-subtle) !important;
+    padding-top: 10px !important;
+    margin-top: 4px;
+  }
+
+  #fin-scroll-wrap .finance-table td.fin-cell-actions .item-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: stretch !important;
+    gap: 6px;
+  }
+
+  #fin-scroll-wrap .finance-table td.fin-cell-actions .btn {
+    flex: 1 1 calc(50% - 4px);
+    min-height: 38px;
+    justify-content: center;
+  }
+
+  /* Horários e Bloqueios & Feriados (#tab-availability) */
+  #availability-subtabs {
+    width: 100%;
+    max-width: 100%;
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #availability-subtabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  #availability-subtabs > .avail-subtab-btn {
+    flex: 1 0 auto;
+    white-space: nowrap;
+    padding: 0 12px;
+    font-size: 0.82rem;
+    height: 34px;
+  }
+
+  #holidays-section .holidays-section-header > div > p.item-meta {
+    display: none;
+  }
+
+  .holidays-header-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .holidays-header-actions .btn {
+    width: 100%;
+    min-height: 40px;
+    padding: 0 8px;
+    font-size: 0.82rem;
+    justify-content: center;
+  }
+
+  #holidays-scope-filter {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #holidays-scope-filter::-webkit-scrollbar {
+    display: none;
+  }
+
+  .holiday-row {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 13px 14px;
+    gap: 10px;
+  }
+
+  .holiday-row .item-actions {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .holiday-row .item-actions > .btn:not(.holiday-remove-btn) {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 40px;
+    min-height: 40px;
+    justify-content: center;
+  }
+
+  .holiday-row .holiday-remove-btn {
+    width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 0 !important;
+    flex: 0 0 40px !important;
+  }
+
+  .shift-row {
+    gap: 6px;
+    align-items: center;
+  }
+
+  .shift-row .time-control,
+  .shift-row input[type="text"],
+  .shift-row input[type="time"] {
+    min-width: 0;
+    flex: 1 1 0;
+  }
+
+  /* Configurações (#tab-settings): Grouped Mobile Picker + Compact Avatar Card + Locked Segmented Controls */
+  .settings-nav {
+    display: none !important;
+  }
+
+  .cfg-mobile-picker-wrap {
+    display: block;
+    width: 100%;
+    margin-bottom: 12px;
+  }
+
+  .cfg-mobile-picker-btn {
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+    background: #ffffff;
+    border: 1px solid var(--border-ctrl);
+    border-radius: var(--radius-ctrl);
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-family: inherit;
+    color: var(--text);
+    cursor: pointer;
+    box-sizing: border-box;
+  }
+
+  .cfg-mobile-picker-text {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .cfg-mobile-picker-group {
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .cfg-mobile-picker-sep {
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .cfg-mobile-picker-label {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cfg-mobile-picker-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-top: 4px;
+    padding-bottom: 8px;
+  }
+
+  .cfg-mobile-picker-section {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .cfg-mobile-picker-section-title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    padding: 2px 10px;
+  }
+
+  .cfg-mobile-picker-opt {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.92rem;
+    font-weight: 500;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: var(--radius-ctrl);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .cfg-mobile-picker-opt.is-active {
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-weight: 600;
+  }
+
+  .cfg-profile-photo-box {
+    display: grid !important;
+    grid-template-columns: 60px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    min-height: 0;
+    height: auto;
+  }
+
+  .cfg-avatar-frame,
+  .cfg-avatar-img,
+  .cfg-avatar-initials {
+    width: 60px;
+    height: 60px;
+  }
+
+  .cfg-avatar-initials {
+    font-size: 1.12rem;
+  }
+
+  .cfg-avatar-controls {
+    display: contents;
+    flex: 0 0 auto;
+    min-height: 0;
+    height: auto;
+  }
+
+  .cfg-avatar-actions-row {
+    grid-column: 2;
+    align-self: center;
+    gap: 8px;
+  }
+
+  .cfg-avatar-actions-row .btn {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 12px;
+  }
+
+  .cfg-profile-photo-box .cfg-avatar-pills,
+  #cfg-avatar-status {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  /* Universal mobile segmented track & inner button height lock (34px inside 42px track, zero overflow) */
+  .vm-segmented,
+  .type-filter-toggle,
+  .view-toggle,
+  .availability-subtabs,
+  .holidays-scope-filter,
+  .hub-subtabs,
+  .fin-scope-toggle,
+  .fin-status-tabs,
+  .nc-dur-field .dur-pills,
+  .cfg-avatar-pills {
+    height: 42px !important;
+    min-height: 42px !important;
+    padding: 3px !important;
+    box-sizing: border-box;
+    align-items: center;
+  }
+
+  .vm-segmented > button,
+  .type-filter-toggle > button,
+  .view-toggle > button,
+  .availability-subtabs > .avail-subtab-btn,
+  .holidays-scope-filter > .holidays-scope-btn,
+  .hub-subtabs > .hub-subtab-btn,
+  .fin-scope-toggle > .fin-scope-btn,
+  .fin-status-tabs > .fin-status-tab-btn,
+  .nc-dur-field .dur-pills > .dur-btn,
+  .cfg-avatar-pills > .cfg-avatar-pill {
+    min-height: 0 !important;
+    height: 34px !important;
+    line-height: 1 !important;
+    font-size: 0.8rem !important;
+    padding: 0 8px !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-sizing: border-box;
+  }
+
+  .cfg-avatar-pills {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* Hubs (Clínica / Sala compartilhada) & Pedidos */
+  .hub-subtabs {
+    width: 100%;
+    max-width: 100%;
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .hub-subtabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .hub-subtabs > .hub-subtab-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    height: 34px;
+    padding: 0 12px;
+  }
+
+  .hub-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px;
+  }
+
+  .hub-2col-equal,
+  .clinic-invite-grid,
+  .clinic-room-form-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px;
+  }
+
+  #requests-list .item-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  #requests-list .item-actions .btn {
+    min-height: 40px;
+    justify-content: center;
+  }
+
+  /* Bottom-sheet modals & clamped popovers */
+  .modal-backdrop {
+    align-items: flex-end !important;
+    justify-content: center;
+    padding: 0 !important;
+  }
+
+  .modal-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 90dvh !important;
+    margin: 0 !important;
+    border-radius: 18px 18px 0 0 !important;
+    border-bottom: 0 !important;
+    padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+    overscroll-behavior: contain;
+    overflow-y: auto;
+  }
+
+  .modal-card > .section-header:first-child {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: #ffffff;
+    margin: 0 -16px 12px !important;
+    padding: 14px 16px 12px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .modal-card > .section-header:first-child > button[id$="-close"],
+  .modal-card .modal-close-btn {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    flex-shrink: 0;
+  }
+
+  .modal-card .modal-footer,
+  .modal-card .modal-actions {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .agenda-filters-popover,
+  .agenda-day-opts-popover,
+  .agenda-new-menu,
+  .cols-popover,
+  .vm-combobox-menu,
+  .fin-mobile-actions-menu,
+  .agenda-legend-mobile-popover {
+    max-width: calc(100vw - 24px) !important;
+    box-sizing: border-box;
+  }
+}
+
+@media (max-width: 480px) {
+  .main-area {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+
+  .topbar {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+
+  .grid-2 {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  #tab-finance .metrics-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  #tab-finance .metrics-grid-3 > .metric-card:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+
+  .modal-card {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+  }
+
+  .modal-card > .section-header:first-child {
+    margin-left: -14px !important;
+    margin-right: -14px !important;
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+
+/* ============================================================================
+ * QUADHD / 4K WORKSPACE REFINEMENT (Desktop >= 861px, >= 1680px, >= 1800px, >= 1920px)
+ * Mobile (<= 900px) remains untouched.
+ * ============================================================================ */
+
+@media (min-width: 861px) {
+  .main-area {
+    padding: 20px clamp(24px, 2.5vw, 48px) 48px;
+  }
+
+  .topbar {
+    width: auto;
+    max-width: none;
+    margin-left: calc(-1 * clamp(24px, 2.5vw, 48px));
+    margin-right: calc(-1 * clamp(24px, 2.5vw, 48px));
+    padding-left: clamp(24px, 2.5vw, 48px);
+    padding-right: clamp(24px, 2.5vw, 48px);
+    box-sizing: border-box;
+  }
+
+  #tab-settings,
+  #tab-patient-form {
+    margin-inline: auto;
+  }
+}
+
+@media (min-width: 1680px) {
+  #tab-overview,
+  #tab-agenda,
+  #tab-patients,
+  #tab-finance,
+  #tab-availability,
+  #tab-requests,
+  #tab-shared-room,
+  #tab-clinic {
+    max-width: 2360px;
+    margin-inline: auto;
+  }
+
+  #tab-settings,
+  #tab-patient-form,
+  #tab-new-appointment {
+    max-width: var(--panel-reading-max);
+    margin-inline: auto;
+  }
+}
+
+@media (min-width: 1800px) {
+  #tab-overview .ovw-unified-grid {
+    grid-template-columns: minmax(0, 1.55fr) minmax(380px, 0.85fr);
+    gap: 24px;
+  }
+}
+
+@media (min-width: 1920px) {
+  :root {
+    --panel-reading-max: 1320px;
+  }
+
+  #holidays-list.holidays-rows:not(.is-single-item) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
