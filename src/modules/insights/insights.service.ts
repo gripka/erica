@@ -20,6 +20,7 @@ import {
   computeCanonicalMetricsHash,
   sanitizeMetricsForAi,
 } from './insights.firewall';
+import { resolveEffectiveSessionFeeCents } from '../finance/brazil-finance';
 
 export type { InsightScope } from './insights.firewall';
 
@@ -676,7 +677,11 @@ export class InsightsService {
         },
         select: { startAt: true, endAt: true },
       }),
-      this.holidaysService.getHolidayDateSetForRange(todayIso, todayIso),
+      this.holidaysService.getHolidayDateSetForRange(
+        todayIso,
+        todayIso,
+        professional.id,
+      ),
       this.prisma.appointment.findMany({
         where: {
           professionalId: professional.id,
@@ -696,11 +701,19 @@ export class InsightsService {
           startsAt: { gte: monthStart, lt: monthEnd },
         },
         select: {
+          startsAt: true,
+          status: true,
           priceCents: true,
           paymentStatus: true,
+          paymentMethod: true,
+          patientPackageId: true,
+          absenceBillingMode: true,
           patient: {
             select: {
               customSessionPriceCents: true,
+              sessionFeeCents: true,
+              scheduledFeeCents: true,
+              scheduledFeeEffectiveDate: true,
             },
           },
         },
@@ -880,11 +893,26 @@ export class InsightsService {
     }
 
     const sessoes_sem_valor_mes = (currentMonthApptsRaw ?? []).filter((a) => {
-      if ((a.paymentStatus || 'PENDING') === 'EXEMPT') return false;
+      if (
+        a.patientPackageId ||
+        a.paymentMethod === 'PACKAGE' ||
+        (a.paymentStatus || 'PENDING') === 'EXEMPT' ||
+        (a.status === AppointmentStatus.NO_SHOW &&
+          a.absenceBillingMode === 'excused' &&
+          (a.paymentStatus || 'PENDING') !== 'PAID')
+      ) {
+        return false;
+      }
+      const apptDateIso = a.startsAt
+        ? DateTime.fromJSDate(a.startsAt, { zone }).toISODate()
+        : null;
       const effectivePrice =
         a.priceCents ??
-        a.patient?.customSessionPriceCents ??
-        professional.defaultSessionPriceCents ??
+        resolveEffectiveSessionFeeCents(
+          a.patient ?? null,
+          professional.defaultSessionPriceCents,
+          apptDateIso,
+        ) ??
         0;
       return effectivePrice <= 0;
     }).length;
@@ -1148,9 +1176,15 @@ export class InsightsService {
         status: true,
         priceCents: true,
         paymentStatus: true,
+        paymentMethod: true,
+        patientPackageId: true,
+        absenceBillingMode: true,
         patient: {
           select: {
             customSessionPriceCents: true,
+            sessionFeeCents: true,
+            scheduledFeeCents: true,
+            scheduledFeeEffectiveDate: true,
           },
         },
       },
@@ -1187,12 +1221,28 @@ export class InsightsService {
     let previousComparisonBilledCents = 0;
 
     for (const appt of rows) {
+      if (appt.patientPackageId || appt.paymentMethod === 'PACKAGE') {
+        if (appt.startsAt.getTime() >= monthStartMs) {
+          sessoes_mes_total += 1;
+        }
+        continue;
+      }
+      const apptDateIso = DateTime.fromJSDate(appt.startsAt, { zone }).toISODate();
       const effectivePrice =
         appt.priceCents ??
-        appt.patient?.customSessionPriceCents ??
-        professional.defaultSessionPriceCents ??
+        resolveEffectiveSessionFeeCents(
+          appt.patient ?? null,
+          professional.defaultSessionPriceCents,
+          apptDateIso,
+        ) ??
         0;
-      const payStatus = appt.paymentStatus || 'PENDING';
+      const isExcusedAbsence =
+        appt.status === AppointmentStatus.NO_SHOW &&
+        appt.absenceBillingMode === 'excused' &&
+        appt.paymentStatus !== 'PAID';
+      const payStatus = isExcusedAbsence
+        ? 'EXEMPT'
+        : appt.paymentStatus || 'PENDING';
       const startMs = appt.startsAt.getTime();
 
       if (startMs >= monthStartMs) {
@@ -1474,6 +1524,7 @@ export class InsightsService {
     const holidayDates = await this.holidaysService.getHolidayDateSetForRange(
       todayIso,
       next7EndDt.minus({ days: 1 }).toISODate()!,
+      professional.id,
     );
 
     const [rules, overrides, next7Appts, next7Blocks, last30Appts] = await Promise.all([

@@ -136,13 +136,14 @@ export async function registerAuthRoutes(
     const userAgent = typeof uaHeader === 'string' ? uaHeader : null;
 
     try {
-      const { sessionToken, returnTo } = await deps.authService.handleGoogleCallback({
-        code: query.data.code,
-        state: query.data.state,
-        stateCookieValue,
-        userAgent,
-        ip: clientIp,
-      });
+      const { professional, sessionToken, returnTo } =
+        await deps.authService.handleGoogleCallback({
+          code: query.data.code,
+          state: query.data.state,
+          stateCookieValue,
+          userAgent,
+          ip: clientIp,
+        });
 
       const sessionCookie = serializeCookie(SESSION_COOKIE_NAME, sessionToken, {
         httpOnly: true,
@@ -152,9 +153,14 @@ export async function registerAuthRoutes(
         maxAgeSeconds: SESSION_TTL_SECONDS,
       });
 
+      const redirectTarget =
+        professional.accountStatus === 'pending_approval'
+          ? '/aguardando-ativacao'
+          : returnTo;
+
       return reply
         .header('set-cookie', [clearStateCookie, sessionCookie])
-        .redirect(returnTo);
+        .redirect(redirectTarget);
     } catch (error) {
       if (error instanceof AuthError) {
         request.log.warn({ statusCode: error.statusCode }, 'Falha na autenticação Google OAuth');
@@ -170,11 +176,8 @@ export async function registerAuthRoutes(
     }
   });
 
-  app.post(
-    '/auth/logout',
-    { preHandler: csrfProtect },
-    async (request, reply) => {
-      const secure = isSecureCookieRequest(deps.env, request);
+  const handleLogout = async (request: any, reply: any) => {
+    const secure = isSecureCookieRequest(deps.env, request);
     const cookies = parseCookies(request.headers.cookie);
     await deps.authService.revokeSessionByToken(cookies[SESSION_COOKIE_NAME]);
 
@@ -190,5 +193,8 @@ export async function registerAuthRoutes(
       .header('set-cookie', clearSessionCookie)
       .status(200)
       .send({ ok: true });
-  });
+  };
+
+  app.post('/auth/logout', { preHandler: csrfProtect }, handleLogout);
+  app.post('/api/auth/logout', { preHandler: csrfProtect }, handleLogout);
 }

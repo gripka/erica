@@ -14,6 +14,10 @@ import {
 } from '../../modules/scheduling/slot-calculator';
 import { HolidaysService } from '../../services/holidays.service';
 import {
+  ROOM_CONFLICT_MESSAGE,
+  isRoomOverlapDbError,
+} from '../../modules/clinic/clinic.service';
+import {
   AvailableDay,
   CalendarProvider,
   CancelCalendarEventInput,
@@ -137,6 +141,7 @@ export class LocalCalendarProvider implements CalendarProvider {
           ? this.holidaysService.getHolidayDateSetForRange(
               todayDt.toISODate()!,
               windowEndDt.toISODate()!,
+              professional.id,
             )
           : Promise.resolve(undefined),
       ]);
@@ -200,7 +205,11 @@ export class LocalCalendarProvider implements CalendarProvider {
           dayEndDt.toJSDate(),
         ),
         this.holidaysService
-          ? this.holidaysService.getHolidayDateSetForRange(dateIso, dateIso)
+          ? this.holidaysService.getHolidayDateSetForRange(
+              dateIso,
+              dateIso,
+              professional.id,
+            )
           : Promise.resolve(undefined),
       ]);
 
@@ -275,7 +284,11 @@ export class LocalCalendarProvider implements CalendarProvider {
               dayEndDt.toJSDate(),
             ),
             this.holidaysService
-              ? this.holidaysService.getHolidayDateSetForRange(dateIso, dateIso)
+              ? this.holidaysService.getHolidayDateSetForRange(
+                  dateIso,
+                  dateIso,
+                  professional.id,
+                )
               : Promise.resolve(undefined),
           ]);
 
@@ -352,6 +365,8 @@ export class LocalCalendarProvider implements CalendarProvider {
             ...(input.recurrenceGroupId
               ? { recurrenceGroupId: input.recurrenceGroupId }
               : {}),
+            ...(input.roomId !== undefined ? { roomId: input.roomId } : {}),
+            ...(input.clinicId !== undefined ? { clinicId: input.clinicId } : {}),
             ...(input.notes && input.notes.trim().length > 0
               ? { notes: input.notes.trim() }
               : {}),
@@ -368,6 +383,9 @@ export class LocalCalendarProvider implements CalendarProvider {
         };
       });
     } catch (error) {
+      if (isRoomOverlapDbError(error)) {
+        throw new SlotUnavailableError(ROOM_CONFLICT_MESSAGE);
+      }
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'

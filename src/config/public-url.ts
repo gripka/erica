@@ -6,6 +6,8 @@ export const PANEL_SUBROUTES = [
   '/painel/pacientes',
   '/painel/financeiro',
   '/painel/horarios',
+  '/painel/sala',
+  '/painel/clinica',
   '/painel/configuracoes',
 ] as const;
 
@@ -35,9 +37,9 @@ function isLocalOrIpHost(hostname: string): boolean {
 }
 
 /**
- * Prevents open redirects by accepting only known panel sub-routes.
+ * Prevents open redirects by accepting only known panel sub-routes or clinic invite links.
  */
-export function sanitizePanelReturnPath(raw?: string | null): PanelSubroute {
+export function sanitizePanelReturnPath(raw?: string | null): string {
   if (!raw || typeof raw !== 'string') {
     return '/painel';
   }
@@ -48,6 +50,20 @@ export function sanitizePanelReturnPath(raw?: string | null): PanelSubroute {
   const pathOnly = (trimmed.split('?')[0] ?? '').split('#')[0] ?? '';
   const normalized =
     pathOnly.length > 1 ? pathOnly.replace(/\/+$/, '') : pathOnly;
+  if (/^\/convite-consultorio\/[A-Za-z0-9_-]{16,128}$/.test(normalized)) {
+    return normalized;
+  }
+  if (normalized === '/acesso') {
+    const qIdx = trimmed.indexOf('?');
+    if (qIdx !== -1) {
+      const params = new URLSearchParams(trimmed.slice(qIdx + 1).split('#')[0] ?? '');
+      const codigo = (params.get('codigo') ?? '').trim();
+      if (/^[A-Za-z0-9-]{4,40}$/.test(codigo)) {
+        return `/acesso?codigo=${encodeURIComponent(codigo)}`;
+      }
+    }
+    return '/acesso';
+  }
   return (PANEL_SUBROUTES as readonly string[]).includes(normalized)
     ? (normalized as PanelSubroute)
     : '/painel';

@@ -53,6 +53,8 @@ export function renderSocialMetaTags(options: {
   description: string;
   path: string;
   site?: PublicSiteConfig;
+  siteName?: string;
+  imagePath?: string;
   imageAlt?: string;
   robots?: 'index' | 'noindex';
 }): string {
@@ -61,7 +63,13 @@ export function renderSocialMetaTags(options: {
     ? options.path
     : `/${options.path}`;
   const fullUrl = `${baseUrl}${normalizedPath}`;
-  const imageUrl = `${baseUrl}${OG_IMAGE_PATH}`;
+  const rawImagePath = options.imagePath?.trim();
+  const imageUrl = rawImagePath
+    ? /^https?:\/\//i.test(rawImagePath)
+      ? rawImagePath
+      : `${baseUrl}${rawImagePath.startsWith('/') ? rawImagePath : `/${rawImagePath}`}`
+    : `${baseUrl}${OG_IMAGE_PATH}`;
+  const siteName = escapeMetaAttr(options.siteName?.trim() || 'VernaPsi');
   const title = escapeMetaAttr(options.title);
   const description = escapeMetaAttr(options.description);
   const imageAlt = escapeMetaAttr(options.imageAlt ?? OG_IMAGE_ALT);
@@ -75,7 +83,7 @@ export function renderSocialMetaTags(options: {
   return `${robotsTag}
   <meta name="description" content="${description}" />
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="VernaPsi" />
+  <meta property="og:site_name" content="${siteName}" />
   <meta property="og:locale" content="pt_BR" />
   <meta property="og:url" content="${escapeMetaAttr(fullUrl)}" />
   <meta property="og:title" content="${title}" />
@@ -773,11 +781,11 @@ export const VERNAPSI_BASE_CSS = `
     }
 `;
 
-export function renderVernaPsiHeader(active: 'home' | 'privacy' | 'terms'): string {
+export function renderVernaPsiHeader(active: 'home' | 'plans' | 'privacy' | 'terms'): string {
   const homeFlowLink =
     active === 'home'
       ? '<a class="nav-text-link nav-desktop-only" href="#fluxo">Como funciona</a>'
-      : '';
+      : '<a class="nav-text-link nav-desktop-only" href="/">Início</a>';
   const homeSecLink =
     active === 'home'
       ? '<a class="nav-text-link nav-desktop-only" href="#seguranca">Segurança</a>'
@@ -786,6 +794,10 @@ export function renderVernaPsiHeader(active: 'home' | 'privacy' | 'terms'): stri
     active === 'home'
       ? '<a class="nav-text-link nav-desktop-only" href="#faq">Dúvidas</a>'
       : '';
+  const legalLinks =
+    active === 'home'
+      ? ''
+      : `<a class="nav-text-link nav-desktop-only${active === 'privacy' ? ' active' : ''}" href="/privacidade">Privacidade</a><a class="nav-text-link nav-desktop-only${active === 'terms' ? ' active' : ''}" href="/termos">Termos</a>`;
 
   return `
   <header id="site-header" class="site-header">
@@ -796,10 +808,11 @@ export function renderVernaPsiHeader(active: 'home' | 'privacy' | 'terms'): stri
       </a>
       <nav class="site-nav" aria-label="Navegação principal">
         ${homeFlowLink}
+        <a class="nav-text-link nav-desktop-only${active === 'plans' ? ' active' : ''}" href="/planos">Planos</a>
         ${homeSecLink}
         ${homeFaqLink}
-        <a class="nav-text-link nav-desktop-only${active === 'privacy' ? ' active' : ''}" href="/privacidade">Privacidade</a>
-        <a class="nav-text-link nav-desktop-only${active === 'terms' ? ' active' : ''}" href="/termos">Termos</a>
+        ${legalLinks}
+        <a class="nav-text-link nav-desktop-only" href="/acesso">Tenho um convite</a>
         <a class="btn-panel" href="/painel"><span class="btn-label-desktop">Acessar painel</span><span class="btn-label-mobile">Entrar</span></a>
         <button id="site-mobile-menu-btn" class="mobile-menu-btn" type="button" aria-expanded="false" aria-controls="site-mobile-subnav" aria-label="Abrir menu de navegação">
           <svg class="menu-icon-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
@@ -814,6 +827,8 @@ export function renderVernaPsiHeader(active: 'home' | 'privacy' | 'terms'): stri
             ? '<a class="mobile-subnav-link" href="#fluxo">Como funciona</a><a class="mobile-subnav-link" href="#seguranca">Segurança</a><a class="mobile-subnav-link" href="#faq">Dúvidas</a>'
             : '<a class="mobile-subnav-link" href="/">Início</a>'
         }
+        <a class="mobile-subnav-link${active === 'plans' ? ' active' : ''}" href="/planos">Planos</a>
+        <a class="mobile-subnav-link" href="/acesso">Tenho um convite</a>
         <a class="mobile-subnav-link${active === 'privacy' ? ' active' : ''}" href="/privacidade">Privacidade</a>
         <a class="mobile-subnav-link${active === 'terms' ? ' active' : ''}" href="/termos">Termos</a>
         <div class="mobile-subnav-divider" aria-hidden="true"></div>
@@ -835,6 +850,8 @@ export function renderVernaPsiFooter(
         <span class="footer-meta">&middot; ${site.host}</span>
       </div>
       <nav class="footer-nav" aria-label="Links institucionais">
+        <a href="/planos">Planos</a>
+        <a href="/acesso">Tenho um convite</a>
         <a href="/privacidade">Política de Privacidade</a>
         <a href="/termos">Termos de Uso</a>
         <a href="mailto:${site.contactEmail}">${site.contactEmail}</a>

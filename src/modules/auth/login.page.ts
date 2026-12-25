@@ -261,13 +261,62 @@ ${VERNAPSI_APP_TOKENS}
     }
 
     .login-footer {
-      margin-top: 26px;
-      padding-top: 18px;
+      margin-top: 22px;
+      padding-top: 16px;
       border-top: 1px solid var(--hairline);
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+    }
+
+    .login-invite-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 34px;
+      margin-top: 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--primary);
+      text-decoration: none;
+    }
+    .login-pwd-toggle {
+      display: inline-block;
+      margin-top: 10px;
+      background: 0;
+      border: 0;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 550;
+      cursor: pointer;
+    }
+    .login-pwd-form {
+      margin-top: 12px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .login-pwd-form input {
+      width: 100%;
+      min-height: 42px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      font-family: inherit;
+      font-size: 16px;
+    }
+    .login-pwd-submit {
+      min-height: 42px;
+      border-radius: 10px;
+      border: 0;
+      background: var(--primary);
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
     }
 
     .login-back-link {
@@ -394,6 +443,16 @@ ${VERNAPSI_APP_TOKENS}
         </svg>
         <span id="google-login-label">Continuar com Google</span>
       </a>
+      <div>
+        <button id="login-pwd-toggle" class="login-pwd-toggle" type="button">Entrar com e-mail e senha</button>
+      </div>
+      <form id="login-pwd-form" class="login-pwd-form hidden" novalidate>
+        <input id="login-pwd-email" type="email" autocomplete="email" spellcheck="false" placeholder="E-mail profissional" required />
+        <input id="login-pwd-pass" type="password" autocomplete="current-password" placeholder="Senha" required />
+        <button id="login-pwd-submit" class="login-pwd-submit" type="submit">Entrar</button>
+      </form>
+      <a class="login-invite-link" href="/acesso">Tenho um código de convite</a>
+      <a class="login-invite-link" href="/acesso#pedir-acesso" style="margin-top:4px;opacity:0.85;">Ainda não tenho convite</a>
       <footer class="login-footer">
         <a id="login-home-link" class="login-back-link" href="/">Voltar ao início</a>
         <nav class="login-legal-links" aria-label="Documentos legais">
@@ -424,7 +483,12 @@ ${VERNAPSI_APP_TOKENS}
       var params = new URLSearchParams(window.location.search);
       var nextParam = params.get('next');
       if (loginBtn) {
-        if (nextParam && nextParam.indexOf('/painel') === 0) {
+        if (
+          nextParam &&
+          (nextParam.indexOf('/painel') === 0 ||
+            nextParam.indexOf('/convite-consultorio/') === 0 ||
+            nextParam.indexOf('/acesso') === 0)
+        ) {
           loginBtn.setAttribute('href', '/auth/google?next=' + encodeURIComponent(nextParam));
         } else {
           loginBtn.setAttribute('href', '/auth/google');
@@ -452,6 +516,44 @@ ${VERNAPSI_APP_TOKENS}
       if (loginError && err && errMap[err]) {
         loginError.textContent = errMap[err];
         loginError.classList.add('visible');
+      }
+
+      var pwdToggle = document.getElementById('login-pwd-toggle');
+      var pwdForm = document.getElementById('login-pwd-form');
+      if (pwdToggle && pwdForm) {
+        pwdToggle.addEventListener('click', function () {
+          pwdForm.classList.toggle('hidden');
+        });
+        pwdForm.addEventListener('submit', function (ev) {
+          ev.preventDefault();
+          var em = document.getElementById('login-pwd-email');
+          var pw = document.getElementById('login-pwd-pass');
+          var sb = document.getElementById('login-pwd-submit');
+          if (loginError) loginError.classList.remove('visible');
+          if (sb) sb.disabled = true;
+          fetch('/auth/password-login', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: em ? em.value.trim() : '', password: pw ? pw.value : '' })
+          }).then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (d) {
+              if (!r.ok) throw new Error(d.error || 'E-mail ou senha inválidos.');
+              if (d && d.professional && d.professional.accountStatus === 'pending_approval') {
+                window.location.href = '/aguardando-ativacao';
+                return;
+              }
+              window.location.href = nextParam && nextParam.indexOf('/') === 0 ? nextParam : '/painel';
+            });
+          }).catch(function (e) {
+            if (loginError) {
+              loginError.textContent = (e && e.message) || 'E-mail ou senha inválidos.';
+              loginError.classList.add('visible');
+            }
+          }).finally(function () {
+            if (sb) sb.disabled = false;
+          });
+        });
       }
 
       if ('serviceWorker' in navigator && window.location.protocol === 'https:') {

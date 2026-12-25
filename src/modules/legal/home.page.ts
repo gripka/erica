@@ -959,6 +959,90 @@ export function renderHomePage(
       box-shadow: 0 22px 48px rgba(19, 74, 49, 0.22);
     }
 
+    .cta-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .cta-btn-ghost {
+      background: transparent;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.38);
+      text-decoration: none;
+    }
+
+    .cta-note {
+      font-size: 0.84rem;
+      color: rgba(255, 255, 255, 0.78);
+      margin: 12px 0 0;
+    }
+
+    .formats-band {
+      border-top: 1px solid var(--rule);
+      border-bottom: 1px solid var(--rule);
+      background: var(--paper-subtle);
+    }
+
+    .formats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 28px 32px;
+      margin-top: 12px;
+    }
+
+    .format-item {
+      padding-top: 18px;
+      border-top: 1px solid var(--rule-strong);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .format-item.is-highlight {
+      border-top-color: var(--brand);
+    }
+
+    .format-title {
+      margin: 0;
+      font-size: 1.12rem;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+    }
+
+    .format-lead {
+      margin: 0;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--brand);
+    }
+
+    .format-desc {
+      margin: 0;
+      font-size: 0.94rem;
+      line-height: 1.62;
+      color: var(--ink-soft);
+    }
+
+    .formats-foot {
+      margin-top: 28px;
+    }
+
+    .format-compare-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--brand);
+      text-decoration: none;
+      padding: 6px 0;
+      transition: gap 160ms ease, color 150ms ease;
+    }
+
     .cta-title {
       font-family: var(--font-display);
       font-weight: 600;
@@ -1613,6 +1697,16 @@ export function renderHomePage(
         transform: translateY(-1px);
         box-shadow: 0 12px 26px rgba(12, 51, 33, 0.30);
       }
+      .cta-btn-ghost:hover {
+        background: rgba(255, 255, 255, 0.12);
+        border-color: rgba(255, 255, 255, 0.65);
+      }
+      .format-compare-link:hover {
+        color: var(--brand-deep);
+        gap: 12px;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
       .shot-trigger:hover {
         transform: translateY(-3px);
         border-color: var(--brand-border);
@@ -1693,6 +1787,10 @@ export function renderHomePage(
       .cta-box {
         flex-direction: column;
         align-items: flex-start;
+      }
+      .formats-grid {
+        grid-template-columns: 1fr;
+        gap: 22px;
       }
     }
 
@@ -1902,6 +2000,38 @@ export function renderHomePage(
               alt="Visão mensal da agenda do VernaPsi no celular com marcações de sessões e feriados"
             />
           </button>
+        </div>
+      </div>
+    </section>
+
+    <section id="formatos" class="landing-section formats-band" aria-labelledby="formatos-heading">
+      <div class="container">
+        <div class="section-head scroll-reveal">
+          <h2 id="formatos-heading" class="section-title">Para o jeito que você trabalha.</h2>
+          <p class="section-sub">O VernaPsi acompanha a fase do seu consultório sem encher a tela de menus que você não usa.</p>
+        </div>
+        <div class="formats-grid scroll-reveal">
+          <article class="format-item">
+            <h3 class="format-title">Atendimento autônomo</h3>
+            <p class="format-lead">Para quem atende sozinho</p>
+            <p class="format-desc">Agenda ligada ao Google Calendar e Meet, link próprio para o paciente pedir horário, prontuário reservado, documentos em PDF com seu papel timbrado e financeiro com Pix e recibo.</p>
+          </article>
+          <article class="format-item is-highlight">
+            <h3 class="format-title">Sala compartilhada</h3>
+            <p class="format-lead">Para quem divide consultório</p>
+            <p class="format-desc">Quando um colega marca atendimento presencial, o horário aparece simplesmente como &ldquo;Sala ocupada&rdquo; para você, sem nunca misturar pacientes, prontuários ou financeiro. Horários online seguem livres.</p>
+          </article>
+          <article class="format-item">
+            <h3 class="format-title">Clínica completa</h3>
+            <p class="format-lead">Para equipes, salas e recepção</p>
+            <p class="format-desc">Várias salas, visão por sala na agenda, acesso separado para recepção organizar horários e pagamentos sem nunca abrir prontuários, página da clínica e fechamento de repasses.</p>
+          </article>
+        </div>
+        <div class="formats-foot scroll-reveal">
+          <a class="format-compare-link" href="/planos">
+            <span>Comparar planos em detalhes</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </a>
         </div>
       </div>
     </section>
@@ -2385,9 +2515,13 @@ export function renderHomePage(
         <div class="cta-box scroll-reveal">
           <div>
             <h2 class="cta-title">Organize seu consultório com mais calma no dia a dia.</h2>
-            <p class="cta-sub">Entre com sua conta Google, conecte sua agenda e comece a receber agendamentos pelo seu link profissional.</p>
+            <p class="cta-sub">Estamos liberando novos acessos aos poucos por convite. Se você já tem um código, pode entrar agora e escolher o formato do seu consultório.</p>
+            <p class="cta-note">Já usa o VernaPsi? Entre normalmente pelo botão Acessar painel no topo da página.</p>
           </div>
-          <a class="btn btn-lg cta-btn-light" href="/painel">Acessar painel</a>
+          <div class="cta-actions">
+            <a class="btn btn-lg cta-btn-light" href="/acesso">Entrar com código de convite</a>
+            <a class="btn btn-lg cta-btn-ghost" href="/planos">Ver planos</a>
+          </div>
         </div>
       </div>
     </section>
@@ -2415,7 +2549,7 @@ export function renderHomePage(
 
   <script src="/vendor/gsap.min.js?v=1"></script>
   <script src="/vendor/gsap-scrolltrigger.min.js?v=1"></script>
-  <script src="/landing-home.js?v=1"></script>
+  <script src="/landing-home.js?v=4"></script>
   <script>
     (function () {
       ${VERNAPSI_PUBLIC_CHROME_SCRIPT}

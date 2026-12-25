@@ -11,6 +11,7 @@ import {
   signToken,
   verifySignedToken,
 } from '../../lib/crypto';
+import { ensureProfessionalSubscription } from '../entitlements/entitlements.service';
 import {
   GoogleApisOAuthClient,
   GoogleOAuthClient,
@@ -442,6 +443,8 @@ export class AuthService {
           isActive: true,
         },
       });
+
+      await ensureProfessionalSubscription(this.prisma, professional.id);
 
       if (promoteViaBootstrap) {
         await this.recordBootstrapAdminAudit({

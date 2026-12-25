@@ -31,7 +31,28 @@ import { renderAccountStatusPage } from '../auth/account-status.page';
 import { AuthError, AuthService, SESSION_COOKIE_NAME } from '../auth/auth.service';
 import { DOCUMENT_CATEGORIES } from '../clinical/document-templates';
 import { EVOLUTION_TEMPLATE_CATEGORIES } from '../clinical/evolution-templates';
+import {
+  ClinicalRoutineError,
+  ClinicalRoutineService,
+} from '../clinical/clinical-routine.service';
 import { renderLoginPage } from '../auth/login.page';
+import { EntitlementError } from '../entitlements/entitlements';
+import { EntitlementsService } from '../entitlements/entitlements.service';
+import {
+  ClinicError,
+  ClinicService,
+  ROOM_CONFLICT_MESSAGE,
+  isRoomOverlapDbError,
+} from '../clinic/clinic.service';
+import {
+  OperationalContext,
+  RbacForbiddenError,
+  assertClinicalOwner,
+  assertClinicalResourceAccess,
+  assertFinanceAccess,
+  recordClinicAuditLog,
+  resolveOperationalContext,
+} from '../clinic/rbac';
 import { InsightsService } from '../insights/insights.service';
 import {
   renderPanelPage,
@@ -136,6 +157,7 @@ const appointmentParamsSchema = z.object({
 
 const updateAppointmentStatusSchema = z.object({
   status: z.nativeEnum(AppointmentStatus),
+  absenceBillingMode: z.enum(['billed', 'excused']).optional(),
 });
 
 const rejectAppointmentSchema = z.object({
@@ -188,6 +210,65 @@ const openHolidayBodySchema = z.object({
   endTime: timeStringSchema.nullable().optional(),
 });
 
+const holidayCatalogCitiesQuerySchema = z.object({
+  uf: z.string().trim().min(2).max(2),
+  q: z.string().trim().max(120).optional(),
+  limit: z.coerce.number().int().min(1).max(30).optional(),
+});
+
+const holidayCatalogPreviewQuerySchema = z.object({
+  uf: z.string().trim().min(2).max(2),
+  city: z.string().trim().max(120).optional(),
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
+});
+
+const holidayImportBodySchema = z.object({
+  uf: z.string().trim().min(2).max(2),
+  cityName: z.string().trim().max(120).nullable().optional(),
+  replacePreviousLocation: z.boolean().optional(),
+  items: z
+    .array(
+      z.object({
+        scope: z.enum(['state', 'municipal']),
+        name: z.string().trim().min(1).max(120),
+        monthDay: z
+          .string()
+          .trim()
+          .regex(/^\d{2}-\d{2}$/)
+          .nullable()
+          .optional(),
+        date: dateIsoSchema.nullable().optional(),
+        isRecurringAnnual: z.boolean().optional(),
+      }),
+    )
+    .min(1)
+    .max(60),
+});
+
+const holidayLocationRemoveBodySchema = z.object({
+  scope: z.enum(['state', 'municipal']),
+  uf: z.string().trim().min(2).max(2),
+  cityName: z.string().trim().max(120).nullable().optional(),
+});
+
+const holidayCustomBodySchema = z.object({
+  name: z.string().trim().min(2, 'Informe o nome do feriado.').max(120),
+  date: dateIsoSchema,
+  isRecurringAnnual: z.boolean().optional(),
+  isBlocked: z.boolean().optional(),
+});
+
+const holidayIdParamsSchema = z.object({
+  id: z.string().trim().min(1).max(80),
+});
+
+const holidayToggleBodySchema = z.object({
+  isBlocked: z.boolean().optional(),
+  isOpen: z.boolean().optional(),
+  startTime: timeStringSchema.nullable().optional(),
+  endTime: timeStringSchema.nullable().optional(),
+});
+
 const recurrenceSchema = z.object({
   frequency: z.enum(['WEEKLY', 'BIWEEKLY']),
   occurrences: z.number().int().min(1).max(52),
@@ -217,6 +298,9 @@ const manualAppointmentFieldsShape = {
   durationMinutes: z.number().int().min(15).max(240).optional(),
   priceCents: z.number().int().min(0).max(10_000_000).nullable().optional(),
   notes: z.string().trim().max(1000).nullable().optional(),
+  roomId: z.string().uuid().nullable().optional(),
+  useSharedRoom: z.boolean().optional(),
+  packageId: z.string().uuid().nullable().optional(),
   skip_blocked_holidays: z.boolean().optional(),
   skipBlockedHolidays: z.boolean().optional(),
 };
@@ -246,7 +330,105 @@ const rescheduleAppointmentSchema = z.object({
   durationMinutes: z.number().int().min(15).max(240).optional(),
   modality: z.nativeEnum(AppointmentModality).optional(),
   notes: z.string().trim().max(500).nullable().optional(),
-  scope: z.enum(['SINGLE', 'FUTURE']).optional(),
+  scope: z.enum(['SINGLE', 'FUTURE', 'single', 'future']).optional(),
+  roomId: z.string().uuid().nullable().optional(),
+  useSharedRoom: z.boolean().optional(),
+});
+
+const createAppointmentSeriesSchema = z
+  .object({
+    patientId: z.string().uuid('Paciente inválido.'),
+    startDate: dateIsoSchema.optional(),
+    date: dateIsoSchema.optional(),
+    startTime: timeStringSchema.optional(),
+    time: timeStringSchema.optional(),
+    durationMinutes: z.number().int().min(15).max(240).optional(),
+    frequency: z.enum(['weekly', 'biweekly', 'WEEKLY', 'BIWEEKLY']).default('weekly'),
+    modality: z.nativeEnum(AppointmentModality).default(AppointmentModality.ONLINE),
+    roomId: z.string().uuid().nullable().optional(),
+    useSharedRoom: z.boolean().optional(),
+    packageId: z.string().uuid().nullable().optional(),
+    skipBlockedHolidays: z.boolean().optional(),
+    skip_blocked_holidays: z.boolean().optional(),
+    skipConflicts: z.boolean().optional(),
+    totalOccurrences: z.number().int().min(1).max(52).nullable().optional(),
+    occurrences: z.number().int().min(1).max(52).nullable().optional(),
+    untilDate: dateIsoSchema.nullable().optional(),
+    notes: z.string().trim().max(1000).nullable().optional(),
+  })
+  .refine((d) => Boolean(d.startDate || d.date), {
+    message: 'Informe a data inicial da série.',
+  })
+  .refine((d) => Boolean(d.startTime || d.time), {
+    message: 'Informe o horário inicial da série.',
+  });
+
+const cancelAppointmentScopeSchema = z.object({
+  scope: z.enum(['single', 'future', 'SINGLE', 'FUTURE']).optional(),
+});
+
+const quickDraftBodySchema = z.object({
+  text: z.string().max(20000),
+});
+
+const promoteQuickDraftBodySchema = z.object({
+  title: z.string().trim().max(160).nullable().optional(),
+  fallbackText: z.string().max(20000).nullable().optional(),
+});
+
+const anamnesisFieldDefSchema = z
+  .object({
+    key: z.string().trim().min(1).max(60),
+    label: z.string().trim().min(1).max(140),
+    kind: z.enum(['textarea', 'text', 'select']).optional(),
+    type: z.enum(['textarea', 'text', 'select']).optional(),
+    placeholder: z.string().trim().max(240).optional(),
+    options: z.array(z.string().trim().min(1).max(120)).max(20).optional(),
+  })
+  .transform((f) => ({
+    key: f.key,
+    label: f.label,
+    kind: (f.kind ?? f.type ?? 'textarea') as 'textarea' | 'text' | 'select',
+    placeholder: f.placeholder ?? '',
+    ...(f.options ? { options: f.options } : {}),
+  }));
+
+const createAnamnesisTemplateSchema = z.object({
+  title: z.string().trim().min(2, 'Informe o título do modelo.').max(140),
+  category: z.enum(['adult', 'child', 'couple', 'custom']).optional(),
+  fields: z.array(anamnesisFieldDefSchema).min(1, 'Adicione ao menos um campo.').max(30),
+});
+
+const updateAnamnesisTemplateSchema = z.object({
+  title: z.string().trim().min(2).max(140).optional(),
+  fields: z.array(anamnesisFieldDefSchema).min(1).max(30).optional(),
+  isActive: z.boolean().optional(),
+});
+
+const anamnesisAnswerFieldSchema = z.object({
+  key: z.string().trim().min(1).max(60),
+  label: z.string().trim().min(1).max(140),
+  value: z.string().max(15000).default(''),
+});
+
+const createPatientAnamnesisSchema = z.object({
+  templateId: z.string().uuid().nullable().optional(),
+  title: z.string().trim().min(2, 'Informe o título da anamnese.').max(160),
+  fields: z.array(anamnesisAnswerFieldSchema).min(1).max(40),
+});
+
+const updatePatientAnamnesisSchema = z.object({
+  title: z.string().trim().min(2).max(160).optional(),
+  fields: z.array(anamnesisAnswerFieldSchema).min(1).max(40),
+});
+
+const templateParamsSchema = z.object({
+  templateId: z.string().uuid(),
+});
+
+const patientAnamnesisParamsSchema = z.object({
+  id: z.string().uuid(),
+  anamnesisId: z.string().uuid(),
 });
 
 const blockAvailabilityRangeSchema = z.object({
@@ -390,6 +572,9 @@ const expandedPatientFieldsShape = {
   tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
   billingPlan: billingPlanSchema.optional(),
   customSessionPriceCents: z.number().int().min(0).max(10_000_000).nullable().optional(),
+  sessionFeeCents: z.number().int().min(0).max(10_000_000).nullable().optional(),
+  scheduledFeeCents: z.number().int().min(0).max(10_000_000).nullable().optional(),
+  scheduledFeeEffectiveDate: dateIsoSchema.nullable().optional().or(z.literal('')),
   sendReminders: z.boolean().optional(),
   zipCode: z.string().trim().max(15).nullable().optional(),
   street: z.string().trim().max(160).nullable().optional(),
@@ -403,6 +588,10 @@ const expandedPatientFieldsShape = {
   guardianPhone: z.string().trim().max(25).nullable().optional(),
   guardianCpf: z.string().trim().max(20).nullable().optional(),
   financialResponsibleCpf: z.string().trim().max(20).nullable().optional(),
+  hasFinancialGuardian: z.boolean().optional(),
+  financialGuardianName: z.string().trim().max(120).nullable().optional(),
+  financialGuardianCpf: z.string().trim().max(20).nullable().optional(),
+  financialGuardianRelationship: z.string().trim().max(60).nullable().optional(),
   waitingList: z.boolean().optional(),
   waitingListPreference: z.string().trim().max(200).nullable().optional(),
 };
@@ -497,18 +686,25 @@ const packageParamsSchema = z.object({
 
 const createPatientPackageSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
-  totalSessions: z.number().int().min(1).max(200),
-  totalPriceCents: z.number().int().min(0).max(100_000_000),
+  title: z.string().trim().min(2).max(120).optional(),
+  totalSessions: z.number().int().min(1).max(50),
+  totalPriceCents: z.number().int().min(0).max(100_000_000).optional(),
+  priceCents: z.number().int().min(0).max(100_000_000).optional(),
   paymentStatus: z.enum(['PENDING', 'PAID']).optional(),
   paymentMethod: z.enum(['PIX', 'CARD', 'CASH', 'TRANSFER']).nullable().optional(),
+  validUntil: dateIsoSchema.nullable().optional(),
   notes: z.string().trim().max(500).nullable().optional(),
 });
 
 const updatePatientPackageSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
+  title: z.string().trim().min(2).max(120).optional(),
   paymentStatus: z.enum(['PENDING', 'PAID', 'EXEMPT']).optional(),
   paymentMethod: z.enum(['PIX', 'CARD', 'CASH', 'TRANSFER']).nullable().optional(),
   status: z.enum(['ACTIVE', 'COMPLETED', 'CANCELLED']).optional(),
+  validUntil: dateIsoSchema.nullable().optional(),
+  creditDelta: z.number().int().min(-20).max(20).optional(),
+  creditNote: z.string().trim().max(240).nullable().optional(),
   notes: z.string().trim().max(500).nullable().optional(),
 });
 
@@ -572,17 +768,73 @@ const SSR_MONTHS_TITLE_PT: Record<number, string> = {
   12: 'Dezembro',
 };
 
+export const WORKSPACE_CTX_COOKIE_NAME = 'vernapsi_workspace_ctx';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function parseWorkspaceContextCookie(
+  rawCookie?: string,
+): { mode: 'personal' | 'clinic'; clinicId: string | null } | null {
+  if (!rawCookie || typeof rawCookie !== 'string') return null;
+  const val = rawCookie.trim();
+  if (val === 'personal') return { mode: 'personal', clinicId: null };
+  if (val === 'clinic') return { mode: 'clinic', clinicId: null };
+  if (val.startsWith('clinic:')) {
+    const id = val.slice('clinic:'.length).trim();
+    if (UUID_RE.test(id)) return { mode: 'clinic', clinicId: id };
+  }
+  return null;
+}
+
+export function resolveEffectiveWorkspaceContext(
+  clinicSummary: {
+    hasActiveClinic?: boolean;
+    clinicId?: string | null;
+    role?: string | null;
+    memberships?: Array<{ clinicId: string }>;
+  } | null | undefined,
+  rawCookie?: string,
+): { mode: 'personal' | 'clinic'; clinicId: string | null } {
+  if (!clinicSummary || !clinicSummary.hasActiveClinic || !clinicSummary.clinicId) {
+    return { mode: 'personal', clinicId: null };
+  }
+  if (clinicSummary.role === 'receptionist') {
+    return { mode: 'clinic', clinicId: clinicSummary.clinicId };
+  }
+  const parsed = parseWorkspaceContextCookie(rawCookie);
+  if (parsed?.mode === 'personal') {
+    return { mode: 'personal', clinicId: clinicSummary.clinicId };
+  }
+  if (parsed?.mode === 'clinic' && parsed.clinicId) {
+    const match = (clinicSummary.memberships ?? []).find(
+      (m) => m.clinicId === parsed.clinicId,
+    );
+    if (match) {
+      return { mode: 'clinic', clinicId: match.clinicId };
+    }
+  }
+  return { mode: 'clinic', clinicId: clinicSummary.clinicId };
+}
+
 export async function registerPanelRoutes(
   app: FastifyInstance,
   deps: {
     authService: AuthService;
     panelService: PanelService;
+    clinicalRoutineService?: ClinicalRoutineService;
     insightsService?: InsightsService;
+    entitlementsService?: EntitlementsService;
+    clinicService?: ClinicService;
     prisma?: PrismaClient;
     env?: Pick<AppEnv, 'APP_BASE_URL' | 'PRIVACY_CONTACT_EMAIL' | 'NODE_ENV'>;
     allowedOrigins?: Iterable<string>;
   },
 ): Promise<void> {
+  const clinicalRoutineService =
+    deps.clinicalRoutineService ??
+    (deps.prisma ? new ClinicalRoutineService(deps.prisma) : null);
+  const entitlementsService =
+    deps.entitlementsService ??
+    (deps.prisma ? new EntitlementsService(deps.prisma) : null);
   const site = resolvePublicSiteConfig(
     deps.env?.APP_BASE_URL,
     deps.env?.PRIVACY_CONTACT_EMAIL,
@@ -594,6 +846,7 @@ export async function registerPanelRoutes(
     >,
     bootstrapProfile: ReturnType<PanelService['formatPublicProfile']>,
     activeTab: PanelInitialTab,
+    rawWorkspaceCookie?: string,
   ): Promise<PanelSsrShellData> {
     const zone = professional.timezone || DEFAULT_TIMEZONE;
     const nowDt = DateTime.now().setZone(zone);
@@ -638,7 +891,7 @@ export async function registerPanelRoutes(
       }
     )?.appointment;
 
-    const [pendingRequestsCount, initialTodayInsight] = await Promise.all([
+    const [pendingRequestsCount, initialTodayInsight, licenseSnapshot] = await Promise.all([
       appointmentDelegate && typeof appointmentDelegate.count === 'function'
         ? Promise.resolve()
             .then(() =>
@@ -661,7 +914,30 @@ export async function registerPanelRoutes(
             )
             .catch(() => null)
         : Promise.resolve(null),
+      entitlementsService
+        ? entitlementsService.getProfessionalLicenseSnapshot(professional.id).catch(() => null)
+        : Promise.resolve(null),
     ]);
+
+    const parsedWsCookie = parseWorkspaceContextCookie(rawWorkspaceCookie);
+    const preferredClinicId =
+      parsedWsCookie?.mode === 'clinic' ? parsedWsCookie.clinicId : null;
+    const clinicSummary = deps.clinicService
+      ? await deps.clinicService
+          .getClinicSummaryForBoot(
+            professional.id,
+            licenseSnapshot?.entitlements ?? null,
+            preferredClinicId,
+          )
+          .catch(() => null)
+      : null;
+    const workspaceContext = resolveEffectiveWorkspaceContext(
+      clinicSummary,
+      rawWorkspaceCookie,
+    );
+    if (clinicSummary) {
+      clinicSummary.workspaceContext = workspaceContext;
+    }
 
     return {
       greeting,
@@ -671,12 +947,25 @@ export async function registerPanelRoutes(
       currentMonthLabel,
       pendingRequestsCount,
       publicBookingUrl,
+      publicSlug: professional.slug,
+      email: bootstrapProfile.publicEmail || bootstrapProfile.email || null,
+      crp: bootstrapProfile.crp || null,
       displayName,
       topSub,
       avatarUrl: bootstrapProfile.avatarUrl ?? null,
       initials: bootstrapProfile.initials || 'VP',
       googleCalendarConnected: Boolean(bootstrapProfile.googleCalendarConnected),
       initialTodayInsight,
+      workspaceContext,
+      ...(clinicSummary ? { clinicSummary } : {}),
+      ...(licenseSnapshot
+        ? {
+            planTier: licenseSnapshot.planTier,
+            subscriptionStatus: licenseSnapshot.status,
+            entitlements: licenseSnapshot.entitlements,
+            subscriptionAccess: licenseSnapshot.access,
+          }
+        : {}),
     };
   }
   app.get('/login', async (request, reply) => {
@@ -686,6 +975,9 @@ export async function registerPanelRoutes(
     );
     const query = (request.query ?? {}) as { next?: unknown };
     if (professional) {
+      if (professional.accountStatus === 'pending_approval') {
+        return reply.redirect('/aguardando-ativacao');
+      }
       const target = sanitizePanelReturnPath(
         typeof query.next === 'string' ? query.next : undefined,
       );
@@ -710,10 +1002,9 @@ export async function registerPanelRoutes(
     }
 
     if (!isAccountActive(professional)) {
-      const status =
-        professional.accountStatus === 'suspended'
-          ? 'suspended'
-          : 'pending_approval';
+      if (professional.accountStatus !== 'suspended') {
+        return reply.redirect('/aguardando-ativacao');
+      }
       return reply
         .status(403)
         .header('content-type', 'text/html; charset=utf-8')
@@ -721,7 +1012,7 @@ export async function registerPanelRoutes(
         .header('x-robots-tag', 'noindex, nofollow')
         .send(
           renderAccountStatusPage({
-            status,
+            status: 'suspended',
             name: professional.name,
             email: professional.email,
             site,
@@ -730,7 +1021,12 @@ export async function registerPanelRoutes(
     }
 
     const bootstrapProfile = deps.panelService.formatPublicProfile(professional);
-    const ssrShell = await buildSsrShellData(professional, bootstrapProfile, 'overview');
+    const ssrShell = await buildSsrShellData(
+      professional,
+      bootstrapProfile,
+      'overview',
+      cookies[WORKSPACE_CTX_COOKIE_NAME],
+    );
     return reply
       .status(200)
       .header('content-type', 'text/html; charset=utf-8')
@@ -759,6 +1055,8 @@ export async function registerPanelRoutes(
     '/painel/pacientes': 'patients',
     '/painel/financeiro': 'finance',
     '/painel/horarios': 'availability',
+    '/painel/sala': 'shared-room',
+    '/painel/clinica': 'clinic',
     '/painel/configuracoes': 'settings',
   };
 
@@ -773,10 +1071,9 @@ export async function registerPanelRoutes(
       }
 
       if (!isAccountActive(professional)) {
-        const status =
-          professional.accountStatus === 'suspended'
-            ? 'suspended'
-            : 'pending_approval';
+        if (professional.accountStatus !== 'suspended') {
+          return reply.redirect('/aguardando-ativacao');
+        }
         return reply
           .status(403)
           .header('content-type', 'text/html; charset=utf-8')
@@ -784,7 +1081,7 @@ export async function registerPanelRoutes(
           .header('x-robots-tag', 'noindex, nofollow')
           .send(
             renderAccountStatusPage({
-              status,
+              status: 'suspended',
               name: professional.name,
               email: professional.email,
               site,
@@ -794,7 +1091,30 @@ export async function registerPanelRoutes(
 
       const activeTab = subRouteToTab[subRoute] ?? 'overview';
       const bootstrapProfile = deps.panelService.formatPublicProfile(professional);
-      const ssrShell = await buildSsrShellData(professional, bootstrapProfile, activeTab);
+      const ssrShell = await buildSsrShellData(
+        professional,
+        bootstrapProfile,
+        activeTab,
+        cookies[WORKSPACE_CTX_COOKIE_NAME],
+      );
+      const ent = ssrShell.entitlements;
+      const canShareRooms = ent
+        ? Boolean(ent.canShareRooms)
+        : Boolean(ssrShell.clinicSummary?.hasActiveClinic);
+      const hasFullClinicCaps = ent
+        ? Boolean(ent.canUseRoomView || ent.canUseReception || ent.canUseClinicFinance)
+        : Boolean(
+            ssrShell.clinicSummary?.canUseRoomView ||
+              ssrShell.clinicSummary?.canUseReception ||
+              ssrShell.clinicSummary?.canUseClinicFinance,
+          );
+      const canAccessSharedRoomHub = Boolean(canShareRooms && !hasFullClinicCaps);
+      if (activeTab === 'clinic' && !hasFullClinicCaps) {
+        return reply.redirect(canAccessSharedRoomHub ? '/painel/sala' : '/painel');
+      }
+      if (activeTab === 'shared-room' && !canAccessSharedRoomHub) {
+        return reply.redirect(hasFullClinicCaps ? '/painel/clinica' : '/painel');
+      }
       return reply
         .status(200)
         .header('content-type', 'text/html; charset=utf-8')
@@ -824,7 +1144,34 @@ export async function registerPanelRoutes(
     panelApp.addHook('preHandler', requireAuth);
 
     panelApp.setErrorHandler((error, request, reply) => {
+      if (error instanceof EntitlementError) {
+        return reply.status(error.statusCode).send({
+          error: error.message,
+          code: error.code,
+        });
+      }
+      if (error instanceof RbacForbiddenError) {
+        return reply.status(error.statusCode).send({
+          error: error.message,
+          code: error.code,
+        });
+      }
+      if (error instanceof ClinicError) {
+        return reply.status(error.statusCode).send({
+          error: error.message,
+          ...(error.code ? { code: error.code } : {}),
+        });
+      }
+      if (isRoomOverlapDbError(error)) {
+        return reply.status(409).send({
+          error: ROOM_CONFLICT_MESSAGE,
+          code: 'ROOM_CONFLICT',
+        });
+      }
       if (error instanceof PanelError) {
+        return reply.status(error.statusCode).send({ error: error.message });
+      }
+      if (error instanceof ClinicalRoutineError) {
         return reply.status(error.statusCode).send({ error: error.message });
       }
       if (error instanceof AuthError) {
@@ -847,6 +1194,99 @@ export async function registerPanelRoutes(
         'Erro interno no painel profissional',
       );
       return reply.status(500).send({ error: 'Erro interno do servidor.' });
+    });
+
+    panelApp.get('/api/panel/entitlements', async (request, reply) => {
+      if (!entitlementsService) {
+        return reply.status(503).send({ error: 'Serviço de licenças indisponível.' });
+      }
+      const snapshot = await entitlementsService.getProfessionalLicenseSnapshot(
+        request.professional!.id,
+      );
+      return reply.status(200).header('cache-control', 'no-store').send(snapshot);
+    });
+
+    panelApp.post('/api/panel/workspace-context', async (request, reply) => {
+      const schema = z.object({
+        mode: z.enum(['personal', 'clinic']),
+        clinicId: z.string().uuid().nullable().optional(),
+      });
+      const body = schema.safeParse(request.body ?? {});
+      if (!body.success) {
+        return reply.status(400).send({ error: 'Contexto de espaço inválido.' });
+      }
+      const professionalId = request.professional!.id;
+      const entSnap = entitlementsService
+        ? await entitlementsService.getProfessionalLicenseSnapshot(professionalId).catch(() => null)
+        : null;
+      const summary = deps.clinicService
+        ? await deps.clinicService
+            .getClinicSummaryForBoot(
+              professionalId,
+              entSnap?.entitlements ?? null,
+              body.data.mode === 'clinic' ? (body.data.clinicId ?? null) : null,
+            )
+            .catch(() => null)
+        : null;
+
+      if (summary?.hasActiveClinic && summary.role === 'receptionist' && body.data.mode === 'personal') {
+        return reply.status(403).send({
+          error: 'Contas de recepção atuam exclusivamente no contexto da clínica.',
+          code: 'RECEPTIONIST_CLINIC_ONLY',
+        });
+      }
+
+      if (body.data.mode === 'clinic') {
+        if (!summary || !summary.hasActiveClinic || !summary.clinicId) {
+          return reply.status(403).send({
+            error: 'Nenhum espaço de clínica ou sala compartilhada ativo para esta conta.',
+            code: 'CLINIC_ACCESS_DENIED',
+          });
+        }
+        if (
+          body.data.clinicId &&
+          !(summary.memberships ?? []).some((m) => m.clinicId === body.data.clinicId) &&
+          summary.clinicId !== body.data.clinicId
+        ) {
+          return reply.status(403).send({
+            error: 'Você não possui vínculo ativo com esta clínica.',
+            code: 'CLINIC_ACCESS_DENIED',
+          });
+        }
+      }
+
+      const targetClinicId =
+        body.data.mode === 'clinic'
+          ? (body.data.clinicId ?? summary?.clinicId ?? null)
+          : (summary?.clinicId ?? null);
+      const cookieValue =
+        body.data.mode === 'personal'
+          ? 'personal'
+          : targetClinicId
+            ? `clinic:${targetClinicId}`
+            : 'clinic';
+      const isSecure = deps.env
+        ? isSecureCookieRequest(deps.env, request)
+        : request.protocol === 'https';
+
+      reply.header(
+        'set-cookie',
+        serializeCookie(WORKSPACE_CTX_COOKIE_NAME, cookieValue, {
+          httpOnly: true,
+          sameSite: 'Lax',
+          secure: isSecure,
+          path: '/',
+          maxAgeSeconds: 60 * 60 * 24 * 180,
+        }),
+      );
+
+      return reply.status(200).header('cache-control', 'no-store').send({
+        ok: true,
+        workspaceContext: {
+          mode: body.data.mode,
+          clinicId: targetClinicId,
+        },
+      });
     });
 
     panelApp.get('/api/panel/summary', async (request, reply) => {
@@ -1070,6 +1510,11 @@ export async function registerPanelRoutes(
     });
 
     panelApp.post('/api/panel/agenda-items', async (request, reply) => {
+      if (entitlementsService) {
+        await entitlementsService.assertOperationalAccessForProfessional(
+          request.professional!.id,
+        );
+      }
       const body = createAgendaItemSchema.safeParse(request.body ?? {});
       if (!body.success) {
         const firstIssue = body.error.issues[0]?.message;
@@ -1161,6 +1606,129 @@ export async function registerPanelRoutes(
       return reply.status(200).send(result);
     });
 
+    panelApp.get('/api/panel/holidays/catalog/ufs', async (_request, reply) => {
+      return reply.status(200).send(deps.panelService.listHolidayCatalogUfs());
+    });
+
+    panelApp.get('/api/panel/holidays/catalog/cities', async (request, reply) => {
+      const query = holidayCatalogCitiesQuerySchema.safeParse(request.query);
+      if (!query.success) {
+        return reply.status(400).send({ error: 'Informe uma UF válida.' });
+      }
+      const result = deps.panelService.searchHolidayCatalogCities(
+        query.data.uf,
+        query.data.q,
+        query.data.limit,
+      );
+      return reply.status(200).send(result);
+    });
+
+    panelApp.get('/api/panel/holidays/catalog/preview', async (request, reply) => {
+      const query = holidayCatalogPreviewQuerySchema.safeParse(request.query);
+      if (!query.success) {
+        return reply
+          .status(400)
+          .send({ error: 'Informe um estado válido para pré-visualização.' });
+      }
+      const result = await deps.panelService.previewHolidayCatalog(
+        request.professional!.id,
+        query.data.uf,
+        query.data.city || null,
+        query.data.year,
+      );
+      return reply.status(200).send(result);
+    });
+
+    const handleRemoveHolidayLocation = async (
+      request: { professional?: { id: string } | null; body: unknown },
+      reply: { status: (code: number) => { send: (payload: unknown) => unknown } },
+    ) => {
+      const body = holidayLocationRemoveBodySchema.safeParse(request.body ?? {});
+      if (!body.success) {
+        return reply
+          .status(400)
+          .send({ error: 'Dados inválidos para remover a localidade.' });
+      }
+      const result = await deps.panelService.removeHolidaysByLocation(
+        request.professional!.id,
+        body.data,
+      );
+      return reply.status(200).send(result);
+    };
+
+    panelApp.delete('/api/panel/holidays/location', handleRemoveHolidayLocation);
+    panelApp.post('/api/panel/holidays/location/remove', handleRemoveHolidayLocation);
+
+    panelApp.post('/api/panel/holidays/import', async (request, reply) => {
+      const body = holidayImportBodySchema.safeParse(request.body ?? {});
+      if (!body.success) {
+        const firstIssue = body.error.issues[0]?.message;
+        return reply
+          .status(400)
+          .send({ error: firstIssue ?? 'Dados inválidos para importação de feriados.' });
+      }
+      const result = await deps.panelService.importHolidaysFromCatalog(
+        request.professional!.id,
+        body.data,
+      );
+      return reply.status(200).send(result);
+    });
+
+    panelApp.post('/api/panel/holidays/custom', async (request, reply) => {
+      const body = holidayCustomBodySchema.safeParse(request.body ?? {});
+      if (!body.success) {
+        const firstIssue = body.error.issues[0]?.message;
+        return reply
+          .status(400)
+          .send({ error: firstIssue ?? 'Dados inválidos para cadastro de feriado.' });
+      }
+      const result = await deps.panelService.createCustomHoliday(
+        request.professional!.id,
+        body.data,
+      );
+      return reply.status(201).send(result);
+    });
+
+    panelApp.patch('/api/panel/holidays/:id/toggle', async (request, reply) => {
+      const params = holidayIdParamsSchema.safeParse(request.params);
+      const body = holidayToggleBodySchema.safeParse(request.body ?? {});
+      if (!params.success || !body.success) {
+        return reply
+          .status(400)
+          .send({ error: 'Parâmetros inválidos para atualizar o feriado.' });
+      }
+      const result = await deps.panelService.toggleHolidayById(
+        request.professional!.id,
+        params.data.id,
+        body.data,
+      );
+      return reply.status(200).send(result);
+    });
+
+    panelApp.delete('/api/panel/holidays/:id', async (request, reply) => {
+      const params = holidayIdParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.status(400).send({ error: 'Identificador inválido.' });
+      }
+      const result = await deps.panelService.deleteHolidayById(
+        request.professional!.id,
+        params.data.id,
+      );
+      return reply.status(200).send(result);
+    });
+
+    panelApp.post('/api/panel/holidays/:id/restore', async (request, reply) => {
+      const params = holidayIdParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.status(400).send({ error: 'Identificador inválido.' });
+      }
+      const result = await deps.panelService.restoreHolidayById(
+        request.professional!.id,
+        params.data.id,
+      );
+      return reply.status(200).send(result);
+    });
+
     panelApp.post('/api/panel/holidays/:date/open', async (request, reply) => {
       const params = holidayDateParamsSchema.safeParse(request.params);
       const body = openHolidayBodySchema.safeParse(request.body ?? {});
@@ -1243,14 +1811,113 @@ export async function registerPanelRoutes(
         .send({ pendingCount: Number(pendingCount || 0), latestCreatedAt });
     });
 
+    const resolveOpCtx = async (
+      request: import('fastify').FastifyRequest,
+      explicitTarget?: string | null,
+    ): Promise<OperationalContext> =>
+      resolveOperationalContext(
+        deps.prisma ?? ({} as PrismaClient),
+        entitlementsService,
+        request,
+        explicitTarget,
+      );
+
+    const resolveOpCtxForAppointment = async (
+      request: import('fastify').FastifyRequest,
+      appointmentId: string,
+    ): Promise<OperationalContext> => {
+      const ctx = await resolveOpCtx(request);
+      if (ctx.clinicId && ctx.canManageAllAgendas && !ctx.isActingOnBehalf && deps.prisma?.appointment?.findUnique) {
+        const row = await deps.prisma.appointment
+          .findUnique({ where: { id: appointmentId }, select: { professionalId: true } })
+          .catch(() => null);
+        if (row?.professionalId && row.professionalId !== ctx.loggedProfessionalId) {
+          return resolveOpCtx(request, row.professionalId);
+        }
+      }
+      return ctx;
+    };
+
+    const resolveOpCtxForPatient = async (
+      request: import('fastify').FastifyRequest,
+      patientId: string,
+    ): Promise<OperationalContext> => {
+      const ctx = await resolveOpCtx(request);
+      if (ctx.clinicId && ctx.canManageAllAgendas && !ctx.isActingOnBehalf && deps.prisma?.patient?.findUnique) {
+        const row = await deps.prisma.patient
+          .findUnique({ where: { id: patientId }, select: { professionalId: true } })
+          .catch(() => null);
+        if (row?.professionalId && row.professionalId !== ctx.loggedProfessionalId) {
+          return resolveOpCtx(request, row.professionalId);
+        }
+      }
+      return ctx;
+    };
+
+    const sanitizePatientRowForReception = (
+      p: Record<string, unknown>,
+      professionalId: string,
+      professionalName?: string | null,
+    ) => ({
+      id: p.id,
+      name: p.name ?? 'Paciente',
+      phone: p.phone ?? '',
+      email: p.email ?? null,
+      cpf: p.cpf ?? null,
+      status: p.status ?? 'ACTIVE',
+      professionalId,
+      professionalName: professionalName ?? null,
+      nextAppointment: p.nextAppointment ?? null,
+    });
+
+    const sanitizePatientDetailForNonOwner = (
+      detail: Record<string, unknown>,
+      ctx: OperationalContext,
+    ) => {
+      const patient = (detail.patient ?? {}) as Record<string, unknown>;
+      const safePatient = { ...patient };
+      delete safePatient.anamnesisNotes;
+      delete safePatient.clinicalHistory;
+      delete safePatient.notes;
+      return {
+        ...detail,
+        patient: safePatient,
+        evolutions: [],
+        issuedDocuments: [],
+        payments: ctx.canManageFinance ? (detail.payments ?? []) : [],
+        isReceptionView: true,
+      };
+    };
+
+    const writeAudit = async (
+      ctx: OperationalContext,
+      entityType: 'appointment' | 'booking_request' | 'payment' | 'room' | 'member',
+      entityId: string,
+      action: string,
+      metadata?: Record<string, unknown>,
+    ) => {
+      if (!ctx.clinicId || !deps.prisma) return;
+      await recordClinicAuditLog(deps.prisma, {
+        clinicId: ctx.clinicId,
+        actorUserId: ctx.loggedProfessionalId,
+        targetProfessionalId: ctx.actingProfessionalId,
+        entityType,
+        entityId,
+        action,
+        metadata,
+      });
+    };
+
     panelApp.get('/api/panel/booking-requests', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
       const result = await deps.panelService.listBookingRequests(
-        request.professional!.id,
+        ctx.actingProfessionalId,
       );
       return reply.status(200).send(result);
     });
 
     panelApp.get('/api/panel/slots-preview', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
       const query = slotsPreviewQuerySchema.safeParse(request.query);
       if (!query.success) {
         return reply.status(400).send({
@@ -1258,13 +1925,14 @@ export async function registerPanelRoutes(
         });
       }
       const result = await deps.panelService.getSlotsPreview(
-        request.professional!.id,
+        ctx.actingProfessionalId,
         query.data.date,
       );
       return reply.status(200).send(result);
     });
 
     panelApp.get('/api/panel/appointments', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
       const query = appointmentsQuerySchema.safeParse(request.query);
       if (!query.success) {
         return reply.status(400).send({
@@ -1274,7 +1942,7 @@ export async function registerPanelRoutes(
       }
 
       const result = await deps.panelService.listAppointments(
-        request.professional!.id,
+        ctx.actingProfessionalId,
         query.data,
       );
       return reply.status(200).send(result);
@@ -1298,9 +1966,18 @@ export async function registerPanelRoutes(
       durationMinutes: data.durationMinutes,
       priceCents: data.priceCents,
       notes: data.notes,
+      roomId: data.roomId,
+      useSharedRoom: data.useSharedRoom,
+      packageId: data.packageId,
     });
 
     panelApp.post('/api/panel/appointments', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
+      if (entitlementsService) {
+        await entitlementsService.assertOperationalAccessForProfessional(
+          ctx.actingProfessionalId,
+        );
+      }
       const body = createManualAppointmentSchema.safeParse(request.body);
       if (!body.success) {
         const firstIssue = body.error.issues[0]?.message;
@@ -1313,7 +1990,7 @@ export async function registerPanelRoutes(
       const basePayload = mapAppointmentPayload(body.data);
       if (body.data.recurrence) {
         const result = await deps.panelService.createRecurringAppointments(
-          request.professional!.id,
+          ctx.actingProfessionalId,
           {
             ...basePayload,
             recurrence: {
@@ -1328,17 +2005,37 @@ export async function registerPanelRoutes(
             },
           },
         );
+        if (ctx.isActingOnBehalf && result.appointment?.id) {
+          await writeAudit(ctx, 'appointment', result.appointment.id, 'recurring_created', {
+            modality: basePayload.modality,
+            count: result.createdCount,
+          });
+        }
         return reply.status(201).send(result);
       }
 
       const result = await deps.panelService.createManualAppointment(
-        request.professional!.id,
+        ctx.actingProfessionalId,
         basePayload,
       );
+      if (ctx.isActingOnBehalf || result.appointment?.roomId) {
+        await writeAudit(ctx, 'appointment', result.appointment.id, 'appointment_created', {
+          startsAt: result.appointment.startsAt,
+          endsAt: result.appointment.endsAt,
+          roomId: result.appointment.roomId ?? null,
+          modality: result.appointment.modality,
+        });
+      }
       return reply.status(201).send(result);
     });
 
     panelApp.post('/api/panel/appointments/recurring', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
+      if (entitlementsService) {
+        await entitlementsService.assertOperationalAccessForProfessional(
+          ctx.actingProfessionalId,
+        );
+      }
       const body = createRecurringAppointmentsSchema.safeParse(request.body);
       if (!body.success) {
         const firstIssue = body.error.issues[0]?.message;
@@ -1350,7 +2047,7 @@ export async function registerPanelRoutes(
 
       const basePayload = mapAppointmentPayload(body.data);
       const result = await deps.panelService.createRecurringAppointments(
-        request.professional!.id,
+        ctx.actingProfessionalId,
         {
           ...basePayload,
           recurrence: {
@@ -1365,6 +2062,12 @@ export async function registerPanelRoutes(
           },
         },
       );
+      if (ctx.isActingOnBehalf && result.appointment?.id) {
+        await writeAudit(ctx, 'appointment', result.appointment.id, 'recurring_created', {
+          modality: basePayload.modality,
+          count: result.createdCount,
+        });
+      }
       return reply.status(201).send(result);
     });
 
@@ -1373,10 +2076,26 @@ export async function registerPanelRoutes(
       if (!params.success) {
         return reply.status(400).send({ error: 'ID inválido.' });
       }
+      const ctx = await resolveOpCtxForAppointment(request, params.data.id);
       const detail = await deps.panelService.getAppointmentDetail(
-        request.professional!.id,
+        ctx.actingProfessionalId,
         params.data.id,
       );
+      if (ctx.clinicRole === 'receptionist' || ctx.isActingOnBehalf) {
+        const safeDetail = {
+          ...detail,
+          sessionTranscript: null,
+          hasQuickDraft: false,
+          preSessionSummary: {
+            financial: ctx.canManageFinance ? detail.preSessionSummary?.financial : null,
+            lastEvolution: null,
+          },
+        };
+        return reply
+          .status(200)
+          .header('cache-control', 'no-store')
+          .send(safeDetail);
+      }
       return reply
         .status(200)
         .header('cache-control', 'no-store')
@@ -1400,8 +2119,13 @@ export async function registerPanelRoutes(
               'Parâmetros ou conteúdo inválidos para salvar transcrição.',
           });
         }
+        const ctx = await resolveOpCtx(request);
+        await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx, {
+          kind: 'appointment',
+          id: params.data.id,
+        });
         const result = await deps.panelService.updateAppointmentTranscript(
-          request.professional!.id,
+          ctx.loggedProfessionalId,
           params.data.id,
           body.data.sessionTranscript,
         );
@@ -1413,7 +2137,7 @@ export async function registerPanelRoutes(
     );
 
     const handleReschedule = async (
-      professionalId: string,
+      request: import('fastify').FastifyRequest,
       rawParams: unknown,
       rawBody: unknown,
     ) => {
@@ -1431,11 +2155,26 @@ export async function registerPanelRoutes(
           },
         };
       }
+      const ctx = await resolveOpCtxForAppointment(request, params.data.id);
+      const normalizedScope: 'SINGLE' | 'FUTURE' | undefined = body.data.scope
+        ? (body.data.scope.toUpperCase() as 'SINGLE' | 'FUTURE')
+        : undefined;
       const result = await deps.panelService.rescheduleAppointment(
-        professionalId,
+        ctx.actingProfessionalId,
         params.data.id,
-        body.data,
+        {
+          ...body.data,
+          scope: normalizedScope,
+        },
       );
+      if (ctx.isActingOnBehalf || body.data.roomId !== undefined) {
+        await writeAudit(ctx, 'appointment', params.data.id, 'appointment_rescheduled', {
+          startsAt: result.appointment?.startsAt ?? null,
+          endsAt: result.appointment?.endsAt ?? null,
+          roomId: result.appointment?.roomId ?? null,
+          modality: result.appointment?.modality ?? null,
+        });
+      }
       return {
         status: 200 as const,
         payload: result,
@@ -1444,18 +2183,112 @@ export async function registerPanelRoutes(
 
     panelApp.patch('/api/panel/appointments/:id', async (request, reply) => {
       const res = await handleReschedule(
-        request.professional!.id,
+        request,
         request.params,
         request.body,
       );
       return reply.status(res.status).send(res.payload);
     });
 
+    panelApp.patch('/api/appointments/:id', async (request, reply) => {
+      const res = await handleReschedule(
+        request,
+        request.params,
+        request.body,
+      );
+      return reply.status(res.status).send(res.payload);
+    });
+
+    const handleCreateAppointmentSeries = async (request: any, reply: any) => {
+      const ctx = await resolveOpCtx(request);
+      if (entitlementsService) {
+        await entitlementsService.assertOperationalAccessForProfessional(
+          ctx.actingProfessionalId,
+        );
+      }
+      const body = createAppointmentSeriesSchema.safeParse(request.body ?? {});
+      if (!body.success) {
+        const firstIssue = body.error.issues[0]?.message;
+        return reply.status(400).send({
+          error: firstIssue ?? 'Dados inválidos para criar série recorrente.',
+          details: body.error.flatten().fieldErrors,
+        });
+      }
+      const rawFreq = body.data.frequency.toLowerCase() as 'weekly' | 'biweekly';
+      const result = await deps.panelService.createAppointmentSeries(
+        ctx.actingProfessionalId,
+        {
+          patientId: body.data.patientId,
+          startDate: (body.data.startDate ?? body.data.date)!,
+          startTime: (body.data.startTime ?? body.data.time)!,
+          durationMinutes: body.data.durationMinutes,
+          frequency: rawFreq,
+          modality: body.data.modality,
+          roomId: body.data.roomId,
+          useSharedRoom: body.data.useSharedRoom,
+          packageId: body.data.packageId,
+          skipBlockedHolidays:
+            body.data.skipBlockedHolidays ?? body.data.skip_blocked_holidays ?? true,
+          skipConflicts: body.data.skipConflicts ?? false,
+          totalOccurrences:
+            body.data.totalOccurrences ?? body.data.occurrences ?? null,
+          untilDate: body.data.untilDate ?? null,
+          notes: body.data.notes ?? null,
+        },
+      );
+      if (ctx.isActingOnBehalf && result.series?.id) {
+        await writeAudit(ctx, 'appointment', result.series.id, 'recurring_created', {
+          modality: body.data.modality,
+          count: result.createdCount,
+        });
+      }
+      return reply.status(201).send(result);
+    };
+
+    panelApp.post('/api/appointments/series', handleCreateAppointmentSeries);
+    panelApp.post('/api/panel/appointments/series', handleCreateAppointmentSeries);
+
+    const handleDeleteAppointmentWithScope = async (request: any, reply: any) => {
+      const params = appointmentParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.status(400).send({ error: 'ID inválido.' });
+      }
+      const queryParsed = cancelAppointmentScopeSchema.safeParse(request.query ?? {});
+      const bodyParsed = cancelAppointmentScopeSchema.safeParse(request.body ?? {});
+      const rawScope =
+        (queryParsed.success ? queryParsed.data.scope : undefined) ??
+        (bodyParsed.success ? bodyParsed.data.scope : undefined) ??
+        'single';
+      const scope = rawScope.toLowerCase() === 'future' ? 'future' : 'single';
+
+      const ctx = await resolveOpCtxForAppointment(request, params.data.id);
+      if (entitlementsService) {
+        await entitlementsService.assertOperationalAccessForProfessional(
+          ctx.actingProfessionalId,
+        );
+      }
+      const result = await deps.panelService.cancelAppointmentWithScope(
+        ctx.actingProfessionalId,
+        params.data.id,
+        scope,
+      );
+      if (ctx.isActingOnBehalf) {
+        await writeAudit(ctx, 'appointment', params.data.id, 'appointment_cancelled', {
+          status: 'CANCELLED',
+          count: result.cancelledCount,
+        });
+      }
+      return reply.status(200).send(result);
+    };
+
+    panelApp.delete('/api/appointments/:id', handleDeleteAppointmentWithScope);
+    panelApp.delete('/api/panel/appointments/:id', handleDeleteAppointmentWithScope);
+
     panelApp.patch(
       '/api/panel/appointments/:id/reschedule',
       async (request, reply) => {
         const res = await handleReschedule(
-          request.professional!.id,
+          request,
           request.params,
           request.body,
         );
@@ -1470,10 +2303,26 @@ export async function registerPanelRoutes(
         if (!params.success) {
           return reply.status(400).send({ error: 'ID inválido.' });
         }
+        const ctx = await resolveOpCtxForAppointment(request, params.data.id);
+        if (entitlementsService) {
+          await entitlementsService.assertOperationalAccessForProfessional(
+            ctx.actingProfessionalId,
+          );
+        }
+        const approveBodySchema = z.object({
+          roomId: z.string().uuid().nullable().optional(),
+          useSharedRoom: z.boolean().optional(),
+        });
+        const approveBody = approveBodySchema.safeParse(request.body ?? {});
         const result = await deps.panelService.approveAppointment(
-          request.professional!.id,
+          ctx.actingProfessionalId,
           params.data.id,
+          approveBody.success ? approveBody.data : undefined,
         );
+        await writeAudit(ctx, 'booking_request', params.data.id, 'request_approved', {
+          status: 'CONFIRMED',
+          roomId: (result.appointment as { roomId?: string | null })?.roomId ?? null,
+        });
         return reply.status(200).send(result);
       },
     );
@@ -1486,11 +2335,15 @@ export async function registerPanelRoutes(
         if (!params.success || !body.success) {
           return reply.status(400).send({ error: 'Dados inválidos para recusa.' });
         }
+        const ctx = await resolveOpCtxForAppointment(request, params.data.id);
         const result = await deps.panelService.rejectAppointment(
-          request.professional!.id,
+          ctx.actingProfessionalId,
           params.data.id,
           body.data.reason ?? null,
         );
+        await writeAudit(ctx, 'booking_request', params.data.id, 'request_rejected', {
+          status: 'CANCELLED',
+        });
         return reply.status(200).send(result);
       },
     );
@@ -1505,30 +2358,42 @@ export async function registerPanelRoutes(
             error: 'Parâmetros ou situação inválidos.',
           });
         }
-
+        const ctx = await resolveOpCtxForAppointment(request, params.data.id);
         const updated = await deps.panelService.updateAppointmentStatus(
-          request.professional!.id,
+          ctx.actingProfessionalId,
           params.data.id,
           body.data.status,
+          undefined,
+          body.data.absenceBillingMode
+            ? { absenceBillingMode: body.data.absenceBillingMode }
+            : undefined,
         );
+        await writeAudit(ctx, 'appointment', params.data.id, 'appointment_status_updated', {
+          status: body.data.status,
+          ...(body.data.absenceBillingMode
+            ? { absenceBillingMode: body.data.absenceBillingMode }
+            : {}),
+        });
         return reply.status(200).send(updated);
       },
     );
 
     panelApp.get('/api/panel/waiting-list', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
       const patients = await deps.panelService.listWaitingListPatients(
-        request.professional!.id,
+        ctx.actingProfessionalId,
       );
       return reply.status(200).send({ patients });
     });
 
     panelApp.get('/api/panel/patients', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
       const query = patientsQuerySchema.safeParse(request.query);
       if (!query.success) {
         return reply.status(400).send({ error: 'Busca inválida.' });
       }
       const result = await deps.panelService.listPatients(
-        request.professional!.id,
+        ctx.actingProfessionalId,
         {
           q: query.data.q,
           status: query.data.status || undefined,
@@ -1543,10 +2408,37 @@ export async function registerPanelRoutes(
           pageSize: query.data.pageSize,
         },
       );
+      if (ctx.clinicRole === 'receptionist' || ctx.isActingOnBehalf) {
+        const targetProf = deps.prisma?.professional?.findUnique
+          ? await deps.prisma.professional
+              .findUnique({
+                where: { id: ctx.actingProfessionalId },
+                select: { displayName: true, name: true },
+              })
+              .catch(() => null)
+          : null;
+        const profName = targetProf ? (targetProf.displayName || targetProf.name) : null;
+        return reply.status(200).send({
+          ...result,
+          patients: (result.patients ?? []).map((p) =>
+            sanitizePatientRowForReception(
+              p as unknown as Record<string, unknown>,
+              ctx.actingProfessionalId,
+              profName,
+            ),
+          ),
+        });
+      }
       return reply.status(200).send(result);
     });
 
     panelApp.post('/api/panel/patients', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
+      if (entitlementsService) {
+        await entitlementsService.assertOperationalAccessForProfessional(
+          ctx.actingProfessionalId,
+        );
+      }
       const body = createPatientSchema.safeParse(request.body);
       if (!body.success) {
         const firstIssue = body.error.issues[0]?.message;
@@ -1556,14 +2448,26 @@ export async function registerPanelRoutes(
         });
       }
 
+      const payload = {
+        ...body.data,
+        email: body.data.email || null,
+        birthDate: body.data.birthDate || null,
+        ...(ctx.clinicRole === 'receptionist' || ctx.isActingOnBehalf
+          ? { notes: undefined }
+          : {}),
+      };
       const created = await deps.panelService.createPatient(
-        request.professional!.id,
-        {
-          ...body.data,
-          email: body.data.email || null,
-          birthDate: body.data.birthDate || null,
-        },
+        ctx.actingProfessionalId,
+        payload,
       );
+      if (ctx.clinicRole === 'receptionist' || ctx.isActingOnBehalf) {
+        return reply.status(201).send(
+          sanitizePatientDetailForNonOwner(
+            created as unknown as Record<string, unknown>,
+            ctx,
+          ),
+        );
+      }
       return reply.status(201).send(created);
     });
 
@@ -1572,11 +2476,19 @@ export async function registerPanelRoutes(
       if (!params.success) {
         return reply.status(400).send({ error: 'ID de paciente inválido.' });
       }
-
+      const ctx = await resolveOpCtxForPatient(request, params.data.id);
       const detail = await deps.panelService.getPatientDetail(
-        request.professional!.id,
+        ctx.actingProfessionalId,
         params.data.id,
       );
+      if (ctx.clinicRole === 'receptionist' || ctx.isActingOnBehalf) {
+        return reply.status(200).send(
+          sanitizePatientDetailForNonOwner(
+            detail as unknown as Record<string, unknown>,
+            ctx,
+          ),
+        );
+      }
       return reply.status(200).send(detail);
     });
 
@@ -1585,9 +2497,14 @@ export async function registerPanelRoutes(
       if (!params.success) {
         return reply.status(400).send({ error: 'ID de paciente inválido.' });
       }
+      const ctx = await resolveOpCtx(request);
+      await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx, {
+        kind: 'patient',
+        id: params.data.id,
+      });
 
       const payload = await deps.panelService.exportPatientData(
-        request.professional!.id,
+        ctx.loggedProfessionalId,
         params.data.id,
       );
 
@@ -1622,26 +2539,39 @@ export async function registerPanelRoutes(
           details: body.success ? undefined : body.error.flatten().fieldErrors,
         });
       }
-
+      const ctx = await resolveOpCtxForPatient(request, params.data.id);
       const updated = await deps.panelService.updatePatient(
-        request.professional!.id,
+        ctx.actingProfessionalId,
         params.data.id,
         {
           ...body.data,
           email: body.data.email === '' ? null : body.data.email,
           birthDate: body.data.birthDate === '' ? null : body.data.birthDate,
+          ...(ctx.clinicRole === 'receptionist' || ctx.isActingOnBehalf
+            ? { notes: undefined }
+            : {}),
         },
       );
+      if (ctx.clinicRole === 'receptionist' || ctx.isActingOnBehalf) {
+        return reply.status(200).send(
+          sanitizePatientDetailForNonOwner(
+            updated as unknown as Record<string, unknown>,
+            ctx,
+          ),
+        );
+      }
       return reply.status(200).send(updated);
     });
 
     panelApp.get('/api/panel/finance', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
+      assertFinanceAccess(ctx);
       const query = financeQuerySchema.safeParse(request.query);
       if (!query.success) {
         return reply.status(400).send({ error: 'Filtros financeiros inválidos.' });
       }
       const result = await deps.panelService.getFinance(
-        request.professional!.id,
+        ctx.actingProfessionalId,
         query.data,
       );
       return reply.status(200).send(result);
@@ -1652,8 +2582,10 @@ export async function registerPanelRoutes(
       if (!params.success) {
         return reply.status(400).send({ error: 'ID inválido.' });
       }
+      const ctx = await resolveOpCtxForAppointment(request, params.data.id);
+      assertFinanceAccess(ctx);
       const result = await deps.panelService.generateAppointmentPix(
-        request.professional!.id,
+        ctx.actingProfessionalId,
         params.data.id,
       );
       return reply.status(200).send(result);
@@ -1666,8 +2598,10 @@ export async function registerPanelRoutes(
         if (!params.success) {
           return reply.status(400).send({ error: 'ID inválido.' });
         }
+        const ctx = await resolveOpCtxForAppointment(request, params.data.id);
+        assertFinanceAccess(ctx);
         const result = await deps.panelService.sendAppointmentPixEmail(
-          request.professional!.id,
+          ctx.actingProfessionalId,
           params.data.id,
         );
         return reply.status(200).send(result);
@@ -1685,11 +2619,17 @@ export async function registerPanelRoutes(
           error: firstIssue ?? 'Dados de pagamento inválidos.',
         });
       }
+      const ctx = await resolveOpCtxForAppointment(request, params.data.id);
+      assertFinanceAccess(ctx);
       const result = await deps.panelService.markAppointmentPaid(
-        request.professional!.id,
+        ctx.actingProfessionalId,
         params.data.id,
         body.data,
       );
+      await writeAudit(ctx, 'payment', params.data.id, 'payment_marked_paid', {
+        paymentStatus: 'PAID',
+        paymentMethod: body.data.paymentMethod ?? null,
+      });
       return reply.status(200).send(result);
     });
 
@@ -1701,11 +2641,16 @@ export async function registerPanelRoutes(
         if (!params.success || !body.success) {
           return reply.status(400).send({ error: 'Dados inválidos.' });
         }
+        const ctx = await resolveOpCtxForAppointment(request, params.data.id);
+        assertFinanceAccess(ctx);
         const result = await deps.panelService.markAppointmentExempt(
-          request.professional!.id,
+          ctx.actingProfessionalId,
           params.data.id,
           body.data,
         );
+        await writeAudit(ctx, 'payment', params.data.id, 'payment_marked_exempt', {
+          paymentStatus: 'EXEMPT',
+        });
         return reply.status(200).send(result);
       },
     );
@@ -1718,8 +2663,13 @@ export async function registerPanelRoutes(
         if (!params.success || !body.success) {
           return reply.status(400).send({ error: 'Dados inválidos de anamnese.' });
         }
+        const ctx = await resolveOpCtx(request);
+        await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx, {
+          kind: 'patient',
+          id: params.data.id,
+        });
         const result = await deps.panelService.updatePatientAnamnesis(
-          request.professional!.id,
+          ctx.loggedProfessionalId,
           params.data.id,
           body.data,
         );
@@ -1734,8 +2684,13 @@ export async function registerPanelRoutes(
         if (!params.success) {
           return reply.status(400).send({ error: 'ID inválido.' });
         }
+        const ctx = await resolveOpCtx(request);
+        await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx, {
+          kind: 'patient',
+          id: params.data.id,
+        });
         const result = await deps.panelService.listPatientEvolutions(
-          request.professional!.id,
+          ctx.loggedProfessionalId,
           params.data.id,
         );
         return reply.status(200).send(result);
@@ -1755,8 +2710,13 @@ export async function registerPanelRoutes(
             error: firstIssue ?? 'Dados inválidos de evolução clínica.',
           });
         }
+        const ctx = await resolveOpCtx(request);
+        await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx, {
+          kind: 'patient',
+          id: params.data.id,
+        });
         const result = await deps.panelService.createPatientEvolution(
-          request.professional!.id,
+          ctx.loggedProfessionalId,
           params.data.id,
           body.data,
         );
@@ -1777,8 +2737,13 @@ export async function registerPanelRoutes(
             error: firstIssue ?? 'Dados inválidos.',
           });
         }
+        const ctx = await resolveOpCtx(request);
+        await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx, {
+          kind: 'evolution',
+          id: params.data.evolutionId,
+        });
         const result = await deps.panelService.updateEvolution(
-          request.professional!.id,
+          ctx.loggedProfessionalId,
           params.data.evolutionId,
           body.data,
         );
@@ -1793,8 +2758,13 @@ export async function registerPanelRoutes(
         if (!params.success) {
           return reply.status(400).send({ error: 'ID inválido.' });
         }
+        const ctx = await resolveOpCtx(request);
+        await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx, {
+          kind: 'evolution',
+          id: params.data.evolutionId,
+        });
         const result = await deps.panelService.deleteEvolution(
-          request.professional!.id,
+          ctx.loggedProfessionalId,
           params.data.evolutionId,
         );
         return reply.status(200).send(result);
@@ -1802,13 +2772,17 @@ export async function registerPanelRoutes(
     );
 
     panelApp.get('/api/panel/document-templates', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
+      await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx);
       const result = await deps.panelService.listDocumentTemplates(
-        request.professional!.id,
+        ctx.loggedProfessionalId,
       );
       return reply.status(200).send(result);
     });
 
     panelApp.post('/api/panel/document-templates', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
+      await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx);
       const body = createDocumentTemplateSchema.safeParse(request.body ?? {});
       if (!body.success) {
         const firstIssue = body.error.issues[0]?.message;
@@ -1817,7 +2791,7 @@ export async function registerPanelRoutes(
         });
       }
       const result = await deps.panelService.createDocumentTemplate(
-        request.professional!.id,
+        ctx.loggedProfessionalId,
         body.data,
       );
       return reply.status(201).send(result);
@@ -1826,6 +2800,8 @@ export async function registerPanelRoutes(
     panelApp.patch(
       '/api/panel/document-templates/:id',
       async (request, reply) => {
+        const ctx = await resolveOpCtx(request);
+        await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx);
         const params = uuidIdParamsSchema.safeParse(request.params);
         const body = updateDocumentTemplateSchema.safeParse(request.body ?? {});
         if (!params.success || !body.success) {
@@ -1837,7 +2813,7 @@ export async function registerPanelRoutes(
           });
         }
         const result = await deps.panelService.updateDocumentTemplate(
-          request.professional!.id,
+          ctx.loggedProfessionalId,
           params.data.id,
           body.data,
         );
@@ -1848,12 +2824,14 @@ export async function registerPanelRoutes(
     panelApp.delete(
       '/api/panel/document-templates/:id',
       async (request, reply) => {
+        const ctx = await resolveOpCtx(request);
+        await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx);
         const params = uuidIdParamsSchema.safeParse(request.params);
         if (!params.success) {
           return reply.status(400).send({ error: 'ID inválido.' });
         }
         const result = await deps.panelService.deleteDocumentTemplate(
-          request.professional!.id,
+          ctx.loggedProfessionalId,
           params.data.id,
         );
         return reply.status(200).send(result);
@@ -1867,8 +2845,13 @@ export async function registerPanelRoutes(
         if (!params.success) {
           return reply.status(400).send({ error: 'ID inválido.' });
         }
+        const ctx = await resolveOpCtx(request);
+        await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx, {
+          kind: 'patient',
+          id: params.data.id,
+        });
         const result = await deps.panelService.listPatientDocuments(
-          request.professional!.id,
+          ctx.loggedProfessionalId,
           params.data.id,
         );
         return reply.status(200).send(result);
@@ -1885,8 +2868,13 @@ export async function registerPanelRoutes(
             error: 'Dados inválidos para emissão de documento.',
           });
         }
+        const ctx = await resolveOpCtx(request);
+        await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx, {
+          kind: 'patient',
+          id: params.data.id,
+        });
         const result = await deps.panelService.createPatientDocument(
-          request.professional!.id,
+          ctx.loggedProfessionalId,
           params.data.id,
           body.data,
         );
@@ -1901,8 +2889,13 @@ export async function registerPanelRoutes(
         if (!params.success) {
           return reply.status(400).send({ error: 'ID inválido.' });
         }
+        const ctx = await resolveOpCtx(request);
+        await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx, {
+          kind: 'document',
+          id: params.data.docId,
+        });
         const result = await deps.panelService.deleteIssuedDocument(
-          request.professional!.id,
+          ctx.loggedProfessionalId,
           params.data.docId,
         );
         return reply.status(200).send(result);
@@ -1910,18 +2903,23 @@ export async function registerPanelRoutes(
     );
 
     panelApp.get('/api/panel/my-day', async (request, reply) => {
-      const result = await deps.panelService.getMyDay(request.professional!.id);
+      const ctx = await resolveOpCtx(request);
+      const result = await deps.panelService.getMyDay(ctx.actingProfessionalId);
       return reply.status(200).send(result);
     });
 
     panelApp.get('/api/panel/evolution-templates', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
+      await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx);
       const result = await deps.panelService.listEvolutionTemplates(
-        request.professional!.id,
+        ctx.loggedProfessionalId,
       );
       return reply.status(200).send(result);
     });
 
     panelApp.post('/api/panel/evolution-templates', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
+      await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx);
       const body = createEvolutionTemplateSchema.safeParse(request.body ?? {});
       if (!body.success) {
         const firstIssue = body.error.issues[0]?.message;
@@ -1930,13 +2928,15 @@ export async function registerPanelRoutes(
         });
       }
       const result = await deps.panelService.createEvolutionTemplate(
-        request.professional!.id,
+        ctx.loggedProfessionalId,
         body.data,
       );
       return reply.status(201).send(result);
     });
 
     panelApp.patch('/api/panel/evolution-templates/:id', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
+      await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx);
       const params = uuidIdParamsSchema.safeParse(request.params);
       const body = updateEvolutionTemplateSchema.safeParse(request.body ?? {});
       if (!params.success || !body.success) {
@@ -1946,7 +2946,7 @@ export async function registerPanelRoutes(
         });
       }
       const result = await deps.panelService.updateEvolutionTemplate(
-        request.professional!.id,
+        ctx.loggedProfessionalId,
         params.data.id,
         body.data,
       );
@@ -1954,12 +2954,14 @@ export async function registerPanelRoutes(
     });
 
     panelApp.delete('/api/panel/evolution-templates/:id', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
+      await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx);
       const params = uuidIdParamsSchema.safeParse(request.params);
       if (!params.success) {
         return reply.status(400).send({ error: 'ID inválido.' });
       }
       const result = await deps.panelService.deleteEvolutionTemplate(
-        request.professional!.id,
+        ctx.loggedProfessionalId,
         params.data.id,
       );
       return reply.status(200).send(result);
@@ -1970,26 +2972,41 @@ export async function registerPanelRoutes(
       if (!params.success) {
         return reply.status(400).send({ error: 'ID de paciente inválido.' });
       }
+      const ctx = await resolveOpCtx(request);
+      await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx, {
+        kind: 'patient',
+        id: params.data.id,
+      });
+      if (entitlementsService) {
+        await entitlementsService.assertOperationalAccessForProfessional(
+          ctx.loggedProfessionalId,
+        );
+      }
       const result = await deps.panelService.createPatientIntakeLink(
-        request.professional!.id,
+        ctx.loggedProfessionalId,
         params.data.id,
       );
       return reply.status(201).send(result);
     });
 
-    panelApp.get('/api/panel/patients/:id/packages', async (request, reply) => {
+    const handleListPatientPackages = async (request: any, reply: any) => {
       const params = uuidIdParamsSchema.safeParse(request.params);
       if (!params.success) {
         return reply.status(400).send({ error: 'ID de paciente inválido.' });
       }
+      const ctx = await resolveOpCtxForPatient(request, params.data.id);
+      assertFinanceAccess(ctx);
       const result = await deps.panelService.listPatientPackages(
-        request.professional!.id,
+        ctx.actingProfessionalId,
         params.data.id,
       );
       return reply.status(200).send(result);
-    });
+    };
 
-    panelApp.post('/api/panel/patients/:id/packages', async (request, reply) => {
+    panelApp.get('/api/panel/patients/:id/packages', handleListPatientPackages);
+    panelApp.get('/api/patients/:id/packages', handleListPatientPackages);
+
+    const handleCreatePatientPackage = async (request: any, reply: any) => {
       const params = uuidIdParamsSchema.safeParse(request.params);
       const body = createPatientPackageSchema.safeParse(request.body ?? {});
       if (!params.success || !body.success) {
@@ -1998,15 +3015,27 @@ export async function registerPanelRoutes(
           error: firstIssue ?? 'Dados inválidos do pacote.',
         });
       }
+      const ctx = await resolveOpCtxForPatient(request, params.data.id);
+      assertFinanceAccess(ctx);
+      if (entitlementsService) {
+        await entitlementsService.assertOperationalAccessForProfessional(
+          ctx.actingProfessionalId,
+        );
+      }
       const result = await deps.panelService.createPatientPackage(
-        request.professional!.id,
+        ctx.actingProfessionalId,
         params.data.id,
         body.data,
       );
       return reply.status(201).send(result);
-    });
+    };
 
-    panelApp.patch('/api/panel/packages/:packageId', async (request, reply) => {
+    panelApp.post('/api/panel/patients/:id/packages', handleCreatePatientPackage);
+    panelApp.post('/api/patients/:id/packages', handleCreatePatientPackage);
+
+    const handleUpdatePatientPackage = async (request: any, reply: any) => {
+      const ctx = await resolveOpCtx(request);
+      assertFinanceAccess(ctx);
       const params = packageParamsSchema.safeParse(request.params);
       const body = updatePatientPackageSchema.safeParse(request.body ?? {});
       if (!params.success || !body.success) {
@@ -2016,26 +3045,295 @@ export async function registerPanelRoutes(
         });
       }
       const result = await deps.panelService.updatePatientPackage(
-        request.professional!.id,
+        ctx.actingProfessionalId,
         params.data.packageId,
         body.data,
       );
       return reply.status(200).send(result);
-    });
+    };
 
-    panelApp.delete('/api/panel/packages/:packageId', async (request, reply) => {
+    panelApp.patch('/api/panel/packages/:packageId', handleUpdatePatientPackage);
+    panelApp.patch('/api/packages/:packageId', handleUpdatePatientPackage);
+
+    const handleDeletePatientPackage = async (request: any, reply: any) => {
+      const ctx = await resolveOpCtx(request);
+      assertFinanceAccess(ctx);
       const params = packageParamsSchema.safeParse(request.params);
       if (!params.success) {
         return reply.status(400).send({ error: 'ID inválido.' });
       }
       const result = await deps.panelService.deletePatientPackage(
-        request.professional!.id,
+        ctx.actingProfessionalId,
         params.data.packageId,
       );
       return reply.status(200).send(result);
-    });
+    };
+
+    panelApp.delete('/api/panel/packages/:packageId', handleDeletePatientPackage);
+    panelApp.delete('/api/packages/:packageId', handleDeletePatientPackage);
+
+    /* ---------- Stage 24: Rotina Clínica Segura (Firewall CFP/LGPD) ---------- */
+
+    const requireRoutineService = () => {
+      if (!clinicalRoutineService) {
+        throw new ClinicalRoutineError('Serviço clínico não configurado.', 500);
+      }
+      return clinicalRoutineService;
+    };
+
+    const handleGetQuickDraft = async (request: any, reply: any) => {
+      const params = appointmentParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.status(400).send({ error: 'ID de consulta inválido.' });
+      }
+      const ctx = await resolveOpCtx(request);
+      await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx, {
+        kind: 'appointment',
+        id: params.data.id,
+      });
+      const result = await requireRoutineService().getAppointmentQuickDraft(
+        ctx.loggedProfessionalId,
+        params.data.id,
+      );
+      return reply.status(200).header('cache-control', 'no-store').send(result);
+    };
+
+    panelApp.get('/api/appointments/:id/quick-draft', handleGetQuickDraft);
+    panelApp.get('/api/panel/appointments/:id/quick-draft', handleGetQuickDraft);
+
+    const handlePutQuickDraft = async (request: any, reply: any) => {
+      const params = appointmentParamsSchema.safeParse(request.params);
+      const body = quickDraftBodySchema.safeParse(request.body ?? {});
+      if (!params.success || !body.success) {
+        const firstIssue = body.success ? undefined : body.error.issues[0]?.message;
+        return reply.status(400).send({
+          error: firstIssue ?? 'Conteúdo inválido para o rascunho.',
+        });
+      }
+      const ctx = await resolveOpCtx(request);
+      await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx, {
+        kind: 'appointment',
+        id: params.data.id,
+      });
+      const result = await requireRoutineService().saveAppointmentQuickDraft(
+        ctx.loggedProfessionalId,
+        params.data.id,
+        body.data.text,
+      );
+      return reply.status(200).header('cache-control', 'no-store').send(result);
+    };
+
+    panelApp.put('/api/appointments/:id/quick-draft', handlePutQuickDraft);
+    panelApp.put('/api/panel/appointments/:id/quick-draft', handlePutQuickDraft);
+
+    const handlePromoteQuickDraft = async (request: any, reply: any) => {
+      const params = appointmentParamsSchema.safeParse(request.params);
+      const body = promoteQuickDraftBodySchema.safeParse(request.body ?? {});
+      if (!params.success || !body.success) {
+        return reply.status(400).send({ error: 'Dados inválidos para promoção do rascunho.' });
+      }
+      const ctx = await resolveOpCtx(request);
+      await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx, {
+        kind: 'appointment',
+        id: params.data.id,
+      });
+      const result = await requireRoutineService().promoteAppointmentQuickDraft(
+        ctx.loggedProfessionalId,
+        params.data.id,
+        body.data,
+      );
+      return reply.status(201).header('cache-control', 'no-store').send(result);
+    };
+
+    panelApp.post('/api/appointments/:id/quick-draft/promote', handlePromoteQuickDraft);
+    panelApp.post('/api/panel/appointments/:id/quick-draft/promote', handlePromoteQuickDraft);
+
+    const handleListAnamnesisTemplates = async (request: any, reply: any) => {
+      const ctx = await resolveOpCtx(request);
+      assertClinicalOwner(ctx.loggedProfessionalId, ctx.actingProfessionalId, ctx.clinicRole);
+      const result = await requireRoutineService().listAnamnesisTemplates(
+        ctx.loggedProfessionalId,
+      );
+      return reply.status(200).header('cache-control', 'no-store').send(result);
+    };
+
+    panelApp.get('/api/anamnesis-templates', handleListAnamnesisTemplates);
+    panelApp.get('/api/panel/anamnesis-templates', handleListAnamnesisTemplates);
+
+    const handleCreateAnamnesisTemplate = async (request: any, reply: any) => {
+      const body = createAnamnesisTemplateSchema.safeParse(request.body ?? {});
+      if (!body.success) {
+        const firstIssue = body.error.issues[0]?.message;
+        return reply.status(400).send({
+          error: firstIssue ?? 'Dados inválidos para o modelo de anamnese.',
+        });
+      }
+      const ctx = await resolveOpCtx(request);
+      assertClinicalOwner(ctx.loggedProfessionalId, ctx.actingProfessionalId, ctx.clinicRole);
+      const result = await requireRoutineService().createAnamnesisTemplate(
+        ctx.loggedProfessionalId,
+        body.data,
+      );
+      return reply.status(201).header('cache-control', 'no-store').send(result);
+    };
+
+    panelApp.post('/api/anamnesis-templates', handleCreateAnamnesisTemplate);
+    panelApp.post('/api/panel/anamnesis-templates', handleCreateAnamnesisTemplate);
+
+    const handleUpdateAnamnesisTemplate = async (request: any, reply: any) => {
+      const params = templateParamsSchema.safeParse(request.params);
+      const body = updateAnamnesisTemplateSchema.safeParse(request.body ?? {});
+      if (!params.success || !body.success) {
+        const firstIssue = body.success ? undefined : body.error.issues[0]?.message;
+        return reply.status(400).send({
+          error: firstIssue ?? 'Dados inválidos para atualizar o modelo.',
+        });
+      }
+      const ctx = await resolveOpCtx(request);
+      assertClinicalOwner(ctx.loggedProfessionalId, ctx.actingProfessionalId, ctx.clinicRole);
+      const result = await requireRoutineService().updateAnamnesisTemplate(
+        ctx.loggedProfessionalId,
+        params.data.templateId,
+        body.data,
+      );
+      return reply.status(200).header('cache-control', 'no-store').send(result);
+    };
+
+    panelApp.patch('/api/anamnesis-templates/:templateId', handleUpdateAnamnesisTemplate);
+    panelApp.patch('/api/panel/anamnesis-templates/:templateId', handleUpdateAnamnesisTemplate);
+
+    const handleDeleteAnamnesisTemplate = async (request: any, reply: any) => {
+      const params = templateParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.status(400).send({ error: 'ID de modelo inválido.' });
+      }
+      const ctx = await resolveOpCtx(request);
+      assertClinicalOwner(ctx.loggedProfessionalId, ctx.actingProfessionalId, ctx.clinicRole);
+      const result = await requireRoutineService().deleteAnamnesisTemplate(
+        ctx.loggedProfessionalId,
+        params.data.templateId,
+      );
+      return reply.status(200).header('cache-control', 'no-store').send(result);
+    };
+
+    panelApp.delete('/api/anamnesis-templates/:templateId', handleDeleteAnamnesisTemplate);
+    panelApp.delete('/api/panel/anamnesis-templates/:templateId', handleDeleteAnamnesisTemplate);
+
+    const handleListPatientAnamneses = async (request: any, reply: any) => {
+      const params = uuidIdParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.status(400).send({ error: 'ID de paciente inválido.' });
+      }
+      const ctx = await resolveOpCtx(request);
+      await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx, {
+        kind: 'patient',
+        id: params.data.id,
+      });
+      const result = await requireRoutineService().listPatientAnamneses(
+        ctx.loggedProfessionalId,
+        params.data.id,
+      );
+      return reply.status(200).header('cache-control', 'no-store').send(result);
+    };
+
+    panelApp.get('/api/patients/:id/anamneses', handleListPatientAnamneses);
+    panelApp.get('/api/panel/patients/:id/anamneses', handleListPatientAnamneses);
+
+    const handleCreatePatientAnamnesis = async (request: any, reply: any) => {
+      const params = uuidIdParamsSchema.safeParse(request.params);
+      const body = createPatientAnamnesisSchema.safeParse(request.body ?? {});
+      if (!params.success || !body.success) {
+        const firstIssue = body.success ? undefined : body.error.issues[0]?.message;
+        return reply.status(400).send({
+          error: firstIssue ?? 'Dados inválidos para salvar anamnese.',
+        });
+      }
+      const ctx = await resolveOpCtx(request);
+      await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx, {
+        kind: 'patient',
+        id: params.data.id,
+      });
+      const result = await requireRoutineService().createPatientAnamnesis(
+        ctx.loggedProfessionalId,
+        params.data.id,
+        body.data,
+      );
+      return reply.status(201).header('cache-control', 'no-store').send(result);
+    };
+
+    panelApp.post('/api/patients/:id/anamneses', handleCreatePatientAnamnesis);
+    panelApp.post('/api/panel/patients/:id/anamneses', handleCreatePatientAnamnesis);
+
+    const handleUpdatePatientAnamnesis = async (request: any, reply: any) => {
+      const params = patientAnamnesisParamsSchema.safeParse(request.params);
+      const body = updatePatientAnamnesisSchema.safeParse(request.body ?? {});
+      if (!params.success || !body.success) {
+        const firstIssue = body.success ? undefined : body.error.issues[0]?.message;
+        return reply.status(400).send({
+          error: firstIssue ?? 'Dados inválidos para atualizar anamnese.',
+        });
+      }
+      const ctx = await resolveOpCtx(request);
+      await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx, {
+        kind: 'patient',
+        id: params.data.id,
+      });
+      const result = await requireRoutineService().updatePatientAnamnesis(
+        ctx.loggedProfessionalId,
+        params.data.id,
+        params.data.anamnesisId,
+        body.data,
+      );
+      return reply.status(200).header('cache-control', 'no-store').send(result);
+    };
+
+    panelApp.put('/api/patients/:id/anamneses/:anamnesisId', handleUpdatePatientAnamnesis);
+    panelApp.put('/api/panel/patients/:id/anamneses/:anamnesisId', handleUpdatePatientAnamnesis);
+
+    const handleDeletePatientAnamnesis = async (request: any, reply: any) => {
+      const params = patientAnamnesisParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.status(400).send({ error: 'Identificadores inválidos.' });
+      }
+      const ctx = await resolveOpCtx(request);
+      await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx, {
+        kind: 'patient',
+        id: params.data.id,
+      });
+      const result = await requireRoutineService().deletePatientAnamnesis(
+        ctx.loggedProfessionalId,
+        params.data.id,
+        params.data.anamnesisId,
+      );
+      return reply.status(200).header('cache-control', 'no-store').send(result);
+    };
+
+    panelApp.delete('/api/patients/:id/anamneses/:anamnesisId', handleDeletePatientAnamnesis);
+    panelApp.delete('/api/panel/patients/:id/anamneses/:anamnesisId', handleDeletePatientAnamnesis);
+
+    const handleGetLastEvolutionStructure = async (request: any, reply: any) => {
+      const params = uuidIdParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.status(400).send({ error: 'ID de paciente inválido.' });
+      }
+      const ctx = await resolveOpCtx(request);
+      await assertClinicalResourceAccess(deps.prisma ?? ({} as PrismaClient), ctx, {
+        kind: 'patient',
+        id: params.data.id,
+      });
+      const result = await requireRoutineService().getLastEvolutionStructure(
+        ctx.loggedProfessionalId,
+        params.data.id,
+      );
+      return reply.status(200).header('cache-control', 'no-store').send(result);
+    };
+
+    panelApp.get('/api/patients/:id/evolutions/last-structure', handleGetLastEvolutionStructure);
+    panelApp.get('/api/panel/patients/:id/evolutions/last-structure', handleGetLastEvolutionStructure);
 
     panelApp.post('/api/panel/finance/monthly-closing', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
+      assertFinanceAccess(ctx);
       const body = monthlyClosingSchema.safeParse(request.body ?? {});
       if (!body.success) {
         const firstIssue = body.error.issues[0]?.message;
@@ -2044,13 +3342,15 @@ export async function registerPanelRoutes(
         });
       }
       const result = await deps.panelService.generateMonthlyClosing(
-        request.professional!.id,
+        ctx.actingProfessionalId,
         body.data,
       );
       return reply.status(200).send(result);
     });
 
     panelApp.post('/api/panel/finance/monthly-closing/pay', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
+      assertFinanceAccess(ctx);
       const body = payMonthlyClosingSchema.safeParse(request.body ?? {});
       if (!body.success) {
         const firstIssue = body.error.issues[0]?.message;
@@ -2059,19 +3359,21 @@ export async function registerPanelRoutes(
         });
       }
       const result = await deps.panelService.payMonthlyClosing(
-        request.professional!.id,
+        ctx.actingProfessionalId,
         body.data,
       );
       return reply.status(200).send(result);
     });
 
     panelApp.get('/api/panel/finance/receita-saude', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
+      assertFinanceAccess(ctx);
       const query = receitaSaudeQuerySchema.safeParse(request.query);
       if (!query.success) {
         return reply.status(400).send({ error: 'Parâmetros inválidos para relatório.' });
       }
       const report = await deps.panelService.getReceitaSaudeReport(
-        request.professional!.id,
+        ctx.actingProfessionalId,
         query.data.month,
       );
 
@@ -2101,6 +3403,46 @@ export async function registerPanelRoutes(
 
       return reply.status(200).send(report);
     });
+
+    const consolidatedReceiptQuerySchema = z.object({
+      patientId: z.string().uuid('Paciente inválido.'),
+      month: z.string().regex(/^\d{4}-\d{2}$/, 'Mês inválido. Use YYYY-MM.'),
+      includeCid: z.enum(['0', '1', 'true', 'false']).optional(),
+      cidCode: z.string().trim().max(20).optional(),
+      onlyPaid: z.enum(['0', '1', 'true', 'false']).optional(),
+    });
+
+    const handleConsolidatedReceipt = async (request: any, reply: any) => {
+      const ctx = await resolveOpCtx(request);
+      assertFinanceAccess(ctx);
+      const query = consolidatedReceiptQuerySchema.safeParse(request.query);
+      if (!query.success) {
+        const firstIssue = query.error.issues[0]?.message;
+        return reply.status(400).send({
+          error: firstIssue ?? 'Parâmetros inválidos para recibo consolidado.',
+        });
+      }
+      const includeCid =
+        query.data.includeCid === '1' || query.data.includeCid === 'true';
+      const onlyPaid =
+        query.data.onlyPaid === undefined
+          ? true
+          : query.data.onlyPaid === '1' || query.data.onlyPaid === 'true';
+      const receipt = await deps.panelService.getConsolidatedMonthlyReceipt(
+        ctx.actingProfessionalId,
+        {
+          patientId: query.data.patientId,
+          month: query.data.month,
+          includeCid,
+          cidCode: includeCid ? query.data.cidCode : undefined,
+          onlyPaid,
+        },
+      );
+      return reply.status(200).send(receipt);
+    };
+
+    panelApp.get('/api/finance/consolidated-receipt', handleConsolidatedReceipt);
+    panelApp.get('/api/panel/finance/consolidated-receipt', handleConsolidatedReceipt);
 
     panelApp.get('/api/panel/sessions', async (request, reply) => {
       const data = await deps.authService.listActiveSessions(

@@ -126,6 +126,8 @@ export interface CreateCalendarEventInput {
   notes?: string | null;
   priceCents?: number | null;
   recurrenceGroupId?: string | null;
+  roomId?: string | null;
+  clinicId?: string | null;
   bypassScheduleRules?: boolean;
   lgpdConsentAt?: Date;
 }

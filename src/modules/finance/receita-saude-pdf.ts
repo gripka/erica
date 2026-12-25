@@ -13,6 +13,8 @@ export interface ReceitaSaudeEntry {
   patientCpfFormatted: string | null;
   payerCpfFormatted: string | null;
   payerLabel: string;
+  payerRelationship?: string | null;
+  hasFinancialGuardian?: boolean;
   paymentMethodLabel: string;
   description: string;
   amountCents: number;
@@ -119,11 +121,11 @@ export function buildReceitaSaudePdf(input: ReceitaSaudeReportPdfInput): Buffer 
     // Table column headers
     const headerY = 740;
     drawText(marginLeft, headerY, 'Data Pgto', 8.5, true, 0.15);
-    drawText(96, headerY, 'Paciente', 8.5, true, 0.15);
-    drawText(256, headerY, 'CPF Paciente', 8.5, true, 0.15);
-    drawText(344, headerY, 'CPF Pagador', 8.5, true, 0.15);
-    drawText(432, headerY, 'Forma', 8.5, true, 0.15);
-    drawText(492, headerY, 'Valor', 8.5, true, 0.15);
+    drawText(92, headerY, 'Beneficiario / Paciente', 8.5, true, 0.15);
+    drawText(238, headerY, 'CPF Benef.', 8.5, true, 0.15);
+    drawText(318, headerY, 'Pagador (Resp.)', 8.5, true, 0.15);
+    drawText(414, headerY, 'CPF Pagador', 8.5, true, 0.15);
+    drawText(496, headerY, 'Valor', 8.5, true, 0.15);
     drawLine(marginLeft, 733, marginRight, 733, 0.78, 0.7);
 
     let y = 716;
@@ -139,12 +141,15 @@ export function buildReceitaSaudePdf(input: ReceitaSaudeReportPdfInput): Buffer 
       y -= 24;
     } else {
       for (const row of rows) {
-        drawText(marginLeft, y, row.paymentDateLabel, 8.5, false, 0.12);
-        drawText(96, y, truncateText(row.patientName, 27), 8.5, false, 0.12);
-        drawText(256, y, row.patientCpfFormatted || '-', 8.5, false, 0.2);
-        drawText(344, y, row.payerCpfFormatted || '-', 8.5, false, 0.2);
-        drawText(432, y, truncateText(row.paymentMethodLabel, 10), 8.5, false, 0.2);
-        drawText(492, y, row.amountFormatted, 8.5, true, 0.1);
+        const payerDisplay = row.hasFinancialGuardian
+          ? truncateText(row.payerLabel, 17)
+          : 'Proprio';
+        drawText(marginLeft, y, row.paymentDateLabel, 8.2, false, 0.12);
+        drawText(92, y, truncateText(row.patientName, 25), 8.2, false, 0.12);
+        drawText(238, y, row.patientCpfFormatted || '-', 7.8, false, 0.2);
+        drawText(318, y, payerDisplay, 8.0, false, 0.2);
+        drawText(414, y, row.payerCpfFormatted || '-', 7.8, false, 0.2);
+        drawText(496, y, row.amountFormatted, 8.2, true, 0.1);
         drawLine(marginLeft, y - 6, marginRight, y - 6, 0.9, 0.4);
         y -= 21;
       }

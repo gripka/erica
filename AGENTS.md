@@ -23,6 +23,7 @@ Este arquivo define as diretrizes obrigatórias que devem ser seguidas em todas 
 - **Preservação de serviços:** manter `agenda-psicologia-postgres-1` saudável, manter `agenda-psicologia-evolution-api-1` parada (`Exited`) e não tocar nos containers `ts6-*`, outros vhosts do Nginx (`/etc/nginx/conf.d/agenda.conf`, etc.) ou demais serviços do servidor.
 - **Execução de testes e typecheck:** rodar sempre via container Docker (`node`/`npm` e `.prisma` atualizados residem na imagem):
   `docker run --rm --entrypoint sh -v /home/gripka/agenda-psicologia:/app -v /app/node_modules -w /app agenda-psicologia-app -c "npm run typecheck && npm test"`
+- **Prompt cache em comandos longos:** Ao executar comandos demorados não-daemon (suíte completa de testes, `docker compose ... --build`, builds pesados), defina `NotificationTimeoutSeconds: 180` na chamada de `run_command` para evitar expiração do cache antes da conclusão. Não use loops artificiais de `sleep`/`echo` no terminal e não aplique em processos daemon (`npm run dev`, servidores em background).
 
 ## 4. Identidade Visual & UI
 

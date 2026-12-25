@@ -251,6 +251,8 @@ export class SchedulingService {
     notes?: string | null;
     priceCents?: number | null;
     recurrenceGroupId?: string | null;
+    roomId?: string | null;
+    clinicId?: string | null;
     bypassScheduleRules?: boolean;
     lgpdConsentAt?: Date;
   }): Promise<CreatedCalendarEvent> {
@@ -267,6 +269,8 @@ export class SchedulingService {
       notes: params.notes,
       priceCents: params.priceCents,
       recurrenceGroupId: params.recurrenceGroupId,
+      roomId: params.roomId,
+      clinicId: params.clinicId,
       bypassScheduleRules: params.bypassScheduleRules,
       lgpdConsentAt: params.lgpdConsentAt,
     });

@@ -9,6 +9,7 @@ import {
   createRequireProfessionalAuth,
 } from '../auth/auth.middleware';
 import { AuthError, AuthService } from '../auth/auth.service';
+import { EntitlementsService } from '../entitlements/entitlements.service';
 import {
   LetterheadAssetType,
   LetterheadProcessingError,
@@ -16,6 +17,10 @@ import {
   processLetterheadAsset,
 } from './letterhead-processor';
 import { LetterheadError, LetterheadService } from './letterhead.service';
+import {
+  RbacForbiddenError,
+  getActiveClinicMemberForUser,
+} from '../clinic/rbac';
 
 const updateLetterheadSchema = z.object({
   layout: z.enum(['classic', 'editorial', 'minimal']).optional(),
@@ -32,6 +37,7 @@ const updateLetterheadSchema = z.object({
   headerContact: z.string().max(200).nullable().optional(),
   headerAddress: z.string().max(240).nullable().optional(),
   footerText: z.string().max(240).nullable().optional(),
+  useClinicLetterhead: z.boolean().optional(),
 });
 
 const assetTypeParamSchema = z.object({
@@ -44,10 +50,14 @@ export async function registerLetterheadRoutes(
     env: AppEnv;
     prisma: PrismaClient;
     authService: AuthService;
+    entitlementsService?: EntitlementsService;
     allowedOrigins: Set<string>;
   },
 ): Promise<void> {
-  const letterheadService = new LetterheadService(deps.prisma);
+  const letterheadService = new LetterheadService(
+    deps.prisma,
+    deps.entitlementsService,
+  );
 
   await app.register(async (lhApi) => {
     const uploadLimiter = new MemoryRateLimiter({
@@ -106,6 +116,12 @@ export async function registerLetterheadRoutes(
       if (error instanceof LetterheadError) {
         return reply.status(error.statusCode).send({ error: error.message });
       }
+      if (error instanceof RbacForbiddenError) {
+        return reply.status(error.statusCode).send({
+          error: error.message,
+          code: error.code,
+        });
+      }
       if (error instanceof AuthError) {
         return reply.status(error.statusCode).send({ error: error.message });
       }
@@ -121,7 +137,38 @@ export async function registerLetterheadRoutes(
       return reply.status(500).send({ error: 'Erro interno do servidor.' });
     });
 
+    // Hard Clinical Firewall: receptionist NEVER accesses letterhead/signature;
+    // nobody (including owner/admin) can download or modify another psychologist's signature.
+    async function assertLetterheadOwnerAccess(
+      request: FastifyRequest,
+      assetType?: LetterheadAssetType,
+    ): Promise<void> {
+      const loggedId = request.professional!.id;
+      const member = await getActiveClinicMemberForUser(deps.prisma, loggedId);
+      if (member?.role === 'receptionist') {
+        throw new RbacForbiddenError(
+          'Acesso restrito ao psicólogo titular do papel timbrado e assinatura (Sigilo CFP/LGPD).',
+          'CLINICAL_FIREWALL',
+        );
+      }
+      const query = (request.query ?? {}) as { professionalId?: unknown };
+      const headerTarget = request.headers['x-acting-professional-id'];
+      const requestedTarget =
+        (typeof query.professionalId === 'string' && query.professionalId.trim()) ||
+        (typeof headerTarget === 'string' && headerTarget.trim()) ||
+        null;
+      if (requestedTarget && requestedTarget !== loggedId) {
+        throw new RbacForbiddenError(
+          assetType === 'signature'
+            ? 'Acesso proibido à assinatura digitalizada de outro profissional (Sigilo CFP/LGPD).'
+            : 'Acesso restrito ao psicólogo titular do papel timbrado.',
+          'CLINICAL_FIREWALL',
+        );
+      }
+    }
+
     lhApi.get('/api/letterhead', async (request, reply) => {
+      await assertLetterheadOwnerAccess(request);
       const data = await letterheadService.getLetterhead(
         request.professional!.id,
       );
@@ -129,6 +176,7 @@ export async function registerLetterheadRoutes(
     });
 
     lhApi.put('/api/letterhead', async (request, reply) => {
+      await assertLetterheadOwnerAccess(request);
       const parsed = updateLetterheadSchema.safeParse(request.body ?? {});
       if (!parsed.success) {
         const firstIssue = parsed.error.issues[0]?.message;
@@ -187,6 +235,7 @@ export async function registerLetterheadRoutes(
     const createUploadHandler =
       (assetType: LetterheadAssetType) =>
       async (request: FastifyRequest, reply: FastifyReply) => {
+        await assertLetterheadOwnerAccess(request, assetType);
         const professionalId = request.professional!.id;
         const rate = uploadLimiter.consume(
           `letterhead:${assetType}:${professionalId}:${request.ip}`,
@@ -214,6 +263,7 @@ export async function registerLetterheadRoutes(
     const createDeleteHandler =
       (assetType: LetterheadAssetType) =>
       async (request: FastifyRequest, reply: FastifyReply) => {
+        await assertLetterheadOwnerAccess(request, assetType);
         const updated = await letterheadService.deleteAsset(
           request.professional!.id,
           assetType,
@@ -232,6 +282,7 @@ export async function registerLetterheadRoutes(
       if (!parsed.success) {
         return reply.status(404).send({ error: 'Arquivo não encontrado.' });
       }
+      await assertLetterheadOwnerAccess(request, parsed.data.type);
 
       const asset = await letterheadService.getAssetBinary(
         request.professional!.id,

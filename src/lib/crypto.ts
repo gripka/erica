@@ -247,3 +247,74 @@ export function decryptClinicalText(
 
   throw new ClinicalCryptoError('Falha ao descriptografar dado clínico.');
 }
+
+export interface ClinicalCipherEnvelope {
+  ciphertext: string;
+  iv: string;
+  tag: string;
+}
+
+/**
+ * Encrypts clinical plaintext into separate ciphertext/iv/tag columns using AES-256-GCM + AAD.
+ */
+export function encryptClinicalEnvelope(
+  plaintext: string,
+  hexKey: string,
+  aad?: string,
+): ClinicalCipherEnvelope {
+  const key = parseAesKey(hexKey);
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  if (aad) {
+    cipher.setAAD(Buffer.from(aad, 'utf8'));
+  }
+  const encrypted = Buffer.concat([
+    cipher.update(plaintext, 'utf8'),
+    cipher.final(),
+  ]);
+  const tag = cipher.getAuthTag();
+  return {
+    ciphertext: encrypted.toString('base64url'),
+    iv: iv.toString('base64url'),
+    tag: tag.toString('base64url'),
+  };
+}
+
+/**
+ * Decrypts clinical ciphertext/iv/tag columns with key-rotation fallback and AAD verification.
+ */
+export function decryptClinicalEnvelope(
+  envelope: ClinicalCipherEnvelope,
+  primaryHexKey: string,
+  options: { aad?: string; fallbackKeys?: string[] } = {},
+): string {
+  const iv = Buffer.from(envelope.iv, 'base64url');
+  const tag = Buffer.from(envelope.tag, 'base64url');
+  const ciphertext = Buffer.from(envelope.ciphertext, 'base64url');
+  if (iv.length !== 12 || tag.length !== 16) {
+    throw new ClinicalCryptoError('Falha ao descriptografar envelope clínico.');
+  }
+
+  const keysToTry = [primaryHexKey, ...(options.fallbackKeys ?? [])];
+  const seenKeys = new Set<string>();
+  for (const candidateKey of keysToTry) {
+    if (!candidateKey || seenKeys.has(candidateKey)) continue;
+    seenKeys.add(candidateKey);
+    try {
+      const key = parseAesKey(candidateKey);
+      const decipher = createDecipheriv('aes-256-gcm', key, iv);
+      if (options.aad) {
+        decipher.setAAD(Buffer.from(options.aad, 'utf8'));
+      }
+      decipher.setAuthTag(tag);
+      const decrypted = Buffer.concat([
+        decipher.update(ciphertext),
+        decipher.final(),
+      ]);
+      return decrypted.toString('utf8');
+    } catch {
+      // Try next key in rotation chain
+    }
+  }
+  throw new ClinicalCryptoError('Falha ao descriptografar envelope clínico.');
+}

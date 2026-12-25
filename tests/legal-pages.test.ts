@@ -172,10 +172,12 @@ describe('Public Brand Pages (/, /privacidade, /termos, /robots.txt, /sitemap.xm
     expect(robotsRes.headers['content-type']).toContain('text/plain');
     expect(robotsRes.body).toContain('User-agent: *');
     expect(robotsRes.body).toContain('Allow: /');
+    expect(robotsRes.body).toContain('Allow: /planos');
     expect(robotsRes.body).toContain('Allow: /privacidade');
     expect(robotsRes.body).toContain('Allow: /termos');
     expect(robotsRes.body).toContain('Disallow: /painel');
     expect(robotsRes.body).toContain('Disallow: /login');
+    expect(robotsRes.body).toContain('Disallow: /acesso');
     expect(robotsRes.body).toContain('Disallow: /api/');
     expect(robotsRes.body).toContain('Disallow: /auth/');
     expect(robotsRes.body).toContain('Disallow: /anamnese/');
@@ -187,6 +189,7 @@ describe('Public Brand Pages (/, /privacidade, /termos, /robots.txt, /sitemap.xm
     expect(sitemapRes.headers['content-type']).toContain('application/xml');
     expect(sitemapRes.body).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
     expect(sitemapRes.body).toContain('<loc>https://agenda.ngtserver.com.br/</loc>');
+    expect(sitemapRes.body).toContain('<loc>https://agenda.ngtserver.com.br/planos</loc>');
     expect(sitemapRes.body).toContain('<loc>https://agenda.ngtserver.com.br/privacidade</loc>');
     expect(sitemapRes.body).toContain('<loc>https://agenda.ngtserver.com.br/termos</loc>');
     expect(sitemapRes.body).toContain('<lastmod>2026-12-16</lastmod>');
@@ -390,6 +393,13 @@ function assertNoInlineHandlersAndValidScripts(html: string, cspHeader: string |
 
     // Concrete product sections & commercial copy
     expect(html).toContain('id="fluxo"');
+    expect(html).toContain('id="formatos"');
+    expect(html).toContain('Atendimento autônomo');
+    expect(html).toContain('Sala compartilhada');
+    expect(html).toContain('Clínica completa');
+    expect(html).toContain('href="/planos"');
+    expect(html).toContain('href="/acesso"');
+    expect(html).toContain('Entrar com código de convite');
     expect(html).toContain('id="seguranca"');
     expect(html).toContain('id="faq"');
     expect(html).toContain('Papel timbrado');
@@ -428,11 +438,11 @@ function assertNoInlineHandlersAndValidScripts(html: string, cspHeader: string |
     // Local GSAP + ScrollTrigger + landing-home.js (zero external CDNs, zero /panel-app.js)
     expect(html).toContain('src="/vendor/gsap.min.js?v=1"');
     expect(html).toContain('src="/vendor/gsap-scrolltrigger.min.js?v=1"');
-    expect(html).toContain('src="/landing-home.js?v=1"');
+    expect(html).toContain('src="/landing-home.js?v=4"');
     expect(html).not.toContain('panel-app.js');
     expect(html).not.toMatch(/cdnjs|jsdelivr|unpkg/i);
 
-    for (const homeAsset of ['/vendor/gsap-scrolltrigger.min.js?v=1', '/landing-home.js?v=1']) {
+    for (const homeAsset of ['/vendor/gsap-scrolltrigger.min.js?v=1', '/landing-home.js?v=4']) {
       const aRes = await app.inject({ method: 'GET', url: homeAsset });
       expect(aRes.statusCode).toBe(200);
       expect(aRes.headers['content-type']).toContain('application/javascript');
@@ -494,6 +504,121 @@ function assertNoInlineHandlersAndValidScripts(html: string, cspHeader: string |
     );
     expect(faqNode.mainEntity?.length).toBe(visibleFaqSummaries.length);
     expect(faqNode.mainEntity?.map((q) => q.name)).toEqual(visibleFaqSummaries);
+  });
+
+  it('serves GET /planos publicly with compact above-the-fold interactive cards synced to comparison table & waitlist', async () => {
+    const prisma = {
+      professional: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        findUnique: vi.fn().mockResolvedValue(null),
+      },
+    } as unknown as PrismaClient;
+
+    const app = await buildApp({ env: makeEnv(), prisma });
+    const res = await app.inject({ method: 'GET', url: '/planos' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('text/html');
+    expect(res.headers['content-language']).toBe('pt-BR');
+    const html = res.body;
+    const visibleText = extractVisibleText(html);
+
+    expect(html).toContain('<html lang="pt-BR">');
+    expect((html.match(/<h1\b/gi) ?? []).length).toBe(1);
+    expect(html).toContain('<meta name="robots" content="index, follow, max-image-preview:large" />');
+    expect(html).toContain('<link rel="canonical" href="https://agenda.ngtserver.com.br/planos" />');
+    expect(html).toContain('property="og:url" content="https://agenda.ngtserver.com.br/planos"');
+
+    // Old routine selector and "Selecionado" badge removed
+    expect(html).not.toContain('Qual é a sua rotina hoje?');
+    expect(html).not.toContain('Atendo sozinho');
+    expect(html).not.toContain('Divido sala com colegas');
+    expect(html).not.toContain('Gerencio uma clínica');
+    expect(html).not.toContain('data-routine-selector');
+    expect(html).not.toContain('Selecionado');
+    expect(html).not.toContain('plan-select-indicator');
+
+    // Interactive radio cards synced with table & waitlist
+    expect(html).toContain('Autônomo');
+    expect(html).toContain('Sala compartilhada');
+    expect(html).toContain('Clínica');
+    expect(html).toContain('Sala ocupada');
+    expect(html).toContain('role="radiogroup"');
+    expect(html).toContain('data-plan-card="solo"');
+    expect(html).toContain('data-plan-card="shared_room"');
+    expect(html).toContain('data-plan-card="clinic"');
+    expect(html).toMatch(/data-plan-card="solo"[^>]*role="radio"[^>]*aria-checked="true"/);
+    expect(html).toContain('id="compare-table-wrap" class="compare-table-wrap scroll-reveal" data-selected-plan="solo"');
+    expect((html.match(/class="plan-popular-tag">Mais procurado<\/span>/g) ?? []).length).toBe(1);
+    expect(html).toContain('class="cmp-mobile-tabs"');
+    expect(html).toContain('data-select-plan="solo"');
+    expect(html).toContain('data-select-plan="shared_room"');
+    expect(html).toContain('data-select-plan="clinic"');
+    expect(html).toContain('Prontuário sempre individual');
+    expect(html).toContain('Seus dados continuam seus');
+    expect(html).toContain('Sem treinar IA com seus pacientes');
+    expect(html).toContain('id="pedir-acesso"');
+    expect(html).toContain('id="plans-waitlist-form"');
+    expect(html).toContain('href="/acesso"');
+    const disabledBtns = html.match(/disabled aria-disabled="true">Assinatura online em breve<\/button>/g) ?? [];
+    expect(disabledBtns.length).toBe(3);
+
+    // SSR query param preselection (?plano=clinic) preserves canonical URL
+    const clinicRes = await app.inject({ method: 'GET', url: '/planos?plano=clinic' });
+    expect(clinicRes.statusCode).toBe(200);
+    expect(clinicRes.body).toContain('<link rel="canonical" href="https://agenda.ngtserver.com.br/planos" />');
+    expect(clinicRes.body).toContain('data-selected-plan="clinic"');
+    expect(clinicRes.body).toMatch(/data-plan-card="clinic"[^>]*role="radio"[^>]*aria-checked="true"/);
+    expect(clinicRes.body).toContain('<option value="clinic" selected>Clínica</option>');
+
+    // 4 comparison groups
+    expect(html).toContain('Agenda e horários');
+    expect(html).toContain('Prontuário e documentos');
+    expect(html).toContain('Salas e equipe');
+    expect(html).toContain('Financeiro e rotina');
+
+    // CSS balance, locked geometry (zero transform/scale transition, 1px border + ring shadow), centered headers & zero undefined vars
+    const styleMatch = html.match(/<style>([\s\S]*?)<\/style>/);
+    expect(styleMatch).not.toBeNull();
+    const css = styleMatch![1];
+    expect((css.match(/\{/g) ?? []).length).toBe((css.match(/\}/g) ?? []).length);
+    const declaredVars = new Set(Array.from(css.matchAll(/(--[a-z0-9-]+)\s*:/gi), (m) => m[1]));
+    const referencedVars = Array.from(css.matchAll(/var\(\s*(--[a-z0-9-]+)/gi), (m) => m[1]);
+    expect(referencedVars.filter((v) => !declaredVars.has(v) && v !== '--reveal-delay')).toEqual([]);
+    expect(css).toContain('box-shadow: 0 0 0 1.5px var(--brand), 0 14px 32px -18px rgba(19, 74, 49, 0.24)');
+    expect(css).toMatch(/\.plan-card\s*\{[^}]*transition:\s*border-color 200ms ease,\s*box-shadow 220ms ease,\s*background-color 200ms ease;/);
+    expect(css).not.toMatch(/\.plan-card[^{]*\{[^}]*scale\s*[:(]/);
+    expect(css).toMatch(/\.plan-card-head\s*\{[^}]*text-align:\s*center;/);
+    expect(css).toMatch(/\.plan-features\s*\{[^}]*text-align:\s*left;/);
+
+    // Zero emojis, zero AI clichés, zero forbidden dev jargon
+    expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+    const lowerVisible = visibleText.toLowerCase();
+    for (const cliche of ['revolucione', 'potencialize', 'escale', 'ecossistema', 'impulsionado por ia', 'eleve sua prática', 'tudo em um só lugar', 'o melhor do mercado']) {
+      expect(lowerVisible).not.toContain(cliche);
+    }
+    expect(visibleText).not.toMatch(/\b(AES-256|GCM|RBAC|SSR|multi-tenant|API|SHA-256|WebP|JSON-LD|FreeBusy|OAuth|PKCE|CSP|nonce|localStorage|sessionStorage|PWA)\b/i);
+
+    // Local GSAP + zero /panel-app.js + CSP nonce + JSON-LD FAQ sync (6 questions)
+    expect(html).toContain('src="/vendor/gsap.min.js?v=1"');
+    expect(html).toContain('src="/vendor/gsap-scrolltrigger.min.js?v=1"');
+    expect(html).toContain('src="/landing-home.js?v=4"');
+    expect(html).not.toContain('panel-app.js');
+    expect(html).not.toMatch(/cdnjs|jsdelivr|unpkg/i);
+    const nonce = assertNoInlineHandlersAndValidScripts(html, String(res.headers['content-security-policy'] || ''));
+    const graph = parseJsonLdGraph(html, nonce);
+    const types = new Set(graph.map((node) => node['@type']));
+    expect(types.has('BreadcrumbList')).toBe(true);
+    expect(types.has('FAQPage')).toBe(true);
+    const faqNode = graph.find((node) => node['@type'] === 'FAQPage') as {
+      mainEntity?: Array<{ name: string }>;
+    };
+    const visibleFaq = Array.from(
+      html.matchAll(/<button class="faq-trigger"[^>]*>\s*<span>([^<]+)<\/span>/g),
+      (m) => m[1],
+    );
+    expect(visibleFaq.length).toBe(6);
+    expect(faqNode.mainEntity?.map((q) => q.name)).toEqual(visibleFaq);
   });
 
   it('serves GET /privacidade publicly with LGPD roles, CFP retention, Limited Use, BreadcrumbList JSON-LD, and clean technical-legal wording', async () => {
@@ -721,11 +846,11 @@ function assertNoInlineHandlersAndValidScripts(html: string, cspHeader: string |
     expect(panelRes.body).toContain('<script nonce="');
     expect(panelRes.body).toContain('src="/vendor/gsap.min.js?v=1"');
     expect(panelRes.body).toContain('src="/vendor/gsap-flip.min.js?v=1"');
-    expect(panelRes.body).toContain('src="/panel-app.js?v=12"');
+    expect(panelRes.body).toContain('src="/panel-app.js?v=33"');
     expect(panelRes.body).not.toMatch(/cdnjs|jsdelivr|unpkg/i);
-    const panelBaseCssRes = await app.inject({ method: 'GET', url: '/panel-base.css?v=13' });
+    const panelBaseCssRes = await app.inject({ method: 'GET', url: '/panel-base.css?v=35' });
     expect(panelBaseCssRes.statusCode).toBe(200);
-    expect(panelRes.body).toContain('<link rel="stylesheet" href="/panel-base.css?v=13" />');
+    expect(panelRes.body).toContain('<link rel="stylesheet" href="/panel-base.css?v=35" />');
     expect(panelBaseCssRes.body).toContain('@view-transition');
     expect(panelBaseCssRes.body).toContain('#134a31');
     expect(panelBaseCssRes.body).toContain('#f8f7f3');

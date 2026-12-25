@@ -2,7 +2,29 @@ import { AppointmentStatus, PrismaClient } from '@prisma/client';
 import { DateTime } from 'luxon';
 import { DEFAULT_TIMEZONE } from '../../config/constants';
 import { AppEnv } from '../../config/env';
+import { EmailLogger, EmailProvider } from '../../providers/email/email.provider';
 import { maskIpAddress, parseDeviceLabel } from '../auth/auth.service';
+import {
+  EntitlementOverrides,
+  Entitlements,
+  PLAN_TIERS,
+  PLAN_TIER_LABELS,
+  PlanTier,
+  SUBSCRIPTION_STATUSES,
+  SubscriptionAccessState,
+  SubscriptionStatus,
+  evaluateSubscriptionAccess,
+  normalizeBillingSource,
+  normalizePlanTier,
+  normalizeSubscriptionStatus,
+  resolveEntitlements,
+  sanitizeEntitlementOverrides,
+  serializeSubscriptionSnapshot,
+} from '../entitlements/entitlements';
+import {
+  EntitlementsService,
+  ensureProfessionalSubscription,
+} from '../entitlements/entitlements.service';
 
 export type AdminAccountStatusFilter =
   | 'all'
@@ -35,6 +57,12 @@ export interface AdminOverviewResponse {
     suspendedAccounts: number;
     monthlyAppointmentsCount: number;
     googleConnectedAccounts: number;
+    pendingWaitlistCount: number;
+    trialingAccountsCount: number;
+    trialingExpiringSoonCount: number;
+    activeInviteCodesCount: number;
+    activeClinicsCount: number;
+    activeRoomsCount: number;
   };
   systemHealth: {
     database: {
@@ -64,11 +92,13 @@ export interface AdminOverviewResponse {
 export interface AdminAccountSummary {
   id: string;
   name: string;
+  displayName?: string | null;
   slug: string;
   email: string | null;
   crp: string | null;
   role: string;
   accountStatus: string;
+  authOrigin?: 'google' | 'email';
   approvedAt: string | null;
   googleCalendarConnected: boolean;
   createdAt: string;
@@ -76,6 +106,89 @@ export interface AdminAccountSummary {
   patientsCount: number;
   appointmentsCount: number;
   isSelf: boolean;
+  workspace?: {
+    clinicId: string;
+    clinicName: string;
+    role: string;
+  } | null;
+  subscription?: {
+    id: string;
+    planTier: PlanTier;
+    status: SubscriptionStatus;
+    billingSource: string;
+    hasOverrides: boolean;
+    isManualLocked: boolean;
+    isTrialing?: boolean;
+    isTrialExpired?: boolean;
+    trialDaysRemaining?: number | null;
+    trialProgressPct?: number;
+    trialTone?: 'emerald' | 'amber' | 'danger';
+    currentPeriodEnd?: string | null;
+    graceUntil: string | null;
+    manualLockUntil: string | null;
+  } | null;
+}
+
+export interface AdminGlobalSubscriptionAuditEntry {
+  id: string;
+  subscriptionId: string;
+  actorSource: string;
+  actorName: string | null;
+  actorEmail: string | null;
+  targetName: string | null;
+  targetEmail: string | null;
+  targetType: 'professional' | 'clinic';
+  reason: string;
+  beforeJson: Record<string, unknown>;
+  afterJson: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface AdminSubscriptionSummary {
+  id: string;
+  professionalId: string | null;
+  clinicId?: string | null;
+  clinicName?: string | null;
+  professionalName: string;
+  professionalEmail: string | null;
+  professionalCrp: string | null;
+  planTier: PlanTier;
+  status: SubscriptionStatus;
+  billingSource: string;
+  currentPeriodEnd: string | null;
+  graceUntil: string | null;
+  manualLockUntil: string | null;
+  entitlementOverrides: EntitlementOverrides;
+  hasOverrides: boolean;
+  effectiveEntitlements: Entitlements;
+  access: SubscriptionAccessState;
+  adminNote: string | null;
+  externalProvider: string | null;
+  updatedAt: string;
+}
+
+export interface AdminSubscriptionAuditEntry {
+  id: string;
+  subscriptionId: string;
+  actorSource: string;
+  actorName: string | null;
+  actorEmail: string | null;
+  reason: string;
+  beforeJson: Record<string, unknown>;
+  afterJson: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface UpdateAdminSubscriptionPayload {
+  planTier?: PlanTier;
+  status?: SubscriptionStatus;
+  currentPeriodEnd?: string | null;
+  graceUntil?: string | null;
+  manualLockUntil?: string | null;
+  entitlementOverrides?: EntitlementOverrides;
+  restoreDefaults?: boolean;
+  adminNote?: string | null;
+  reason: string;
 }
 
 export interface AdminAuditLogEntry {
@@ -110,11 +223,101 @@ function bytesToMb(bytes: number): number {
   return Math.round((bytes / (1024 * 1024)) * 10) / 10;
 }
 
+function escapeEmailHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function buildApprovalEmail(params: {
+  name: string;
+  appBaseUrl: string;
+  planLabel: string;
+  trialEndsLabel: string | null;
+}): { subject: string; text: string; html: string } {
+  const baseUrl = params.appBaseUrl.replace(/\/+$/, '');
+  const loginUrl = `${baseUrl}/login`;
+  const firstName = params.name.trim().split(/\s+/)[0] || 'profissional';
+  const subject = 'Seu acesso ao VernaPsi foi liberado';
+  const trialLineText = params.trialEndsLabel
+    ? `Período de testes ativo até ${params.trialEndsLabel}.`
+    : 'Sua conta já está pronta para uso.';
+  const text = [
+    `Olá, ${firstName}.`,
+    '',
+    'Seu acesso ao VernaPsi foi liberado.',
+    `Plano: ${params.planLabel}.`,
+    trialLineText,
+    '',
+    `Entre com sua conta Google em: ${loginUrl}`,
+    '',
+    'Qualquer dúvida, responda a este e-mail.',
+    'Equipe VernaPsi',
+  ].join('\n');
+
+  const safeFirstName = escapeEmailHtml(firstName);
+  const safePlanLabel = escapeEmailHtml(params.planLabel);
+  const safeTrialLine = escapeEmailHtml(trialLineText);
+  const safeLoginUrl = escapeEmailHtml(loginUrl);
+
+  const html = `<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f8f7f3;color:#18241d;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f8f7f3;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background:#ffffff;border:1px solid rgba(19,74,49,0.12);border-radius:14px;overflow:hidden;">
+          <tr>
+            <td style="padding:28px 28px 18px;border-bottom:1px solid rgba(19,74,49,0.08);">
+              <span style="font-size:17px;font-weight:700;color:#134a31;letter-spacing:-0.02em;">VernaPsi</span>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px 28px 28px;">
+              <h1 style="margin:0 0 12px;font-size:21px;line-height:1.3;color:#14281d;font-weight:700;">Seu acesso foi liberado</h1>
+              <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#34473c;">Olá, ${safeFirstName}. Sua conta no VernaPsi já está ativa e pronta para o dia a dia do consultório.</p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f8f7f3;border:1px solid rgba(19,74,49,0.10);border-radius:10px;margin:0 0 20px;">
+                <tr>
+                  <td style="padding:14px 16px;font-size:14px;line-height:1.5;color:#1c3326;">
+                    <strong>Plano:</strong> ${safePlanLabel}<br>
+                    <span style="color:#4b6357;">${safeTrialLine}</span>
+                  </td>
+                </tr>
+              </table>
+              <a href="${safeLoginUrl}" style="display:inline-block;padding:12px 22px;background:#134a31;color:#f8f7f3;text-decoration:none;border-radius:9px;font-size:14px;font-weight:600;">Entrar no VernaPsi</a>
+              <p style="margin:20px 0 0;font-size:13px;line-height:1.5;color:#62756a;">Se o botão não abrir, copie este endereço:<br>${safeLoginUrl}</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return { subject, text, html };
+}
+
 export class AdminService {
+  private readonly emailProvider?: EmailProvider;
+  private readonly logger?: EmailLogger;
+
   constructor(
     private readonly prisma: PrismaClient,
     private readonly env: AppEnv,
-  ) {}
+    private readonly entitlementsService?: EntitlementsService,
+    options?: {
+      emailProvider?: EmailProvider;
+      logger?: EmailLogger;
+    },
+  ) {
+    this.emailProvider = options?.emailProvider;
+    this.logger = options?.logger;
+  }
 
   async getOverview(now = new Date()): Promise<AdminOverviewResponse> {
     const tz = this.env.TZ || DEFAULT_TIMEZONE;
@@ -131,6 +334,23 @@ export class AdminService {
     }
     const dbLatencyMs = Math.max(1, Math.round(performance.now() - dbStart));
 
+    const fiveDaysLater = new Date(now.getTime() + 5 * 86_400_000);
+    const prismaAny = this.prisma as unknown as {
+      accessWaitlistRequest?: { count?: (args: unknown) => Promise<number> };
+      subscription?: {
+        findMany?: (args: unknown) => Promise<
+          Array<{ status: string; currentPeriodEnd: Date | null }>
+        >;
+      };
+      accessInviteCode?: {
+        findMany?: (args: unknown) => Promise<
+          Array<{ usedCount: number; maxUses: number; revokedAt: Date | null; expiresAt: Date | null }>
+        >;
+      };
+      clinic?: { count?: (args: unknown) => Promise<number> };
+      clinicRoom?: { count?: (args: unknown) => Promise<number> };
+    };
+
     const [
       totalAccounts,
       activeAccounts,
@@ -139,6 +359,11 @@ export class AdminService {
       googleConnectedAccounts,
       monthlyAppointmentsCount,
       approvalSetting,
+      pendingWaitlistCount,
+      trialSubRows,
+      inviteCodeRows,
+      activeClinicsCount,
+      activeRoomsCount,
     ] = await Promise.all([
       this.prisma.professional.count({ where: { isActive: true } }),
       this.prisma.professional.count({
@@ -163,7 +388,56 @@ export class AdminService {
         where: { key: 'require_manual_approval' },
         select: { boolValue: true, updatedAt: true },
       }),
+      typeof prismaAny.accessWaitlistRequest?.count === 'function'
+        ? prismaAny.accessWaitlistRequest.count({ where: { status: 'pending' } }).catch(() => 0)
+        : Promise.resolve(0),
+      typeof prismaAny.subscription?.findMany === 'function'
+        ? prismaAny.subscription
+            .findMany({
+              where: { status: 'trialing' },
+              select: { status: true, currentPeriodEnd: true },
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      typeof prismaAny.accessInviteCode?.findMany === 'function'
+        ? prismaAny.accessInviteCode
+            .findMany({
+              where: { revokedAt: null },
+              select: { usedCount: true, maxUses: true, revokedAt: true, expiresAt: true },
+              take: 500,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      typeof prismaAny.clinic?.count === 'function'
+        ? prismaAny.clinic.count({ where: { isActive: true } }).catch(() => 0)
+        : Promise.resolve(0),
+      typeof prismaAny.clinicRoom?.count === 'function'
+        ? prismaAny.clinicRoom.count({ where: { isActive: true } }).catch(() => 0)
+        : Promise.resolve(0),
     ]);
+
+    const trialingRowsSafe = Array.isArray(trialSubRows) ? trialSubRows : [];
+    let trialingAccountsCount = 0;
+    let trialingExpiringSoonCount = 0;
+    for (const s of trialingRowsSafe) {
+      if (s?.status !== 'trialing') continue;
+      if (s.currentPeriodEnd && s.currentPeriodEnd.getTime() < now.getTime()) {
+        continue;
+      }
+      trialingAccountsCount += 1;
+      if (s.currentPeriodEnd && s.currentPeriodEnd.getTime() <= fiveDaysLater.getTime()) {
+        trialingExpiringSoonCount += 1;
+      }
+    }
+
+    const inviteRowsSafe = Array.isArray(inviteCodeRows) ? inviteCodeRows : [];
+    let activeInviteCodesCount = 0;
+    for (const c of inviteRowsSafe) {
+      if (!c || c.revokedAt) continue;
+      if (c.expiresAt && c.expiresAt.getTime() <= now.getTime()) continue;
+      if (c.usedCount >= c.maxUses) continue;
+      activeInviteCodesCount += 1;
+    }
 
     const mem = process.memoryUsage();
 
@@ -175,6 +449,12 @@ export class AdminService {
         suspendedAccounts,
         monthlyAppointmentsCount,
         googleConnectedAccounts,
+        pendingWaitlistCount,
+        trialingAccountsCount,
+        trialingExpiringSoonCount,
+        activeInviteCodesCount,
+        activeClinicsCount,
+        activeRoomsCount,
       },
       systemHealth: {
         database: {
@@ -235,11 +515,13 @@ export class AdminService {
       select: {
         id: true,
         name: true,
+        displayName: true,
         slug: true,
         email: true,
         crp: true,
         role: true,
         accountStatus: true,
+        googleSub: true,
         approvedAt: true,
         googleCalendarConnected: true,
         createdAt: true,
@@ -259,14 +541,185 @@ export class AdminService {
       take: 200,
     });
 
+    const subscriptionDelegate = (
+      this.prisma as unknown as {
+        subscription?: {
+          findMany?: (args: unknown) => Promise<
+            Array<{
+              id: string;
+              professionalId: string | null;
+              clinicId?: string | null;
+              planTier: string;
+              status: string;
+              billingSource: string;
+              trialStartedAt?: Date | null;
+              currentPeriodEnd?: Date | null;
+              graceUntil: Date | null;
+              manualLockUntil: Date | null;
+              entitlementOverrides: unknown;
+              createdAt?: Date | null;
+            }>
+          >;
+        };
+      }
+    )?.subscription;
+
+    const clinicMemberDelegate = (
+      this.prisma as unknown as {
+        clinicMember?: {
+          findMany?: (args: unknown) => Promise<
+            Array<{
+              professionalId: string;
+              role: string;
+              clinic: {
+                id: string;
+                name: string;
+                billingMode: string;
+                ownerProfessionalId: string;
+                subscription: {
+                  id: string;
+                  professionalId: string | null;
+                  clinicId?: string | null;
+                  planTier: string;
+                  status: string;
+                  billingSource: string;
+                  trialStartedAt?: Date | null;
+                  currentPeriodEnd?: Date | null;
+                  graceUntil: Date | null;
+                  manualLockUntil: Date | null;
+                  entitlementOverrides: unknown;
+                  createdAt?: Date | null;
+                } | null;
+              } | null;
+            }>
+          >;
+        };
+      }
+    )?.clinicMember;
+
+    const now = new Date();
+    const toSubSummary = (s: {
+      id: string;
+      planTier: string;
+      status: string;
+      billingSource: string;
+      trialStartedAt?: Date | null;
+      currentPeriodEnd?: Date | null;
+      graceUntil: Date | null;
+      manualLockUntil: Date | null;
+      entitlementOverrides: unknown;
+      createdAt?: Date | null;
+    }): NonNullable<AdminAccountSummary['subscription']> => {
+      const access = evaluateSubscriptionAccess(s, now);
+      const cleanedOv = sanitizeEntitlementOverrides(s.entitlementOverrides);
+      return {
+        id: s.id,
+        planTier: normalizePlanTier(s.planTier),
+        status: normalizeSubscriptionStatus(s.status),
+        billingSource: normalizeBillingSource(s.billingSource),
+        hasOverrides: Object.keys(cleanedOv).length > 0,
+        isManualLocked: access.isManualLocked,
+        isTrialing: access.isTrialing,
+        isTrialExpired: access.isTrialExpired,
+        trialDaysRemaining: access.trialDaysRemaining,
+        trialProgressPct: access.trialProgressPct,
+        trialTone: access.trialTone,
+        currentPeriodEnd: access.currentPeriodEnd,
+        graceUntil: access.graceUntil,
+        manualLockUntil: access.manualLockUntil,
+      };
+    };
+
+    const subsByProfId = new Map<
+      string,
+      NonNullable<AdminAccountSummary['subscription']>
+    >();
+    const workspaceByProfId = new Map<
+      string,
+      NonNullable<AdminAccountSummary['workspace']>
+    >();
+
+    if (rows.length > 0) {
+      const profIds = rows.map((r) => r.id);
+      const [subRows, memberRows] = await Promise.all([
+        subscriptionDelegate && typeof subscriptionDelegate.findMany === 'function'
+          ? subscriptionDelegate
+              .findMany({
+                where: { professionalId: { in: profIds } },
+                select: {
+                  id: true,
+                  professionalId: true,
+                  clinicId: true,
+                  planTier: true,
+                  status: true,
+                  billingSource: true,
+                  trialStartedAt: true,
+                  currentPeriodEnd: true,
+                  graceUntil: true,
+                  manualLockUntil: true,
+                  entitlementOverrides: true,
+                  createdAt: true,
+                },
+              })
+              .catch(() => [])
+          : Promise.resolve([]),
+        clinicMemberDelegate && typeof clinicMemberDelegate.findMany === 'function'
+          ? clinicMemberDelegate
+              .findMany({
+                where: {
+                  professionalId: { in: profIds },
+                  status: 'active',
+                  clinic: { isActive: true },
+                },
+                include: {
+                  clinic: {
+                    select: {
+                      id: true,
+                      name: true,
+                      billingMode: true,
+                      ownerProfessionalId: true,
+                      subscription: true,
+                    },
+                  },
+                },
+              })
+              .catch(() => [])
+          : Promise.resolve([]),
+      ]);
+
+      for (const s of subRows) {
+        if (!s.professionalId) continue;
+        subsByProfId.set(s.professionalId, toSubSummary(s));
+      }
+
+      for (const m of memberRows) {
+        if (!m.clinic) continue;
+        if (!workspaceByProfId.has(m.professionalId)) {
+          workspaceByProfId.set(m.professionalId, {
+            clinicId: m.clinic.id,
+            clinicName: m.clinic.name,
+            role: m.role,
+          });
+        }
+        if (
+          m.clinic.billingMode === 'workspace_covers_members' &&
+          m.clinic.subscription
+        ) {
+          subsByProfId.set(m.professionalId, toSubSummary(m.clinic.subscription));
+        }
+      }
+    }
+
     const accounts: AdminAccountSummary[] = rows.map((row) => ({
       id: row.id,
       name: row.name,
+      displayName: (row as { displayName?: string | null }).displayName ?? null,
       slug: row.slug,
       email: row.email ?? null,
       crp: row.crp ?? null,
       role: row.role,
       accountStatus: row.accountStatus,
+      authOrigin: (row as { googleSub?: string | null }).googleSub ? 'google' : 'email',
       approvedAt: row.approvedAt ? row.approvedAt.toISOString() : null,
       googleCalendarConnected: row.googleCalendarConnected,
       createdAt: row.createdAt.toISOString(),
@@ -276,6 +729,8 @@ export class AdminService {
       patientsCount: row._count.patients,
       appointmentsCount: row._count.appointments,
       isSelf: row.id === params.currentAdminId,
+      ...(workspaceByProfId.has(row.id) ? { workspace: workspaceByProfId.get(row.id)! } : {}),
+      ...(subsByProfId.has(row.id) ? { subscription: subsByProfId.get(row.id)! } : {}),
     }));
 
     return {
@@ -288,6 +743,10 @@ export class AdminService {
     actorId: string;
     targetId: string;
     action: AdminAccountAction;
+    approvalPlanTier?: PlanTier;
+    approvalSubscriptionStatus?: 'active' | 'trialing';
+    approvalTrialDays?: number;
+    reason?: string;
     meta?: AdminRequestMeta;
     now?: Date;
   }): Promise<{
@@ -295,6 +754,7 @@ export class AdminService {
     accountStatus: string;
     approvedAt: string | null;
     action: AdminAccountAction;
+    emailSent?: boolean;
   }> {
     const now = params.now ?? new Date();
     const target = await this.prisma.professional.findUnique({
@@ -355,13 +815,17 @@ export class AdminService {
         });
       }
 
+      const cleanReason = params.reason ? params.reason.trim().slice(0, 300) : '';
       await this.prisma.adminAuditLog.create({
         data: {
           adminUserId: params.actorId,
           action: 'suspend_account',
           targetProfessionalId: target.id,
           targetEmail: target.email ?? null,
-          metadata: { previousStatus: target.accountStatus },
+          metadata: {
+            previousStatus: target.accountStatus,
+            ...(cleanReason ? { reason: cleanReason } : {}),
+          },
           ipMasked: maskIpAddress(params.meta?.ip),
           userAgentSummary: parseDeviceLabel(params.meta?.userAgent),
         },
@@ -383,15 +847,107 @@ export class AdminService {
         );
       }
 
-      const updated = await this.prisma.professional.update({
-        where: { id: target.id },
-        data: {
-          accountStatus: 'active',
-          approvedAt: now,
-          approvedBy: params.actorId,
-        },
-        select: { id: true, accountStatus: true, approvedAt: true },
-      });
+      const hasCustomApprovalSub = Boolean(
+        params.approvalPlanTier ||
+          params.approvalSubscriptionStatus ||
+          params.approvalTrialDays,
+      );
+      const chosenPlan: PlanTier = normalizePlanTier(params.approvalPlanTier ?? 'solo');
+      const chosenStatus: 'active' | 'trialing' =
+        params.approvalSubscriptionStatus === 'trialing' ? 'trialing' : 'active';
+      const chosenTrialDays = Math.min(
+        365,
+        Math.max(1, Math.trunc(params.approvalTrialDays ?? 14)),
+      );
+      const trialEndsDate =
+        chosenStatus === 'trialing'
+          ? new Date(now.getTime() + chosenTrialDays * 86_400_000)
+          : null;
+
+      const applyApprovalSub = async (tx: any) => {
+        const updatedProf = await tx.professional.update({
+          where: { id: target.id },
+          data: {
+            accountStatus: 'active',
+            approvedAt: now,
+            approvedBy: params.actorId,
+          },
+          select: { id: true, accountStatus: true, approvedAt: true },
+        });
+
+        if (
+          hasCustomApprovalSub &&
+          tx.subscription &&
+          typeof tx.subscription.findUnique === 'function'
+        ) {
+          const existingSub = await tx.subscription
+            .findUnique({ where: { professionalId: target.id } })
+            .catch(() => null);
+          const beforeJson = existingSub
+            ? serializeSubscriptionSnapshot(existingSub)
+            : {};
+          const subData = {
+            planTier: chosenPlan,
+            status: chosenStatus,
+            billingSource: 'manual',
+            trialStartedAt: chosenStatus === 'trialing' ? now : null,
+            currentPeriodEnd: trialEndsDate,
+            graceUntil: null,
+          };
+          let subRow: any = null;
+          if (existingSub && typeof tx.subscription.update === 'function') {
+            subRow = await tx.subscription.update({
+              where: { id: existingSub.id },
+              data: subData,
+            });
+          } else if (typeof tx.subscription.create === 'function') {
+            subRow = await tx.subscription.create({
+              data: {
+                professionalId: target.id,
+                ...subData,
+                entitlementOverrides: {},
+              },
+            });
+          }
+          if (
+            subRow?.id &&
+            tx.subscriptionAuditLog &&
+            typeof tx.subscriptionAuditLog.create === 'function'
+          ) {
+            await tx.subscriptionAuditLog
+              .create({
+                data: {
+                  subscriptionId: subRow.id,
+                  actorSource: 'admin',
+                  actorUserId: params.actorId,
+                  reason:
+                    chosenStatus === 'trialing'
+                      ? `Aprovação manual da conta (${PLAN_TIER_LABELS[chosenPlan]}, teste ${chosenTrialDays} dias)`
+                      : `Aprovação manual da conta (${PLAN_TIER_LABELS[chosenPlan]}, ativa)`,
+                  beforeJson,
+                  afterJson: serializeSubscriptionSnapshot(subRow),
+                },
+              })
+              .catch(() => undefined);
+          }
+        }
+        return updatedProf;
+      };
+
+      const updated =
+        hasCustomApprovalSub &&
+        typeof (this.prisma as unknown as { $transaction?: unknown }).$transaction ===
+          'function'
+          ? await (this.prisma as any).$transaction(applyApprovalSub)
+          : await applyApprovalSub(this.prisma);
+
+      if (!hasCustomApprovalSub) {
+        if (this.entitlementsService) {
+          await this.entitlementsService.ensureProfessionalSubscription(target.id);
+        } else {
+          await ensureProfessionalSubscription(this.prisma, target.id);
+        }
+      }
 
       await this.prisma.adminAuditLog.create({
         data: {
@@ -399,17 +955,73 @@ export class AdminService {
           action: 'approve_account',
           targetProfessionalId: target.id,
           targetEmail: target.email ?? null,
-          metadata: { previousStatus: 'pending_approval' },
+          metadata: {
+            previousStatus: 'pending_approval',
+            ...(hasCustomApprovalSub
+              ? {
+                  planTier: chosenPlan,
+                  subscriptionStatus: chosenStatus,
+                  ...(chosenStatus === 'trialing' ? { trialDays: chosenTrialDays } : {}),
+                }
+              : {}),
+          },
           ipMasked: maskIpAddress(params.meta?.ip),
           userAgentSummary: parseDeviceLabel(params.meta?.userAgent),
         },
       });
+
+      let emailSent = false;
+      if (this.emailProvider && target.email) {
+        try {
+          let planLabel = hasCustomApprovalSub
+            ? PLAN_TIER_LABELS[chosenPlan]
+            : PLAN_TIER_LABELS.solo;
+          let trialEndsLabel: string | null = trialEndsDate
+            ? DateTime.fromJSDate(trialEndsDate)
+                .setZone(this.env.TZ || DEFAULT_TIMEZONE)
+                .toFormat('dd/MM/yyyy')
+            : null;
+          if (!hasCustomApprovalSub && this.entitlementsService) {
+            const snap = await this.entitlementsService
+              .getProfessionalLicenseSnapshot(target.id, now)
+              .catch(() => null);
+            if (snap) {
+              planLabel = PLAN_TIER_LABELS[snap.planTier] ?? PLAN_TIER_LABELS.solo;
+              if (snap.access.isTrialing && snap.access.trialEndsAt) {
+                trialEndsLabel = DateTime.fromISO(snap.access.trialEndsAt)
+                  .setZone(this.env.TZ || DEFAULT_TIMEZONE)
+                  .toFormat('dd/MM/yyyy');
+              }
+            }
+          }
+          const content = buildApprovalEmail({
+            name: target.name,
+            appBaseUrl: this.env.APP_BASE_URL || 'https://vernapsi.com.br',
+            planLabel,
+            trialEndsLabel,
+          });
+          const mailResult = await this.emailProvider.sendEmail({
+            to: target.email,
+            subject: content.subject,
+            text: content.text,
+            html: content.html,
+          });
+          emailSent = Boolean(mailResult?.sent);
+        } catch (error) {
+          emailSent = false;
+          this.logger?.warn(
+            { errName: error instanceof Error ? error.name : 'UnknownError' },
+            'Falha ao enviar e-mail de aprovação de conta',
+          );
+        }
+      }
 
       return {
         id: updated.id,
         accountStatus: updated.accountStatus,
         approvedAt: updated.approvedAt ? updated.approvedAt.toISOString() : null,
         action: 'approve',
+        emailSent,
       };
     }
 
@@ -488,27 +1100,191 @@ export class AdminService {
     };
   }
 
-  async listAuditLogs(limit = 40): Promise<{ logs: AdminAuditLogEntry[] }> {
-    const safeLimit = Math.min(100, Math.max(1, limit));
-    const rows = await this.prisma.adminAuditLog.findMany({
-      orderBy: { createdAt: 'desc' },
-      take: safeLimit,
-      select: {
-        id: true,
-        action: true,
-        targetEmail: true,
-        metadata: true,
-        ipMasked: true,
-        userAgentSummary: true,
-        createdAt: true,
-        actor: {
-          select: { name: true, email: true },
-        },
-        target: {
-          select: { name: true, email: true },
-        },
+  async resendApprovalEmail(params: {
+    actorId: string;
+    targetId: string;
+    meta?: AdminRequestMeta;
+    now?: Date;
+  }): Promise<{ ok: true; emailSent: boolean }> {
+    const now = params.now ?? new Date();
+    const target = await this.prisma.professional.findUnique({
+      where: { id: params.targetId },
+      select: { id: true, name: true, email: true, accountStatus: true, isActive: true },
+    });
+    if (!target || !target.isActive) {
+      throw new AdminServiceError('Conta profissional não encontrada.', 404);
+    }
+    if (!target.email) {
+      throw new AdminServiceError('Esta conta não possui e-mail cadastrado.', 400);
+    }
+    let emailSent = false;
+    if (this.emailProvider) {
+      try {
+        let planLabel = PLAN_TIER_LABELS.solo;
+        let trialEndsLabel: string | null = null;
+        if (this.entitlementsService) {
+          const snap = await this.entitlementsService
+            .getProfessionalLicenseSnapshot(target.id, now)
+            .catch(() => null);
+          if (snap) {
+            planLabel = PLAN_TIER_LABELS[snap.planTier] ?? PLAN_TIER_LABELS.solo;
+            if (snap.access.isTrialing && snap.access.trialEndsAt) {
+              trialEndsLabel = DateTime.fromISO(snap.access.trialEndsAt)
+                .setZone(this.env.TZ || DEFAULT_TIMEZONE)
+                .toFormat('dd/MM/yyyy');
+            }
+          }
+        }
+        const content = buildApprovalEmail({
+          name: target.name,
+          appBaseUrl: this.env.APP_BASE_URL || 'https://vernapsi.com.br',
+          planLabel,
+          trialEndsLabel,
+        });
+        const mailResult = await this.emailProvider.sendEmail({
+          to: target.email,
+          subject: content.subject,
+          text: content.text,
+          html: content.html,
+        });
+        emailSent = Boolean(mailResult?.sent);
+      } catch (error) {
+        emailSent = false;
+        this.logger?.warn(
+          { errName: error instanceof Error ? error.name : 'UnknownError' },
+          'Falha ao reenviar e-mail de acesso',
+        );
+      }
+    }
+
+    await this.prisma.adminAuditLog.create({
+      data: {
+        adminUserId: params.actorId,
+        action: 'resend_approval_email',
+        targetProfessionalId: target.id,
+        targetEmail: target.email,
+        metadata: { emailSent },
+        ipMasked: maskIpAddress(params.meta?.ip),
+        userAgentSummary: parseDeviceLabel(params.meta?.userAgent),
       },
     });
+    return { ok: true, emailSent };
+  }
+
+  async listAuditLogs(
+    params:
+      | number
+      | {
+          limit?: number;
+          actorSource?: 'all' | 'admin' | 'gateway' | 'system';
+          search?: string;
+        } = 40,
+  ): Promise<{
+    logs: AdminAuditLogEntry[];
+    subscriptionLogs: AdminGlobalSubscriptionAuditEntry[];
+  }> {
+    const opts = typeof params === 'number' ? { limit: params } : params;
+    const safeLimit = Math.min(100, Math.max(1, opts.limit ?? 40));
+    const actorSourceFilter =
+      opts.actorSource && opts.actorSource !== 'all' ? opts.actorSource : undefined;
+    const searchLower = (opts.search ?? '').trim().toLowerCase();
+
+    const subAuditDelegate = (
+      this.prisma as unknown as {
+        subscriptionAuditLog?: { findMany?: (args: unknown) => Promise<Array<any>> };
+      }
+    )?.subscriptionAuditLog;
+
+    const [rows, rawSubLogs] = await Promise.all([
+      this.prisma.adminAuditLog.findMany({
+        orderBy: { createdAt: 'desc' },
+        take: safeLimit,
+        select: {
+          id: true,
+          action: true,
+          targetEmail: true,
+          metadata: true,
+          ipMasked: true,
+          userAgentSummary: true,
+          createdAt: true,
+          actor: {
+            select: { name: true, email: true },
+          },
+          target: {
+            select: { name: true, email: true },
+          },
+        },
+      }),
+      subAuditDelegate && typeof subAuditDelegate.findMany === 'function'
+        ? subAuditDelegate
+            .findMany({
+              ...(actorSourceFilter ? { where: { actorSource: actorSourceFilter } } : {}),
+              orderBy: { createdAt: 'desc' },
+              take: Math.min(200, searchLower ? 150 : safeLimit),
+              select: {
+                id: true,
+                subscriptionId: true,
+                actorSource: true,
+                reason: true,
+                beforeJson: true,
+                afterJson: true,
+                createdAt: true,
+                actor: { select: { name: true, email: true } },
+                subscription: {
+                  select: {
+                    professional: { select: { name: true, email: true } },
+                    clinic: { select: { name: true, slug: true } },
+                  },
+                },
+              },
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+    ]);
+
+    const mappedSubLogs: AdminGlobalSubscriptionAuditEntry[] = (Array.isArray(rawSubLogs) ? rawSubLogs : [])
+      .map((row) => {
+        const profTarget = row.subscription?.professional ?? null;
+        const clinicTarget = row.subscription?.clinic ?? null;
+        const isClinic = Boolean(clinicTarget && !profTarget);
+        return {
+          id: row.id,
+          subscriptionId: row.subscriptionId,
+          actorSource: row.actorSource,
+          actorName: row.actor?.name ?? null,
+          actorEmail: row.actor?.email ?? null,
+          targetName: profTarget?.name ?? clinicTarget?.name ?? null,
+          targetEmail: profTarget?.email ?? (clinicTarget?.slug ? `/clinica/${clinicTarget.slug}` : null),
+          targetType: (isClinic ? 'clinic' : 'professional') as 'professional' | 'clinic',
+          reason: row.reason ?? '',
+          beforeJson:
+            row.beforeJson && typeof row.beforeJson === 'object'
+              ? (row.beforeJson as Record<string, unknown>)
+              : {},
+          afterJson:
+            row.afterJson && typeof row.afterJson === 'object'
+              ? (row.afterJson as Record<string, unknown>)
+              : {},
+          createdAt:
+            row.createdAt instanceof Date
+              ? row.createdAt.toISOString()
+              : String(row.createdAt),
+        };
+      })
+      .filter((entry) => {
+        if (!searchLower) return true;
+        const hay = [
+          entry.targetName ?? '',
+          entry.targetEmail ?? '',
+          entry.actorName ?? '',
+          entry.actorEmail ?? '',
+          entry.reason,
+        ]
+          .join(' ')
+          .toLowerCase();
+        return hay.includes(searchLower);
+      })
+      .slice(0, safeLimit);
 
     return {
       logs: rows.map((row) => ({
@@ -526,6 +1302,474 @@ export class AdminService {
         userAgentSummary: row.userAgentSummary ?? null,
         createdAt: row.createdAt.toISOString(),
       })),
+      subscriptionLogs: mappedSubLogs,
     };
+  }
+
+  private formatSubscriptionSummary(
+    sub: {
+      id: string;
+      professionalId: string | null;
+      clinicId?: string | null;
+      planTier: string;
+      status: string;
+      billingSource: string;
+      currentPeriodEnd: Date | null;
+      graceUntil: Date | null;
+      manualLockUntil: Date | null;
+      entitlementOverrides: unknown;
+      externalProvider: string | null;
+      adminNote: string | null;
+      updatedAt: Date;
+      professional?: {
+        name: string;
+        email: string | null;
+        crp: string | null;
+      } | null;
+      clinic?: {
+        id: string;
+        name: string;
+        ownerProfessionalId?: string;
+      } | null;
+    },
+    now: Date,
+  ): AdminSubscriptionSummary {
+    const planTier = normalizePlanTier(sub.planTier);
+    const status = normalizeSubscriptionStatus(sub.status);
+    const billingSource = normalizeBillingSource(sub.billingSource);
+    const overrides = sanitizeEntitlementOverrides(sub.entitlementOverrides);
+    const effectiveEntitlements = resolveEntitlements(planTier, overrides);
+    const access = evaluateSubscriptionAccess(sub, now);
+    return {
+      id: sub.id,
+      professionalId: sub.professionalId,
+      clinicId: sub.clinicId ?? null,
+      clinicName: sub.clinic?.name ?? null,
+      professionalName: sub.professional?.name ?? (sub.clinic?.name ? `Espaço: ${sub.clinic.name}` : 'Profissional'),
+      professionalEmail: sub.professional?.email ?? null,
+      professionalCrp: sub.professional?.crp ?? null,
+      planTier,
+      status,
+      billingSource,
+      currentPeriodEnd: access.currentPeriodEnd,
+      graceUntil: access.graceUntil,
+      manualLockUntil: access.manualLockUntil,
+      entitlementOverrides: overrides,
+      hasOverrides: Object.keys(overrides).length > 0,
+      effectiveEntitlements,
+      access,
+      adminNote: sub.adminNote ?? null,
+      externalProvider: sub.externalProvider ?? null,
+      updatedAt: sub.updatedAt.toISOString(),
+    };
+  }
+
+  /**
+   * Lists subscriptions for active professionals (zero clinical/patient data).
+   */
+  async listSubscriptions(params?: {
+    search?: string;
+    status?: string;
+    planTier?: string;
+    now?: Date;
+  }): Promise<{ subscriptions: AdminSubscriptionSummary[] }> {
+    const now = params?.now ?? new Date();
+    const subDelegate = (
+      this.prisma as unknown as {
+        subscription?: {
+          findMany?: (args: unknown) => Promise<Array<any>>;
+        };
+      }
+    )?.subscription;
+    if (!subDelegate || typeof subDelegate.findMany !== 'function') {
+      return { subscriptions: [] };
+    }
+
+    const search = (params?.search ?? '').trim();
+    const statusFilter =
+      params?.status && (SUBSCRIPTION_STATUSES as readonly string[]).includes(params.status)
+        ? params.status
+        : undefined;
+    const planFilter =
+      params?.planTier && (PLAN_TIERS as readonly string[]).includes(params.planTier)
+        ? params.planTier
+        : undefined;
+
+    const where: Record<string, unknown> = {
+      ...(statusFilter ? { status: statusFilter } : {}),
+      ...(planFilter ? { planTier: planFilter } : {}),
+      ...(search.length > 0
+        ? {
+            OR: [
+              {
+                professional: {
+                  OR: [
+                    { name: { contains: search, mode: 'insensitive' } },
+                    { email: { contains: search, mode: 'insensitive' } },
+                    { crp: { contains: search, mode: 'insensitive' } },
+                  ],
+                },
+              },
+              {
+                clinic: {
+                  OR: [
+                    { name: { contains: search, mode: 'insensitive' } },
+                    { owner: { name: { contains: search, mode: 'insensitive' } } },
+                    { owner: { email: { contains: search, mode: 'insensitive' } } },
+                  ],
+                },
+              },
+            ],
+          }
+        : {}),
+    };
+
+    const rows = await subDelegate.findMany({
+      where,
+      include: {
+        professional: {
+          select: { name: true, email: true, crp: true },
+        },
+        clinic: {
+          select: { id: true, name: true, ownerProfessionalId: true },
+        },
+      },
+      orderBy: [{ updatedAt: 'desc' }],
+      take: 200,
+    });
+
+    return {
+      subscriptions: rows.map((row) => this.formatSubscriptionSummary(row, now)),
+    };
+  }
+
+  async updateSubscription(params: {
+    actorId: string;
+    subscriptionId: string;
+    payload: UpdateAdminSubscriptionPayload;
+    now?: Date;
+  }): Promise<AdminSubscriptionSummary> {
+    const now = params.now ?? new Date();
+    const reason = (params.payload.reason ?? '').trim();
+    if (reason.length < 5) {
+      throw new AdminServiceError(
+        'Informe o motivo da alteração (mínimo de 5 caracteres).',
+        400,
+      );
+    }
+
+    const parseNullableIso = (raw: string | null | undefined, label: string): Date | null | undefined => {
+      if (raw === undefined) return undefined;
+      if (raw === null || raw.trim() === '') return null;
+      const d = new Date(raw);
+      if (Number.isNaN(d.getTime())) {
+        throw new AdminServiceError(`Data inválida para ${label}.`, 400);
+      }
+      return d;
+    };
+
+    const currentPeriodEnd = parseNullableIso(
+      params.payload.currentPeriodEnd,
+      'fim do período',
+    );
+    const graceUntil = parseNullableIso(params.payload.graceUntil, 'carência');
+    const manualLockUntil = parseNullableIso(
+      params.payload.manualLockUntil,
+      'trava manual',
+    );
+
+    const runMutation = async (tx: any) => {
+      const existing = await tx.subscription.findUnique({
+        where: { id: params.subscriptionId },
+        include: {
+          professional: {
+            select: { name: true, email: true, crp: true },
+          },
+        },
+      });
+      if (!existing) {
+        throw new AdminServiceError('Assinatura não encontrada.', 404);
+      }
+
+      const buildSyncData = (targetSub: { trialStartedAt?: Date | null }): Record<string, unknown> => {
+        const nextData: Record<string, unknown> = {
+          billingSource: 'manual',
+        };
+        if (params.payload.planTier !== undefined) {
+          nextData.planTier = normalizePlanTier(params.payload.planTier);
+        }
+        if (params.payload.status !== undefined) {
+          const nextStatus = normalizeSubscriptionStatus(params.payload.status);
+          nextData.status = nextStatus;
+          if (nextStatus === 'trialing' && !targetSub.trialStartedAt) {
+            nextData.trialStartedAt = now;
+          }
+        }
+        if (currentPeriodEnd !== undefined) {
+          nextData.currentPeriodEnd = currentPeriodEnd;
+        }
+        if (graceUntil !== undefined) {
+          nextData.graceUntil = graceUntil;
+        }
+        if (manualLockUntil !== undefined) {
+          nextData.manualLockUntil = manualLockUntil;
+        }
+        if (params.payload.restoreDefaults === true) {
+          nextData.entitlementOverrides = {};
+        } else if (params.payload.entitlementOverrides !== undefined) {
+          nextData.entitlementOverrides = sanitizeEntitlementOverrides(
+            params.payload.entitlementOverrides,
+          );
+        }
+        if (params.payload.adminNote !== undefined) {
+          nextData.adminNote =
+            params.payload.adminNote && params.payload.adminNote.trim().length > 0
+              ? params.payload.adminNote.trim().slice(0, 500)
+              : null;
+        }
+        return nextData;
+      };
+
+      const beforeJson = serializeSubscriptionSnapshot(existing);
+      const data = buildSyncData(existing);
+
+      const updated = await tx.subscription.update({
+        where: { id: params.subscriptionId },
+        data,
+        include: {
+          professional: {
+            select: { name: true, email: true, crp: true },
+          },
+        },
+      });
+
+      const afterJson = serializeSubscriptionSnapshot(updated);
+      await tx.subscriptionAuditLog.create({
+        data: {
+          subscriptionId: params.subscriptionId,
+          actorSource: 'admin',
+          actorUserId: params.actorId,
+          reason: reason.slice(0, 400),
+          beforeJson,
+          afterJson,
+        },
+      });
+
+      let linkedClinicMeta: { id: string; name: string; ownerProfessionalId?: string } | null = null;
+
+      // Case A: Edited subscription belongs to a professional -> sync any owned clinic subscriptions
+      if (existing.professionalId && tx.clinic && typeof tx.clinic.findMany === 'function') {
+        const ownedClinics = await tx.clinic.findMany({
+          where: { ownerProfessionalId: existing.professionalId },
+          include: { subscription: true },
+        });
+        for (const cl of ownedClinics ?? []) {
+          if (!linkedClinicMeta) {
+            linkedClinicMeta = { id: cl.id, name: cl.name, ownerProfessionalId: cl.ownerProfessionalId };
+          }
+          const clSub = cl?.subscription;
+          if (!clSub || clSub.id === existing.id) continue;
+          const clBefore = serializeSubscriptionSnapshot(clSub);
+          const clUpdated = await tx.subscription.update({
+            where: { id: clSub.id },
+            data: buildSyncData(clSub),
+          });
+          await tx.subscriptionAuditLog.create({
+            data: {
+              subscriptionId: clSub.id,
+              actorSource: 'admin',
+              actorUserId: params.actorId,
+              reason: `${reason.slice(0, 320)} (sincronizado da conta do titular)`,
+              beforeJson: clBefore,
+              afterJson: serializeSubscriptionSnapshot(clUpdated),
+            },
+          });
+        }
+      }
+
+      // Case B: Edited subscription belongs to a clinic -> sync owner's professional subscription
+      if (existing.clinicId && tx.clinic && typeof tx.clinic.findUnique === 'function') {
+        const clinic = await tx.clinic.findUnique({
+          where: { id: existing.clinicId },
+          select: { id: true, name: true, ownerProfessionalId: true },
+        });
+        if (clinic) {
+          linkedClinicMeta = clinic;
+          if (clinic.ownerProfessionalId && typeof tx.subscription.findUnique === 'function') {
+            const ownerSub = await tx.subscription.findUnique({
+              where: { professionalId: clinic.ownerProfessionalId },
+            });
+            if (ownerSub && ownerSub.id !== existing.id) {
+              const ownerBefore = serializeSubscriptionSnapshot(ownerSub);
+              const ownerUpdated = await tx.subscription.update({
+                where: { id: ownerSub.id },
+                data: buildSyncData(ownerSub),
+              });
+              await tx.subscriptionAuditLog.create({
+                data: {
+                  subscriptionId: ownerSub.id,
+                  actorSource: 'admin',
+                  actorUserId: params.actorId,
+                  reason: `${reason.slice(0, 320)} (sincronizado do espaço ${clinic.name})`,
+                  beforeJson: ownerBefore,
+                  afterJson: serializeSubscriptionSnapshot(ownerUpdated),
+                },
+              });
+            }
+          }
+        }
+      }
+
+      return this.formatSubscriptionSummary(
+        linkedClinicMeta ? { ...updated, clinic: linkedClinicMeta } : updated,
+        now,
+      );
+    };
+
+    if (typeof (this.prisma as unknown as { $transaction?: unknown }).$transaction === 'function') {
+      return (this.prisma as any).$transaction(runMutation);
+    }
+    return runMutation(this.prisma);
+  }
+
+  async listSubscriptionAuditLogs(
+    subscriptionId: string,
+    limit = 50,
+  ): Promise<{ logs: AdminSubscriptionAuditEntry[] }> {
+    const safeLimit = Math.min(100, Math.max(1, limit));
+    const delegate = (
+      this.prisma as unknown as {
+        subscriptionAuditLog?: {
+          findMany?: (args: unknown) => Promise<Array<any>>;
+        };
+      }
+    )?.subscriptionAuditLog;
+    if (!delegate || typeof delegate.findMany !== 'function') {
+      return { logs: [] };
+    }
+
+    const rows = await delegate.findMany({
+      where: { subscriptionId },
+      orderBy: { createdAt: 'desc' },
+      take: safeLimit,
+      select: {
+        id: true,
+        subscriptionId: true,
+        actorSource: true,
+        reason: true,
+        beforeJson: true,
+        afterJson: true,
+        createdAt: true,
+        actor: {
+          select: { name: true, email: true },
+        },
+      },
+    });
+
+    return {
+      logs: rows.map((row) => ({
+        id: row.id,
+        subscriptionId: row.subscriptionId,
+        actorSource: row.actorSource,
+        actorName: row.actor?.name ?? null,
+        actorEmail: row.actor?.email ?? null,
+        reason: row.reason,
+        beforeJson:
+          row.beforeJson && typeof row.beforeJson === 'object'
+            ? (row.beforeJson as Record<string, unknown>)
+            : {},
+        afterJson:
+          row.afterJson && typeof row.afterJson === 'object'
+            ? (row.afterJson as Record<string, unknown>)
+            : {},
+        createdAt:
+          row.createdAt instanceof Date
+            ? row.createdAt.toISOString()
+            : String(row.createdAt),
+      })),
+    };
+  }
+
+  /**
+   * LGPD/CFP isolation: returns ONLY clinic workspace metadata, aggregate counts,
+   * and subscription status (zero patient or clinical data).
+   */
+  async listClinics() {
+    const clinicDelegate = (
+      this.prisma as unknown as {
+        clinic?: {
+          findMany?: (args: unknown) => Promise<Array<any>>;
+        };
+      }
+    )?.clinic;
+
+    if (!clinicDelegate || typeof clinicDelegate.findMany !== 'function') {
+      return { clinics: [] };
+    }
+
+    const now = new Date();
+    const rows = await clinicDelegate.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      include: {
+        owner: {
+          select: { id: true, name: true, email: true },
+        },
+        subscription: true,
+        rooms: {
+          where: { isActive: true },
+          select: { id: true },
+        },
+        members: {
+          where: { status: 'active' },
+          select: { id: true, role: true },
+        },
+      },
+    });
+
+    const clinics = rows.map((row) => {
+      const members = Array.isArray(row.members) ? row.members : [];
+      const activeRoomsCount = Array.isArray(row.rooms) ? row.rooms.length : 0;
+      const activeReceptionistsCount = members.filter(
+        (m: { role?: string }) => m.role === 'receptionist',
+      ).length;
+      const activeClinicalMembersCount = members.filter(
+        (m: { role?: string }) => m.role !== 'receptionist',
+      ).length;
+      const sub = row.subscription ?? null;
+      const subFormatted = sub
+        ? this.formatSubscriptionSummary(
+            {
+              ...sub,
+              professional: row.owner
+                ? { name: row.owner.name, email: row.owner.email, crp: null }
+                : null,
+            },
+            now,
+          )
+        : null;
+
+      return {
+        id: row.id,
+        name: row.name,
+        slug: row.slug,
+        isActive: Boolean(row.isActive),
+        publicBookingEnabled: Boolean(row.publicBookingEnabled),
+        ownerName: row.owner?.name ?? '—',
+        ownerEmail: row.owner?.email ?? null,
+        activeRoomsCount,
+        activeClinicalMembersCount,
+        activeReceptionistsCount,
+        maxMembers: subFormatted?.effectiveEntitlements?.maxMembers ?? null,
+        maxRooms: subFormatted?.effectiveEntitlements?.maxRooms ?? null,
+        createdAt:
+          row.createdAt instanceof Date
+            ? row.createdAt.toISOString()
+            : String(row.createdAt),
+        subscription: subFormatted,
+      };
+    });
+
+    return { clinics };
   }
 }

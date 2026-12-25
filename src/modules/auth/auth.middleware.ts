@@ -64,6 +64,7 @@ export function createRequireProfessionalAuth(authService: AuthService) {
           : 'Sua conta aguarda aprovação para acessar o painel.';
       await reply.status(403).send({
         error: message,
+        code: status === 'suspended' ? 'ACCOUNT_SUSPENDED' : 'ACCOUNT_PENDING',
         accountStatus: status ?? 'pending_approval',
       });
       return;

@@ -703,16 +703,25 @@ describe('Closed Administrative Panel (/admin), RBAC, Manual Approval & CLI', ()
     const pendingSignup = await completeGoogleLogin();
     expect(pendingSignup.prof.accountStatus).toBe('pending_approval');
 
-    // Pending user gets 403 status screen on /painel (with only logout button), 403 on /api/panel/profile, and 404 on /agendar/:slug
+    // Pending user is redirected to /aguardando-ativacao on /painel, gets 403 ACCOUNT_PENDING on /api/panel/me, and 404 on /agendar/:slug
     const pendingPanelRes = await app.inject({
       method: 'GET',
       url: '/painel',
       headers: { cookie: pendingSignup.cookie },
     });
-    expect(pendingPanelRes.statusCode).toBe(403);
-    expect(pendingPanelRes.body).toContain('Sua conta aguarda aprovação');
-    expect(pendingPanelRes.body).toContain('Sair da conta');
-    expect(pendingPanelRes.body).not.toMatch(/\son[a-z]+\s*=/i);
+    expect(pendingPanelRes.statusCode).toBe(302);
+    expect(pendingPanelRes.headers.location).toBe('/aguardando-ativacao');
+
+    const awaitingRes = await app.inject({
+      method: 'GET',
+      url: '/aguardando-ativacao',
+      headers: { cookie: pendingSignup.cookie },
+    });
+    expect(awaitingRes.statusCode).toBe(200);
+    expect(awaitingRes.body).toContain('Aguardando liberação');
+    expect(awaitingRes.body).toContain('Tem um código de convite?');
+    expect(awaitingRes.body).not.toContain('/panel-app.js');
+    expect(awaitingRes.body).not.toMatch(/\son[a-z]+\s*=/i);
 
     const pendingApiRes = await app.inject({
       method: 'GET',
@@ -720,6 +729,7 @@ describe('Closed Administrative Panel (/admin), RBAC, Manual Approval & CLI', ()
       headers: { cookie: pendingSignup.cookie },
     });
     expect(pendingApiRes.statusCode).toBe(403);
+    expect(pendingApiRes.json().code).toBe('ACCOUNT_PENDING');
 
     const pendingPublicRes = await app.inject({
       method: 'GET',

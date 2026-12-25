@@ -185,6 +185,42 @@ function getHttpStatusCode(error: unknown): number | undefined {
   return undefined;
 }
 
+function filterSafeGoogleAttendees(
+  attendees: Array<{ email: string; displayName?: string }> | undefined,
+  options: {
+    calendarId: string;
+    ownerEmail?: string | null;
+    publicEmail?: string | null;
+  },
+): Array<{ email: string; displayName?: string }> {
+  if (!Array.isArray(attendees) || attendees.length === 0) {
+    return [];
+  }
+  const excluded = new Set<string>();
+  const ownerEmail = options.ownerEmail?.trim().toLowerCase();
+  const publicEmail = options.publicEmail?.trim().toLowerCase();
+  const calendarId = options.calendarId.trim().toLowerCase();
+  if (ownerEmail) excluded.add(ownerEmail);
+  if (publicEmail) excluded.add(publicEmail);
+  if (calendarId && calendarId !== 'primary') excluded.add(calendarId);
+
+  const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const seen = new Set<string>();
+  const safe: Array<{ email: string; displayName?: string }> = [];
+  for (const item of attendees) {
+    const trimmed = item?.email?.trim();
+    if (!trimmed || !emailRe.test(trimmed)) continue;
+    const lower = trimmed.toLowerCase();
+    if (excluded.has(lower) || seen.has(lower)) continue;
+    seen.add(lower);
+    safe.push({
+      email: trimmed,
+      ...(item.displayName ? { displayName: item.displayName } : {}),
+    });
+  }
+  return safe;
+}
+
 export function createPrismaOAuthCalendarApiFactory(params: {
   prisma: PrismaClient;
   clientId: string;
@@ -298,7 +334,12 @@ export function createPrismaOAuthCalendarApiFactory(params: {
       },
 
       async insertEvent(input) {
-        const hasAttendees = Boolean(input.attendees && input.attendees.length > 0);
+        const safeAttendees = filterSafeGoogleAttendees(input.attendees, {
+          calendarId: input.calendarId,
+          ownerEmail: professional.email,
+          publicEmail: professional.publicEmail,
+        });
+        const hasAttendees = safeAttendees.length > 0;
         const sendUpdates: 'all' | 'none' =
           input.sendUpdates === 'all' && hasAttendees ? 'all' : 'none';
         const includeAttendees = sendUpdates === 'all' && hasAttendees;
@@ -324,7 +365,7 @@ export function createPrismaOAuthCalendarApiFactory(params: {
               },
               ...(input.reminders ? { reminders: input.reminders } : {}),
               ...(includeAttendees
-                ? { attendees: input.attendees }
+                ? { attendees: safeAttendees }
                 : {}),
               ...(input.createGoogleMeet
                 ? {
@@ -837,16 +878,22 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
       ? { useDefault: true as const }
       : { useDefault: false as const, overrides: rem.overrides };
 
+    const calendarId = this.getCalendarId(professional);
     const trimmedEmail = params.patientEmail?.trim();
-    const isValidEmail = Boolean(
-      trimmedEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail),
-    );
-    const shouldInvite = Boolean(
-      professional.invitePatientToGoogleEvent && isValidEmail && trimmedEmail,
-    );
+    const safeAttendees = professional.invitePatientToGoogleEvent && trimmedEmail
+      ? filterSafeGoogleAttendees(
+          [{ email: trimmedEmail, displayName: params.patientName }],
+          {
+            calendarId,
+            ownerEmail: professional.email,
+            publicEmail: professional.publicEmail,
+          },
+        )
+      : [];
+    const shouldInvite = safeAttendees.length > 0;
 
     return {
-      calendarId: this.getCalendarId(professional),
+      calendarId,
       summary: `Consulta (${modalityLabel}) - ${params.patientName}`,
       description,
       location,
@@ -858,7 +905,7 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
       reminders,
       ...(shouldInvite
         ? {
-            attendees: [{ email: trimmedEmail!, displayName: params.patientName }],
+            attendees: safeAttendees,
             sendUpdates: 'all' as const,
           }
         : {
@@ -1015,6 +1062,7 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
         ? this.holidaysService.getHolidayDateSetForRange(
             todayDt.toISODate()!,
             windowEndDt.toISODate()!,
+            professional.id,
           )
         : Promise.resolve(undefined),
     ]);
@@ -1106,7 +1154,11 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
         dayEndDt.toJSDate(),
       ),
       this.holidaysService
-        ? this.holidaysService.getHolidayDateSetForRange(dateIso, dateIso)
+        ? this.holidaysService.getHolidayDateSetForRange(
+            dateIso,
+            dateIso,
+            professional.id,
+          )
         : Promise.resolve(undefined),
     ]);
 
@@ -1260,6 +1312,21 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
 
     if (!professional || !professional.isActive || !professional.googleCalendarConnected) {
       return { googleEventId: null, meetingUrl: null };
+    }
+
+    if (typeof this.prisma.appointment?.findUnique === 'function') {
+      const existingAppt = await this.prisma.appointment
+        .findUnique({
+          where: { id: input.appointmentId },
+          select: { googleEventId: true, meetingUrl: true },
+        })
+        .catch(() => null);
+      if (existingAppt?.googleEventId) {
+        return {
+          googleEventId: existingAppt.googleEventId,
+          meetingUrl: existingAppt.meetingUrl ?? null,
+        };
+      }
     }
 
     const insertPayload = this.buildEventInsertPayload({

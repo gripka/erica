@@ -5,6 +5,12 @@ import { AppEnv } from '../../config/env';
 import { resolvePublicSiteConfig } from '../../config/public-url';
 import { MemoryRateLimiter } from '../../lib/rate-limit';
 import { SlotUnavailableError } from '../../providers/calendar/local-calendar.provider';
+import {
+  BOOKING_OG_CACHE_CONTROL,
+  fetchSafeGoogleAvatarBuffer,
+  renderProfessionalOgCardPng,
+  resolveOgDisplayHost,
+} from './booking-og-image';
 import { renderPublicBookingPage } from './public-booking.page';
 import {
   PublicBookingError,
@@ -17,6 +23,11 @@ const slugParamsSchema = z.object({
 
 const slotsQuerySchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato esperado YYYY-MM-DD'),
+  modality: z.nativeEnum(AppointmentModality).optional(),
+});
+
+const professionalQuerySchema = z.object({
+  modality: z.nativeEnum(AppointmentModality).optional(),
 });
 
 const createPublicAppointmentSchema = z.object({
@@ -85,8 +96,10 @@ export async function registerPublicBookingRoutes(
           });
       }
 
+      const query = professionalQuerySchema.safeParse(request.query ?? {});
       const data = await deps.publicBookingService.getPublicProfessional(
         params.data.slug,
+        query.success ? query.data.modality : undefined,
       );
       return reply.status(200).send(data);
     });
@@ -115,6 +128,7 @@ export async function registerPublicBookingRoutes(
         const data = await deps.publicBookingService.getPublicSlots(
           params.data.slug,
           query.data.date,
+          query.data.modality,
         );
         return reply.status(200).send(data);
       },
@@ -164,6 +178,73 @@ export async function registerPublicBookingRoutes(
       },
     );
 
+    publicApp.get('/agendar/:slug/og-image.png', async (request, reply) => {
+      const params = slugParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply
+          .status(404)
+          .header('cache-control', 'no-cache')
+          .header('x-content-type-options', 'nosniff')
+          .send('Not Found');
+      }
+
+      const rate = publicReadLimiter.consume(`pub-og:${request.ip}:${params.data.slug}`);
+      if (!rate.allowed) {
+        return reply
+          .header('retry-after', String(rate.retryAfterSeconds))
+          .status(429)
+          .send('Muitas requisições. Aguarde alguns segundos.');
+      }
+
+      const ogData = await deps.publicBookingService.getPublicProfessionalOgImageData(
+        params.data.slug,
+      );
+      if (!ogData) {
+        return reply
+          .status(404)
+          .header('cache-control', 'no-cache')
+          .header('x-content-type-options', 'nosniff')
+          .send('Not Found');
+      }
+
+      const etag = `"og-${ogData.meta.ogVersion}"`;
+      if (request.headers['if-none-match'] === etag) {
+        return reply
+          .status(304)
+          .header('etag', etag)
+          .header('cache-control', BOOKING_OG_CACHE_CONTROL)
+          .header('x-content-type-options', 'nosniff')
+          .send();
+      }
+
+      const avatarBuffer =
+        ogData.meta.avatarMode === 'custom'
+          ? ogData.customAvatarBuffer
+          : ogData.meta.avatarMode === 'google'
+            ? await fetchSafeGoogleAvatarBuffer(ogData.meta.avatarUrl)
+            : null;
+
+      const png = await renderProfessionalOgCardPng({
+        slug: ogData.meta.slug,
+        name: ogData.meta.name,
+        crp: ogData.meta.crp,
+        headline: ogData.meta.headline,
+        offersOnline: ogData.meta.offersOnline,
+        offersInPerson: ogData.meta.offersInPerson,
+        initials: ogData.meta.initials,
+        avatarBuffer,
+        siteHost: resolveOgDisplayHost(site.baseUrl),
+      });
+
+      return reply
+        .status(200)
+        .header('content-type', 'image/png')
+        .header('etag', etag)
+        .header('cache-control', BOOKING_OG_CACHE_CONTROL)
+        .header('x-content-type-options', 'nosniff')
+        .send(png);
+    });
+
     publicApp.get('/agendar/:slug', async (request, reply) => {
       const params = slugParamsSchema.safeParse(request.params);
       if (!params.success) {
@@ -189,6 +270,11 @@ export async function registerPublicBookingRoutes(
             renderPublicBookingPage({
               slug: professional.slug,
               professionalName: professional.name,
+              crp: professional.crp,
+              headline: professional.headline,
+              offersOnline: professional.offersOnline,
+              offersInPerson: professional.offersInPerson,
+              ogVersion: professional.ogVersion,
               site,
             }),
           );

@@ -597,7 +597,7 @@ describe('Dedicated Google Calendar & Encrypted Session Transcripts', () => {
     expect(res.statusCode).toBe(200);
     const html = res.body;
 
-    const appJsRes = await app.inject({ method: 'GET', url: '/panel-app.js?v=12' });
+    const appJsRes = await app.inject({ method: 'GET', url: '/panel-app.js?v=17' });
     expect(appJsRes.statusCode).toBe(200);
     const appJs = appJsRes.body;
 
@@ -878,6 +878,98 @@ describe('Dedicated Google Calendar & Encrypted Session Transcripts', () => {
     });
     expect(resHealthy.statusCode).toBe(200);
     expect(resHealthy.json().selectedCalendarMissing).toBe(false);
+
+    // Anti-duplication: dedicated calendar receives exactly 1 insertEvent, NEVER 'primary', and NEVER self email in attendees
+    const dedProf = makeProfessional({
+      googleCalendarId: 'cal-consultorio@group.calendar.google.com',
+      email: 'dra.ana@gmail.com',
+      publicEmail: 'contato@ana.psi.br',
+      invitePatientToGoogleEvent: true,
+    });
+    const dedInsertMock = vi.fn().mockResolvedValue({
+      eventId: 'evt-ded-unique-1',
+      meetingUrl: 'https://meet.google.com/abc-defg-hij',
+    });
+    const dedPrisma: any = {
+      ...prisma,
+      professional: {
+        findUnique: vi.fn().mockResolvedValue(dedProf),
+      },
+      appointment: {
+        update: vi.fn().mockResolvedValue({ id: 'appt-ded-1' }),
+        findUnique: vi.fn().mockResolvedValue({
+          googleEventId: 'evt-ded-unique-1',
+          meetingUrl: 'https://meet.google.com/abc-defg-hij',
+        }),
+      },
+    };
+    const dedProvider = new OAuthGoogleCalendarProvider(
+      dedPrisma,
+      new LocalCalendarProvider(dedPrisma),
+      async () => ({
+        queryFreeBusy: vi.fn().mockResolvedValue([]),
+        insertEvent: dedInsertMock,
+        deleteEvent: vi.fn(),
+      }),
+      { warn: vi.fn(), error: vi.fn() },
+    );
+    const dedLocalSpy = vi
+      .spyOn(LocalCalendarProvider.prototype, 'createEvent')
+      .mockResolvedValue({
+        appointmentId: 'appt-ded-1',
+        googleEventId: null,
+        startsAt: DateTime.fromISO('2026-12-23T14:00:00', { zone: 'America/Sao_Paulo' }).toJSDate(),
+        endsAt: DateTime.fromISO('2026-12-23T14:50:00', { zone: 'America/Sao_Paulo' }).toJSDate(),
+      });
+
+    await dedProvider.createEvent({
+      professionalId: dedProf.id,
+      patientId: 'pat-1',
+      patientName: 'Paciente Teste',
+      patientEmail: 'paciente@exemplo.com',
+      startsAt: DateTime.fromISO('2026-12-23T14:00:00', { zone: 'America/Sao_Paulo' }).toJSDate(),
+      endsAt: DateTime.fromISO('2026-12-23T14:50:00', { zone: 'America/Sao_Paulo' }).toJSDate(),
+      modality: AppointmentModality.ONLINE,
+      bypassScheduleRules: true,
+    });
+    expect(dedInsertMock).toHaveBeenCalledTimes(1);
+    const firstCallArg = dedInsertMock.mock.calls[0]![0];
+    expect(firstCallArg.calendarId).toBe('cal-consultorio@group.calendar.google.com');
+    expect(firstCallArg.attendees).toEqual([
+      { email: 'paciente@exemplo.com', displayName: 'Paciente Teste' },
+    ]);
+    expect(JSON.stringify(firstCallArg.attendees)).not.toContain('dra.ana@gmail.com');
+    expect(JSON.stringify(firstCallArg.attendees)).not.toContain('cal-consultorio@group.calendar.google.com');
+
+    // If patientEmail matches professional's own email, attendees MUST be omitted so Google never mirrors to primary
+    dedInsertMock.mockClear();
+    await dedProvider.createEvent({
+      professionalId: dedProf.id,
+      patientId: 'pat-self',
+      patientName: 'Auto Teste',
+      patientEmail: 'dra.ana@gmail.com',
+      startsAt: DateTime.fromISO('2026-12-24T14:00:00', { zone: 'America/Sao_Paulo' }).toJSDate(),
+      endsAt: DateTime.fromISO('2026-12-24T14:50:00', { zone: 'America/Sao_Paulo' }).toJSDate(),
+      modality: AppointmentModality.ONLINE,
+      bypassScheduleRules: true,
+    });
+    expect(dedInsertMock).toHaveBeenCalledTimes(1);
+    expect(dedInsertMock.mock.calls[0]![0].attendees).toBeUndefined();
+    expect(dedInsertMock.mock.calls[0]![0].sendUpdates).toBe('none');
+
+    // syncApprovedEvent must NOT insert a duplicate when googleEventId already exists
+    dedInsertMock.mockClear();
+    const skippedSync = await dedProvider.syncApprovedEvent({
+      professionalId: dedProf.id,
+      appointmentId: 'appt-ded-1',
+      patientName: 'Paciente Teste',
+      patientEmail: 'paciente@exemplo.com',
+      startsAt: DateTime.fromISO('2026-12-23T14:00:00', { zone: 'America/Sao_Paulo' }).toJSDate(),
+      endsAt: DateTime.fromISO('2026-12-23T14:50:00', { zone: 'America/Sao_Paulo' }).toJSDate(),
+    });
+    expect(skippedSync.googleEventId).toBe('evt-ded-unique-1');
+    expect(dedInsertMock).not.toHaveBeenCalled();
+    dedLocalSpy.mockRestore();
 
     // OAuthGoogleCalendarProvider marks calendar missing on 404 insertEvent without rolling back local appointment
     const oauthProvider = new OAuthGoogleCalendarProvider(

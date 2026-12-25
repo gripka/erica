@@ -17,7 +17,10 @@ import {
 } from '../src/lib/crypto';
 import { dateOnlyIsoToUtcDate } from '../src/lib/date';
 import { calculateSlotsForDate } from '../src/modules/scheduling/slot-calculator';
-import { HolidaysService } from '../src/services/holidays.service';
+import {
+  computeBrazilNationalHolidaysFallback,
+  HolidaysService,
+} from '../src/services/holidays.service';
 
 const TEST_SESSION_SECRET = randomBytes(32).toString('hex');
 const TEST_TOKEN_KEY = randomBytes(32).toString('hex');
@@ -94,10 +97,17 @@ function makeProfessional(overrides: Partial<Professional> = {}): Professional {
 
 describe('Backend QoL Rules (Buffer, Recurring Holiday Skip, Pre-Session Summary, Waiting List)', () => {
   it('applies buffer_minutes after booked sessions in both public slots and internal slots-preview', async () => {
-    const nextTuesday = DateTime.now()
+    let nextTuesday = DateTime.now()
       .setZone('America/Sao_Paulo')
       .startOf('day')
       .plus({ days: 7 });
+    while (
+      computeBrazilNationalHolidaysFallback(nextTuesday.year).some(
+        (h) => h.date === nextTuesday.toISODate(),
+      )
+    ) {
+      nextTuesday = nextTuesday.plus({ days: 1 });
+    }
     const targetIso = nextTuesday.toISODate()!;
     const targetWeekday = nextTuesday.weekday;
 
@@ -924,7 +934,7 @@ describe('Backend QoL Rules (Buffer, Recurring Holiday Skip, Pre-Session Summary
     expect(res.statusCode).toBe(200);
     const html = res.body;
 
-    const appJsRes = await app.inject({ method: 'GET', url: '/panel-app.js?v=12' });
+    const appJsRes = await app.inject({ method: 'GET', url: '/panel-app.js?v=17' });
     expect(appJsRes.statusCode).toBe(200);
     const appJs = appJsRes.body;
 
