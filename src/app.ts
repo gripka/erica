@@ -11,11 +11,18 @@ import { registerAuthRoutes } from './modules/auth/auth.routes';
 import { AuthService } from './modules/auth/auth.service';
 import { GoogleOAuthClient } from './modules/auth/google-oauth.client';
 import { BotService } from './modules/bot/bot.service';
+import { ClinicalRoutineService } from './modules/clinical/clinical-routine.service';
+import { registerClinicRoutes } from './modules/clinic/clinic.routes';
+import { ClinicFinanceService } from './modules/clinic/clinic-finance.service';
+import { ClinicService } from './modules/clinic/clinic.service';
 import { registerDevRoutes } from './modules/dev/dev.routes';
+import { EntitlementsService } from './modules/entitlements/entitlements.service';
 import { registerHealthRoutes } from './modules/health/health.routes';
 import { registerInsightsRoutes } from './modules/insights/insights.routes';
 import { InsightsService } from './modules/insights/insights.service';
 import { registerIntakeRoutes } from './modules/intake/intake.routes';
+import { registerAccessCodeRoutes } from './modules/invites/access-codes.routes';
+import { AccessCodesService } from './modules/invites/access-codes.service';
 import { registerLegalRoutes } from './modules/legal/legal.routes';
 import { registerLetterheadRoutes } from './modules/letterhead/letterhead.routes';
 import { registerPanelRoutes } from './modules/panel/panel.routes';
@@ -80,6 +87,8 @@ const LOG_REDACT_PATHS = [
   '*.refresh_token',
   '*.token',
   '*.password',
+  '*.passwordHash',
+  '*.plainCode',
   '*.apiKey',
   '*.RESEND_API_KEY',
   '*.AI_INSIGHTS_API_KEY',
@@ -96,6 +105,16 @@ function isSensitiveNoStorePath(url: string): boolean {
     pathOnly.startsWith('/painel/') ||
     pathOnly === '/api/panel' ||
     pathOnly.startsWith('/api/panel/') ||
+    pathOnly === '/api/appointments' ||
+    pathOnly.startsWith('/api/appointments/') ||
+    pathOnly === '/api/patients' ||
+    pathOnly.startsWith('/api/patients/') ||
+    pathOnly === '/api/packages' ||
+    pathOnly.startsWith('/api/packages/') ||
+    pathOnly === '/api/anamnesis-templates' ||
+    pathOnly.startsWith('/api/anamnesis-templates/') ||
+    pathOnly === '/api/finance' ||
+    pathOnly.startsWith('/api/finance/') ||
     pathOnly === '/api/profile' ||
     pathOnly.startsWith('/api/profile/') ||
     pathOnly === '/api/letterhead' ||
@@ -108,7 +127,17 @@ function isSensitiveNoStorePath(url: string): boolean {
     pathOnly === '/auth' ||
     pathOnly.startsWith('/auth/') ||
     pathOnly === '/api/admin' ||
-    pathOnly.startsWith('/api/admin/')
+    pathOnly.startsWith('/api/admin/') ||
+    pathOnly === '/api/clinic' ||
+    pathOnly.startsWith('/api/clinic/') ||
+    pathOnly === '/acesso' ||
+    pathOnly.startsWith('/acesso/') ||
+    pathOnly === '/aguardando-ativacao' ||
+    pathOnly.startsWith('/api/access-codes/') ||
+    pathOnly === '/api/access-requests' ||
+    pathOnly === '/auth/password-login' ||
+    pathOnly === '/api/auth/logout' ||
+    pathOnly.startsWith('/convite-consultorio/')
   );
 }
 
@@ -246,6 +275,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   const holidaysService =
     deps.holidaysService ??
     new HolidaysService({
+      prisma: deps.prisma,
       disableExternalFetch: deps.env.NODE_ENV === 'test',
     });
   const calendarFactory = new CalendarProviderFactory(
@@ -270,8 +300,31 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     deps.env,
     deps.googleOAuthClient,
   );
-  const adminService = new AdminService(deps.prisma, deps.env);
+  const entitlementsService = new EntitlementsService(deps.prisma);
+  const clinicService = new ClinicService(
+    deps.prisma,
+    entitlementsService,
+    emailProvider,
+    deps.env.APP_BASE_URL,
+  );
+  const clinicFinanceService = new ClinicFinanceService(
+    deps.prisma,
+    entitlementsService,
+  );
+  const adminService = new AdminService(deps.prisma, deps.env, entitlementsService, {
+    emailProvider,
+    logger: app.log,
+  });
+  const accessCodesService = new AccessCodesService(
+    deps.prisma,
+    deps.env,
+    authService,
+  );
   const clinicalCrypto = resolveClinicalEncryptionKeys(deps.env);
+  const clinicalRoutineService = new ClinicalRoutineService(
+    deps.prisma,
+    clinicalCrypto,
+  );
   const panelService = new PanelService(
     deps.prisma,
     schedulingService,
@@ -279,6 +332,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     clinicalCrypto,
     holidaysService,
     deps.env.APP_BASE_URL,
+    clinicService,
   );
   const insightsService = new InsightsService(deps.prisma, {
     env: deps.env,
@@ -305,10 +359,11 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     deps.prisma,
     schedulingService,
     confirmationEmailService,
+    clinicService,
   );
 
   await registerHealthRoutes(app, deps.prisma);
-  await registerLegalRoutes(app, deps.env);
+  await registerLegalRoutes(app, deps.env, { prisma: deps.prisma });
   await registerAuthRoutes(app, {
     env: deps.env,
     authService,
@@ -317,7 +372,20 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   await registerPanelRoutes(app, {
     authService,
     panelService,
+    clinicalRoutineService,
     insightsService,
+    entitlementsService,
+    clinicService,
+    prisma: deps.prisma,
+    env: deps.env,
+    allowedOrigins,
+  });
+  await registerClinicRoutes(app, {
+    authService,
+    clinicService,
+    clinicFinanceService,
+    schedulingService,
+    entitlementsService,
     prisma: deps.prisma,
     env: deps.env,
     allowedOrigins,
@@ -339,6 +407,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     env: deps.env,
     prisma: deps.prisma,
     authService,
+    entitlementsService,
     allowedOrigins,
   });
   await registerAdminRoutes(app, {
@@ -346,6 +415,13 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     prisma: deps.prisma,
     authService,
     adminService,
+    accessCodesService,
+    allowedOrigins,
+  });
+  await registerAccessCodeRoutes(app, {
+    env: deps.env,
+    authService,
+    accessCodesService,
     allowedOrigins,
   });
   await registerPublicBookingRoutes(app, {

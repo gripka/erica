@@ -111,6 +111,9 @@ model Professional {
   evolutionTemplates    EvolutionTemplate[]
   patientIntakeTokens   PatientIntakeToken[]
   patientPackages       PatientPackage[]
+  appointmentSeries     AppointmentSeries[]
+  anamnesisTemplates    AnamnesisTemplate[]
+  patientAnamneses      PatientAnamnesis[]
   documentTemplates     DocumentTemplate[]
   issuedDocuments       IssuedDocument[]
   sessions              Session[]
@@ -118,9 +121,21 @@ model Professional {
   letterheadSetting     ProfessionalLetterheadSetting?
   letterheadAssets      ProfessionalLetterheadAsset[]
   operationalInsights   OperationalInsightCache[]
-  adminAuditLogsActed   AdminAuditLog[]      @relation("AdminAuditActor")
-  adminAuditLogsTarget  AdminAuditLog[]      @relation("AdminAuditTarget")
-  platformSettingsEdits PlatformSetting[]    @relation("PlatformSettingEditor")
+  subscription          Subscription?
+  subscriptionAuditLogs SubscriptionAuditLog[] @relation("SubscriptionAuditActor")
+  ownedClinics          Clinic[]               @relation("ClinicOwner")
+  clinicMemberships     ClinicMember[]
+  sentClinicInvites     ClinicInvite[]         @relation("ClinicInviteSender")
+  clinicAuditLogsActed  ClinicAuditLog[]       @relation("ClinicAuditActor")
+  clinicAuditLogsTarget ClinicAuditLog[]       @relation("ClinicAuditTarget")
+  clinicFinanceRules    ClinicFinanceRule[]
+  adminAuditLogsActed   AdminAuditLog[]        @relation("AdminAuditActor")
+  adminAuditLogsTarget  AdminAuditLog[]        @relation("AdminAuditTarget")
+  platformSettingsEdits PlatformSetting[]      @relation("PlatformSettingEditor")
+  credential            ProfessionalCredential?
+  createdAccessCodes    AccessInviteCode[]     @relation("AccessCodeCreator")
+  accessCodeRedemptions AccessInviteRedemption[]
+  professionalHolidays  ProfessionalHoliday[]
 
   @@index([role, accountStatus])
   @@index([accountStatus, createdAt])
@@ -177,8 +192,12 @@ model Patient {
   gender               String?
   birthDate            DateTime?            @map("birth_date") @db.Date
   tags                 String[]             @default([])
-  billingPlan          String               @default("PER_SESSION") @map("billing_plan")
-  customSessionPriceCents Int?              @map("custom_session_price_cents")
+  billingPlan                 String               @default("PER_SESSION") @map("billing_plan")
+  customSessionPriceCents     Int?                 @map("custom_session_price_cents")
+  sessionFeeCents             Int?                 @map("session_fee_cents")
+  feeUpdatedAt                DateTime?            @map("fee_updated_at") @db.Timestamptz(3)
+  scheduledFeeCents           Int?                 @map("scheduled_fee_cents")
+  scheduledFeeEffectiveDate   DateTime?            @map("scheduled_fee_effective_date") @db.Date
   sendReminders        Boolean              @default(true) @map("send_reminders")
   notes                String?
   preferredModality    AppointmentModality? @map("preferred_modality")
@@ -192,8 +211,12 @@ model Patient {
   guardianName            String?              @map("guardian_name")
   guardianRelationship    String?              @map("guardian_relationship")
   guardianPhone           String?              @map("guardian_phone")
-  guardianCpf             String?              @map("guardian_cpf")
-  financialResponsibleCpf String?              @map("financial_responsible_cpf")
+  guardianCpf                 String?              @map("guardian_cpf")
+  financialResponsibleCpf     String?              @map("financial_responsible_cpf")
+  hasFinancialGuardian        Boolean              @default(false) @map("has_financial_guardian")
+  financialGuardianName       String?              @map("financial_guardian_name")
+  financialGuardianCpf        String?              @map("financial_guardian_cpf")
+  financialGuardianRelationship String?            @map("financial_guardian_relationship")
   anamnesisNotes          String?              @map("anamnesis_notes")
   clinicalHistory         String?              @map("clinical_history")
   waitingList             Boolean              @default(false) @map("waiting_list")
@@ -208,6 +231,8 @@ model Patient {
   issuedDocuments    IssuedDocument[]
   intakeTokens       PatientIntakeToken[]
   packages           PatientPackage[]
+  appointmentSeries  AppointmentSeries[]
+  anamneses          PatientAnamnesis[]
 
   @@unique([professionalId, phone])
   @@index([professionalId])
@@ -230,14 +255,24 @@ model Appointment {
   sessionTranscript   String?           @map("session_transcript")
   rejectionReason     String?           @map("rejection_reason")
   recurrenceGroupId   String?           @map("recurrence_group_id") @db.Uuid
+  seriesId            String?           @map("series_id") @db.Uuid
+  seriesIndex         Int?              @map("series_index")
+  quickDraftCiphertext String?          @map("quick_draft_ciphertext")
+  quickDraftIv        String?           @map("quick_draft_iv")
+  quickDraftTag       String?           @map("quick_draft_tag")
+  quickDraftUpdatedAt DateTime?         @map("quick_draft_updated_at") @db.Timestamptz(3)
   patientPackageId    String?           @map("patient_package_id") @db.Uuid
+  roomId              String?           @map("room_id") @db.Uuid
+  clinicId            String?           @map("clinic_id") @db.Uuid
   priceCents          Int?              @map("price_cents")
   paymentStatus       String            @default("PENDING") @map("payment_status")
   paymentMethod       String?           @map("payment_method")
   paidAt              DateTime?         @map("paid_at") @db.Timestamptz(3)
   paymentNotes        String?           @map("payment_notes")
+  absenceBillingMode  String?           @map("absence_billing_mode")
   reminderSentAt      DateTime?         @map("reminder_sent_at") @db.Timestamptz(3)
   presenceConfirmedAt DateTime?         @map("presence_confirmed_at") @db.Timestamptz(3)
+  checkedInAt         DateTime?         @map("checked_in_at") @db.Timestamptz(3)
   lgpdConsentAt       DateTime?         @map("lgpd_consent_at") @db.Timestamptz(3)
   cancelledAt         DateTime?         @map("cancelled_at") @db.Timestamptz(3)
   createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -246,13 +281,20 @@ model Appointment {
   professional       Professional        @relation(fields: [professionalId], references: [id], onDelete: Restrict)
   patient            Patient             @relation(fields: [patientId], references: [id], onDelete: Restrict)
   patientPackage     PatientPackage?     @relation(fields: [patientPackageId], references: [id], onDelete: SetNull)
+  series             AppointmentSeries?  @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  room               ClinicRoom?         @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  clinic             Clinic?             @relation(fields: [clinicId], references: [id], onDelete: SetNull)
   clinicalEvolutions ClinicalEvolution[]
+  packageEvents      PatientPackageEvent[]
 
   @@index([professionalId, startsAt, status])
   @@index([professionalId, paymentStatus, startsAt])
   @@index([professionalId, patientId, status])
   @@index([professionalId, recurrenceGroupId, startsAt])
+  @@index([professionalId, seriesId, startsAt])
   @@index([professionalId, patientPackageId])
+  @@index([roomId, startsAt, endsAt])
+  @@index([clinicId, startsAt])
   @@index([status, reminderSentAt, startsAt])
   @@map("appointments")
 }
@@ -387,27 +429,109 @@ model PatientIntakeToken {
 }
 
 model PatientPackage {
-  id              String    @id @default(uuid()) @db.Uuid
-  professionalId  String    @map("professional_id") @db.Uuid
-  patientId       String    @map("patient_id") @db.Uuid
-  name            String    @default("Pacote de sessões")
-  totalSessions   Int       @map("total_sessions")
-  usedSessions    Int       @default(0) @map("used_sessions")
-  totalPriceCents Int       @map("total_price_cents")
-  paymentStatus   String    @default("PENDING") @map("payment_status")
-  paymentMethod   String?   @map("payment_method")
-  paidAt          DateTime? @map("paid_at") @db.Timestamptz(3)
-  notes           String?
-  status          String    @default("ACTIVE")
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                 String    @id @default(uuid()) @db.Uuid
+  professionalId     String    @map("professional_id") @db.Uuid
+  patientId          String    @map("patient_id") @db.Uuid
+  name               String    @default("Pacote de sessões")
+  totalSessions      Int       @map("total_sessions")
+  usedSessions       Int       @default(0) @map("used_sessions")
+  replacementCredits Int       @default(0) @map("replacement_credits")
+  validUntil         DateTime? @map("valid_until") @db.Date
+  totalPriceCents    Int       @map("total_price_cents")
+  paymentStatus      String    @default("PENDING") @map("payment_status")
+  paymentMethod      String?   @map("payment_method")
+  paidAt             DateTime? @map("paid_at") @db.Timestamptz(3)
+  notes              String?
+  status             String    @default("ACTIVE")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  professional Professional  @relation(fields: [professionalId], references: [id], onDelete: Cascade)
-  patient      Patient       @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  professional Professional          @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  patient      Patient               @relation(fields: [patientId], references: [id], onDelete: Cascade)
   appointments Appointment[]
+  events       PatientPackageEvent[]
 
   @@index([professionalId, patientId, status])
   @@map("patient_packages")
+}
+
+model PatientPackageEvent {
+  id            String   @id @default(uuid()) @db.Uuid
+  packageId     String   @map("package_id") @db.Uuid
+  appointmentId String?  @map("appointment_id") @db.Uuid
+  eventType     String   @map("event_type")
+  delta         Int
+  note          String?
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  package     PatientPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  appointment Appointment?   @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+
+  @@index([packageId, createdAt])
+  @@map("patient_package_events")
+}
+
+model AppointmentSeries {
+  id                  String    @id @default(uuid()) @db.Uuid
+  professionalId      String    @map("professional_id") @db.Uuid
+  patientId           String    @map("patient_id") @db.Uuid
+  frequency           String
+  weekday             Int
+  startTime           String    @map("start_time")
+  durationMinutes     Int       @map("duration_minutes")
+  modality            String
+  roomId              String?   @map("room_id") @db.Uuid
+  skipBlockedHolidays Boolean   @default(true) @map("skip_blocked_holidays")
+  totalOccurrences    Int?      @map("total_occurrences")
+  untilDate           DateTime? @map("until_date") @db.Date
+  isActive            Boolean   @default(true) @map("is_active")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  professional Professional  @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  patient      Patient       @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  room         ClinicRoom?   @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  appointments Appointment[]
+
+  @@index([professionalId, patientId, isActive])
+  @@map("appointment_series")
+}
+
+model AnamnesisTemplate {
+  id             String   @id @default(uuid()) @db.Uuid
+  professionalId String?  @map("professional_id") @db.Uuid
+  title          String
+  category       String
+  fieldsJson     Json     @map("fields_json") @db.JsonB
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  professional Professional?      @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  anamneses    PatientAnamnesis[]
+
+  @@index([professionalId, isActive])
+  @@map("anamnesis_templates")
+}
+
+model PatientAnamnesis {
+  id                String   @id @default(uuid()) @db.Uuid
+  professionalId    String   @map("professional_id") @db.Uuid
+  patientId         String   @map("patient_id") @db.Uuid
+  templateId        String?  @map("template_id") @db.Uuid
+  title             String
+  contentCiphertext String   @map("content_ciphertext")
+  contentIv         String   @map("content_iv")
+  contentTag        String   @map("content_tag")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  professional Professional       @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  patient      Patient            @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  template     AnamnesisTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  @@index([professionalId, patientId, updatedAt])
+  @@map("patient_anamneses")
 }
 
 model Session {
@@ -485,9 +609,10 @@ model ProfessionalLetterheadSetting {
   headerCrp       String?  @map("header_crp") @db.VarChar(40)
   headerSpecialty String?  @map("header_specialty") @db.VarChar(160)
   headerContact   String?  @map("header_contact") @db.VarChar(200)
-  headerAddress   String?  @map("header_address") @db.VarChar(240)
-  footerText      String?  @map("footer_text") @db.VarChar(240)
-  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  headerAddress       String?  @map("header_address") @db.VarChar(240)
+  footerText          String?  @map("footer_text") @db.VarChar(240)
+  useClinicLetterhead Boolean  @default(false) @map("use_clinic_letterhead")
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
 
@@ -529,4 +654,285 @@ model OperationalInsightCache {
   @@id([professionalId, scope, periodKey])
   @@index([professionalId, scope, generatedAt])
   @@map("operational_insights_cache")
+}
+
+model Clinic {
+  id                      String   @id @default(uuid()) @db.Uuid
+  name                    String
+  slug                    String   @unique
+  ownerProfessionalId     String   @map("owner_professional_id") @db.Uuid
+  billingMode             String   @default("workspace_covers_members") @map("billing_mode")
+  showColleagueNameOnBusy Boolean  @default(false) @map("show_colleague_name_on_busy")
+  turnaroundMinutes       Int      @default(0) @map("turnaround_minutes")
+  publicBookingEnabled    Boolean  @default(false) @map("public_booking_enabled")
+  publicDescription       String?  @map("public_description")
+  publicAddress           String?  @map("public_address")
+  publicPhone             String?  @map("public_phone")
+  publicWebsite           String?  @map("public_website")
+  isActive                Boolean  @default(true) @map("is_active")
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner              Professional             @relation("ClinicOwner", fields: [ownerProfessionalId], references: [id], onDelete: Restrict)
+  rooms              ClinicRoom[]
+  members            ClinicMember[]
+  invites            ClinicInvite[]
+  appointments       Appointment[]
+  auditLogs          ClinicAuditLog[]
+  letterheadSettings ClinicLetterheadSetting?
+  financeRules       ClinicFinanceRule[]
+  subscription       Subscription?
+
+  @@index([ownerProfessionalId])
+  @@map("clinics")
+}
+
+model ClinicRoom {
+  id          String   @id @default(uuid()) @db.Uuid
+  clinicId    String   @map("clinic_id") @db.Uuid
+  name        String
+  colorHex    String   @default("#134a31") @map("color_hex")
+  description String?
+  isActive    Boolean  @default(true) @map("is_active")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  clinic            Clinic              @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  appointments      Appointment[]
+  appointmentSeries AppointmentSeries[]
+  defaultForUsers   ClinicMember[]      @relation("MemberDefaultRoom")
+
+  @@index([clinicId, isActive, sortOrder])
+  @@map("clinic_rooms")
+}
+
+model ClinicMember {
+  id                  String   @id @default(uuid()) @db.Uuid
+  clinicId            String   @map("clinic_id") @db.Uuid
+  professionalId      String   @map("professional_id") @db.Uuid
+  role                String   @default("psychologist")
+  canManageFinance    Boolean  @default(false) @map("can_manage_finance")
+  canManageAllAgendas Boolean  @default(false) @map("can_manage_all_agendas")
+  defaultRoomId       String?  @map("default_room_id") @db.Uuid
+  showInVitrine       Boolean  @default(true) @map("show_in_vitrine")
+  useClinicLetterhead Boolean  @default(true) @map("use_clinic_letterhead")
+  status              String   @default("active")
+  joinedAt            DateTime @default(now()) @map("joined_at") @db.Timestamptz(3)
+
+  clinic       Clinic       @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  defaultRoom  ClinicRoom?  @relation("MemberDefaultRoom", fields: [defaultRoomId], references: [id], onDelete: SetNull)
+
+  @@unique([clinicId, professionalId])
+  @@index([professionalId, status])
+  @@map("clinic_members")
+}
+
+model ClinicInvite {
+  id                  String    @id @default(uuid()) @db.Uuid
+  clinicId            String    @map("clinic_id") @db.Uuid
+  email               String
+  role                String    @default("psychologist")
+  canManageFinance    Boolean   @default(false) @map("can_manage_finance")
+  canManageAllAgendas Boolean   @default(false) @map("can_manage_all_agendas")
+  tokenHash           String    @unique @map("token_hash")
+  invitedById         String    @map("invited_by_id") @db.Uuid
+  expiresAt           DateTime  @map("expires_at") @db.Timestamptz(3)
+  acceptedAt          DateTime? @map("accepted_at") @db.Timestamptz(3)
+  revokedAt           DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  clinic    Clinic       @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  invitedBy Professional @relation("ClinicInviteSender", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@index([clinicId, expiresAt])
+  @@map("clinic_invites")
+}
+
+model ClinicAuditLog {
+  id                   String   @id @default(uuid()) @db.Uuid
+  clinicId             String   @map("clinic_id") @db.Uuid
+  actorUserId          String?  @map("actor_user_id") @db.Uuid
+  targetProfessionalId String?  @map("target_professional_id") @db.Uuid
+  entityType           String   @map("entity_type")
+  entityId             String   @map("entity_id")
+  action               String
+  metadataJson         Json     @default("{}") @map("metadata_json") @db.JsonB
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  clinic             Clinic        @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  actor              Professional? @relation("ClinicAuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  targetProfessional Professional? @relation("ClinicAuditTarget", fields: [targetProfessionalId], references: [id], onDelete: SetNull)
+
+  @@index([clinicId, createdAt])
+  @@map("clinic_audit_logs")
+}
+
+model ClinicLetterheadSetting {
+  clinicId      String   @id @map("clinic_id") @db.Uuid
+  layout        String   @default("classic")
+  accentColor   String   @default("green") @map("accent_color")
+  logoScale     String   @default("md") @map("logo_scale")
+  headerTitle   String   @map("header_title")
+  headerContact String?  @map("header_contact")
+  headerAddress String?  @map("header_address")
+  footerText    String?  @map("footer_text")
+  logoData      Bytes?   @map("logo_data")
+  logoWidth     Int?     @map("logo_width")
+  logoHeight    Int?     @map("logo_height")
+  logoEtag      String?  @map("logo_etag")
+  logoVersion   Int      @default(0) @map("logo_version")
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  clinic Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  @@map("clinic_letterhead_settings")
+}
+
+model ClinicFinanceRule {
+  id              String   @id @default(uuid()) @db.Uuid
+  clinicId        String   @map("clinic_id") @db.Uuid
+  professionalId  String   @map("professional_id") @db.Uuid
+  model           String   @default("none")
+  clinicSharePct  Decimal? @map("clinic_share_pct") @db.Decimal(5, 2)
+  fixedFeeCents   Int?     @map("fixed_fee_cents")
+  roomHourlyCents Int?     @map("room_hourly_cents")
+  applyToOnline   Boolean  @default(false) @map("apply_to_online")
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  clinic       Clinic       @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+
+  @@unique([clinicId, professionalId])
+  @@index([clinicId])
+  @@map("clinic_finance_rules")
+}
+
+model Subscription {
+  id                     String    @id @default(uuid()) @db.Uuid
+  professionalId         String?   @unique @map("professional_id") @db.Uuid
+  clinicId               String?   @unique @map("clinic_id") @db.Uuid
+  planTier               String    @default("solo") @map("plan_tier")
+  status                 String    @default("active")
+  billingSource          String    @default("manual") @map("billing_source")
+  trialStartedAt         DateTime? @map("trial_started_at") @db.Timestamptz(3)
+  currentPeriodEnd       DateTime? @map("current_period_end") @db.Timestamptz(3)
+  graceUntil             DateTime? @map("grace_until") @db.Timestamptz(3)
+  manualLockUntil        DateTime? @map("manual_lock_until") @db.Timestamptz(3)
+  entitlementOverrides   Json      @default("{}") @map("entitlement_overrides") @db.JsonB
+  externalProvider       String?   @map("external_provider")
+  externalCustomerId     String?   @map("external_customer_id")
+  externalSubscriptionId String?   @map("external_subscription_id")
+  adminNote              String?   @map("admin_note")
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  professional Professional?          @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  clinic       Clinic?                @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  auditLogs    SubscriptionAuditLog[]
+
+  @@index([status, planTier])
+  @@map("subscriptions")
+}
+
+model SubscriptionAuditLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  subscriptionId String   @map("subscription_id") @db.Uuid
+  actorSource    String   @map("actor_source")
+  actorUserId    String?  @map("actor_user_id") @db.Uuid
+  reason         String
+  beforeJson     Json     @map("before_json") @db.JsonB
+  afterJson      Json     @map("after_json") @db.JsonB
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  subscription Subscription  @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  actor        Professional? @relation("SubscriptionAuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([subscriptionId, createdAt])
+  @@map("subscription_audit_logs")
+}
+
+model AccessInviteCode {
+  id          String    @id @default(uuid()) @db.Uuid
+  codeHash    String    @unique @map("code_hash")
+  codeHint    String    @map("code_hint")
+  label       String?
+  planTier    String    @default("solo") @map("plan_tier")
+  boundEmail  String?   @map("bound_email")
+  maxUses     Int       @default(1) @map("max_uses")
+  usedCount   Int       @default(0) @map("used_count")
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz(3)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdById String?   @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  createdBy   Professional?            @relation("AccessCodeCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  redemptions AccessInviteRedemption[]
+
+  @@index([createdAt])
+  @@map("access_invite_codes")
+}
+
+model AccessInviteRedemption {
+  id             String   @id @default(uuid()) @db.Uuid
+  inviteCodeId   String   @map("invite_code_id") @db.Uuid
+  professionalId String   @map("professional_id") @db.Uuid
+  redeemedEmail  String   @map("redeemed_email")
+  ipHash         String?  @map("ip_hash")
+  redeemedAt     DateTime @default(now()) @map("redeemed_at") @db.Timestamptz(3)
+
+  inviteCode   AccessInviteCode @relation(fields: [inviteCodeId], references: [id], onDelete: Cascade)
+  professional Professional     @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+
+  @@unique([inviteCodeId, professionalId])
+  @@index([inviteCodeId, redeemedAt])
+  @@map("access_invite_redemptions")
+}
+
+model ProfessionalCredential {
+  professionalId String   @id @map("professional_id") @db.Uuid
+  passwordHash   String   @map("password_hash")
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+
+  @@map("professional_credentials")
+}
+
+model AccessWaitlistRequest {
+  id              String   @id @default(uuid()) @db.Uuid
+  name            String
+  email           String
+  desiredPlanTier String   @default("solo") @map("desired_plan_tier")
+  note            String?
+  status          String   @default("pending")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@index([email])
+  @@map("access_waitlist_requests")
+}
+
+model ProfessionalHoliday {
+  id                String   @id @default(uuid()) @db.Uuid
+  professionalId    String   @map("professional_id") @db.Uuid
+  name              String
+  scope             String
+  uf                String?  @db.VarChar(2)
+  cityName          String?  @map("city_name")
+  date              String?  @db.VarChar(10)
+  monthDay          String?  @map("month_day") @db.VarChar(5)
+  isRecurringAnnual Boolean  @default(true) @map("is_recurring_annual")
+  isBlocked         Boolean  @default(true) @map("is_blocked")
+  isHidden          Boolean  @default(false) @map("is_hidden")
+  sourceKey         String   @map("source_key")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+
+  @@unique([professionalId, sourceKey], map: "uq_professional_holidays_prof_source")
+  @@index([professionalId, scope, isHidden], map: "idx_professional_holidays_prof_scope")
+  @@map("professional_holidays")
 }

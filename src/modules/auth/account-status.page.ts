@@ -287,6 +287,11 @@ ${VERNAPSI_APP_TOKENS}
         ? `<div class="account-pill">${safeName ? `<strong>${safeName}</strong>` : ''}${safeEmail ? `<span>${safeEmail}</span>` : ''}</div>`
         : ''
     }
+    ${
+      !isSuspended
+        ? `<div style="margin:0 0 14px;"><a href="/acesso" style="color:var(--primary);font-size:0.88rem;font-weight:600;text-decoration:none;">Tenho um código de convite</a></div>`
+        : ''
+    }
     <button id="status-logout-btn" class="logout-btn" type="button">
       <span class="btn-spinner" aria-hidden="true"></span>
       <span id="status-logout-label">Sair da conta</span>

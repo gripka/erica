@@ -6,6 +6,19 @@ import { loadEnv } from '../src/config/env';
 import { maskEmail, parseValidBrazilianPhone } from '../src/lib/phone';
 import { DisabledWhatsAppProvider } from '../src/providers/whatsapp/disabled-whatsapp.provider';
 import { createWhatsAppProvider } from '../src/providers/whatsapp/whatsapp.factory';
+import { computeBrazilNationalHolidaysFallback } from '../src/services/holidays.service';
+
+function skipBrazilHolidays(dt: DateTime): DateTime {
+  let cursor = dt.startOf('day');
+  while (
+    computeBrazilNationalHolidaysFallback(cursor.year).some(
+      (h) => h.date === cursor.toISODate(),
+    )
+  ) {
+    cursor = cursor.plus({ days: 1 });
+  }
+  return cursor;
+}
 
 function makeProfessional(overrides: Partial<Professional> = {}): Professional {
   return {
@@ -83,10 +96,9 @@ function createPrismaStub(options?: {
       ? options.professional
       : makeProfessional();
 
-  const tomorrow = DateTime.now()
-    .setZone('America/Sao_Paulo')
-    .plus({ days: 2 })
-    .startOf('day');
+  const tomorrow = skipBrazilHolidays(
+    DateTime.now().setZone('America/Sao_Paulo').plus({ days: 2 }),
+  );
   const targetWeekday = tomorrow.weekday;
 
   const rules = options?.rules ?? [
@@ -610,6 +622,9 @@ describe('Public booking API & web page', () => {
     );
     expect(html).toContain('const leadingBlanks = firstDay.getUTCDay();');
     expect(html).not.toContain('jsWeekday === 0 ? 6');
+    expect(html).toMatch(/\.cal-grid\s*\{[^}]*min-height:\s*294px/);
+    expect(html).toMatch(/#step-1\s*\{\s*min-height:\s*386px/);
+    expect(html).toMatch(/\.bk-cal-skeleton\s*\{[^}]*min-height:\s*386px/);
 
     // Zero decorative emojis & minimalist inline SVG icons
     expect(html).toContain('stroke-width="1.75"');
@@ -618,23 +633,26 @@ describe('Public booking API & web page', () => {
     expect(html).not.toContain('&#128197;');
     expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
 
-    // SSR Open Graph & Twitter Card metadata with professional name and no sensitive data leak
+    // SSR Open Graph & Twitter Card metadata 100% focused on the patient (no SaaS pitch)
     expect(html).toContain('<meta name="description" content="');
     expect(html).toContain('<meta property="og:type" content="website" />');
-    expect(html).toContain('<meta property="og:site_name" content="VernaPsi" />');
+    expect(html).toContain('<meta property="og:site_name" content="Dra. Ana Silva" />');
     expect(html).toContain('<meta property="og:locale" content="pt_BR" />');
     expect(html).toContain('<meta property="og:url" content="https://vernapsi.com.br/agendar/psicologo-principal" />');
     expect(html).toContain('<meta name="robots" content="noindex, nofollow" />');
-    expect(html).toContain('<meta property="og:title" content="Agendar consulta · Dra. Ana Silva | VernaPsi" />');
-    expect(html).toContain('<meta property="og:description" content="Escolha o melhor dia e horário para agendar sua consulta com Dra. Ana Silva');
-    expect(html).toContain('<meta property="og:image" content="https://vernapsi.com.br/og-image.png" />');
+    expect(html).toContain('<meta property="og:title" content="Agendar consulta — Dra. Ana Silva" />');
+    expect(html).toContain('<meta property="og:description" content="Escolha o melhor horário para sua consulta com Dra. Ana Silva');
+    expect(html).toMatch(/<meta property="og:image" content="https:\/\/vernapsi\.com\.br\/agendar\/psicologo-principal\/og-image\.png\?v=[a-f0-9]{10}" \/>/);
+    expect(html).not.toContain('content="https://vernapsi.com.br/og-image.png"');
+    expect(html).toContain('<meta property="og:image:type" content="image/png" />');
     expect(html).toContain('<meta property="og:image:width" content="1200" />');
     expect(html).toContain('<meta property="og:image:height" content="630" />');
+    expect(html).toContain('<meta property="og:image:alt" content="Agendamento com Dra. Ana Silva" />');
     expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />');
     expect(html).not.toContain('ana@exemplo.com');
     expect(html).not.toContain('5511999990000');
 
-    // Non-existent slug falls back to generic VernaPsi Open Graph metadata
+    // Non-existent slug uses neutral metadata with no SaaS pitch and no professional leak
     const notFoundRes = await app.inject({
       method: 'GET',
       url: '/agendar/slug-inexistente',
@@ -642,8 +660,8 @@ describe('Public booking API & web page', () => {
     expect(notFoundRes.statusCode).toBe(404);
     expect(notFoundRes.headers['x-robots-tag']).toBe('noindex, nofollow');
     expect(notFoundRes.body).toContain('<meta name="robots" content="noindex, nofollow" />');
-    expect(notFoundRes.body).toContain('<meta property="og:title" content="VernaPsi: Agendamento online para psicólogos" />');
-    expect(notFoundRes.body).toContain('<meta property="og:image" content="https://vernapsi.com.br/og-image.png" />');
+    expect(notFoundRes.body).toContain('<meta property="og:title" content="Agenda não encontrada" />');
+    expect(notFoundRes.body).toContain('<meta property="og:site_name" content="Agendamento" />');
     expect(notFoundRes.body).toContain('<meta name="twitter:card" content="summary_large_image" />');
     expect(notFoundRes.body).not.toContain('Dra. Ana Silva');
   });

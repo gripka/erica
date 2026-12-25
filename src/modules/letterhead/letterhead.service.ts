@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { EntitlementsService } from '../entitlements/entitlements.service';
 import { resolveProfessionalDisplayName } from '../profile/professional-identity';
 import {
   LetterheadAssetType,
@@ -31,6 +32,7 @@ export interface LetterheadUpdateInput {
   headerContact?: string | null;
   headerAddress?: string | null;
   footerText?: string | null;
+  useClinicLetterhead?: boolean;
 }
 
 export interface LetterheadDto {
@@ -43,6 +45,9 @@ export interface LetterheadDto {
   showWatermark: boolean;
   showSignature: boolean;
   applyToReceipts: boolean;
+  useClinicLetterhead: boolean;
+  canUseClinicLetterhead: boolean;
+  clinicHeaderTitle: string | null;
   headerName: string | null;
   headerCrp: string | null;
   headerSpecialty: string | null;
@@ -57,6 +62,7 @@ export interface LetterheadDto {
     headerAddress: string;
     footerText: string;
     accentHex: string;
+    clinicHeaderTitle: string | null;
   };
   hasLogo: boolean;
   logoVersion: number;
@@ -184,7 +190,112 @@ function buildFallbackContact(prof: {
 }
 
 export class LetterheadService {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly entitlementsService?: EntitlementsService,
+  ) {}
+
+  private async resolveClinicLetterheadContext(professionalId: string): Promise<{
+    canUseClinicLetterhead: boolean;
+    clinicName: string | null;
+    clinicLetterhead: {
+      layout: string;
+      accentColor: string;
+      logoScale: string;
+      headerTitle: string;
+      headerContact: string | null;
+      headerAddress: string | null;
+      footerText: string | null;
+      logoWidth: number | null;
+      logoHeight: number | null;
+      logoEtag: string | null;
+      logoVersion: number;
+    } | null;
+  }> {
+    const memberDelegate = (
+      this.prisma as unknown as {
+        clinicMember?: {
+          findFirst?: (args: unknown) => Promise<{
+            clinicId: string;
+            clinic?: { name: string; isActive: boolean } | null;
+          } | null>;
+        };
+      }
+    )?.clinicMember;
+    if (typeof memberDelegate?.findFirst !== 'function') {
+      return { canUseClinicLetterhead: false, clinicName: null, clinicLetterhead: null };
+    }
+    const membership = await memberDelegate
+      .findFirst({
+        where: {
+          professionalId,
+          status: 'active',
+          clinic: { isActive: true },
+        },
+        include: {
+          clinic: { select: { name: true, isActive: true } },
+        },
+      })
+      .catch(() => null);
+    if (!membership || !membership.clinic) {
+      return { canUseClinicLetterhead: false, clinicName: null, clinicLetterhead: null };
+    }
+
+    const entitlements = this.entitlementsService
+      ? (await this.entitlementsService.getClinicLicenseSnapshot(membership.clinicId).catch(() => null))?.entitlements
+      : null;
+    if (!entitlements?.canUseClinicLetterhead) {
+      return { canUseClinicLetterhead: false, clinicName: membership.clinic.name, clinicLetterhead: null };
+    }
+
+    const lhDelegate = (
+      this.prisma as unknown as {
+        clinicLetterheadSetting?: {
+          findUnique?: (args: unknown) => Promise<{
+            layout: string;
+            accentColor: string;
+            logoScale: string;
+            headerTitle: string;
+            headerContact: string | null;
+            headerAddress: string | null;
+            footerText: string | null;
+            logoWidth: number | null;
+            logoHeight: number | null;
+            logoEtag: string | null;
+            logoVersion: number;
+          } | null>;
+        };
+      }
+    )?.clinicLetterheadSetting;
+
+    const row =
+      typeof lhDelegate?.findUnique === 'function'
+        ? await lhDelegate
+            .findUnique({
+              where: { clinicId: membership.clinicId },
+              select: {
+                layout: true,
+                accentColor: true,
+                logoScale: true,
+                headerTitle: true,
+                headerContact: true,
+                headerAddress: true,
+                footerText: true,
+                logoWidth: true,
+                logoHeight: true,
+                logoEtag: true,
+                logoVersion: true,
+              },
+            })
+            .catch(() => null)
+        : null;
+
+    return {
+      canUseClinicLetterhead: true,
+      clinicName: membership.clinic.name,
+      clinicLetterhead: row,
+    };
+  }
 
   async getLetterhead(professionalId: string): Promise<LetterheadDto> {
     const prof = await this.prisma.professional.findUnique({
@@ -204,7 +315,7 @@ export class LetterheadService {
       throw new LetterheadError('Profissional não encontrado.', 404);
     }
 
-    const [setting, assets] = await Promise.all([
+    const [setting, assets, clinicCtx] = await Promise.all([
       this.prisma.professionalLetterheadSetting.findUnique({
         where: { professionalId },
       }),
@@ -218,17 +329,31 @@ export class LetterheadService {
           etag: true,
         },
       }),
+      this.resolveClinicLetterheadContext(professionalId),
     ]);
 
     const logoAsset = assets.find((a) => a.assetType === 'logo') ?? null;
     const signatureAsset =
       assets.find((a) => a.assetType === 'signature') ?? null;
 
-    const layout = normalizeLayout(setting?.layout);
-    const accentColor = normalizeAccentColor(setting?.accentColor);
+    const useClinicFlag = Boolean(
+      (setting as { useClinicLetterhead?: boolean } | null)?.useClinicLetterhead,
+    );
+    const inheritingClinic =
+      useClinicFlag && clinicCtx.canUseClinicLetterhead && Boolean(clinicCtx.clinicName);
+    const clinicLh = inheritingClinic ? clinicCtx.clinicLetterhead : null;
+
+    const layout = clinicLh
+      ? normalizeLayout(clinicLh.layout)
+      : normalizeLayout(setting?.layout);
+    const accentColor = clinicLh
+      ? normalizeAccentColor(clinicLh.accentColor)
+      : normalizeAccentColor(setting?.accentColor);
     const accentHex = LETTERHEAD_ACCENT_HEX[accentColor];
     const fontSize = normalizeFontSize(setting?.fontSize);
-    const logoScale = normalizeLogoScale(setting?.logoScale);
+    const logoScale = clinicLh
+      ? normalizeLogoScale(clinicLh.logoScale)
+      : normalizeLogoScale(setting?.logoScale);
 
     const headerName = setting?.headerName ?? null;
     const headerCrp = setting?.headerCrp ?? null;
@@ -245,6 +370,45 @@ export class LetterheadService {
     const fallbackContact = buildFallbackContact(prof);
     const fallbackAddress = (prof.clinicAddress ?? '').trim();
 
+    const clinicHasLogo = Boolean(
+      inheritingClinic && clinicLh?.logoEtag && (clinicLh.logoVersion ?? 0) > 0,
+    );
+    const clinicHeaderTitle = inheritingClinic
+      ? ((clinicLh?.headerTitle ?? clinicCtx.clinicName ?? '').trim() || null)
+      : null;
+
+    const resolvedContact = inheritingClinic && clinicLh?.headerContact
+      ? formatBrPhone(clinicLh.headerContact)
+      : headerContact || fallbackContact;
+    const resolvedAddress = inheritingClinic && clinicLh?.headerAddress
+      ? clinicLh.headerAddress
+      : headerAddress || fallbackAddress;
+    const resolvedFooter = inheritingClinic && clinicLh?.footerText
+      ? clinicLh.footerText
+      : footerText || '';
+
+    const finalHasLogo = clinicHasLogo || (!inheritingClinic && Boolean(logoAsset));
+    const finalLogoVersion = clinicHasLogo
+      ? (clinicLh?.logoVersion ?? 1)
+      : !inheritingClinic
+        ? (logoAsset?.version ?? 0)
+        : 0;
+    const finalLogoWidth = clinicHasLogo
+      ? (clinicLh?.logoWidth ?? null)
+      : !inheritingClinic
+        ? (logoAsset?.width ?? null)
+        : null;
+    const finalLogoHeight = clinicHasLogo
+      ? (clinicLh?.logoHeight ?? null)
+      : !inheritingClinic
+        ? (logoAsset?.height ?? null)
+        : null;
+    const finalLogoUrl = clinicHasLogo
+      ? `/api/clinic/letterhead/logo?v=${clinicLh!.logoVersion}`
+      : !inheritingClinic && logoAsset
+        ? `/api/letterhead/assets/logo?v=${logoAsset.version}`
+        : null;
+
     return {
       layout,
       accentColor,
@@ -255,6 +419,9 @@ export class LetterheadService {
       showWatermark: setting?.showWatermark ?? false,
       showSignature: setting?.showSignature ?? true,
       applyToReceipts: setting?.applyToReceipts ?? true,
+      useClinicLetterhead: useClinicFlag,
+      canUseClinicLetterhead: clinicCtx.canUseClinicLetterhead,
+      clinicHeaderTitle,
       headerName,
       headerCrp,
       headerSpecialty,
@@ -265,18 +432,17 @@ export class LetterheadService {
         headerName: headerName || fallbackName,
         headerCrp: headerCrp || fallbackCrp,
         headerSpecialty: headerSpecialty || fallbackSpecialty,
-        headerContact: headerContact || fallbackContact,
-        headerAddress: headerAddress || fallbackAddress,
-        footerText: footerText || '',
+        headerContact: resolvedContact,
+        headerAddress: resolvedAddress,
+        footerText: resolvedFooter,
         accentHex,
+        clinicHeaderTitle,
       },
-      hasLogo: Boolean(logoAsset),
-      logoVersion: logoAsset?.version ?? 0,
-      logoWidth: logoAsset?.width ?? null,
-      logoHeight: logoAsset?.height ?? null,
-      logoUrl: logoAsset
-        ? `/api/letterhead/assets/logo?v=${logoAsset.version}`
-        : null,
+      hasLogo: finalHasLogo,
+      logoVersion: finalLogoVersion,
+      logoWidth: finalLogoWidth,
+      logoHeight: finalLogoHeight,
+      logoUrl: finalLogoUrl,
       hasSignature: Boolean(signatureAsset),
       signatureVersion: signatureAsset?.version ?? 0,
       signatureWidth: signatureAsset?.width ?? null,
@@ -358,6 +524,10 @@ export class LetterheadService {
       input.footerText !== undefined
         ? sanitizeLetterheadPlainText(input.footerText, 240)
         : (existing?.footerText ?? null);
+    const useClinicLetterhead =
+      input.useClinicLetterhead !== undefined
+        ? Boolean(input.useClinicLetterhead)
+        : Boolean((existing as { useClinicLetterhead?: boolean } | null)?.useClinicLetterhead);
 
     await this.prisma.professionalLetterheadSetting.upsert({
       where: { professionalId },
@@ -371,6 +541,7 @@ export class LetterheadService {
         showWatermark,
         showSignature,
         applyToReceipts,
+        useClinicLetterhead,
         headerName,
         headerCrp,
         headerSpecialty,
@@ -387,6 +558,7 @@ export class LetterheadService {
         showWatermark,
         showSignature,
         applyToReceipts,
+        useClinicLetterhead,
         headerName,
         headerCrp,
         headerSpecialty,

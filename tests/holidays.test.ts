@@ -613,7 +613,7 @@ describe('Brazilian National Holidays Blocking, Cache & Per-Professional Release
     expect(res.statusCode).toBe(200);
     const html = res.body;
 
-    const appJsRes = await app.inject({ method: 'GET', url: '/panel-app.js?v=12' });
+    const appJsRes = await app.inject({ method: 'GET', url: '/panel-app.js?v=17' });
     expect(appJsRes.statusCode).toBe(200);
     const appJs = appJsRes.body;
 
@@ -634,7 +634,7 @@ describe('Brazilian National Holidays Blocking, Cache & Per-Professional Release
     expect(appJs).toContain('Voltar para bloqueado');
     expect(appJs).toContain('Abrir dia');
     expect(appJs).toContain('Bloquear dia');
-    const baseCssRes = await app.inject({ method: 'GET', url: '/panel-base.css?v=13' });
+    const baseCssRes = await app.inject({ method: 'GET', url: '/panel-base.css?v=18' });
     expect(baseCssRes.statusCode).toBe(200);
     expect(baseCssRes.body).toContain('.holiday-day-banner:not(.holiday-slim-bar)');
     expect(baseCssRes.body).toContain('display: inline-flex;');

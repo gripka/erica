@@ -19,7 +19,28 @@ import {
   resolveProfessionalDisplayName,
   resolveProfessionalPublicEmail,
 } from '../profile/professional-identity';
+import {
+  ClinicError,
+  ClinicService,
+  ROOM_CONFLICT_MESSAGE,
+  isRoomOverlapDbError,
+} from '../clinic/clinic.service';
 import { SchedulingService } from '../scheduling/scheduling.service';
+import { computeOgVersionHash } from './booking-og-image';
+
+export interface PublicProfessionalOgMeta {
+  slug: string;
+  name: string;
+  crp: string | null;
+  headline: string | null;
+  offersOnline: boolean;
+  offersInPerson: boolean;
+  avatarMode: ProfessionalAvatarMode;
+  avatarVersion: number;
+  avatarUrl: string | null;
+  initials: string;
+  ogVersion: string;
+}
 
 export class PublicBookingError extends Error {
   constructor(
@@ -64,7 +85,9 @@ export interface PublicSlotsResponse {
     time: string;
     startsAt: string;
     endsAt: string;
+    inPersonAvailable?: boolean;
   }>;
+  hasSharedRoomConstraint?: boolean;
 }
 
 export interface CreatePublicAppointmentInput {
@@ -182,22 +205,96 @@ export class PublicBookingService {
     private readonly prisma: PrismaClient,
     private readonly schedulingService: SchedulingService,
     private readonly confirmationEmailService?: AppointmentConfirmationEmailService,
+    private readonly clinicService?: ClinicService,
   ) {}
+
+  private buildProfessionalOgMeta(
+    professional: Awaited<ReturnType<SchedulingService['getProfessionalBySlug']>> & {},
+  ): PublicProfessionalOgMeta {
+    const name = resolveProfessionalDisplayName(professional);
+    const avatar = resolveProfessionalAvatar(professional);
+    const crp = professional.crp?.trim() || null;
+    const headline = professional.headline?.trim() || null;
+    const offersOnline = Boolean(professional.offersOnline);
+    const offersInPerson = Boolean(professional.offersInPerson);
+    const ogVersion = computeOgVersionHash([
+      professional.slug,
+      name,
+      crp,
+      headline,
+      offersOnline,
+      offersInPerson,
+      avatar.avatarMode,
+      avatar.avatarVersion,
+      avatar.avatarUrl,
+    ]);
+    return {
+      slug: professional.slug,
+      name,
+      crp,
+      headline,
+      offersOnline,
+      offersInPerson,
+      avatarMode: avatar.avatarMode,
+      avatarVersion: avatar.avatarVersion,
+      avatarUrl: avatar.avatarUrl,
+      initials: avatar.initials,
+      ogVersion,
+    };
+  }
 
   async getPublicProfessionalHeader(
     slug: string,
-  ): Promise<{ slug: string; name: string }> {
+  ): Promise<PublicProfessionalOgMeta> {
     const professional = await this.schedulingService.getProfessionalBySlug(slug);
     if (!professional) {
       throw new PublicBookingError('Profissional não encontrado.', 404);
     }
-    return {
-      slug: professional.slug,
-      name: resolveProfessionalDisplayName(professional),
-    };
+    return this.buildProfessionalOgMeta(professional);
   }
 
-  async getPublicProfessional(slug: string): Promise<PublicProfessionalResponse> {
+  async getPublicProfessionalOgImageData(slug: string): Promise<{
+    meta: PublicProfessionalOgMeta;
+    customAvatarBuffer: Buffer | null;
+  } | null> {
+    const professional = await this.schedulingService.getProfessionalBySlug(slug);
+    if (!professional) {
+      return null;
+    }
+    const meta = this.buildProfessionalOgMeta(professional);
+    let customAvatarBuffer: Buffer | null = null;
+    if (meta.avatarMode === 'custom') {
+      try {
+        const avatarDelegate = (
+          this.prisma as unknown as {
+            professionalAvatar?: {
+              findUnique?: (args: {
+                where: { professionalId: string };
+                select: { imageData: boolean };
+              }) => Promise<{ imageData?: Uint8Array | Buffer | null } | null>;
+            };
+          }
+        )?.professionalAvatar;
+        if (avatarDelegate && typeof avatarDelegate.findUnique === 'function') {
+          const row = await avatarDelegate.findUnique({
+            where: { professionalId: professional.id },
+            select: { imageData: true },
+          });
+          if (row?.imageData) {
+            customAvatarBuffer = Buffer.from(row.imageData);
+          }
+        }
+      } catch {
+        customAvatarBuffer = null;
+      }
+    }
+    return { meta, customAvatarBuffer };
+  }
+
+  async getPublicProfessional(
+    slug: string,
+    _modality?: AppointmentModality,
+  ): Promise<PublicProfessionalResponse> {
     const professional = await this.schedulingService.getProfessionalBySlug(slug);
     if (!professional) {
       throw new PublicBookingError('Profissional não encontrado.', 404);
@@ -249,7 +346,11 @@ export class PublicBookingService {
     };
   }
 
-  async getPublicSlots(slug: string, dateIso: string): Promise<PublicSlotsResponse> {
+  async getPublicSlots(
+    slug: string,
+    dateIso: string,
+    modality?: AppointmentModality,
+  ): Promise<PublicSlotsResponse> {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateIso)) {
       throw new PublicBookingError(
         'Data inválida. Use o formato YYYY-MM-DD.',
@@ -266,10 +367,37 @@ export class PublicBookingService {
       throw new PublicBookingError('Data inválida.', 400);
     }
 
-    const slots = await this.schedulingService.getAvailableSlots(
+    const rawSlots = await this.schedulingService.getAvailableSlots(
       professional,
       dateIso,
     );
+
+    const effectiveModality =
+      modality ??
+      (!professional.offersOnline && professional.offersInPerson
+        ? AppointmentModality.IN_PERSON
+        : undefined);
+
+    const roomEval =
+      this.clinicService && effectiveModality !== AppointmentModality.ONLINE
+        ? await this.clinicService.evaluatePublicSlotsRoomAvailability(
+            professional.id,
+            rawSlots,
+          )
+        : {
+            hasSharedRoomConstraint: false,
+            availableFlags: rawSlots.map(() => true),
+          };
+
+    const slotsWithAvailability = rawSlots.map((slot, idx) => ({
+      slot,
+      inPersonAvailable: roomEval.availableFlags[idx] ?? true,
+    }));
+
+    const filteredSlots =
+      effectiveModality === AppointmentModality.IN_PERSON
+        ? slotsWithAvailability.filter((item) => item.inPersonAvailable)
+        : slotsWithAvailability;
 
     return {
       professionalSlug: professional.slug,
@@ -277,10 +405,12 @@ export class PublicBookingService {
       timezone: professional.timezone,
       sessionDurationMinutes: professional.sessionDurationMinutes,
       isBookingOpen: professional.isBookingOpen,
-      slots: slots.map((slot) => ({
+      hasSharedRoomConstraint: roomEval.hasSharedRoomConstraint,
+      slots: filteredSlots.map(({ slot, inPersonAvailable }) => ({
         time: slot.label,
         startsAt: slot.startsAt.toISOString(),
         endsAt: slot.endsAt.toISOString(),
+        inPersonAvailable,
       })),
     };
   }
@@ -370,6 +500,22 @@ export class PublicBookingService {
       ? AppointmentStatus.PENDING
       : AppointmentStatus.CONFIRMED;
 
+    const resolvedRoom =
+      modality === AppointmentModality.IN_PERSON && this.clinicService
+        ? await this.clinicService
+            .findFreeRoomForPublicInPerson(
+              professional.id,
+              matchingSlot.startsAt,
+              matchingSlot.endsAt,
+            )
+            .catch((err) => {
+              if (err instanceof ClinicError) {
+                throw new PublicBookingError(err.message, err.statusCode);
+              }
+              throw err;
+            })
+        : { clinicId: null, roomId: null };
+
     const lgpdConsentAt = new Date();
     const resolvedPriceCents =
       patient.customSessionPriceCents ?? professional.defaultSessionPriceCents ?? null;
@@ -385,9 +531,14 @@ export class PublicBookingService {
         modality,
         initialStatus,
         priceCents: resolvedPriceCents,
+        roomId: resolvedRoom.roomId,
+        clinicId: resolvedRoom.clinicId,
         lgpdConsentAt,
       });
     } catch (error) {
+      if (isRoomOverlapDbError(error)) {
+        throw new PublicBookingError(ROOM_CONFLICT_MESSAGE, 409);
+      }
       if (error instanceof SlotUnavailableError) {
         throw new PublicBookingError(error.message, 409);
       }

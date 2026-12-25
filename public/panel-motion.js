@@ -1125,7 +1125,7 @@
     svg.setAttribute('height', '17');
     svg.setAttribute('viewBox', '0 0 20 20');
     svg.setAttribute('fill', 'none');
-    svg.setAttribute('stroke', kind === 'warn' ? '#b45309' : '#b91c1c');
+    svg.setAttribute('stroke', kind === 'warn' ? '#fbbf24' : '#f87171');
     svg.setAttribute('stroke-width', '1.85');
     svg.setAttribute('stroke-linecap', 'round');
     svg.setAttribute('stroke-linejoin', 'round');
@@ -1147,7 +1147,7 @@
     dot.setAttribute('cx', '10');
     dot.setAttribute('cy', '13.6');
     dot.setAttribute('r', '0.75');
-    dot.setAttribute('fill', kind === 'warn' ? '#b45309' : '#b91c1c');
+    dot.setAttribute('fill', kind === 'warn' ? '#fbbf24' : '#f87171');
     dot.setAttribute('stroke', 'none');
 
     svg.appendChild(circle);
@@ -1382,6 +1382,8 @@
       return;
     }
     box.classList.remove('is-leaving');
+    box.setAttribute('aria-live', 'polite');
+    box.setAttribute('role', kind === 'ok' ? 'status' : 'alert');
     box.textContent = '';
     if (kind === 'ok' || box.classList.contains('alert-ok')) {
       box.appendChild(createAnimatedCheckSvg());
@@ -2036,22 +2038,24 @@
   function initSegmentedControl(container, itemSelector, radiusPx) {
     if (!container || !container.classList) return null;
     if (segmentedControllers.has(container)) {
-      var existing = segmentedControllers.get(container);
-      return existing;
+      return segmentedControllers.get(container);
     }
 
     container.classList.add('vm-segmented');
     var indicator = container.querySelector(':scope > .vm-pill-indicator');
     if (!indicator) {
       indicator = document.createElement('div');
-      indicator.className = 'vm-pill-indicator';
+      indicator.className = 'vm-pill-indicator vm-seg-pill';
       indicator.setAttribute('aria-hidden', 'true');
       container.appendChild(indicator);
+    } else if (!indicator.classList.contains('vm-seg-pill')) {
+      indicator.classList.add('vm-seg-pill');
     }
 
     var radius = typeof radiusPx === 'number' ? radiusPx : 8;
+    indicator.style.borderRadius = radius + 'px';
     var lastActiveEl = null;
-    var lastClip = '';
+    var lastGeomKey = '';
 
     function isPillInitialized() {
       return Boolean(container.dataset && container.dataset.pillInit === '1');
@@ -2063,71 +2067,75 @@
       }
     }
 
+    function applyInstant(x, y, width, height) {
+      if (hasGsap()) {
+        gsap.killTweensOf(indicator);
+        gsap.set(indicator, { x: x, y: y, width: width, height: height, opacity: 1 });
+      } else {
+        indicator.style.transform = 'translate3d(' + x + 'px, ' + y + 'px, 0)';
+        indicator.style.width = width + 'px';
+        indicator.style.height = height + 'px';
+        indicator.style.opacity = '1';
+      }
+    }
+
     function update(instant) {
       if (container.offsetWidth === 0 || container.offsetHeight === 0) {
         container.classList.remove('vm-pill-ready');
+        container.classList.remove('has-sliding-pill');
         return;
       }
       var active = container.querySelector(itemSelector + '.active:not(.hidden)');
       if (!active || active.offsetWidth === 0 || active.offsetHeight === 0) {
         container.classList.remove('vm-pill-ready');
+        container.classList.remove('has-sliding-pill');
         return;
       }
 
-      var fullW = Math.max(container.scrollWidth, container.clientWidth);
-      var fullH = Math.max(container.scrollHeight, container.clientHeight);
-      var top = active.offsetTop;
-      var left = active.offsetLeft;
-      var right = Math.max(0, fullW - (left + active.offsetWidth));
-      var bottom = Math.max(0, fullH - (top + active.offsetHeight));
-
-      var nextClip =
-        'inset(' + top + 'px ' + right + 'px ' + bottom + 'px ' + left + 'px round ' + radius + 'px)';
+      var x = active.offsetLeft;
+      var y = active.offsetTop;
+      var width = active.offsetWidth;
+      var height = active.offsetHeight;
+      var geomKey = x + ':' + y + ':' + width + ':' + height;
 
       if (
         active === lastActiveEl &&
-        nextClip === lastClip &&
+        geomKey === lastGeomKey &&
         container.classList.contains('vm-pill-ready')
       ) {
         return;
       }
 
-      indicator.style.width = fullW + 'px';
-      indicator.style.height = fullH + 'px';
-
       var activeChanged = Boolean(lastActiveEl !== null && active !== lastActiveEl);
       var shouldSnap = Boolean(instant || !isPillInitialized() || !activeChanged || prefersReducedMotion());
       lastActiveEl = active;
-      lastClip = nextClip;
+      lastGeomKey = geomKey;
 
-      if (shouldSnap) {
-        container.classList.add('vm-pill-instant');
-        if (hasGsap()) {
-          gsap.killTweensOf(indicator);
-          gsap.set(indicator, { clipPath: nextClip, opacity: 1 });
-        } else {
-          indicator.style.clipPath = nextClip;
-        }
-      } else if (canGsap()) {
-        gsap.to(indicator, {
-          clipPath: nextClip,
-          opacity: 1,
-          duration: 0.32,
-          ease: 'power3.out',
-          overwrite: 'auto'
-        });
-      } else {
-        indicator.style.clipPath = nextClip;
-      }
+      container.classList.add('has-sliding-pill');
       container.classList.add('vm-pill-ready');
 
       if (shouldSnap) {
+        container.classList.add('vm-pill-instant');
+        applyInstant(x, y, width, height);
         markPillInitialized();
         scheduleRaf(function () {
           scheduleRaf(function () {
             container.classList.remove('vm-pill-instant');
           });
         });
+      } else if (canGsap()) {
+        gsap.killTweensOf(indicator);
+        gsap.to(indicator, {
+          x: x,
+          y: y,
+          width: width,
+          height: height,
+          duration: 0.22,
+          ease: 'power3.out',
+          overwrite: 'auto'
+        });
+      } else {
+        applyInstant(x, y, width, height);
       }
     }
 
@@ -2180,6 +2188,7 @@
   function syncSegmentedControls(instant) {
     var targets = [
       { sel: '.view-toggle', item: 'button', r: 8 },
+      { sel: '.type-filter-toggle', item: 'button', r: 6 },
       { sel: '.fin-status-tabs', item: 'button', r: 7 },
       { sel: '.cfg-avatar-pills', item: 'button', r: 999 },
       { sel: '.lh-scale-pills', item: 'button', r: 999 },

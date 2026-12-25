@@ -17,6 +17,19 @@ import { createEmailProvider } from '../src/providers/email/email.factory';
 import { EmailProvider, SendEmailInput } from '../src/providers/email/email.provider';
 import { ResendEmailProvider } from '../src/providers/email/resend-email.provider';
 import { SmtpEmailProvider } from '../src/providers/email/smtp-email.provider';
+import { computeBrazilNationalHolidaysFallback } from '../src/services/holidays.service';
+
+function skipBrazilHolidays(dt: DateTime): DateTime {
+  let cursor = dt.startOf('day');
+  while (
+    computeBrazilNationalHolidaysFallback(cursor.year).some(
+      (h) => h.date === cursor.toISODate(),
+    )
+  ) {
+    cursor = cursor.plus({ days: 1 });
+  }
+  return cursor;
+}
 
 const TEST_ENC_KEY = randomBytes(32).toString('hex');
 const TEST_SESSION_SECRET = randomBytes(32).toString('hex');
@@ -395,10 +408,9 @@ describe('Initial Confirmation Email Provider & Service', () => {
   });
 
   it('sends initial confirmation email on immediate booking and on PENDING approval without blocking when SMTP fails or is disabled', async () => {
-    const targetDt = DateTime.now()
-      .setZone('America/Sao_Paulo')
-      .startOf('day')
-      .plus({ days: 2 });
+    const targetDt = skipBrazilHolidays(
+      DateTime.now().setZone('America/Sao_Paulo').plus({ days: 2 }),
+    );
     const targetDateIso = targetDt.toISODate()!;
     const startsAt = DateTime.fromISO(`${targetDateIso}T09:00:00`, {
       zone: 'America/Sao_Paulo',
@@ -631,10 +643,9 @@ describe('Initial Confirmation Email Provider & Service', () => {
   });
 
   it('respects invitePatientToGoogleEvent across insert, approved sync, and cancel while still creating Google Meet', async () => {
-    const targetDt = DateTime.now()
-      .setZone('America/Sao_Paulo')
-      .startOf('day')
-      .plus({ days: 3 });
+    const targetDt = skipBrazilHolidays(
+      DateTime.now().setZone('America/Sao_Paulo').plus({ days: 3 }),
+    );
     const targetDateIso = targetDt.toISODate()!;
     const startsAt = DateTime.fromISO(`${targetDateIso}T14:00:00`, {
       zone: 'America/Sao_Paulo',

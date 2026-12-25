@@ -138,6 +138,7 @@ export class GoogleCalendarProvider implements CalendarProvider {
         ? this.holidaysService.getHolidayDateSetForRange(
             todayDt.toISODate()!,
             windowEndDt.toISODate()!,
+            professional.id,
           )
         : Promise.resolve(undefined),
     ]);
@@ -226,7 +227,11 @@ export class GoogleCalendarProvider implements CalendarProvider {
         })
         .catch(() => []),
       this.holidaysService
-        ? this.holidaysService.getHolidayDateSetForRange(dateIso, dateIso)
+        ? this.holidaysService.getHolidayDateSetForRange(
+            dateIso,
+            dateIso,
+            professional.id,
+          )
         : Promise.resolve(undefined),
     ]);
 

@@ -1,5 +1,12 @@
 import { PublicSiteConfig } from '../../config/public-url';
 import type { OperationalInsightResult } from '../insights/insights.service';
+import type { ClinicSummaryForBoot } from '../clinic/clinic.service';
+import type {
+  Entitlements,
+  PlanTier,
+  SubscriptionAccessState,
+  SubscriptionStatus,
+} from '../entitlements/entitlements';
 import {
   VERNAPSI_APP_HEAD_ASSETS,
   renderSocialMetaTags,
@@ -13,12 +20,21 @@ export interface PanelSsrShellData {
   currentMonthLabel: string;
   pendingRequestsCount: number;
   publicBookingUrl: string;
+  publicSlug?: string;
+  email?: string | null;
+  crp?: string | null;
   displayName: string;
   topSub: string;
   avatarUrl: string | null;
   initials: string;
   googleCalendarConnected: boolean;
   initialTodayInsight?: OperationalInsightResult | null;
+  planTier?: PlanTier;
+  subscriptionStatus?: SubscriptionStatus;
+  entitlements?: Entitlements;
+  subscriptionAccess?: SubscriptionAccessState;
+  clinicSummary?: ClinicSummaryForBoot;
+  workspaceContext?: { mode: 'personal' | 'clinic'; clinicId: string | null };
 }
 
 function escapeHtml(value: string): string {
@@ -97,6 +113,9 @@ function renderAiBriefCardMarkup(params: {
               <div class="ai-brief-occ-track" aria-hidden="true"><div class="ai-brief-occ-fill" data-ai-occ-fill></div></div>
             </div>`
     : '';
+  const skeletonStripHtml = !ins
+    ? `\n                <div class="ai-brief-skeleton-strip" aria-hidden="true"><span class="ai-brief-skeleton-bar is-wide skeleton-shimmer"></span><span class="ai-brief-skeleton-bar is-short skeleton-shimmer"></span></div>`
+    : '';
 
   return `<aside id="${params.id}" class="ai-brief-card${ins ? ' is-hydrated' : ''}" data-ai-scope="${params.scope}" data-loading="false" aria-label="${escapeHtml(params.title)}">
           <div class="ai-brief-head">
@@ -118,7 +137,7 @@ function renderAiBriefCardMarkup(params: {
           <div class="ai-brief-body">
             <p class="ai-brief-headline" data-ai-headline>${headlineHtml}</p>
             <div class="ai-brief-collapsible">
-              <div class="ai-brief-collapsible-inner">${occBarHtml}
+              <div class="ai-brief-collapsible-inner">${occBarHtml}${skeletonStripHtml}
                 <ul class="ai-brief-highlights${highlightsHtml ? '' : ' hidden'}" data-ai-highlights>${highlightsHtml}</ul>
                 <div class="ai-brief-actions${actionsHtml ? '' : ' hidden'}" data-ai-actions>${actionsHtml}</div>
               </div>
@@ -135,6 +154,8 @@ export type PanelInitialTab =
   | 'patients'
   | 'finance'
   | 'availability'
+  | 'shared-room'
+  | 'clinic'
   | 'settings';
 
 const PANEL_SSR_TITLES: Record<PanelInitialTab, string> = {
@@ -145,6 +166,8 @@ const PANEL_SSR_TITLES: Record<PanelInitialTab, string> = {
   patients: 'Pacientes · VernaPsi',
   finance: 'Financeiro · VernaPsi',
   availability: 'Horários e Bloqueios · VernaPsi',
+  'shared-room': 'Sala compartilhada · VernaPsi',
+  clinic: 'Clínica · VernaPsi',
   settings: 'Configurações · VernaPsi',
 };
 
@@ -156,6 +179,8 @@ const PANEL_MOBILE_TITLES: Record<PanelInitialTab, string> = {
   patients: 'Pacientes',
   finance: 'Financeiro',
   availability: 'Horários',
+  'shared-room': 'Sala',
+  clinic: 'Clínica',
   settings: 'Configurações',
 };
 
@@ -190,6 +215,86 @@ export function renderPanelPage(options?: {
   const ssrGreeting = ssrShell?.greeting || 'Olá!';
   const ssrTodayDateLabel = ssrShell?.todayDateLabel || '';
   const ssrCurrentMonthLabel = ssrShell?.currentMonthLabel || '';
+  const rawEnt = ssrShell?.entitlements ?? null;
+  const canShareRoomsCap = rawEnt
+    ? Boolean(rawEnt.canShareRooms)
+    : Boolean(ssrShell?.clinicSummary?.hasActiveClinic);
+  const canUseRoomView = rawEnt
+    ? Boolean(rawEnt.canUseRoomView)
+    : Boolean(ssrShell?.clinicSummary?.canUseRoomView);
+  const canUseReception = rawEnt
+    ? Boolean(rawEnt.canUseReception)
+    : Boolean(ssrShell?.clinicSummary?.canUseReception);
+  const canUseClinicFinanceCap = rawEnt
+    ? Boolean(rawEnt.canUseClinicFinance)
+    : Boolean(ssrShell?.clinicSummary?.canUseClinicFinance);
+  const canUseClinicPublicPageCap = rawEnt
+    ? Boolean(rawEnt.canUseClinicPublicPage)
+    : Boolean(ssrShell?.clinicSummary?.canUseClinicPublicPage);
+  const canUseClinicLetterheadCap = rawEnt
+    ? Boolean(rawEnt.canUseClinicLetterhead)
+    : Boolean(ssrShell?.clinicSummary?.canUseClinicLetterhead);
+  const hasActiveClinic = Boolean(canShareRoomsCap && ssrShell?.clinicSummary?.hasActiveClinic);
+  const clinicRole = hasActiveClinic ? (ssrShell?.clinicSummary?.role ?? null) : null;
+  const isReceptionist = clinicRole === 'receptionist';
+  const clinicCanManageFinance = isReceptionist
+    ? Boolean(ssrShell?.clinicSummary?.canManageFinance)
+    : true;
+  const hasFullClinicCaps = Boolean(
+    canUseRoomView || canUseReception || canUseClinicFinanceCap,
+  );
+  const isSharedRoomHub = Boolean(canShareRoomsCap && !hasFullClinicCaps);
+  const isClinicHub = hasFullClinicCaps;
+  const canManageAllAgendas = Boolean(
+    hasActiveClinic &&
+      hasFullClinicCaps &&
+      (clinicRole === 'owner' ||
+        clinicRole === 'admin' ||
+        (isReceptionist && ssrShell?.clinicSummary?.canManageAllAgendas)),
+  );
+  const canShowClinicUi = Boolean(isSharedRoomHub || isClinicHub);
+  const clinicNavLabel = isClinicHub ? 'Clínica' : 'Sala compartilhada';
+  const clinicHubTabName: 'clinic' | 'shared-room' = isClinicHub ? 'clinic' : 'shared-room';
+  const clinicHubHref = isClinicHub ? '/painel/clinica' : '/painel/sala';
+  const clinicSettingsNavMarkup = canShowClinicUi
+    ? `\n            <button id="cfg-nav-clinic" class="settings-nav-btn" data-cfg-pane="clinic" type="button">${escapeHtml(clinicNavLabel)}</button>`
+    : '';
+  const clinicSettingsPaneMarkup = canShowClinicUi
+    ? `\n            <div id="cfg-pane-clinic" class="form-block hidden" style="margin-bottom:0;">\n              <div id="cfg-clinic-shortcut-card" class="cfg-clinic-shortcut-card">\n                <h3 class="form-block-title" style="margin:0 0 6px;">${escapeHtml(clinicNavLabel)}</h3>\n                <p class="item-meta" style="margin:0 0 14px;">A gestão de ${isClinicHub ? 'salas, equipe, recepção, vitrine e timbre da clínica' : 'sala compartilhada, colegas e convites'} fica na tela dedicada no menu lateral, deixando suas Configurações focadas nas suas preferências pessoais.</p>\n                <button id="cfg-clinic-shortcut-btn" class="btn btn-primary btn-sm" type="button" data-open-tab="${clinicHubTabName}">Abrir ${escapeHtml(clinicNavLabel)}</button>\n              </div>\n            </div>`
+    : '';
+  const clinicAgendaLayerMarkup = canShareRoomsCap
+    ? `\n              <label id="layer-shared-rooms-wrap" class="agenda-layer-item"><input id="layer-shared-rooms" type="checkbox" checked /> <span>${canUseRoomView ? 'Ocupação das salas' : 'Sala compartilhada'}</span></label>`
+    : '';
+  const viewRoomsBtnMarkup = canUseRoomView
+    ? `\n              <button id="view-rooms-btn" type="button">Salas</button>`
+    : '';
+  const agendaRoomsPaneMarkup = canUseRoomView
+    ? `\n        <div id="agenda-rooms-pane" class="hidden">\n          <div id="rooms-grid" class="rooms-grid"></div>\n        </div>`
+    : '';
+  const clinicProfSwitcherMarkup = canManageAllAgendas
+    ? `\n        <div id="clinic-prof-switcher-bar" class="clinic-prof-switcher hidden"></div>`
+    : '';
+  const canUseClinicLetterhead = Boolean(
+    hasActiveClinic && canUseClinicLetterheadCap,
+  );
+  const canUseClinicFinanceManager = Boolean(
+    canUseClinicFinanceCap &&
+      (!hasActiveClinic || clinicRole === 'owner' || clinicRole === 'admin'),
+  );
+  const clinicFinanceScopeToggleMarkup = canUseClinicFinanceManager
+    ? `\n        <div id="fin-scope-toggle" class="fin-scope-toggle" role="group" aria-label="Visão financeira">\n          <button type="button" class="fin-scope-btn active" data-fin-scope="personal" aria-pressed="true">Meu caixa</button>\n          <button type="button" class="fin-scope-btn" data-fin-scope="clinic" aria-pressed="false">Consolidado da clínica</button>\n        </div>`
+    : '';
+  const clinicFinancePaneMarkup = canUseClinicFinanceManager
+    ? `\n        <div id="fin-clinic-pane" class="fin-clinic-pane hidden"></div>`
+    : '';
+  const clinicLetterheadInheritMarkup = canUseClinicLetterhead
+    ? `\n              <div id="lh-clinic-inherit-wrap" class="lh-clinic-inherit-box">\n                <label class="day-toggle" for="lh-use-clinic">\n                  <input id="lh-use-clinic" type="checkbox" />\n                  <span>Usar timbre da clínica</span>\n                </label>\n                <p class="item-meta" style="margin:4px 0 0;font-size:0.8rem;">Quando ativo, aplica logo, título, endereço e rodapé da clínica preservando seu nome, CRP e assinatura individual.</p>\n              </div>`
+    : '';
+  const overviewNavLabel = isReceptionist ? 'Dia da Clínica' : 'Meu Dia';
+  const patientsNavLabel = isReceptionist ? 'Pacientes (Cadastro)' : 'Pacientes';
+  const clinicalSettingsNavMarkup = isReceptionist
+    ? ''
+    : `\n            <div class="settings-nav-group">Agenda</div>\n            <button id="cfg-nav-schedule" class="settings-nav-btn" data-cfg-pane="schedule" type="button">Atendimento e horários</button>\n            <button id="cfg-nav-gcal" class="settings-nav-btn" data-cfg-pane="gcal" type="button">Google Calendar</button>\n            <div class="settings-nav-group">Financeiro</div>\n            <button id="cfg-nav-finance" class="settings-nav-btn" data-cfg-pane="finance" type="button">Valores e Pix</button>\n            <div class="settings-nav-group">Prontuário e documentos</div>\n            <button id="cfg-nav-evo-templates" class="settings-nav-btn" data-cfg-pane="evo-templates" type="button">Modelos de evolução</button>\n            <button id="cfg-nav-documents" class="settings-nav-btn" data-cfg-pane="documents" type="button">Modelos de documento</button>\n            <button id="cfg-nav-letterhead" class="settings-nav-btn" data-cfg-pane="letterhead" type="button">Papel timbrado</button>`;
   const adminShortcutMarkup =
     initialView === 'app' && options?.isAdmin === true
       ? `\n        <a class="nav-ext-link" href="/admin">\n          <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>\n          <span class="nav-label">Administração</span>\n        </a>`
@@ -200,10 +305,166 @@ export function renderPanelPage(options?: {
           profile: options.bootstrapProfile,
         })}</script>`
       : '';
+  const ssrAccess = ssrShell?.subscriptionAccess ?? null;
+  const ssrShowTrialWidget = Boolean(
+    ssrAccess && (ssrAccess.isTrialing || ssrAccess.isTrialExpired),
+  );
+  const ssrTrialTone = ssrAccess?.trialTone ?? 'emerald';
+  const ssrTrialPct = ssrAccess
+    ? Math.max(0, Math.min(100, Number(ssrAccess.trialProgressPct) || 0))
+    : 0;
+  const ssrTrialLabel = ssrAccess?.isTrialExpired
+    ? 'Teste encerrado'
+    : typeof ssrAccess?.trialDaysRemaining === 'number'
+      ? ssrAccess.trialDaysRemaining === 0
+        ? 'Último dia de teste'
+        : ssrAccess.trialDaysRemaining === 1
+          ? '1 dia restante'
+          : `${ssrAccess.trialDaysRemaining} dias restantes`
+      : 'Período de testes';
+  const ssrTrialEndsShort = ssrAccess?.trialEndsAt
+    ? new Intl.DateTimeFormat('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        timeZone: 'America/Sao_Paulo',
+      }).format(new Date(ssrAccess.trialEndsAt))
+    : '';
+  const ssrTrialTooltip = ssrTrialEndsShort
+    ? `${ssrTrialLabel} · até ${ssrTrialEndsShort}`
+    : ssrTrialLabel;
+  const ssrPublicSlug =
+    ssrShell?.publicSlug || options?.bootstrapProfile?.slug || '';
+  const ssrShortSlugLabel = ssrPublicSlug
+    ? `/${ssrPublicSlug}`
+    : ssrPublicBookingUrl
+      ? formatPublicUrlDisplay(ssrPublicBookingUrl)
+      : 'Link público';
+  const ssrClinicPublicSlug =
+    hasActiveClinic &&
+    isClinicHub &&
+    canUseClinicPublicPageCap &&
+    ssrShell?.clinicSummary?.publicBookingEnabled &&
+    ssrShell?.clinicSummary?.clinicSlug
+      ? ssrShell.clinicSummary.clinicSlug
+      : '';
+  const ssrSiteBaseUrl = (options?.site?.baseUrl || 'https://vernapsi.com.br').replace(
+    /\/+$/,
+    '',
+  );
+  const ssrClinicPublicUrl = ssrClinicPublicSlug
+    ? `${ssrSiteBaseUrl}/agendar/clinica/${ssrClinicPublicSlug}`
+    : '';
+  const ssrProfileSubtitle = String(
+    ssrShell?.crp
+      ? `CRP ${ssrShell.crp}`
+      : ssrShell?.email ||
+          options?.bootstrapProfile?.publicEmail ||
+          options?.bootstrapProfile?.email ||
+          ssrTopSub ||
+          '',
+  );
+  const ssrPlanTier = ssrShell?.planTier ?? 'solo';
+  const ssrPlanLabel =
+    ssrPlanTier === 'clinic'
+      ? 'Clínica'
+      : ssrPlanTier === 'shared_room'
+        ? 'Sala compartilhada'
+        : 'Autônomo';
+  const ssrSubStatus = ssrShell?.subscriptionStatus ?? 'active';
+  const ssrSubStatusLabel = ssrAccess?.isTrialExpired
+    ? 'Teste encerrado'
+    : ssrSubStatus === 'trialing'
+      ? 'Período de testes'
+      : ssrSubStatus === 'past_due'
+        ? 'Pendência'
+        : ssrSubStatus === 'paused'
+          ? 'Pausada'
+          : ssrSubStatus === 'canceled'
+            ? 'Cancelada'
+            : 'Ativa';
+  const ssrEnt = ssrShell?.entitlements ?? null;
+  const workspaceContext = ssrShell?.workspaceContext ??
+    (hasActiveClinic && ssrShell?.clinicSummary?.clinicId
+      ? { mode: 'clinic' as const, clinicId: ssrShell.clinicSummary.clinicId }
+      : { mode: 'personal' as const, clinicId: null });
+  const effectiveWsMode: 'personal' | 'clinic' =
+    isReceptionist && hasActiveClinic
+      ? 'clinic'
+      : hasActiveClinic
+        ? workspaceContext.mode
+        : 'personal';
+  const showWorkspaceSwitcher = Boolean(canShowClinicUi && hasActiveClinic);
+  const wsMemberships = (ssrShell?.clinicSummary?.memberships ?? []).length > 0
+    ? ssrShell!.clinicSummary!.memberships!
+    : hasActiveClinic && ssrShell?.clinicSummary?.clinicId
+      ? [
+          {
+            clinicId: ssrShell.clinicSummary.clinicId,
+            clinicName: ssrShell.clinicSummary.clinicName || 'Clínica',
+            clinicSlug: ssrShell.clinicSummary.clinicSlug || '',
+            role: clinicRole || 'psychologist',
+            hasLogo: Boolean(ssrShell.clinicSummary.hasLogo),
+            logoVersion: Number(ssrShell.clinicSummary.logoVersion ?? 0),
+            publicBookingEnabled: Boolean(ssrShell.clinicSummary.publicBookingEnabled),
+          },
+        ]
+      : [];
+  const activeWsClinic =
+    wsMemberships.find((m) => m.clinicId === workspaceContext.clinicId) ??
+    wsMemberships[0] ??
+    null;
+  const clinicRoleLabel = (r: string | null | undefined): string =>
+    r === 'owner' || r === 'admin'
+      ? 'Gestão'
+      : r === 'receptionist'
+        ? 'Recepção'
+        : 'Psicólogo';
+  const wsInitials = (name: string): string => {
+    const parts = String(name || 'CL').trim().split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return (parts[0]![0]! + parts[1]![0]!).toUpperCase();
+    return String(parts[0] || 'CL').slice(0, 2).toUpperCase();
+  };
+  const wsActiveName =
+    effectiveWsMode === 'clinic' && activeWsClinic
+      ? activeWsClinic.clinicName
+      : 'Meu consultório';
+  const wsActiveRoleLabel =
+    effectiveWsMode === 'clinic' && activeWsClinic
+      ? clinicRoleLabel(activeWsClinic.role)
+      : 'Atendimento individual';
+  const wsActiveBadgeInner =
+    effectiveWsMode === 'clinic' && activeWsClinic
+      ? activeWsClinic.hasLogo && activeWsClinic.logoVersion > 0
+        ? `<img src="/api/clinic/letterhead/logo?v=${activeWsClinic.logoVersion}" width="28" height="28" decoding="async" alt="" />`
+        : escapeHtml(wsInitials(activeWsClinic.clinicName))
+      : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M9 20v-6h6v6"/></svg>`;
+  const wsPopoverOptionsMarkup = showWorkspaceSwitcher
+    ? [
+        ...wsMemberships.map((m) => {
+          const isAct = effectiveWsMode === 'clinic' && activeWsClinic?.clinicId === m.clinicId;
+          const badge = m.hasLogo && m.logoVersion > 0
+            ? `<img src="/api/clinic/letterhead/logo?v=${m.logoVersion}" width="28" height="28" decoding="async" alt="" />`
+            : escapeHtml(wsInitials(m.clinicName));
+          return `<button type="button" class="sb-ws-opt${isAct ? ' is-active' : ''}" role="option" aria-selected="${isAct ? 'true' : 'false'}" data-ws-mode="clinic" data-ws-clinic-id="${escapeHtml(m.clinicId)}"><span class="sb-ws-badge">${badge}</span><span class="sb-ws-opt-meta"><span class="sb-ws-opt-name">${escapeHtml(m.clinicName)}</span><span class="sb-ws-opt-role">${escapeHtml(clinicRoleLabel(m.role))}</span></span>${isAct ? '<span class="sb-ws-opt-check" aria-hidden="true">✓</span>' : ''}</button>`;
+        }),
+        ...(!isReceptionist
+          ? (() => {
+              const isAct = effectiveWsMode === 'personal';
+              return [
+                `<button type="button" class="sb-ws-opt${isAct ? ' is-active' : ''}" role="option" aria-selected="${isAct ? 'true' : 'false'}" data-ws-mode="personal"><span class="sb-ws-badge is-personal"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M9 20v-6h6v6"/></svg></span><span class="sb-ws-opt-meta"><span class="sb-ws-opt-name">Meu consultório</span><span class="sb-ws-opt-role">Atendimento individual</span></span>${isAct ? '<span class="sb-ws-opt-check" aria-hidden="true">✓</span>' : ''}</button>`,
+              ];
+            })()
+          : []),
+      ].join('')
+    : '';
+  const workspaceSwitcherMarkup = showWorkspaceSwitcher
+    ? `\n      <div id="sb-workspace-switcher-wrap" class="sb-ws-wrap">\n        <button id="sb-workspace-switcher" class="sb-ws-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="sb-workspace-popover" title="${escapeHtml(wsActiveName)}">\n          <span class="sb-ws-rail"><span id="sb-ws-badge" class="sb-ws-badge${effectiveWsMode === 'personal' ? ' is-personal' : ''}">${wsActiveBadgeInner}</span></span>\n          <span class="sb-ws-meta">\n            <span id="sb-ws-name" class="sb-ws-name">${escapeHtml(wsActiveName)}</span>\n            <span id="sb-ws-role" class="sb-ws-role">${escapeHtml(wsActiveRoleLabel)}</span>\n          </span>\n          <svg class="sb-ws-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>\n        </button>\n        <div id="sb-workspace-popover" class="sb-workspace-popover hidden" role="listbox" aria-label="Selecionar espaço de trabalho">${wsPopoverOptionsMarkup}</div>\n      </div>`
+    : '';
   const panelBootTag = `\n  <script type="application/json" id="vernapsi-boot">${serializeSafeSsrBootstrapJson({
     initialTab: activeTab,
     initialView: initialView ?? 'app',
     isAdmin: options?.isAdmin === true,
+    workspaceContext: { mode: effectiveWsMode, clinicId: workspaceContext.clinicId },
     ...(ssrShell
       ? {
           ssrShell: {
@@ -214,8 +475,22 @@ export function renderPanelPage(options?: {
             currentMonthLabel: ssrShell.currentMonthLabel,
             pendingRequestsCount: pendingRequestsCount,
             publicBookingUrl: ssrShell.publicBookingUrl,
+            publicSlug: ssrPublicSlug,
+            email: ssrShell.email ?? null,
+            crp: ssrShell.crp ?? null,
             initialTodayInsight: ssrShell.initialTodayInsight ?? null,
           },
+          ...(ssrShell.clinicSummary
+            ? { clinicSummary: ssrShell.clinicSummary }
+            : {}),
+          ...(ssrShell.entitlements && ssrShell.subscriptionAccess
+            ? {
+                planTier: ssrShell.planTier ?? 'solo',
+                subscriptionStatus: ssrShell.subscriptionStatus ?? 'active',
+                entitlements: ssrShell.entitlements,
+                subscriptionAccess: ssrShell.subscriptionAccess,
+              }
+            : {}),
         }
       : {}),
   })}</script>`;
@@ -238,10 +513,85 @@ export function renderPanelPage(options?: {
       : '';
   const navCls = (tab: PanelInitialTab): string =>
     activeTab === tab ? 'nav-item active' : 'nav-item';
+  const financeNavItemMarkup = clinicCanManageFinance
+    ? `\n        <a class="${navCls('finance')}" data-tab="finance" href="/painel/financeiro">\n          <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>\n          <span class="nav-label">Financeiro</span>\n        </a>`
+    : '';
+  const availabilityNavItemMarkup = isReceptionist
+    ? ''
+    : `\n        <a class="${navCls('availability')}" data-tab="availability" href="/painel/horarios">\n          <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>\n          <span class="nav-label">Horários e Bloqueios</span>\n        </a>`;
+  const workspaceNavItemMarkup = isClinicHub
+    ? `\n        <a class="${navCls('clinic')}" data-tab="clinic" href="/painel/clinica">\n          <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 21v-4h6v4"/><path d="M8 7h.01M12 7h.01M16 7h.01M8 11h.01M12 11h.01M16 11h.01"/></svg>\n          <span class="nav-label">Clínica</span>\n        </a>`
+    : isSharedRoomHub
+      ? `\n        <a class="${navCls('shared-room')}" data-tab="shared-room" href="/painel/sala">\n          <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v14"/><path d="M10 12h.01"/></svg>\n          <span class="nav-label">Sala compartilhada</span>\n        </a>`
+      : '';
+  const sbContextPillLabel = isClinicHub
+    ? (hasActiveClinic && ssrShell?.clinicSummary?.clinicName
+        ? `Clínica · ${ssrShell.clinicSummary.clinicName}`
+        : 'Clínica')
+    : isSharedRoomHub
+      ? (hasActiveClinic && ssrShell?.clinicSummary?.clinicName
+          ? `Sala compartilhada · ${ssrShell.clinicSummary.clinicName}`
+          : 'Sala compartilhada')
+      : '';
+  const sbContextPillMarkup =
+    !showWorkspaceSwitcher && sbContextPillLabel
+      ? `\n            <span id="sb-context-pill" class="sb-context-pill" data-hub-tab="${clinicHubTabName}" title="Abrir ${escapeHtml(clinicNavLabel)}">${escapeHtml(sbContextPillLabel)}</span>`
+      : '';
+  const clinicNameForSsr = ssrShell?.clinicSummary?.clinicName || '';
+  const shouldShowOvwWorkspaceCard = Boolean(
+    canShowClinicUi &&
+      !isReceptionist &&
+      (!hasActiveClinic || effectiveWsMode === 'clinic'),
+  );
+  const overviewWorkspaceCardMarkup = canShowClinicUi
+    ? !shouldShowOvwWorkspaceCard
+      ? `\n        <div id="ovw-workspace-card" class="ovw-workspace-card hidden" data-hub-kind="${clinicHubTabName}"></div>`
+      : hasActiveClinic && clinicRole === 'psychologist' && isClinicHub
+        ? `\n        <div id="ovw-workspace-card" class="ovw-workspace-card is-loading-pulse" data-hub-kind="${clinicHubTabName}">
+          <div class="ovw-workspace-main">
+            <h3 class="ovw-workspace-title">Clínica · ${escapeHtml(clinicNameForSsr || 'Clínica')}</h3>
+            <div class="ovw-workspace-metrics" aria-hidden="true"><span class="ovw-pulse-skel skeleton-shimmer"></span><span class="ovw-pulse-skel skeleton-shimmer"></span></div>
+          </div>
+          <div class="ovw-workspace-actions">
+            <button type="button" class="btn btn-secondary btn-sm" disabled>Abrir meu portal</button>
+          </div>
+        </div>`
+      : hasActiveClinic
+        ? `\n        <div id="ovw-workspace-card" class="ovw-workspace-card is-loading-pulse" data-hub-kind="${clinicHubTabName}">
+          <div class="ovw-workspace-main">
+            <h3 class="ovw-workspace-title">${clinicHubTabName === 'shared-room' ? `Sala hoje · ${escapeHtml(clinicNameForSsr || 'Sala compartilhada')}` : `Pulso da clínica hoje · ${escapeHtml(clinicNameForSsr || 'Clínica')}`}</h3>
+            <div class="ovw-workspace-metrics" aria-hidden="true"><span class="ovw-pulse-skel skeleton-shimmer"></span><span class="ovw-pulse-skel skeleton-shimmer"></span><span class="ovw-pulse-skel skeleton-shimmer"></span></div>
+          </div>
+          <div class="ovw-workspace-actions">
+            <button type="button" class="btn btn-secondary btn-sm" disabled>${clinicHubTabName === 'shared-room' ? 'Abrir agenda com sala' : 'Abrir visão por sala'}</button>
+          </div>
+        </div>`
+        : `\n        <div id="ovw-workspace-card" class="ovw-workspace-card is-loading-pulse is-onboarding" data-hub-kind="${clinicHubTabName}">
+          <div class="ovw-workspace-main">
+            <h3 class="ovw-workspace-title">${clinicHubTabName === 'shared-room' ? 'Configure sua sala compartilhada em 2 passos' : 'Configure sua clínica'}</h3>
+            <p class="ovw-workspace-desc">${clinicHubTabName === 'shared-room' ? 'Crie o nome da sala e convide sua colega para bloquear horários presenciais automaticamente.' : 'Ative salas, equipe, recepção sem acesso clínico, vitrine pública e consolidado financeiro.'}</p>
+          </div>
+          <div class="ovw-workspace-actions">
+            <button type="button" class="btn btn-primary btn-sm" disabled>${clinicHubTabName === 'shared-room' ? 'Ativar sala compartilhada' : 'Começar configuração'}</button>
+          </div>
+        </div>`
+    : '';
   const secCls = (tab: PanelInitialTab, base?: string): string => {
     const cls = [base, activeTab === tab ? '' : 'hidden'].filter(Boolean).join(' ');
     return cls ? ` class="${cls}"` : '';
   };
+  const sharedRoomSectionMarkup = isSharedRoomHub
+    ? `\n      <!-- TAB: SALA COMPARTILHADA -->\n      <section id="tab-shared-room"${secCls('shared-room')}>\n        <div id="shared-room-hub-root" class="hub-root"></div>\n      </section>`
+    : '';
+  const clinicSectionMarkup = isClinicHub
+    ? `\n      <!-- TAB: CLÍNICA -->\n      <section id="tab-clinic"${secCls('clinic')}>\n        <div id="clinic-hub-root" class="hub-root"></div>\n      </section>`
+    : '';
+  const defaultClinicLinkActive = Boolean(
+    effectiveWsMode === 'clinic' && ssrClinicPublicUrl,
+  );
+  const sbLinkSwitchMarkup = ssrClinicPublicUrl
+    ? `\n          <div id="sb-link-switch" class="sb-link-switch" role="tablist" aria-label="Alternar link público">\n            <button type="button" class="sb-link-switch-btn${defaultClinicLinkActive ? '' : ' active'}" data-link-view="personal" role="tab" aria-selected="${defaultClinicLinkActive ? 'false' : 'true'}">/meu-link</button>\n            <button type="button" class="sb-link-switch-btn${defaultClinicLinkActive ? ' active' : ''}" data-link-view="clinic" role="tab" aria-selected="${defaultClinicLinkActive ? 'true' : 'false'}">/clinica</button>\n          </div>`
+    : '';
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -251,8 +601,8 @@ export function renderPanelPage(options?: {
   <meta name="robots" content="noindex, nofollow" />
   <title>${initialTitle}</title>${loginMetaTags}
   ${VERNAPSI_APP_HEAD_ASSETS}
-  <link rel="stylesheet" href="/panel-base.css?v=13" />
-  <link rel="stylesheet" href="/panel-motion.css?v=18" />
+  <link rel="stylesheet" href="/panel-base.css?v=35" />
+  <link rel="stylesheet" href="/panel-motion.css?v=31" />
   <link rel="stylesheet" href="/panel-editor.css?v=1" />
   <script>
     (function () {
@@ -330,15 +680,15 @@ export function renderPanelPage(options?: {
           <img class="brand-icon-mini" src="/vernapsiicon.png?v=2" width="32" height="32" decoding="async" alt="" aria-hidden="true" />
           <span class="brand-wordmark">VernaPsi</span>
         </a>
-        <button id="sidebar-collapse-btn" class="sidebar-collapse-btn" type="button" aria-label="Recolher menu lateral" aria-pressed="false" title="Recolher menu lateral">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
-        </button>
         <button id="sidebar-close-btn" class="sidebar-close" type="button" aria-label="Fechar menu">&times;</button>
-      </div>
+      </div>${workspaceSwitcherMarkup}
+      <button id="sidebar-collapse-btn" class="sidebar-collapse-btn" type="button" aria-label="Recolher menu lateral" aria-pressed="false" title="Recolher menu lateral">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
       <nav class="nav-list" aria-label="Menu principal">
         <a class="${navCls('overview')}" data-tab="overview" href="/painel">
           <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-          <span class="nav-label">Meu Dia</span>
+          <span class="nav-label">${overviewNavLabel}</span>
         </a>
         <a class="${navCls('new-appointment')}" data-tab="new-appointment" href="/painel/nova-consulta">
           <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
@@ -355,16 +705,8 @@ export function renderPanelPage(options?: {
         </a>
         <a class="${navCls('patients')}" data-tab="patients" href="/painel/pacientes">
           <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          <span class="nav-label">Pacientes</span>
-        </a>
-        <a class="${navCls('finance')}" data-tab="finance" href="/painel/financeiro">
-          <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
-          <span class="nav-label">Financeiro</span>
-        </a>
-        <a class="${navCls('availability')}" data-tab="availability" href="/painel/horarios">
-          <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
-          <span class="nav-label">Horários e Bloqueios</span>
-        </a>
+          <span class="nav-label">${patientsNavLabel}</span>
+        </a>${financeNavItemMarkup}${availabilityNavItemMarkup}${workspaceNavItemMarkup}
         <a class="${navCls('settings')}" data-tab="settings" href="/painel/configuracoes">
           <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           <span class="nav-label">Configurações</span>
@@ -379,9 +721,43 @@ export function renderPanelPage(options?: {
         <button id="mobile-logout-btn" class="btn btn-secondary btn-sm" style="width:100%;" type="button">Sair</button>
       </div>
       <div class="sidebar-footer">
-        <strong>Link público do paciente</strong>
-        <a id="public-link" href="${ssrPublicBookingUrl ? escapeHtml(ssrPublicBookingUrl) : '#'}" title="${escapeHtml(ssrPublicBookingUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(formatPublicUrlDisplay(ssrPublicBookingUrl))}</a>
-        <button id="copy-link-btn" class="btn btn-secondary btn-sm" style="width:100%;" type="button">Copiar link</button>
+        <button id="sb-profile-card" class="sb-profile-card" type="button" title="${escapeHtml(ssrDisplayName)}" aria-label="Abrir perfil profissional">
+          <img id="sb-avatar" src="${ssrAvatarUrl ? escapeHtml(ssrAvatarUrl) : '/vernapsiicon.png?v=2'}" class="sb-avatar${ssrAvatarUrl ? '' : ' hidden'}" width="34" height="34" decoding="async" alt="" referrerpolicy="no-referrer" />
+          <span id="sb-avatar-initials" class="sb-avatar-initials${ssrAvatarUrl ? ' hidden' : ''}" aria-hidden="true">${escapeHtml(ssrInitials)}</span>
+          <span class="sb-profile-meta">
+            <span id="sb-profile-name" class="sb-profile-name">${escapeHtml(ssrDisplayName)}</span>
+            <span id="sb-profile-sub" class="sb-profile-sub">${escapeHtml(ssrProfileSubtitle)}</span>${sbContextPillMarkup}
+          </span>
+        </button>
+
+        <div id="sb-trial-widget" class="sb-trial-widget is-${ssrTrialTone}${ssrShowTrialWidget ? '' : ' hidden'}" data-trial-tone="${ssrTrialTone}" title="${escapeHtml(ssrTrialTooltip)}">
+          <div class="sb-trial-top">
+            <span id="sb-trial-dot" class="sb-trial-dot" aria-hidden="true"></span>
+            <span id="sb-trial-days" class="sb-trial-days">${escapeHtml(ssrTrialLabel)}</span>
+            <button id="sb-trial-plan-btn" class="sb-trial-plan-link" type="button">Meu plano</button>
+          </div>
+          <div class="sb-trial-track" aria-hidden="true">
+            <div id="sb-trial-fill" class="sb-trial-fill" style="width:${ssrTrialPct}%;"></div>
+          </div>
+          <div id="sb-trial-end" class="sb-trial-end${ssrTrialEndsShort ? '' : ' hidden'}">${ssrTrialEndsShort ? `até ${escapeHtml(ssrTrialEndsShort)}` : ''}</div>
+        </div>
+
+        <div id="sb-link-card" class="sb-link-card">${sbLinkSwitchMarkup}
+          <div id="sb-personal-link-row" class="sb-link-row${defaultClinicLinkActive ? ' hidden' : ''}">
+            <a id="public-link" class="sb-link-anchor" href="${ssrPublicBookingUrl ? escapeHtml(ssrPublicBookingUrl) : '#'}" title="${escapeHtml(ssrPublicBookingUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(ssrShortSlugLabel)}</a>
+            <button id="copy-link-btn" class="sb-copy-btn" type="button" title="Copiar link público" aria-label="Copiar link público">
+              <span class="copy-btn-icon" aria-hidden="true"><svg class="sb-copy-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span>
+              <span class="sb-copy-label copy-btn-label">Copiar</span>
+            </button>
+          </div>
+          <div id="sb-clinic-link-row" class="sb-link-row sb-link-row-clinic${defaultClinicLinkActive ? '' : ' hidden'}">
+            <a id="sb-clinic-link" class="sb-link-anchor" href="${ssrClinicPublicUrl ? escapeHtml(ssrClinicPublicUrl) : '#'}" title="${escapeHtml(ssrClinicPublicUrl)}" target="_blank" rel="noopener noreferrer">${ssrClinicPublicSlug ? `/clinica/${escapeHtml(ssrClinicPublicSlug)}` : ''}</a>
+            <button id="sb-copy-clinic-link-btn" class="sb-copy-btn" type="button" title="Copiar link da clínica" aria-label="Copiar link da clínica">
+              <span class="copy-btn-icon" aria-hidden="true"><svg class="sb-copy-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span>
+              <span class="sb-copy-label copy-btn-label">Clínica</span>
+            </button>
+          </div>
+        </div>
       </div>
     </aside>
 
@@ -393,9 +769,9 @@ export function renderPanelPage(options?: {
           </button>
           <img class="topbar-mobile-icon" src="/vernapsiicon.png?v=2" width="28" height="28" decoding="async" alt="VernaPsi" />
           <span id="mobile-screen-title" class="mobile-screen-title">${initialMobileTitle}</span>
-          <img id="top-avatar" src="${ssrAvatarUrl ? escapeHtml(ssrAvatarUrl) : '/vernapsiicon.png?v=2'}" class="avatar${ssrAvatarUrl ? '' : hasSsrProfile ? ' hidden' : ' avatar-brand-icon'}" width="44" height="44" decoding="async" alt="${escapeHtml(ssrAvatarUrl ? `Foto de ${ssrDisplayName}` : 'Foto do profissional')}" referrerpolicy="no-referrer" />
-          <span id="top-avatar-initials" class="avatar-initials${!ssrAvatarUrl && hasSsrProfile ? '' : ' hidden'}" aria-hidden="true">${escapeHtml(ssrInitials)}</span>
-          <div>
+          <img id="top-avatar" src="${ssrAvatarUrl ? escapeHtml(ssrAvatarUrl) : '/vernapsiicon.png?v=2'}" class="avatar topbar-identity${ssrAvatarUrl ? '' : hasSsrProfile ? ' hidden' : ' avatar-brand-icon'}" width="44" height="44" decoding="async" alt="${escapeHtml(ssrAvatarUrl ? `Foto de ${ssrDisplayName}` : 'Foto do profissional')}" referrerpolicy="no-referrer" />
+          <span id="top-avatar-initials" class="avatar-initials topbar-identity${!ssrAvatarUrl && hasSsrProfile ? '' : ' hidden'}" aria-hidden="true">${escapeHtml(ssrInitials)}</span>
+          <div class="topbar-identity">
             <h1 id="top-name" class="prof-name">${escapeHtml(ssrDisplayName)}</h1>
             <p id="top-sub" class="prof-sub">${escapeHtml(ssrTopSub)}</p>
           </div>
@@ -406,7 +782,7 @@ export function renderPanelPage(options?: {
             <svg id="privacy-icon-closed" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
             <span id="privacy-toggle-label">Privacidade</span>
           </button>
-          <span id="gcal-badge" class="badge${hasSsrProfile && !ssrGcalConnected ? ' badge-warn' : ''} topbar-secondary">${hasSsrProfile ? (ssrGcalConnected ? 'Google Calendar: Conectado' : 'Google Calendar: Desconectado') : 'Google Calendar'}</span>
+          <span id="gcal-badge" class="${hasSsrProfile && !ssrGcalConnected ? 'badge badge-warn' : 'gcal-status-quiet'} topbar-secondary" title="${hasSsrProfile && ssrGcalConnected ? 'Google Calendar conectado' : ''}">${hasSsrProfile ? (ssrGcalConnected ? 'Google Calendar' : 'Google Calendar: Desconectado') : 'Google Calendar'}</span>
           <a id="topbar-gcal-reconnect-btn" class="btn btn-secondary btn-sm topbar-secondary${hasSsrProfile && ssrGcalConnected ? ' hidden' : ''}" href="/auth/google">Reconectar</a>
           <button id="new-appt-open-btn" class="btn btn-primary btn-sm${activeTab === 'new-appointment' ? ' hidden' : ''}" type="button">+ Nova consulta</button>
           <button id="mobile-quick-add-btn" class="mobile-quick-add-btn${activeTab === 'new-appointment' ? ' hidden' : ''}" type="button" aria-label="Nova consulta" title="Nova consulta">
@@ -415,8 +791,18 @@ export function renderPanelPage(options?: {
           <button id="logout-btn" class="btn btn-secondary btn-sm topbar-secondary" type="button">Sair</button>
         </div>
       </header>
+      <div id="vm-top-progress" class="vm-top-progress" aria-hidden="true"></div>
 
       <div id="global-alert" class="alert"></div>
+      <div id="subscription-status-banner" class="subscription-status-banner${ssrShell?.subscriptionAccess?.isReadOnlyGraceExpired || ssrShell?.subscriptionAccess?.isTrialExpired ? ' is-readonly' : ''}${ssrShell?.subscriptionAccess?.showPastDueBanner || ssrShell?.subscriptionAccess?.isReadOnlyGraceExpired || ssrShell?.subscriptionAccess?.isTrialExpired ? '' : ' hidden'}" role="status">${
+        ssrShell?.subscriptionAccess?.isTrialExpired
+          ? '<span><strong>Período de testes encerrado:</strong> sua conta está em modo leitura segura. A consulta e a exportação de prontuários, evoluções e documentos CFP seguem liberadas. Insira um código de convite em <em>Configurações &rarr; Meu plano</em> para continuar agendando.</span>'
+          : ssrShell?.subscriptionAccess?.isReadOnlyGraceExpired
+            ? '<span><strong>Modo leitura segura:</strong> sua licença está suspensa para novas gravações operacionais. A consulta e a exportação de prontuários, evoluções e documentos CFP permanecem totalmente liberadas.</span>'
+            : ssrShell?.subscriptionAccess?.showPastDueBanner
+              ? '<span><strong>Pendência de pagamento:</strong> há uma pendência financeira em aberto na sua assinatura. Seus atendimentos seguem funcionando normalmente durante o período de carência.</span>'
+              : ''
+      }</div>
       <div id="waiting-list-banner" class="waiting-list-banner vm-banner hidden" role="region" aria-label="Sugestões da lista de espera"></div>
 
       <!-- TAB: PAINEL UNIFICADO (VISÃO GERAL + FOCO CLÍNICO) -->
@@ -439,7 +825,7 @@ export function renderPanelPage(options?: {
               <span>Atualizar</span>
             </button>
           </div>
-        </div>
+        </div>${overviewWorkspaceCardMarkup}${isReceptionist ? `\n        <div id="ovw-reception-board" class="ovw-reception-board" aria-label="Dia da Clínica"></div>` : ''}
 
         <div id="ovw-kpi-strip" class="metrics-grid metrics-grid-compact">
           <div class="metric-card">
@@ -514,7 +900,12 @@ export function renderPanelPage(options?: {
                       </div>
                       <div id="myday-session-meta" class="item-meta" style="margin-top:4px;"></div>
                     </div>
-                    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end;">
+                      <div id="myday-timer-pill" class="myday-timer-pill" aria-label="Cronômetro da sessão">
+                        <span id="myday-timer-display" class="myday-timer-display tabular-nums">00:00 / 50 min</span>
+                        <button id="myday-timer-toggle" class="myday-timer-btn" type="button" aria-label="Iniciar cronômetro" title="Iniciar ou pausar cronômetro">Iniciar</button>
+                        <button id="myday-timer-reset" class="myday-timer-btn" type="button" aria-label="Zerar cronômetro" title="Zerar cronômetro">Zerar</button>
+                      </div>
                       <span id="myday-status-pill" class="status-pill">Confirmada</span>
                       <span id="myday-fin-status" class="badge">Pendente</span>
                     </div>
@@ -540,7 +931,7 @@ export function renderPanelPage(options?: {
                         <option value="">Aplicar modelo...</option>
                       </select>
                     </div>
-                    <div id="myday-evo-msg" class="alert"></div>
+                    <div id="myday-evo-msg" class="alert" aria-live="polite"></div>
                     <div class="field" style="margin-bottom:8px;">
                       <label for="myday-evo-title">Tema ou título (opcional)</label>
                       <input id="myday-evo-title" type="text" maxlength="160" lang="pt-BR" spellcheck="true" placeholder="Ex.: Sessão de acompanhamento" />
@@ -549,8 +940,12 @@ export function renderPanelPage(options?: {
                       <label for="myday-evo-content">Registro da sessão *</label>
                       <textarea id="myday-evo-content" class="privacy-blur" rows="5" maxlength="10000" lang="pt-BR" spellcheck="true" placeholder="Anote os pontos principais da sessão..."></textarea>
                     </div>
-                    <div style="display:flex;justify-content:flex-end;">
-                      <button id="myday-evo-save-btn" class="btn btn-primary btn-sm" type="button">Salvar evolução</button>
+                    <div class="myday-draft-footer">
+                      <span id="myday-draft-status" class="item-meta myday-draft-status" role="status" aria-live="polite">Rascunho salvo com sigilo no servidor.</span>
+                      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+                        <button id="myday-draft-promote-btn" class="btn btn-secondary btn-sm hidden" type="button">Transformar em evolução</button>
+                        <button id="myday-evo-save-btn" class="btn btn-primary btn-sm" type="button">Salvar evolução</button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -625,7 +1020,7 @@ export function renderPanelPage(options?: {
 
             <div class="form-block">
               <h3 class="form-block-title">2. Quando</h3>
-              <div class="grid-2">
+              <div class="nc-when-row">
                 <div class="field">
                   <label for="nc-date">Data *</label>
                   <div class="date-field-wrap">
@@ -655,47 +1050,25 @@ export function renderPanelPage(options?: {
                     </div>
                   </div>
                 </div>
-              </div>
-              <div style="margin-top:10px;">
-                <span class="item-meta">Duração rápida:</span>
-                <div class="dur-pills">
-                  <button class="dur-btn" type="button" data-dur="30">30 min</button>
-                  <button class="dur-btn active" type="button" data-dur="50">50 min</button>
-                  <button class="dur-btn" type="button" data-dur="60">60 min</button>
-                  <button class="dur-btn" type="button" data-dur="90">90 min</button>
+                <div class="field nc-dur-field">
+                  <label>Duração</label>
+                  <div class="dur-pills">
+                    <button class="dur-btn" type="button" data-dur="30">30m</button>
+                    <button class="dur-btn active" type="button" data-dur="50">50m</button>
+                    <button class="dur-btn" type="button" data-dur="60">60m</button>
+                    <button class="dur-btn" type="button" data-dur="90">90m</button>
+                  </div>
                 </div>
               </div>
-              <div style="margin-top:12px;">
+              <div id="nc-slots-zone" class="nc-slots-zone">
                 <span class="item-meta">Horários livres neste dia:</span>
                 <div id="nc-free-slots" class="free-chips"></div>
-              </div>
-              <div class="nc-recurrence-box">
-                <div class="grid-2">
-                  <div class="field">
-                    <label for="nc-recurrence-freq">Repetição</label>
-                    <select id="nc-recurrence-freq">
-                      <option value="">Sessão única</option>
-                      <option value="WEEKLY">Semanal — a cada 7 dias</option>
-                      <option value="BIWEEKLY">Quinzenal — a cada 14 dias</option>
-                    </select>
-                  </div>
-                  <div id="nc-recurrence-options" class="hidden">
-                    <div class="field">
-                      <label for="nc-recurrence-count">Quantidade de sessões</label>
-                      <input id="nc-recurrence-count" type="number" min="2" max="52" value="4" />
-                    </div>
-                  </div>
-                </div>
-                <label id="nc-skip-holidays-row" class="check-row hidden" style="margin-top:10px;">
-                  <input id="nc-skip-blocked-holidays" type="checkbox" checked />
-                  <span>Pular feriados bloqueados</span>
-                </label>
               </div>
             </div>
 
             <div class="form-block">
               <h3 class="form-block-title">3. Atendimento e Valor</h3>
-              <div class="grid-2">
+              <div class="nc-details-row">
                 <div class="field">
                   <label for="nc-modality">Modalidade *</label>
                   <select id="nc-modality">
@@ -703,32 +1076,125 @@ export function renderPanelPage(options?: {
                     <option value="IN_PERSON">Presencial</option>
                   </select>
                 </div>
+                <div id="nc-room-wrap" class="field hidden"></div>
                 <div class="field">
-                  <label for="nc-price">Valor da sessão</label>
+                  <label for="nc-price">Valor (R$)</label>
                   <input id="nc-price" type="text" inputmode="numeric" spellcheck="false" placeholder="0,00" />
                   <div id="nc-price-hint" class="price-hint"></div>
                 </div>
               </div>
+
+              <div id="nc-mobile-status" class="new-appt-mobile-status is-free" role="status" aria-live="polite">
+                <div class="nc-mobile-status-row">
+                  <span class="nc-mobile-status-main">
+                    <span id="nc-mobile-status-dot" class="nc-mobile-status-dot" aria-hidden="true"></span>
+                    <span id="nc-mobile-status-text">Horário livre</span>
+                  </span>
+                  <button id="nc-mobile-busy-toggle" class="nc-mobile-busy-toggle" type="button" aria-expanded="false" aria-controls="nc-mobile-busy-drawer">Ver horários do dia</button>
+                </div>
+                <div id="nc-mobile-busy-drawer" class="nc-mobile-busy-drawer hidden"></div>
+              </div>
+
+              <div class="nc-recurrence-box">
+                <label class="check-row" style="margin:0;">
+                  <input id="nc-repeat-toggle" type="checkbox" />
+                  <span><strong>Repetir sessão</strong> (série recorrente)</span>
+                </label>
+                <div id="nc-recurrence-fields" class="nc-recurrence-fields hidden">
+                  <div class="grid-2" style="margin-top:10px;">
+                    <div class="field">
+                      <label for="nc-recurrence-freq">Frequência</label>
+                      <select id="nc-recurrence-freq">
+                        <option value="">Sessão única</option>
+                        <option value="WEEKLY">Semanal — a cada 7 dias</option>
+                        <option value="BIWEEKLY">Quinzenal — a cada 14 dias</option>
+                      </select>
+                    </div>
+                    <div id="nc-recurrence-options" class="hidden">
+                      <div class="grid-2" style="gap:8px;">
+                        <div class="field">
+                          <label for="nc-recurrence-count">Quantidade</label>
+                          <input id="nc-recurrence-count" type="number" min="2" max="52" value="4" class="tabular-nums" />
+                        </div>
+                        <div class="field">
+                          <label for="nc-recurrence-until">Ou até a data</label>
+                          <div class="date-field-wrap">
+                            <input id="nc-recurrence-until" type="text" inputmode="numeric" maxlength="10" spellcheck="false" placeholder="dd/mm/aaaa" autocomplete="off" />
+                            <button class="date-cal-btn" type="button" data-date-btn="nc-recurrence-until" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="nc-preset-row" style="margin-top:8px;">
+                        <button type="button" class="btn btn-secondary btn-sm nc-series-preset" data-nc-preset="4">4 sessões</button>
+                        <button type="button" class="btn btn-secondary btn-sm nc-series-preset" data-nc-preset="8">8 sessões</button>
+                        <button type="button" class="btn btn-secondary btn-sm nc-series-preset" data-nc-preset="12">12 sessões</button>
+                      </div>
+                    </div>
+                  </div>
+                  <label id="nc-skip-holidays-row" class="check-row hidden" style="margin-top:10px;">
+                    <input id="nc-skip-blocked-holidays" type="checkbox" checked />
+                    <span>Pular feriados bloqueados</span>
+                  </label>
+                  <div id="nc-series-preview" class="nc-series-preview hidden item-meta"></div>
+                </div>
+              </div>
+
+              <div id="nc-package-banner" class="nc-package-banner hidden">
+                <label class="check-row" style="margin:0;">
+                  <input id="nc-use-package" type="checkbox" checked />
+                  <span id="nc-package-banner-text">Vincular ao pacote ativo do paciente</span>
+                </label>
+              </div>
+
               <div class="field" style="margin-top:10px;">
                 <label for="nc-notes">Observações da sessão</label>
                 <textarea id="nc-notes" rows="3" maxlength="1000" lang="pt-BR" spellcheck="true" placeholder="Ex.: Primeira entrevista ou lembrete logístico. Evite dados clínicos sensíveis."></textarea>
               </div>
             </div>
+
+            <div class="nc-form-footer">
+              <div class="nc-footer-summary" aria-label="Resumo da consulta">
+                <div id="nc-conflict-badge" class="badge">Horário livre</div>
+                <span class="nc-sum-chip"><span>Data:</span> <strong id="nc-sum-date">—</strong></span>
+                <span class="nc-sum-chip"><span>Hora:</span> <strong id="nc-sum-time">—</strong></span>
+                <span class="nc-sum-chip"><span>Paciente:</span> <strong id="nc-sum-patient">—</strong></span>
+                <span class="nc-sum-chip"><span>Modalidade:</span> <strong id="nc-sum-modality">Online</strong></span>
+                <span id="nc-sum-recurrence-row" class="nc-sum-chip hidden"><span>Repetição:</span> <strong id="nc-sum-recurrence">Sessão única</strong></span>
+                <span class="nc-sum-chip"><span>Valor:</span> <strong id="nc-sum-price">Não informado</strong></span>
+              </div>
+              <div id="nc-error" class="alert alert-error" aria-live="polite" style="margin-top:10px;"></div>
+              <div class="nc-footer-actions">
+                <button id="nc-cancel-btn" class="btn btn-secondary" type="button">Cancelar</button>
+                <button id="nc-submit-btn" class="btn btn-primary" type="submit" form="nc-form">Agendar consulta</button>
+              </div>
+            </div>
           </form>
 
-          <aside class="summary-sticky-card">
-            <h2 class="section-title" style="margin-bottom:10px;">Resumo da consulta</h2>
-            <div id="nc-conflict-badge" class="badge" style="margin-bottom:12px;">Horário livre</div>
-            <div class="sum-row"><span>Data</span><strong id="nc-sum-date">—</strong></div>
-            <div class="sum-row"><span>Horário</span><strong id="nc-sum-time">—</strong></div>
-            <div class="sum-row"><span>Paciente</span><strong id="nc-sum-patient">—</strong></div>
-            <div class="sum-row"><span>Modalidade</span><strong id="nc-sum-modality">Online</strong></div>
-            <div id="nc-sum-recurrence-row" class="sum-row hidden"><span>Repetição</span><strong id="nc-sum-recurrence">Sessão única</strong></div>
-            <div class="sum-row" style="border-bottom:none;"><span>Valor</span><strong id="nc-sum-price">Não informado</strong></div>
-            <div id="nc-error" class="alert alert-error" style="margin-top:12px;"></div>
-            <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;">
-              <button id="nc-submit-btn" class="btn btn-primary" type="submit" form="nc-form">Agendar consulta</button>
-              <button id="nc-cancel-btn" class="btn btn-secondary" type="button">Cancelar</button>
+          <aside id="nc-visual-planner" class="nc-side-panel nc-planner-card desktop-only-planner" aria-label="Calendário e agenda do dia selecionado">
+            <div id="nc-mini-cal" class="nc-mini-cal">
+              <div class="agenda-mini-head">
+                <span id="nc-mini-month-label" class="agenda-mini-month-label"></span>
+                <div class="agenda-mini-nav">
+                  <button id="nc-mini-prev" type="button" aria-label="Mês anterior">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+                  </button>
+                  <button id="nc-mini-next" type="button" aria-label="Próximo mês">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="agenda-mini-weekdays" aria-hidden="true">
+                <span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span>
+              </div>
+              <div id="nc-mini-grid" class="agenda-mini-grid nc-mini-grid" aria-busy="true">${'<span class="nc-mini-sk-cell skeleton-shimmer" aria-hidden="true"></span>'.repeat(35)}</div>
+            </div>
+            <div id="nc-day-timeline-box" class="nc-day-timeline-box">
+              <div class="nc-day-timeline-head">
+                <div id="nc-day-title" class="nc-day-title">Selecione uma data</div>
+                <button id="nc-day-hours-toggle" class="btn btn-secondary btn-sm nc-day-hours-btn" type="button" aria-pressed="false">24h</button>
+              </div>
+              <div id="nc-day-timeline" class="nc-day-timeline" role="region" aria-label="Linha do tempo do dia selecionado" aria-busy="true">${'<div class="nc-tl-sk-row skeleton-shimmer" aria-hidden="true"></div>'.repeat(8)}</div>
+              <div id="nc-day-legend" class="nc-day-legend">Clique em um horário livre para preencher</div>
             </div>
           </aside>
         </div>
@@ -736,8 +1202,16 @@ export function renderPanelPage(options?: {
 
       <!-- TAB: AGENDA -->
       <section id="tab-agenda"${secCls('agenda', 'panel-card')}>
-        <div class="section-header" style="margin-bottom:8px;">
-          <h2 class="section-title">Agenda</h2>
+        <div class="section-header agenda-header">
+          <h1 class="section-title">Agenda</h1>
+          <div id="agenda-quick-filters-bar" class="agenda-quick-filters-bar agenda-header-filters">${clinicProfSwitcherMarkup}
+            <div id="agenda-patient-filter-group" class="agenda-qf-group agenda-qf-patient">
+              <label for="agenda-patient-filter">Paciente</label>
+              <select id="agenda-patient-filter" class="privacy-blur">
+                <option value="">Todos os pacientes</option>
+              </select>
+            </div>
+          </div>
         </div>
 
         <div class="agenda-top-bar">
@@ -765,7 +1239,7 @@ export function renderPanelPage(options?: {
               <button id="view-year-btn" type="button">Ano</button>
               <button id="view-month-btn" class="active" type="button">Mês</button>
               <button id="view-week-btn" type="button">Semana</button>
-              <button id="view-day-btn" type="button">Dia</button>
+              <button id="view-day-btn" type="button">Dia</button>${viewRoomsBtnMarkup}
               <button id="view-list-btn" type="button">Lista</button>
             </div>
 
@@ -926,7 +1400,7 @@ export function renderPanelPage(options?: {
               <label class="agenda-layer-item"><input id="layer-pending" type="checkbox" checked /> <span>Pedidos pendentes</span></label>
               <label class="agenda-layer-item"><input id="layer-tasks" type="checkbox" checked /> <span>Tarefas</span></label>
               <label class="agenda-layer-item"><input id="layer-blocks" type="checkbox" checked /> <span>Bloqueios e feriados</span></label>
-              <label class="agenda-layer-item"><input id="layer-gcal" type="checkbox" checked /> <span>Eventos do Google Calendar</span></label>
+              <label class="agenda-layer-item"><input id="layer-gcal" type="checkbox" checked /> <span>Eventos do Google Calendar</span></label>${clinicAgendaLayerMarkup}
             </div>
 
             <div class="agenda-side-section">
@@ -998,7 +1472,7 @@ export function renderPanelPage(options?: {
 
         <div id="agenda-day-pane" class="hidden">
           <div id="day-appts-list" class="list"></div>
-        </div>
+        </div>${agendaRoomsPaneMarkup}
 
         <div id="agenda-list-pane" class="hidden">
           <div class="filters">
@@ -1039,7 +1513,6 @@ export function renderPanelPage(options?: {
         <div class="section-header">
           <div>
             <h2 class="section-title">Pedidos de agendamento</h2>
-            <p class="item-meta" style="margin:2px 0 0;">Horários pré-reservados pelo link público aguardando sua aprovação.</p>
           </div>
           <button id="refresh-requests-btn" class="btn btn-secondary btn-sm" type="button">
             <svg class="vm-refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
@@ -1063,7 +1536,6 @@ export function renderPanelPage(options?: {
               <h2 class="section-title">Pacientes</h2>
               <span id="patients-total-badge" class="badge">0 pacientes</span>
             </div>
-            <p class="item-meta" style="margin:2px 0 0;">Cadastre, filtre e acompanhe a ficha completa de todos os seus pacientes.</p>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <button id="refresh-patients-btn" class="btn btn-secondary btn-sm" type="button">
@@ -1134,7 +1606,6 @@ export function renderPanelPage(options?: {
         <div class="section-header">
           <div>
             <h2 class="section-title">Financeiro</h2>
-            <p class="item-meta" style="margin:2px 0 0;">Acompanhe recebimentos, cobranças via Pix e emissão de recibos.</p>
           </div>
           <div class="fin-month-controls">
             <div class="fin-month-nav">
@@ -1150,12 +1621,15 @@ export function renderPanelPage(options?: {
                 </button>
               </div>
               <div class="fin-export-row">
+                <button id="fin-consolidated-receipt-btn" class="btn btn-secondary btn-sm" type="button">Recibo mensal (convênio)</button>
                 <button id="fin-receita-csv-btn" class="btn btn-secondary btn-sm" type="button">Receita Saúde CSV</button>
                 <button id="fin-receita-pdf-btn" class="btn btn-secondary btn-sm" type="button">Receita Saúde PDF</button>
               </div>
             </div>
           </div>
         </div>
+        ${clinicFinanceScopeToggleMarkup}
+        <div id="fin-personal-pane">
 
         <div class="metrics-grid metrics-grid-3">
           <div class="metric-card">
@@ -1225,6 +1699,8 @@ export function renderPanelPage(options?: {
           <div class="empty-state-title">Nenhuma cobrança encontrada neste mês para o filtro selecionado.</div>
           <div class="empty-state-sub">Altere o filtro acima ou navegue para outro mês para consultar registros anteriores.</div>
         </div>
+        </div>
+        ${clinicFinancePaneMarkup}
       </section>
 
       <!-- TAB: FICHA DO PACIENTE (CRIAR / EDITAR EM 2 COLUNAS) -->
@@ -1251,9 +1727,7 @@ export function renderPanelPage(options?: {
             <button id="pf-nav-address" class="pf-nav-btn" data-pf-pane="address" type="button">Endereço</button>
             <button id="pf-nav-guardian" class="pf-nav-btn" data-pf-pane="guardian" type="button">Responsável</button>
             <button id="pf-nav-extra" class="pf-nav-btn" data-pf-pane="extra" type="button">Dados adicionais</button>
-            <button id="pf-nav-sessions" class="pf-nav-btn hidden" data-pf-pane="sessions" type="button">Sessões</button>
-            <button id="pf-nav-records" class="pf-nav-btn hidden" data-pf-pane="records" type="button">Prontuário</button>
-            <button id="pf-nav-documents" class="pf-nav-btn hidden" data-pf-pane="documents" type="button">Documentos</button>
+            <button id="pf-nav-sessions" class="pf-nav-btn hidden" data-pf-pane="sessions" type="button">Sessões</button>${isReceptionist ? '' : `\n            <button id="pf-nav-records" class="pf-nav-btn hidden" data-pf-pane="records" type="button">Prontuário</button>\n            <button id="pf-nav-anamnesis" class="pf-nav-btn hidden" data-pf-pane="anamnesis" type="button">Anamnese</button>\n            <button id="pf-nav-documents" class="pf-nav-btn hidden" data-pf-pane="documents" type="button">Documentos</button>`}
           </aside>
 
           <div>
@@ -1411,6 +1885,33 @@ export function renderPanelPage(options?: {
                     <input id="pf-fin-resp-cpf" type="text" inputmode="numeric" spellcheck="false" placeholder="000.000.000-00 (preencher apenas se o pagador for diferente do paciente)" />
                   </div>
                 </div>
+                <div class="pf-fin-guardian-box">
+                  <div class="pf-fin-guardian-head">
+                    <div>
+                      <h4 class="form-block-title" style="margin:0;">Responsável financeiro (Receita Saúde)</h4>
+                      <p class="item-meta" style="margin:2px 0 0;font-size:0.8rem;">Identifica o pagador nos recibos mensais e no relatório Receita Saúde quando diferente do paciente.</p>
+                    </div>
+                  </div>
+                  <label class="pf-switch-row" for="pf-has-fin-guardian">
+                    <input id="pf-has-fin-guardian" type="checkbox" />
+                    <span class="pf-switch-track" aria-hidden="true"><span class="pf-switch-thumb"></span></span>
+                    <span class="pf-switch-label">Outro pagador (ex.: pai, mãe ou responsável)</span>
+                  </label>
+                  <div id="pf-fin-guardian-fields" class="grid-2 hidden" style="margin-top:12px;">
+                    <div class="field" style="grid-column:1 / -1;">
+                      <label for="pf-fin-guardian-name">Nome completo do pagador *</label>
+                      <input id="pf-fin-guardian-name" type="text" maxlength="120" lang="pt-BR" spellcheck="true" placeholder="Nome do responsável financeiro" />
+                    </div>
+                    <div class="field">
+                      <label for="pf-fin-guardian-cpf">CPF do pagador *</label>
+                      <input id="pf-fin-guardian-cpf" type="text" inputmode="numeric" spellcheck="false" placeholder="000.000.000-00" />
+                    </div>
+                    <div class="field">
+                      <label for="pf-fin-guardian-rel">Grau de parentesco</label>
+                      <input id="pf-fin-guardian-rel" type="text" maxlength="60" lang="pt-BR" spellcheck="true" placeholder="Ex.: Mãe, Pai, Cônjuge, Responsável legal" />
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <div id="pf-pane-extra" class="form-block hidden" style="margin-bottom:0;">
@@ -1433,9 +1934,35 @@ export function renderPanelPage(options?: {
                       <option value="SOCIAL">Social</option>
                     </select>
                   </div>
-                  <div class="field">
-                    <label for="pf-custom-price">Valor personalizado em R$ (opcional)</label>
-                    <input id="pf-custom-price" type="text" inputmode="numeric" spellcheck="false" placeholder="Padrão do consultório" />
+                  <div class="field pf-fee-field">
+                    <label for="pf-custom-price">Honorário combinado em R$ (opcional)</label>
+                    <input id="pf-custom-price" class="privacy-blur" type="text" inputmode="numeric" spellcheck="false" placeholder="Padrão do consultório" style="font-variant-numeric:tabular-nums;" />
+                    <div id="pf-fee-meta-hint" class="item-meta" style="margin-top:4px;font-size:0.78rem;"></div>
+                  </div>
+                </div>
+
+                <div id="pf-fee-due-banner" class="pf-fee-due-banner hidden" role="status">
+                  <div>
+                    <strong>Valor sem reajuste há mais de 12 meses</strong>
+                    <div class="item-meta" style="font-size:0.78rem;margin-top:2px;">Se desejar atualizar o valor para próximas sessões, agende uma data de vigência.</div>
+                  </div>
+                  <button id="pf-fee-due-action" class="btn btn-secondary btn-sm" type="button">Agendar novo valor</button>
+                </div>
+
+                <div class="pf-schedule-fee-box">
+                  <button id="pf-schedule-fee-toggle" class="btn btn-secondary btn-sm" type="button" aria-expanded="false" aria-controls="pf-schedule-fee-fields">Agendar reajuste</button>
+                  <div id="pf-schedule-fee-fields" class="grid-2 hidden" style="margin-top:10px;">
+                    <div class="field">
+                      <label for="pf-scheduled-fee">Novo valor em R$</label>
+                      <input id="pf-scheduled-fee" class="privacy-blur" type="text" inputmode="numeric" spellcheck="false" placeholder="0,00" style="font-variant-numeric:tabular-nums;" />
+                    </div>
+                    <div class="field">
+                      <label for="pf-scheduled-fee-date">Data de vigência</label>
+                      <div class="date-field-wrap">
+                        <input id="pf-scheduled-fee-date" type="text" inputmode="numeric" maxlength="10" spellcheck="false" placeholder="dd/mm/aaaa" autocomplete="off" />
+                        <button class="date-cal-btn" type="button" data-date-btn="pf-scheduled-fee-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -1480,23 +2007,33 @@ export function renderPanelPage(options?: {
                     <h3 class="form-block-title" style="margin:0;">Pacotes de sessões</h3>
                     <p class="item-meta" style="margin:2px 0 0;">Controle créditos de sessões pagos antecipadamente e fechamento mensal.</p>
                   </div>
-                  <button id="pf-closing-btn" class="btn btn-secondary btn-sm" type="button">Fechamento mensal (Pix)</button>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button id="pf-consolidated-receipt-btn" class="btn btn-secondary btn-sm" type="button">Recibo mensal (convênio)</button>
+                    <button id="pf-closing-btn" class="btn btn-secondary btn-sm" type="button">Fechamento mensal (Pix)</button>
+                  </div>
                 </div>
                 <div id="pf-pkg-error" class="alert alert-error"></div>
                 <div id="pf-pkg-list" class="list" style="margin-bottom:12px;"></div>
                 <div id="pf-pkg-form" style="padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-muted);">
-                  <div class="grid-3" style="margin-bottom:10px;">
+                  <div class="grid-4" style="margin-bottom:10px;">
                     <div class="field">
                       <label for="pf-pkg-name">Nome do pacote</label>
-                      <input id="pf-pkg-name" type="text" maxlength="120" placeholder="Ex.: Pacote 4 sessões" />
+                      <input id="pf-pkg-name" type="text" maxlength="120" lang="pt-BR" spellcheck="true" placeholder="Ex.: Pacote 4 sessões" />
                     </div>
                     <div class="field">
                       <label for="pf-pkg-sessions">Qtd. de sessões</label>
-                      <input id="pf-pkg-sessions" type="number" min="1" max="200" value="4" />
+                      <input id="pf-pkg-sessions" type="number" min="1" max="50" value="4" class="tabular-nums" />
                     </div>
                     <div class="field">
                       <label for="pf-pkg-price">Valor total (R$)</label>
-                      <input id="pf-pkg-price" type="text" inputmode="numeric" spellcheck="false" placeholder="Ex.: 600,00" />
+                      <input id="pf-pkg-price" type="text" inputmode="numeric" spellcheck="false" class="tabular-nums" placeholder="Ex.: 600,00" />
+                    </div>
+                    <div class="field">
+                      <label for="pf-pkg-valid-until">Validade (opcional)</label>
+                      <div class="date-field-wrap">
+                        <input id="pf-pkg-valid-until" type="text" inputmode="numeric" maxlength="10" spellcheck="false" placeholder="dd/mm/aaaa" autocomplete="off" />
+                        <button class="date-cal-btn" type="button" data-date-btn="pf-pkg-valid-until" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
+                      </div>
                     </div>
                   </div>
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
@@ -1514,7 +2051,7 @@ export function renderPanelPage(options?: {
                 <button id="pf-new-appt-btn" class="btn btn-primary btn-sm" type="button">+ Agendar consulta</button>
               </div>
               <div id="pf-sessions-list" class="list"></div>
-            </div>
+            </div>${isReceptionist ? '' : `
 
             <div id="pf-pane-records" class="hidden">
               <div class="form-block">
@@ -1571,7 +2108,10 @@ export function renderPanelPage(options?: {
                     <input id="rec-evo-title" type="text" maxlength="160" lang="pt-BR" spellcheck="true" placeholder="Ex.: Sessão 4 — manejo de ansiedade" />
                   </div>
                   <div class="field" style="margin-bottom:10px;">
-                    <label for="rec-evo-template">Aplicar modelo</label>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                      <label for="rec-evo-template" style="margin:0;">Aplicar modelo</label>
+                      <button id="rec-evo-last-struct-btn" class="btn btn-secondary btn-sm" type="button">Usar estrutura da última evolução</button>
+                    </div>
                     <select id="rec-evo-template">
                       <option value="">Selecionar modelo (Livre, SOAP, TCC)...</option>
                     </select>
@@ -1587,6 +2127,41 @@ export function renderPanelPage(options?: {
                 </div>
 
                 <div id="rec-evo-list" class="list"></div>
+              </div>
+            </div>
+
+            <div id="pf-pane-anamnesis" class="hidden">
+              <div class="form-block" style="margin-bottom:0;">
+                <div class="section-header" style="margin-bottom:12px;">
+                  <div>
+                    <h3 class="form-block-title" style="margin:0;">Anamnese estruturada</h3>
+                    <p class="item-meta" style="margin:2px 0 0;">Fichas organizadas por modelo (Adulto, Infantil, Casal ou personalizados), armazenadas com sigilo.</p>
+                  </div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                    <select id="anam-tpl-select" style="width:auto;min-width:190px;font-size:0.86rem;" aria-label="Modelo de anamnese">
+                      <option value="">Carregando modelos...</option>
+                    </select>
+                    <button id="anam-tpl-new-btn" class="btn btn-secondary btn-sm" type="button">+ Modelo</button>
+                    <button id="anam-new-btn" class="btn btn-primary btn-sm" type="button">+ Nova ficha</button>
+                  </div>
+                </div>
+                <div id="anam-msg" class="alert"></div>
+                <div id="anam-editor-box" class="anam-editor-box hidden">
+                  <div class="section-header" style="margin-bottom:10px;">
+                    <h4 id="anam-editor-title" style="margin:0;font-size:0.95rem;color:var(--primary);">Nova ficha de anamnese</h4>
+                    <button id="anam-cancel-btn" class="btn btn-secondary btn-sm" type="button">Fechar</button>
+                  </div>
+                  <div class="field" style="margin-bottom:12px;">
+                    <label for="anam-title">Título da ficha *</label>
+                    <input id="anam-title" type="text" maxlength="160" lang="pt-BR" spellcheck="true" placeholder="Ex.: Anamnese Inicial — Adulto" />
+                  </div>
+                  <div id="anam-fields-host" class="anam-fields-host"></div>
+                  <div class="modal-actions" style="margin-top:12px;">
+                    <button id="anam-editor-cancel-btn" class="btn btn-secondary btn-sm" type="button">Cancelar</button>
+                    <button id="anam-save-btn" class="btn btn-primary btn-sm" type="button">Salvar ficha</button>
+                  </div>
+                </div>
+                <div id="anam-list" class="list"></div>
               </div>
             </div>
 
@@ -1640,7 +2215,7 @@ export function renderPanelPage(options?: {
                 <h3 class="form-block-title">Documentos emitidos</h3>
                 <div id="pdoc-list" class="list"></div>
               </div>
-            </div>
+            </div>`}
           </div>
         </div>
       </section>
@@ -1649,7 +2224,6 @@ export function renderPanelPage(options?: {
       <section id="tab-availability"${secCls('availability', 'panel-card')}>
         <div class="availability-page-head">
           <h1 class="availability-page-title">Horários e Bloqueios</h1>
-          <p class="item-meta" style="margin:2px 0 0;">Configure sua grade semanal, exceções pontuais e liberação de feriados nacionais.</p>
         </div>
         ${renderAiBriefCardMarkup({
           id: 'occ-ai-brief',
@@ -1658,105 +2232,142 @@ export function renderPanelPage(options?: {
           emptyHeadline: 'Leitura de ocupação dos próximos 7 dias e ritmo por turno.',
           showOccupancyBar: true,
         })}
-        <div class="section-header">
-          <h2 class="section-title">Grade semanal de atendimento</h2>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span id="rules-dirty-badge" class="badge badge-warn hidden">Alterações não salvas</span>
-            <button id="save-availability-btn" class="btn btn-primary" type="button">Salvar grade semanal</button>
-          </div>
-        </div>
-        <div id="weekly-editor"></div>
-        <div style="display:flex;justify-content:flex-end;margin-top:12px;">
-          <button id="save-availability-btn-bottom" class="btn btn-secondary" type="button">Salvar grade semanal</button>
+        <div id="availability-subtabs" class="availability-subtabs" role="tablist" aria-label="Seções de horários e bloqueios">
+          <button id="avail-tab-weekly" class="avail-subtab-btn active" type="button" role="tab" aria-selected="true" aria-controls="avail-pane-weekly" data-avail-pane="weekly">Grade semanal</button>
+          <button id="avail-tab-overrides" class="avail-subtab-btn" type="button" role="tab" aria-selected="false" aria-controls="avail-pane-overrides" data-avail-pane="overrides">Bloqueios e aberturas</button>
+          <button id="avail-tab-holidays" class="avail-subtab-btn" type="button" role="tab" aria-selected="false" aria-controls="avail-pane-holidays" data-avail-pane="holidays">Feriados</button>
         </div>
 
-        <hr style="border:none;border-top:1px solid var(--border);margin:22px 0;" />
-
-        <div class="section-header" style="margin-bottom:6px;">
-          <h2 class="section-title">Bloqueios e aberturas pontuais</h2>
-        </div>
-        <p class="item-meta" style="margin:0 0 14px;">Bloqueios e aberturas são salvos automaticamente ao adicionar ou remover. Em bloqueios, deixe início e fim vazios para o dia inteiro; em aberturas extras, informe início e fim.</p>
-        <div class="filters">
-          <div class="field">
-            <label for="ov-date">Data</label>
-            <div class="date-field-wrap">
-              <input id="ov-date" type="text" inputmode="numeric" maxlength="10" spellcheck="false" placeholder="dd/mm/aaaa" autocomplete="off" />
-              <button class="date-cal-btn" type="button" data-date-btn="ov-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
-            </div>
-          </div>
-          <div class="field">
-            <label for="ov-type">Tipo</label>
-            <select id="ov-type">
-              <option value="BLOCK">Bloqueio</option>
-              <option value="OPEN">Abertura extra</option>
-            </select>
-          </div>
-          <div class="ov-time-pair">
-            <div class="field">
-              <label for="ov-start">Início</label>
-              <div class="time-control">
-                <input id="ov-start" type="text" class="time-input" inputmode="numeric" maxlength="5" spellcheck="false" placeholder="08:00" autocomplete="off" />
-                <select id="ov-start-ampm" class="time-ampm-select hidden" aria-label="Período inicial AM ou PM">
-                  <option value="AM">AM</option>
-                  <option value="PM">PM</option>
-                </select>
-              </div>
-            </div>
-            <div class="field">
-              <label for="ov-end">Fim</label>
-              <div class="time-control">
-                <input id="ov-end" type="text" class="time-input" inputmode="numeric" maxlength="5" spellcheck="false" placeholder="12:00" autocomplete="off" />
-                <select id="ov-end-ampm" class="time-ampm-select hidden" aria-label="Período final AM ou PM">
-                  <option value="AM">AM</option>
-                  <option value="PM">PM</option>
-                </select>
-              </div>
-            </div>
-          </div>
-          <div class="field" style="flex:1;min-width:210px;">
-            <label for="ov-reason">Motivo (opcional)</label>
-            <input id="ov-reason" type="text" maxlength="120" lang="pt-BR" spellcheck="true" placeholder="Digite o motivo ou escolha um atalho abaixo..." autocomplete="off" />
-          </div>
-          <button id="add-override-btn" class="btn btn-secondary" type="button">Adicionar</button>
-        </div>
-        <div class="tag-chips-row" style="margin:-6px 0 14px;">
-          <span class="item-meta" style="font-size:0.78rem;align-self:center;">Motivos rápidos:</span>
-          <button class="tag-suggest-btn" type="button" data-ov-reason="Feriado">Feriado</button>
-          <button class="tag-suggest-btn" type="button" data-ov-reason="Recesso">Recesso</button>
-          <button class="tag-suggest-btn" type="button" data-ov-reason="Congresso / Evento">Congresso / Evento</button>
-          <button class="tag-suggest-btn" type="button" data-ov-reason="Viagem">Viagem</button>
-          <button class="tag-suggest-btn" type="button" data-ov-reason="Compromisso pessoal">Compromisso pessoal</button>
-          <button class="tag-suggest-btn" type="button" data-ov-reason="Abertura extra de horário">Abertura extra de horário</button>
-        </div>
-        <div id="overrides-list" class="list"></div>
-
-        <hr style="border:none;border-top:1px solid var(--border);margin:22px 0;" />
-
-        <div id="holidays-section">
-          <div class="section-header" style="margin-bottom:6px;">
-            <div>
-              <h2 class="section-title">Feriados nacionais</h2>
-              <p class="item-meta" style="margin:2px 0 0;">Feriados nacionais ficam bloqueados por padrão para novos agendamentos. Libere apenas as datas em que desejar atender.</p>
-            </div>
+        <div id="avail-pane-weekly" class="avail-pane" role="tabpanel" aria-labelledby="avail-tab-weekly">
+          <div class="section-header">
+            <h2 class="section-title">Grade semanal de atendimento</h2>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <select id="holidays-year-select" aria-label="Ano dos feriados" style="min-width:96px;"></select>
-              <button id="holidays-refresh-btn" class="btn btn-secondary btn-sm" type="button">
-                <svg class="vm-refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
-                <span>Atualizar</span>
-              </button>
+              <span id="rules-dirty-badge" class="badge badge-warn hidden">Alterações não salvas</span>
+              <button id="save-availability-btn" class="btn btn-primary" type="button">Salvar grade semanal</button>
             </div>
           </div>
-          <div id="holidays-summary" class="holidays-summary hidden"></div>
-          <div id="holidays-list" class="holidays-grid" style="margin-top:12px;"></div>
+          <div id="weekly-editor"></div>
+          <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+            <button id="save-availability-btn-bottom" class="btn btn-secondary" type="button">Salvar grade semanal</button>
+          </div>
         </div>
-      </section>
+
+        <div id="avail-pane-overrides" class="avail-pane hidden" role="tabpanel" aria-labelledby="avail-tab-overrides">
+          <div class="availability-desktop-grid availability-overrides-grid">
+            <div class="availability-side-card">
+              <div class="section-header" style="margin-bottom:6px;">
+                <h2 class="section-title">Novo bloqueio ou abertura</h2>
+              </div>
+              <p class="item-meta" style="margin:0 0 14px;">Salvos automaticamente ao adicionar ou remover. Deixe início e fim vazios para bloquear o dia inteiro.</p>
+              <div class="filters">
+                <div class="field">
+                  <label for="ov-date">Data</label>
+                  <div class="date-field-wrap">
+                    <input id="ov-date" type="text" inputmode="numeric" maxlength="10" spellcheck="false" placeholder="dd/mm/aaaa" autocomplete="off" />
+                    <button class="date-cal-btn" type="button" data-date-btn="ov-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="ov-type">Tipo</label>
+                  <select id="ov-type">
+                    <option value="BLOCK">Bloqueio</option>
+                    <option value="OPEN">Abertura extra</option>
+                  </select>
+                </div>
+                <div class="ov-time-pair">
+                  <div class="field">
+                    <label for="ov-start">Início</label>
+                    <div class="time-control">
+                      <input id="ov-start" type="text" class="time-input" inputmode="numeric" maxlength="5" spellcheck="false" placeholder="08:00" autocomplete="off" />
+                      <select id="ov-start-ampm" class="time-ampm-select hidden" aria-label="Período inicial AM ou PM">
+                        <option value="AM">AM</option>
+                        <option value="PM">PM</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="ov-end">Fim</label>
+                    <div class="time-control">
+                      <input id="ov-end" type="text" class="time-input" inputmode="numeric" maxlength="5" spellcheck="false" placeholder="12:00" autocomplete="off" />
+                      <select id="ov-end-ampm" class="time-ampm-select hidden" aria-label="Período final AM ou PM">
+                        <option value="AM">AM</option>
+                        <option value="PM">PM</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="ov-reason">Motivo (opcional)</label>
+                  <input id="ov-reason" type="text" maxlength="120" lang="pt-BR" spellcheck="true" placeholder="Digite ou use um atalho..." autocomplete="off" />
+                </div>
+                <div class="field availability-add-wrap">
+                  <button id="add-override-btn" class="btn btn-primary" type="button">Adicionar</button>
+                </div>
+              </div>
+              <div class="tag-chips-row" style="margin:0;">
+                <span class="item-meta" style="font-size:0.76rem;align-self:center;">Atalhos:</span>
+                <button class="tag-suggest-btn" type="button" data-ov-reason="Feriado">Feriado</button>
+                <button class="tag-suggest-btn" type="button" data-ov-reason="Recesso">Recesso</button>
+                <button class="tag-suggest-btn" type="button" data-ov-reason="Congresso / Evento">Congresso / Evento</button>
+                <button class="tag-suggest-btn" type="button" data-ov-reason="Viagem">Viagem</button>
+                <button class="tag-suggest-btn" type="button" data-ov-reason="Compromisso pessoal">Compromisso pessoal</button>
+                <button class="tag-suggest-btn" type="button" data-ov-reason="Abertura extra de horário">Abertura extra de horário</button>
+              </div>
+            </div>
+
+            <div class="availability-side-card">
+              <div class="section-header" style="margin-bottom:10px;">
+                <h2 class="section-title">Bloqueios e aberturas cadastrados</h2>
+              </div>
+              <div id="overrides-list" class="list"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="avail-pane-holidays" class="avail-pane hidden" role="tabpanel" aria-labelledby="avail-tab-holidays">
+          <div id="holidays-section">
+            <div class="section-header holidays-section-header" style="margin-bottom:8px;">
+              <div>
+                <h2 class="section-title">Feriados</h2>
+                <p class="item-meta" style="margin:2px 0 0;">
+                  Bloqueados por padrão para novos agendamentos. Libere apenas quando desejar atender.
+                  <span id="holidays-active-location" class="holidays-active-location hidden"></span>
+                </p>
+              </div>
+              <div class="holidays-header-actions">
+                <button id="holidays-import-open-btn" class="btn btn-secondary btn-sm" type="button">Importar localidades</button>
+                <button id="holidays-custom-open-btn" class="btn btn-primary btn-sm" type="button">+ Novo feriado</button>
+              </div>
+            </div>
+            <div id="holidays-locations-bar" class="holidays-locations-bar hidden" aria-label="Localidades importadas"></div>
+            <div class="holidays-toolbar holidays-subbar">
+              <div class="holidays-subbar-left">
+                <label class="holidays-past-toggle" for="holidays-show-past">
+                  <input id="holidays-show-past" type="checkbox" />
+                  <span>Mostrar passados</span>
+                </label>
+                <span id="holidays-summary" class="holidays-summary-plain hidden"></span>
+                <div id="holidays-scope-filter" class="holidays-scope-filter hidden" role="group" aria-label="Filtrar feriados por origem"></div>
+              </div>
+              <div class="holidays-subbar-right">
+                <select id="holidays-year-select" class="holidays-year-select" aria-label="Ano dos feriados"></select>
+                <button id="holidays-refresh-btn" class="btn btn-secondary btn-sm" type="button">
+                  <svg class="vm-refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                  <span>Atualizar</span>
+                </button>
+              </div>
+            </div>
+            <div id="holidays-hidden-bar" class="holidays-hidden-bar hidden"></div>
+            <div id="holidays-list" class="holidays-rows"></div>
+          </div>
+        </div>
+      </section>${sharedRoomSectionMarkup}${clinicSectionMarkup}
 
       <!-- TAB: CONFIGURAÇÕES -->
       <section id="tab-settings"${secCls('settings', 'panel-card')}>
         <div class="section-header" style="margin-bottom:16px;">
           <div>
             <h2 class="section-title">Configurações</h2>
-            <p class="item-meta" style="margin:2px 0 0;">Gerencie as configurações do seu consultório</p>
           </div>
         </div>
 
@@ -1764,17 +2375,9 @@ export function renderPanelPage(options?: {
           <aside class="settings-nav" aria-label="Categorias de configurações">
             <div class="settings-nav-group">Consultório</div>
             <button id="cfg-nav-profile" class="settings-nav-btn active" data-cfg-pane="profile" type="button">Perfil e endereço</button>
-            <button id="cfg-nav-link" class="settings-nav-btn" data-cfg-pane="link" type="button">Link público</button>
-            <div class="settings-nav-group">Agenda</div>
-            <button id="cfg-nav-schedule" class="settings-nav-btn" data-cfg-pane="schedule" type="button">Atendimento e horários</button>
-            <button id="cfg-nav-gcal" class="settings-nav-btn" data-cfg-pane="gcal" type="button">Google Calendar</button>
-            <div class="settings-nav-group">Financeiro</div>
-            <button id="cfg-nav-finance" class="settings-nav-btn" data-cfg-pane="finance" type="button">Valores e Pix</button>
-            <div class="settings-nav-group">Prontuário e documentos</div>
-            <button id="cfg-nav-evo-templates" class="settings-nav-btn" data-cfg-pane="evo-templates" type="button">Modelos de evolução</button>
-            <button id="cfg-nav-documents" class="settings-nav-btn" data-cfg-pane="documents" type="button">Modelos de documento</button>
-            <button id="cfg-nav-letterhead" class="settings-nav-btn" data-cfg-pane="letterhead" type="button">Papel timbrado</button>
-            <div class="settings-nav-group">Segurança</div>
+            <button id="cfg-nav-link" class="settings-nav-btn" data-cfg-pane="link" type="button">Link público</button>${clinicSettingsNavMarkup}${clinicalSettingsNavMarkup}
+            <div class="settings-nav-group">Segurança e conta</div>
+            <button id="cfg-nav-plan" class="settings-nav-btn" data-cfg-pane="plan" type="button">Meu plano</button>
             <button id="cfg-nav-sessions" class="settings-nav-btn" data-cfg-pane="sessions" type="button">Sessões ativas</button>
           </aside>
 
@@ -2138,6 +2741,7 @@ export function renderPanelPage(options?: {
 
               <div id="lh-error" class="alert alert-error"></div>
               <div id="lh-ok" class="alert alert-ok"></div>
+              ${clinicLetterheadInheritMarkup}
 
               <div class="lh-editor-grid">
                 <div class="lh-controls-col">
@@ -2215,7 +2819,7 @@ export function renderPanelPage(options?: {
                     </div>
                     <div class="lh-asset-row">
                       <div class="lh-checkerboard lh-logo-preview-box">
-                        <img id="lh-logo-preview-img" class="hidden" src="" alt="Prévia da logo do consultório" />
+                        <img id="lh-logo-preview-img" class="hidden" src="" width="140" height="56" decoding="async" alt="Prévia da logo do consultório" />
                         <span id="lh-logo-empty" class="lh-asset-empty">Sem logo</span>
                       </div>
                       <div class="lh-asset-controls">
@@ -2251,7 +2855,7 @@ export function renderPanelPage(options?: {
                     </div>
                     <div class="lh-asset-row">
                       <div class="lh-checkerboard lh-sig-preview-box">
-                        <img id="lh-sig-preview-img" class="hidden" src="" alt="Prévia da assinatura digitalizada" />
+                        <img id="lh-sig-preview-img" class="hidden" src="" width="160" height="56" decoding="async" alt="Prévia da assinatura digitalizada" />
                         <span id="lh-sig-empty" class="lh-asset-empty">Sem assinatura</span>
                       </div>
                       <div class="lh-asset-controls">
@@ -2337,6 +2941,59 @@ export function renderPanelPage(options?: {
               <div id="cfg-sessions-list" class="list"></div>
             </div>
 
+            <div id="cfg-pane-plan" class="form-block hidden" style="margin-bottom:0;">
+              <div class="section-header" style="margin-bottom:12px;">
+                <div>
+                  <h3 class="form-block-title" style="margin:0;">Meu plano</h3>
+                  <p class="item-meta" style="margin:2px 0 0;">Resumo da licença atual, período de uso e ativação por código de convite.</p>
+                </div>
+                <span id="cfg-plan-status-badge" class="badge${ssrAccess?.isTrialExpired || ssrAccess?.isReadOnlyGraceExpired ? ' badge-danger' : ssrAccess?.isTrialing || ssrAccess?.showPastDueBanner ? ' badge-warn' : ''}">${escapeHtml(ssrSubStatusLabel)}</span>
+              </div>
+
+              <div class="cfg-plan-summary">
+                <div class="cfg-plan-headline">
+                  <div>
+                    <div class="cfg-plan-kicker">Plano atual</div>
+                    <div id="cfg-plan-name" class="cfg-plan-name">${escapeHtml(ssrPlanLabel)}</div>
+                  </div>
+                  <a class="btn btn-secondary btn-sm" href="/planos" target="_blank" rel="noopener noreferrer">Comparar planos</a>
+                </div>
+                <div id="cfg-plan-trial-box" class="cfg-plan-trial-box is-${ssrTrialTone}${ssrShowTrialWidget ? '' : ' hidden'}">
+                  <div class="cfg-plan-trial-row">
+                    <span id="cfg-plan-trial-label">${escapeHtml(ssrTrialLabel)}</span>
+                    <span id="cfg-plan-trial-end" class="tabular-nums">${ssrTrialEndsShort ? `até ${escapeHtml(ssrTrialEndsShort)}` : ''}</span>
+                  </div>
+                  <div class="sb-trial-track" aria-hidden="true">
+                    <div id="cfg-plan-trial-fill" class="sb-trial-fill" style="width:${ssrTrialPct}%;"></div>
+                  </div>
+                </div>
+                <div class="cfg-plan-limits">
+                  <div class="cfg-plan-limit-item">
+                    <span class="cfg-plan-limit-label">Profissionais</span>
+                    <strong id="cfg-plan-limit-members" class="tabular-nums">${ssrEnt ? ssrEnt.maxMembers : 1}</strong>
+                  </div>
+                  <div class="cfg-plan-limit-item">
+                    <span class="cfg-plan-limit-label">Salas físicas</span>
+                    <strong id="cfg-plan-limit-rooms" class="tabular-nums">${ssrEnt ? ssrEnt.maxRooms : 0}</strong>
+                  </div>
+                  <div class="cfg-plan-limit-item">
+                    <span class="cfg-plan-limit-label">Recepção</span>
+                    <strong id="cfg-plan-limit-receptionists" class="tabular-nums">${ssrEnt ? ssrEnt.maxReceptionists : 0}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="cfg-plan-redeem">
+                <h4 class="cfg-plan-redeem-title">Inserir código de convite</h4>
+                <p class="item-meta" style="margin:0 0 10px;">Se você recebeu um código de acesso antecipado ou de mudança de plano, ative abaixo.</p>
+                <div class="cfg-plan-redeem-row">
+                  <input id="cfg-plan-code-input" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="VPSI-XXXX-XXXX-XXXX-XXXX" />
+                  <button id="cfg-plan-code-btn" class="btn btn-primary btn-sm" type="button">Ativar código</button>
+                </div>
+                <div id="cfg-plan-code-msg" class="alert" style="margin-top:10px;"></div>
+              </div>
+            </div>${clinicSettingsPaneMarkup}
+
             <div id="settings-footer" class="settings-footer">
               <button id="save-settings-btn" class="btn btn-primary" type="submit">Salvar alterações</button>
             </div>
@@ -2363,13 +3020,7 @@ export function renderPanelPage(options?: {
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         </span>
         <span>Pacientes</span>
-      </a>
-      <a class="${mbnCls('finance')}" data-tab="finance" href="/painel/financeiro">
-        <span class="mbn-icon-wrap">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-        </span>
-        <span>Financeiro</span>
-      </a>
+      </a>${clinicCanManageFinance ? `\n      <a class="${mbnCls('finance')}" data-tab="finance" href="/painel/financeiro">\n        <span class="mbn-icon-wrap">\n          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>\n        </span>\n        <span>Financeiro</span>\n      </a>` : ''}
       <button id="mbn-more-btn" class="${mbnMoreCls}" type="button" aria-label="Mais opções">
         <span class="mbn-icon-wrap">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
@@ -2513,8 +3164,10 @@ export function renderPanelPage(options?: {
             <div id="rc-title-bar" class="lh-doc-title-bar hidden">
               <h3>Recibo de Sessão de Psicologia</h3>
             </div>
-            <div class="receipt-row"><span>Paciente</span><strong id="rc-patient-name"></strong></div>
-            <div class="receipt-row"><span>CPF do paciente</span><strong id="rc-patient-cpf"></strong></div>
+            <div class="receipt-row"><span id="rc-patient-label">Paciente</span><strong id="rc-patient-name"></strong></div>
+            <div class="receipt-row"><span id="rc-patient-cpf-label">CPF do paciente</span><strong id="rc-patient-cpf"></strong></div>
+            <div id="rc-payer-row" class="receipt-row hidden"><span>Pagador (Responsável financeiro)</span><strong id="rc-payer-name"></strong></div>
+            <div id="rc-payer-cpf-row" class="receipt-row hidden"><span>CPF do pagador</span><strong id="rc-payer-cpf"></strong></div>
             <div class="receipt-row"><span>Data da sessão</span><strong id="rc-session-date"></strong></div>
             <div class="receipt-row"><span>Valor pago</span><strong id="rc-amount" style="color:var(--primary);"></strong></div>
             <div class="receipt-row"><span>Forma de pagamento</span><strong id="rc-method"></strong></div>
@@ -2611,7 +3264,7 @@ export function renderPanelPage(options?: {
               <div id="dv-doc-body" class="doc-print-body"></div>
               <div class="doc-print-signature lh-signature-block">
                 <div id="dv-sign-img-wrap" class="lh-sig-img-wrap hidden">
-                  <img id="dv-sign-img" class="lh-sig-img" src="" alt="Assinatura profissional" />
+                  <img id="dv-sign-img" class="lh-sig-img" src="" width="160" height="56" decoding="async" alt="Assinatura profissional" />
                 </div>
                 <div id="dv-sign-space" class="lh-sig-space" aria-hidden="true"></div>
                 <div class="lh-sig-rule" aria-hidden="true"></div>
@@ -2665,6 +3318,109 @@ export function renderPanelPage(options?: {
       <div style="display:flex;flex-direction:column;gap:8px;">
         <button id="il-copy-btn" class="btn btn-primary" type="button">Copiar link</button>
         <a id="il-wa-btn" class="btn btn-secondary" href="#" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: REGISTRAR FALTA (COBRADA VS ISENTA) -->
+  <div id="absence-mode-modal" class="modal-backdrop confirm-layer hidden" role="dialog" aria-modal="true" aria-labelledby="abs-modal-title">
+    <div class="modal-card compact">
+      <div class="section-header" style="margin-bottom:10px;">
+        <h2 id="abs-modal-title" class="section-title">Registrar falta</h2>
+        <button id="abs-close" class="btn btn-secondary btn-sm" type="button" aria-label="Fechar">&times;</button>
+      </div>
+      <div id="abs-error" class="alert alert-error"></div>
+      <div id="abs-summary" class="confirm-summary-box"></div>
+      <p class="item-meta" style="margin:0 0 14px;">Escolha como esta ausência deve refletir no Financeiro:</p>
+      <div class="abs-choice-stack">
+        <button id="abs-billed-btn" class="abs-choice-btn" type="button">
+          <strong>Falta cobrada</strong>
+          <span>Mantém o valor ativo no Financeiro (pendente ou em atraso até o pagamento).</span>
+        </button>
+        <button id="abs-excused-btn" class="abs-choice-btn abs-choice-excused" type="button">
+          <strong>Falta isenta / reagendada</strong>
+          <span>Marca como isenta automaticamente, sem entrar no total a receber.</span>
+        </button>
+      </div>
+      <div class="modal-actions" style="margin-top:12px;">
+        <button id="abs-cancel-btn" class="btn btn-secondary btn-sm" type="button">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: RECIBO MENSAL CONSOLIDADO (CONVÊNIO / REEMBOLSO) -->
+  <div id="consolidated-receipt-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cr-modal-title">
+    <div class="modal-card modal-card-a4">
+      <div class="section-header no-print" style="margin-bottom:10px;">
+        <div>
+          <h2 id="cr-modal-title" class="section-title">Recibo mensal consolidado (convênio)</h2>
+          <p class="item-meta" style="margin:2px 0 0;font-size:0.78rem;">Emitido no seu Papel Timbrado A4 com datas individuais e total do mês.</p>
+        </div>
+        <button id="cr-close" class="btn btn-secondary btn-sm" type="button" aria-label="Fechar">&times;</button>
+      </div>
+      <div id="cr-error" class="alert alert-error no-print"></div>
+      <div class="cr-controls no-print">
+        <div class="grid-2">
+          <div class="field">
+            <label for="cr-patient">Paciente *</label>
+            <select id="cr-patient">
+              <option value="">Selecione...</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="cr-month-select">Competência *</label>
+            <div class="mc-period-grid">
+              <select id="cr-month-select" aria-label="Mês de competência">
+                <option value="01">Janeiro</option>
+                <option value="02">Fevereiro</option>
+                <option value="03">Março</option>
+                <option value="04">Abril</option>
+                <option value="05">Maio</option>
+                <option value="06">Junho</option>
+                <option value="07">Julho</option>
+                <option value="08">Agosto</option>
+                <option value="09">Setembro</option>
+                <option value="10">Outubro</option>
+                <option value="11">Novembro</option>
+                <option value="12">Dezembro</option>
+              </select>
+              <select id="cr-year-select" aria-label="Ano de competência"></select>
+            </div>
+          </div>
+        </div>
+        <div class="cr-options-row">
+          <label class="check-row" for="cr-only-paid">
+            <input id="cr-only-paid" type="checkbox" checked />
+            <span>Apenas sessões pagas</span>
+          </label>
+          <label class="check-row" for="cr-include-cid">
+            <input id="cr-include-cid" type="checkbox" />
+            <span>Incluir código CID (quando solicitado para reembolso)</span>
+          </label>
+        </div>
+        <div id="cr-cid-wrap" class="field hidden" style="max-width:260px;margin-top:8px;">
+          <label for="cr-cid-code">Código CID-10 ou CID-11</label>
+          <input id="cr-cid-code" type="text" maxlength="16" spellcheck="false" placeholder="Ex.: F41.1" />
+        </div>
+        <div class="cr-generate-row">
+          <button id="cr-generate-btn" class="btn btn-primary btn-sm" type="button">Gerar recibo A4</button>
+          <span class="item-meta" style="font-size:0.76rem;">O código CID não fica salvo no cadastro; entra apenas nesta emissão.</span>
+        </div>
+      </div>
+
+      <div id="cr-preview-wrap" class="lh-a4-modal-stage hidden" style="margin-top:14px;">
+        <table class="lh-print-shell">
+          <thead><tr><td><div class="lh-print-spacer-top" aria-hidden="true"></div></td></tr></thead>
+          <tbody><tr><td class="lh-print-body-cell">
+            <div id="cr-sheet-host"></div>
+          </td></tr></tbody>
+          <tfoot><tr><td><div class="lh-print-spacer-bottom" aria-hidden="true"></div></td></tr></tfoot>
+        </table>
+      </div>
+
+      <div class="no-print modal-actions" style="margin-top:14px;">
+        <button id="cr-cancel-btn" class="btn btn-secondary" type="button">Fechar</button>
+        <button id="cr-print-btn" class="btn btn-primary" type="button" disabled>Imprimir / Salvar PDF</button>
       </div>
     </div>
   </div>
@@ -2899,6 +3655,7 @@ export function renderPanelPage(options?: {
             <span>Esta e as próximas</span>
           </label>
         </div>
+        <div id="rs-room-wrap" class="field hidden"></div>
         <div class="modal-actions" style="margin-top:8px;">
           <button id="rs-cancel-btn" class="btn btn-secondary" type="button">Cancelar</button>
           <button id="rs-save-btn" class="btn btn-primary" type="submit">Confirmar reagendamento</button>
@@ -3049,7 +3806,7 @@ export function renderPanelPage(options?: {
         <div class="avatar-crop-stage-wrap">
           <p class="item-meta" style="margin:0;text-align:center;">Arraste a foto para centralizar o rosto e ajuste o zoom se desejar.</p>
           <div id="avatar-crop-stage" class="avatar-crop-stage">
-            <img id="avatar-crop-img" class="avatar-crop-img" src="" alt="Prévia para recorte" />
+            <img id="avatar-crop-img" class="avatar-crop-img" src="" width="280" height="280" decoding="async" alt="Prévia para recorte" />
             <div class="avatar-crop-circle" aria-hidden="true"></div>
           </div>
           <label class="avatar-crop-zoom-row" for="avatar-crop-zoom">
@@ -3092,6 +3849,41 @@ export function renderPanelPage(options?: {
     </div>
   </div>
 
+  <!-- MODAL: REGRA DE REPASSE DA CLÍNICA -->
+  <div id="clinic-finance-rule-modal" class="modal-backdrop hidden" style="z-index:120;" role="dialog" aria-modal="true" aria-labelledby="cfr-modal-title">
+    <div class="modal-card compact" style="max-width:460px;">
+      <div class="section-header" style="margin-bottom:10px;">
+        <h2 id="cfr-modal-title" class="section-title">Regra de repasse</h2>
+        <button id="cfr-close" class="btn btn-secondary btn-sm" type="button" aria-label="Fechar">&times;</button>
+      </div>
+      <div id="cfr-error" class="alert alert-error"></div>
+      <p id="cfr-prof-name" class="item-meta" style="margin:0 0 12px;"></p>
+      <form id="cfr-form" novalidate>
+        <div class="field">
+          <label for="cfr-model">Modelo de cobrança / repasse</label>
+          <select id="cfr-model">
+            <option value="none">Sem repasse</option>
+            <option value="percentage">Percentual sobre a sessão (%)</option>
+            <option value="fixed_per_session">Valor fixo por sessão (R$)</option>
+            <option value="room_hourly">Sublocação por hora de sala (R$/h)</option>
+          </select>
+        </div>
+        <div id="cfr-value-field" class="field hidden" style="margin-top:10px;">
+          <label id="cfr-value-label" for="cfr-value-input">Percentual da clínica (%)</label>
+          <input id="cfr-value-input" type="number" step="0.01" min="0" spellcheck="false" />
+        </div>
+        <label id="cfr-online-wrap" class="check-row hidden" for="cfr-apply-online" style="margin-top:10px;">
+          <input id="cfr-apply-online" type="checkbox" />
+          <span>Aplicar também em sessões online</span>
+        </label>
+        <div class="modal-actions" style="margin-top:16px;">
+          <button id="cfr-cancel-btn" class="btn btn-secondary" type="button">Cancelar</button>
+          <button id="cfr-save-btn" class="btn btn-primary" type="submit">Salvar regra</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- MENU DE CONTEXTO (BOTÃO DIREITO) -->
   <div id="agenda-context-menu" class="agenda-context-menu hidden" role="menu" aria-label="Ações rápidas do agendamento"></div>
 
@@ -3120,12 +3912,134 @@ export function renderPanelPage(options?: {
     </div>
   </div>${ssrBootstrapTag}
 
+  <!-- MODAL: ESCOPO DE CANCELAMENTO DA SÉRIE -->
+  <div id="series-scope-modal" class="modal-backdrop hidden">
+    <div class="modal-card compact">
+      <div class="section-header" style="margin-bottom:10px;">
+        <h2 class="section-title">Cancelar sessão recorrente</h2>
+        <button id="ss-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
+      </div>
+      <p id="ss-summary" class="item-meta" style="margin:0 0 14px;">Esta sessão faz parte de uma série recorrente. Escolha como deseja cancelar.</p>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button id="ss-single-btn" class="btn btn-secondary" type="button">Apenas esta sessão</button>
+        <button id="ss-future-btn" class="btn btn-danger" type="button">Esta e as próximas sessões</button>
+        <button id="ss-cancel-btn" class="btn btn-secondary btn-sm" type="button" style="margin-top:4px;">Voltar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: NOVO MODELO DE ANAMNESE -->
+  <div id="anam-tpl-modal" class="modal-backdrop hidden">
+    <div class="modal-card compact">
+      <div class="section-header" style="margin-bottom:10px;">
+        <h2 class="section-title">Novo modelo de anamnese</h2>
+        <button id="anam-tpl-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
+      </div>
+      <div id="anam-tpl-error" class="alert alert-error"></div>
+      <form id="anam-tpl-form" class="list">
+        <div class="field">
+          <label for="anam-tpl-title">Nome do modelo *</label>
+          <input id="anam-tpl-title" type="text" maxlength="140" required lang="pt-BR" spellcheck="true" placeholder="Ex.: Triagem Adolescente" />
+        </div>
+        <div class="field">
+          <label for="anam-tpl-fields">Campos do modelo (um por linha) *</label>
+          <textarea id="anam-tpl-fields" rows="7" required lang="pt-BR" spellcheck="true" placeholder="Queixa principal&#10;Contexto escolar e familiar&#10;Rede de apoio&#10;Objetivos iniciais"></textarea>
+        </div>
+        <div class="modal-actions">
+          <button id="anam-tpl-cancel" class="btn btn-secondary btn-sm" type="button">Cancelar</button>
+          <button id="anam-tpl-save" class="btn btn-primary btn-sm" type="submit">Criar modelo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPORTAR LOCALIDADES DE FERIADOS -->
+  <div id="holidays-import-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="him-title">
+    <div class="modal-card compact" style="max-width:560px;">
+      <div class="section-header" style="margin-bottom:8px;">
+        <h2 id="him-title" class="section-title">Importar localidades</h2>
+        <button id="him-close" class="btn btn-secondary btn-sm" type="button" aria-label="Fechar">&times;</button>
+      </div>
+      <p class="item-meta" style="margin:0 0 14px;">Os feriados nacionais já vêm incluídos automaticamente. Adicione aqui feriados estaduais e municipais de quantas cidades quiser.</p>
+      <div id="him-error" class="alert alert-error"></div>
+      <div class="him-location-row">
+        <div class="field">
+          <label for="him-uf">Estado</label>
+          <select id="him-uf" autocomplete="off">
+            <option value="">Selecione...</option>
+          </select>
+        </div>
+        <div class="field him-city-wrap">
+          <label for="him-city-input">Cidade (opcional)</label>
+          <input id="him-city-input" type="text" maxlength="120" lang="pt-BR" spellcheck="false" autocomplete="off" placeholder="Deixe vazio para só estaduais ou digite a cidade..." />
+          <div id="him-city-results" class="him-city-dropdown hidden" role="listbox" aria-label="Sugestões de cidades"></div>
+        </div>
+      </div>
+      <div id="him-preview-wrap" class="him-preview-wrap hidden">
+        <div id="him-state-section" class="him-preview-section">
+          <div class="him-preview-heading">Feriados do Estado</div>
+          <div id="him-state-list" class="him-preview-list"></div>
+        </div>
+        <div id="him-municipal-section" class="him-preview-section">
+          <div class="him-preview-heading">Feriados do Município</div>
+          <div id="him-municipal-list" class="him-preview-list"></div>
+        </div>
+      </div>
+      <div id="him-preview-empty" class="him-preview-empty hidden"></div>
+      <label id="him-replace-wrap" class="check-row him-replace-row hidden" for="him-replace-checkbox">
+        <input id="him-replace-checkbox" type="checkbox" />
+        <span id="him-replace-label">Substituir localidades anteriores</span>
+      </label>
+      <div class="modal-actions" style="margin-top:16px;">
+        <button id="him-cancel-btn" class="btn btn-secondary btn-sm" type="button">Fechar</button>
+        <button id="him-submit-btn" class="btn btn-primary btn-sm" type="button" disabled>Adicionar selecionados (0)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: NOVO FERIADO MANUAL -->
+  <div id="holidays-custom-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="hcm-title">
+    <div class="modal-card compact" style="max-width:440px;">
+      <div class="section-header" style="margin-bottom:8px;">
+        <h2 id="hcm-title" class="section-title">Novo feriado</h2>
+        <button id="hcm-close" class="btn btn-secondary btn-sm" type="button" aria-label="Fechar">&times;</button>
+      </div>
+      <p class="item-meta" style="margin:0 0 14px;">Adicione um feriado local, recesso da clínica ou data comemorativa personalizada.</p>
+      <div id="hcm-error" class="alert alert-error"></div>
+      <form id="hcm-form" class="list" novalidate>
+        <div class="field">
+          <label for="hcm-name">Nome do feriado *</label>
+          <input id="hcm-name" type="text" maxlength="120" required lang="pt-BR" spellcheck="true" placeholder="Ex.: Aniversário da cidade" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="hcm-date">Data *</label>
+          <div class="date-field-wrap">
+            <input id="hcm-date" type="text" inputmode="numeric" maxlength="10" required spellcheck="false" placeholder="dd/mm/aaaa" autocomplete="off" />
+            <button id="hcm-date-btn" class="date-cal-btn" type="button" data-date-btn="hcm-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
+          </div>
+        </div>
+        <label class="check-row" for="hcm-recurring">
+          <input id="hcm-recurring" type="checkbox" checked />
+          <span>Repetir todos os anos</span>
+        </label>
+        <label class="check-row" for="hcm-blocked">
+          <input id="hcm-blocked" type="checkbox" checked />
+          <span>Bloquear agenda pública por padrão</span>
+        </label>
+        <div class="modal-actions" style="margin-top:8px;">
+          <button id="hcm-cancel-btn" class="btn btn-secondary btn-sm" type="button">Cancelar</button>
+          <button id="hcm-submit-btn" class="btn btn-primary btn-sm" type="submit">Salvar feriado</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script src="/vendor/gsap.min.js?v=1"></script>
   <script src="/vendor/gsap-flip.min.js?v=1"></script>
-  <script src="/panel-motion.js?v=13"></script>
+  <script src="/panel-motion.js?v=15"></script>
   <script src="/panel-editor.js?v=1"></script>
   ${panelBootTag.trimStart()}
-  <script src="/panel-app.js?v=12"></script>
+  <script src="/panel-app.js?v=33"></script>
 </body>
 </html>`;
 }

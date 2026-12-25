@@ -1,14 +1,17 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { PrismaClient } from '@prisma/client';
 import { FastifyInstance } from 'fastify';
 import { AppEnv } from '../../config/env';
 import { resolvePublicSiteConfig } from '../../config/public-url';
+import { PopularPlanResolver } from '../entitlements/popular-plan.service';
 import { renderHomePage } from './home.page';
 import {
   renderPrivacyPolicyPage,
   renderTermsOfServicePage,
 } from './legal.pages';
+import { renderPlansPage } from './plans.page';
 
 interface CachedAsset {
   buffer: Buffer;
@@ -152,11 +155,18 @@ function registerPublicWebpRoute(
 export async function registerLegalRoutes(
   app: FastifyInstance,
   env?: Pick<AppEnv, 'APP_BASE_URL' | 'PRIVACY_CONTACT_EMAIL'>,
+  options?: {
+    prisma?: PrismaClient;
+    popularPlanResolver?: PopularPlanResolver;
+  },
 ): Promise<void> {
   const site = resolvePublicSiteConfig(
     env?.APP_BASE_URL,
     env?.PRIVACY_CONTACT_EMAIL,
   );
+  const popularPlanResolver =
+    options?.popularPlanResolver ??
+    (options?.prisma ? new PopularPlanResolver(options.prisma) : null);
   registerPublicPngRoute(app, '/vernapsilogo2.png', 'vernapsilogo2.png');
   registerPublicPngRoute(app, '/vernapsilogo.png', 'vernapsilogo.png');
   registerPublicPngRoute(app, '/vernapsiicon.png', 'vernapsiicon.png');
@@ -317,10 +327,13 @@ export async function registerLegalRoutes(
     const robotsTxt = [
       'User-agent: *',
       'Allow: /',
+      'Allow: /planos',
       'Allow: /privacidade',
       'Allow: /termos',
       'Disallow: /painel',
       'Disallow: /login',
+      'Disallow: /acesso',
+      'Disallow: /aguardando-ativacao',
       'Disallow: /api/',
       'Disallow: /auth/',
       'Disallow: /anamnese/',
@@ -345,6 +358,12 @@ export async function registerLegalRoutes(
     <lastmod>${lastmod}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>${site.baseUrl}/planos</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
   </url>
   <url>
     <loc>${site.baseUrl}/privacidade</loc>
@@ -372,6 +391,21 @@ export async function registerLegalRoutes(
       .status(200)
       .header('content-type', 'text/html; charset=utf-8')
       .send(renderHomePage(site));
+  });
+
+  app.get('/planos', async (request, reply) => {
+    const mostPopularTier = popularPlanResolver
+      ? await popularPlanResolver.resolveMostPopularPlanTier()
+      : 'solo';
+    const rawPlano = (request.query as { plano?: unknown } | undefined)?.plano;
+    const initialPlan =
+      rawPlano === 'solo' || rawPlano === 'shared_room' || rawPlano === 'clinic'
+        ? rawPlano
+        : mostPopularTier;
+    return reply
+      .status(200)
+      .header('content-type', 'text/html; charset=utf-8')
+      .send(renderPlansPage(site, initialPlan, { mostPopularTier }));
   });
 
   app.get('/privacidade', async (_request, reply) => {

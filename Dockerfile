@@ -2,7 +2,7 @@ FROM node:22-alpine AS builder
 
 WORKDIR /app
 
-RUN apk add --no-cache openssl tzdata
+RUN apk add --no-cache openssl tzdata fontconfig font-inter font-dejavu && fc-cache -f
 
 COPY package*.json ./
 RUN npm ci
@@ -18,7 +18,7 @@ FROM node:22-alpine AS runner
 
 WORKDIR /app
 
-RUN apk add --no-cache openssl tzdata
+RUN apk add --no-cache openssl tzdata fontconfig font-inter font-dejavu && fc-cache -f
 
 ENV NODE_ENV=production
 ENV TZ=America/Sao_Paulo

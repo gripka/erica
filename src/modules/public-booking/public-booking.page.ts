@@ -4,6 +4,7 @@ import {
   VERNAPSI_APP_TOKENS,
   renderSocialMetaTags,
 } from '../legal/brand-theme';
+import { buildProfessionalBookingDescription } from './booking-og-image';
 
 function escapeHtml(value: string): string {
   return value
@@ -17,38 +18,54 @@ function escapeHtml(value: string): string {
 export function renderPublicBookingPage(options: {
   slug: string;
   professionalName?: string;
+  crp?: string | null;
+  headline?: string | null;
+  offersOnline?: boolean;
+  offersInPerson?: boolean;
+  ogVersion?: string;
   notFound?: boolean;
   site?: PublicSiteConfig;
 }): string {
-  const safeName = options.professionalName
-    ? escapeHtml(options.professionalName)
-    : 'VernaPsi';
+  const rawProfName = options.professionalName?.trim() || '';
+  const safeName = rawProfName ? escapeHtml(rawProfName) : 'Agendamento';
   const pageTitle = options.notFound
-    ? 'Agenda não encontrada — VernaPsi'
-    : `Agendar consulta — ${safeName} | VernaPsi`;
-  const rawProfName = options.professionalName?.trim();
+    ? 'Agenda não encontrada'
+    : rawProfName
+      ? `Agendar consulta — ${safeName}`
+      : 'Agendar consulta';
+  const encodedSlug = encodeURIComponent(options.slug);
+  const ogImagePath = options.ogVersion
+    ? `/agendar/${encodedSlug}/og-image.png?v=${encodeURIComponent(options.ogVersion)}`
+    : `/agendar/${encodedSlug}/og-image.png`;
   const socialMetaTags = options.notFound
     ? renderSocialMetaTags({
-        title: 'VernaPsi: Agendamento online para psicólogos',
-        description:
-          'Agende sua consulta psicológica online ou presencial de forma prática e segura pelo VernaPsi.',
-        path: '/',
+        title: 'Agenda não encontrada',
+        description: 'Este link de agendamento não está disponível no momento.',
+        siteName: 'Agendamento',
+        path: '/agendar',
         site: options.site,
         robots: 'noindex',
       })
     : renderSocialMetaTags({
         title: rawProfName
-          ? `Agendar consulta · ${rawProfName} | VernaPsi`
-          : 'Agendar consulta · VernaPsi',
+          ? `Agendar consulta — ${rawProfName}`
+          : 'Agendar consulta',
         description: rawProfName
-          ? `Escolha o melhor dia e horário para agendar sua consulta com ${rawProfName} pelo VernaPsi.`
-          : 'Escolha o melhor dia e horário para agendar sua consulta pelo VernaPsi.',
-        path: `/agendar/${encodeURIComponent(options.slug)}`,
+          ? buildProfessionalBookingDescription({
+              name: rawProfName,
+              crp: options.crp,
+              offersOnline: options.offersOnline,
+              offersInPerson: options.offersInPerson,
+            })
+          : 'Escolha o melhor horário para sua consulta.',
+        siteName: rawProfName || 'Agendamento',
+        path: `/agendar/${encodedSlug}`,
+        imagePath: ogImagePath,
         site: options.site,
         robots: 'noindex',
         imageAlt: rawProfName
-          ? `Agendar consulta com ${rawProfName} no VernaPsi`
-          : undefined,
+          ? `Agendamento com ${rawProfName}`
+          : 'Agendamento de consulta',
       });
   const serializedSlug = JSON.stringify(options.slug).replace(/</g, '\\u003c');
 
@@ -499,6 +516,24 @@ ${VERNAPSI_APP_TOKENS}
       width: 100%;
     }
 
+    .cal-grid {
+      min-height: 294px;
+      align-content: start;
+    }
+
+    #step-1 {
+      min-height: 386px;
+    }
+
+    @media (max-width: 480px) {
+      .cal-grid {
+        min-height: 264px;
+      }
+      #step-1 {
+        min-height: 356px;
+      }
+    }
+
     .weekdays {
       margin-bottom: 6px;
     }
@@ -572,7 +607,7 @@ ${VERNAPSI_APP_TOKENS}
       display: flex;
       flex-direction: column;
       gap: 12px;
-      min-height: 364px;
+      min-height: 386px;
     }
 
     .bk-cal-sk-bar {
@@ -1884,6 +1919,13 @@ ${VERNAPSI_APP_TOKENS}
           el.calGrid.appendChild(btn);
         }
 
+        const totalRenderedCells = leadingBlanks + daysInMonth;
+        for (let t = totalRenderedCells; t < 42; t += 1) {
+          const trail = document.createElement('div');
+          trail.setAttribute('aria-hidden', 'true');
+          el.calGrid.appendChild(trail);
+        }
+
         if (monthDirection && !prefersReducedMotion()) {
           var dirClass = monthDirection === 'prev' ? 'month-prev' : 'month-next';
           el.calGrid.classList.remove('month-switching', 'month-next', 'month-prev');
@@ -1939,9 +1981,27 @@ ${VERNAPSI_APP_TOKENS}
             btn.type = 'button';
             btn.className = 'slot-btn';
             btn.textContent = slot.time;
+            if (slot.inPersonAvailable === false && state.professional && state.professional.offersOnline && state.professional.offersInPerson) {
+              btn.title = 'Disponível apenas Online (sala presencial ocupada)';
+            }
             btn.addEventListener('click', function () {
               state.selectedTime = slot.time;
+              state.selectedSlotInPersonAvailable = slot.inPersonAvailable !== false;
               el.summaryDateTime.textContent = (dayInfo ? dayInfo.label : dateIso) + ' às ' + slot.time;
+              if (state.professional) {
+                var bothMod = state.professional.offersOnline !== false && state.professional.offersInPerson !== false;
+                if (bothMod && slot.inPersonAvailable === false) {
+                  state.selectedModality = 'ONLINE';
+                  el.modInperson.disabled = true;
+                  el.modInpersonLabel.style.opacity = '0.55';
+                  el.modInpersonLabel.title = 'Sala presencial ocupada neste horário';
+                } else {
+                  el.modInperson.disabled = false;
+                  el.modInpersonLabel.style.opacity = '';
+                  el.modInpersonLabel.title = '';
+                }
+                updateModalityUI();
+              }
               updateBookingReview();
               showError('');
               showStep(3);

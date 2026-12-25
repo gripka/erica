@@ -517,8 +517,8 @@ describe('Customizable Professional Letterhead (Settings, Private WebP Assets & 
 
     const [panelRes, baseCssRes, appJsRes] = await Promise.all([
       app.inject({ method: 'GET', url: '/painel/configuracoes', headers: { cookie: cookieA } }),
-      app.inject({ method: 'GET', url: '/panel-base.css?v=13' }),
-      app.inject({ method: 'GET', url: '/panel-app.js?v=12' }),
+      app.inject({ method: 'GET', url: '/panel-base.css?v=18' }),
+      app.inject({ method: 'GET', url: '/panel-app.js?v=17' }),
     ]);
 
     expect(panelRes.statusCode).toBe(200);

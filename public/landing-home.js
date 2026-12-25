@@ -97,7 +97,7 @@
 
   // 3. Soft tactile button press/release (matches /painel feel)
   if (canAnimate) {
-    var btnSel = '.btn, .compare-pill-btn, .compare-expand-btn, .lh-demo-pill, .lh-demo-swatch, .insight-demo-pill, .insight-demo-chip, .lightbox-privacy-btn, .lightbox-close';
+    var btnSel = '.btn, .compare-pill-btn, .compare-expand-btn, .lh-demo-pill, .lh-demo-swatch, .insight-demo-pill, .insight-demo-chip, .lightbox-privacy-btn, .lightbox-close, .plan-cta-primary, .cmp-col-btn, .cmp-mobile-tab, .waitlist-submit-btn';
     var pressedEl = null;
 
     var releaseBtn = function () {
@@ -388,16 +388,234 @@
     }
   });
 
-  // 7. Fluid FAQ accordion (grid-template-rows 0fr -> 1fr)
+  // 7. Fluid FAQ accordion (GSAP real-height for [data-gsap-accordion], CSS grid fallback elsewhere)
   document.querySelectorAll('.faq-trigger').forEach(function (trigger) {
     trigger.addEventListener('click', function () {
       var item = trigger.closest('.faq-item');
       if (!item) return;
+      var list = item.closest('[data-gsap-accordion]');
+      var panel = item.querySelector('.faq-panel');
       var willOpen = !item.classList.contains('is-open');
+
+      if (list && panel && canAnimate) {
+        gsap.killTweensOf(panel);
+        if (willOpen) {
+          item.classList.add('is-open');
+          trigger.setAttribute('aria-expanded', 'true');
+          panel.style.overflow = 'hidden';
+          panel.style.gridTemplateRows = '1fr';
+          var targetH = panel.scrollHeight;
+          gsap.fromTo(
+            panel,
+            { height: 0, opacity: 0.4 },
+            {
+              height: targetH,
+              opacity: 1,
+              duration: 0.32,
+              ease: 'power3.out',
+              overwrite: 'auto',
+              onComplete: function () {
+                panel.style.height = 'auto';
+                panel.style.overflow = '';
+                panel.style.opacity = '';
+              }
+            }
+          );
+        } else {
+          var currentH = panel.scrollHeight;
+          trigger.setAttribute('aria-expanded', 'false');
+          panel.style.overflow = 'hidden';
+          gsap.fromTo(
+            panel,
+            { height: currentH, opacity: 1 },
+            {
+              height: 0,
+              opacity: 0.3,
+              duration: 0.22,
+              ease: 'power2.inOut',
+              overwrite: 'auto',
+              onComplete: function () {
+                item.classList.remove('is-open');
+                panel.style.height = '';
+                panel.style.overflow = '';
+                panel.style.opacity = '';
+                panel.style.gridTemplateRows = '';
+              }
+            }
+          );
+        }
+        return;
+      }
+
       item.classList.toggle('is-open', willOpen);
       trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
     });
   });
+
+  // 9. Interactive Plans Controller (cards, comparison table, mobile tabs & waitlist form sync)
+  var plansGrid = document.getElementById('plans-grid');
+  var planCards = plansGrid ? Array.prototype.slice.call(plansGrid.querySelectorAll('[data-plan-card]')) : [];
+  if (plansGrid && planCards.length > 0) {
+    var compareWrap = document.getElementById('compare-table-wrap');
+    var selectTriggers = Array.prototype.slice.call(document.querySelectorAll('[data-select-plan]'));
+    var wlPlanSelect = document.getElementById('wl-plan');
+    var wlFormEl = document.getElementById('plans-waitlist-form');
+    var validPlans = { solo: true, shared_room: true, clinic: true };
+
+    var isDesktopCards = function () {
+      return !window.matchMedia || window.matchMedia('(min-width: 961px)').matches;
+    };
+
+    var resolveInitialPlan = function () {
+      try {
+        var params = new URLSearchParams(window.location.search || '');
+        var fromQuery = params.get('plano');
+        if (fromQuery && validPlans[fromQuery]) return fromQuery;
+      } catch (_e) {}
+      var preselected = plansGrid.querySelector('.plan-card.is-selected');
+      var fromDom = preselected ? preselected.getAttribute('data-plan-card') : '';
+      return fromDom && validPlans[fromDom] ? fromDom : 'shared_room';
+    };
+
+    var selectPlan = function (tier, animate) {
+      if (!tier || !validPlans[tier]) return;
+      var desktopLift = isDesktopCards();
+
+      if (gsap) {
+        gsap.killTweensOf(planCards);
+      }
+
+      planCards.forEach(function (card) {
+        var cardTier = card.getAttribute('data-plan-card');
+        var isActive = cardTier === tier;
+        card.classList.toggle('is-selected', isActive);
+        card.setAttribute('aria-checked', isActive ? 'true' : 'false');
+
+        var cta = card.querySelector('.plan-cta-primary');
+        if (cta) {
+          cta.classList.toggle('btn-primary', isActive);
+          cta.classList.toggle('btn-secondary', !isActive);
+        }
+
+        if (canAnimate) {
+          var targetY = isActive && desktopLift ? -3 : 0;
+          if (animate) {
+            gsap.to(card, {
+              y: targetY,
+              duration: 0.24,
+              ease: 'power2.out',
+              overwrite: 'auto'
+            });
+          } else {
+            gsap.set(card, { y: targetY });
+          }
+        } else if (gsap) {
+          gsap.set(card, { y: 0 });
+        }
+      });
+
+      if (compareWrap) {
+        compareWrap.setAttribute('data-selected-plan', tier);
+      }
+
+      selectTriggers.forEach(function (btn) {
+        var isMatch = btn.getAttribute('data-select-plan') === tier;
+        btn.classList.toggle('is-active', isMatch);
+        if (btn.getAttribute('role') === 'tab') {
+          btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+        } else {
+          btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+        }
+      });
+
+      if (wlPlanSelect) {
+        wlPlanSelect.value = tier;
+      }
+      if (wlFormEl) {
+        wlFormEl.setAttribute('data-active-plan', tier);
+      }
+    };
+
+    planCards.forEach(function (card, idx) {
+      card.addEventListener('click', function (ev) {
+        if (ev.target && typeof ev.target.closest === 'function' && ev.target.closest('a, button')) {
+          return;
+        }
+        selectPlan(card.getAttribute('data-plan-card') || 'shared_room', true);
+      });
+
+      card.addEventListener('keydown', function (ev) {
+        if (ev.target && ev.target !== card) return;
+        var key = ev.key;
+        if (key === 'Enter' || key === ' ') {
+          ev.preventDefault();
+          selectPlan(card.getAttribute('data-plan-card') || 'shared_room', true);
+        } else if (key === 'ArrowRight' || key === 'ArrowDown') {
+          ev.preventDefault();
+          var next = planCards[(idx + 1) % planCards.length];
+          if (next) {
+            next.focus();
+            selectPlan(next.getAttribute('data-plan-card') || 'shared_room', true);
+          }
+        } else if (key === 'ArrowLeft' || key === 'ArrowUp') {
+          ev.preventDefault();
+          var prev = planCards[(idx - 1 + planCards.length) % planCards.length];
+          if (prev) {
+            prev.focus();
+            selectPlan(prev.getAttribute('data-plan-card') || 'shared_room', true);
+          }
+        }
+      });
+    });
+
+    selectTriggers.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var tier = btn.getAttribute('data-select-plan');
+        if (tier) selectPlan(tier, true);
+      });
+    });
+
+    if (wlPlanSelect) {
+      wlPlanSelect.addEventListener('change', function () {
+        if (validPlans[wlPlanSelect.value]) {
+          selectPlan(wlPlanSelect.value, false);
+        }
+      });
+    }
+
+    document.querySelectorAll('[data-waitlist-plan]').forEach(function (link) {
+      link.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var tier = link.getAttribute('data-waitlist-plan');
+        var section = document.getElementById('pedir-acesso');
+        var nameInput = document.getElementById('wl-name');
+        if (tier && validPlans[tier]) {
+          selectPlan(tier, true);
+        }
+        if (section) {
+          ev.preventDefault();
+          section.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+          if (nameInput && typeof nameInput.focus === 'function') {
+            setTimeout(function () {
+              try { nameInput.focus({ preventScroll: true }); } catch (_e) { nameInput.focus(); }
+            }, reducedMotion ? 0 : 420);
+          }
+        }
+      });
+    });
+
+    window.addEventListener('resize', function () {
+      if (!gsap) return;
+      var lift = canAnimate && isDesktopCards();
+      planCards.forEach(function (card) {
+        gsap.set(card, {
+          y: card.classList.contains('is-selected') && lift ? -3 : 0
+        });
+      });
+    }, { passive: true });
+
+    selectPlan(resolveInitialPlan(), false);
+  }
 
   // 8. Zero-scroll accessible screenshot lightbox (Esc, backdrop close & Privacy Mode toggle)
   var lightbox = document.getElementById('landing-lightbox');

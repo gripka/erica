@@ -12,6 +12,15 @@ import {
   createRequireAdmin,
 } from '../auth/auth.middleware';
 import { AuthService } from '../auth/auth.service';
+import {
+  PLAN_TIERS,
+  SUBSCRIPTION_STATUSES,
+  entitlementOverridesSchema,
+} from '../entitlements/entitlements';
+import {
+  AccessCodeError,
+  AccessCodesService,
+} from '../invites/access-codes.service';
 import { renderAdminPage } from './admin.page';
 import { AdminService, AdminServiceError } from './admin.service';
 
@@ -28,6 +37,11 @@ const accountIdParamsSchema = z.object({
 
 const accountStatusActionSchema = z.object({
   action: z.enum(['approve', 'suspend', 'reactivate']),
+  planTier: z.enum(PLAN_TIERS).optional(),
+  subscriptionStatus: z.enum(['active', 'trialing']).optional(),
+  status: z.enum(['active', 'trialing']).optional(),
+  trialDays: z.coerce.number().int().min(1).max(365).optional(),
+  reason: z.string().trim().max(300).optional(),
 });
 
 const updatePlatformSettingsSchema = z.object({
@@ -36,6 +50,68 @@ const updatePlatformSettingsSchema = z.object({
 
 const auditLogsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(40),
+  actorSource: z.enum(['all', 'admin', 'gateway', 'system']).default('all'),
+  search: z.string().trim().max(100).optional(),
+});
+
+const subscriptionsQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  status: z.enum(['all', ...SUBSCRIPTION_STATUSES]).default('all'),
+  planTier: z.enum(['all', ...PLAN_TIERS]).default('all'),
+});
+
+const subscriptionIdParamsSchema = z.object({
+  subscriptionId: z.string().uuid('Identificador de assinatura inválido.'),
+});
+
+const updateSubscriptionBodySchema = z.object({
+  planTier: z.enum(PLAN_TIERS).optional(),
+  status: z.enum(SUBSCRIPTION_STATUSES).optional(),
+  currentPeriodEnd: z.string().trim().max(64).nullable().optional(),
+  graceUntil: z.string().trim().max(64).nullable().optional(),
+  manualLockUntil: z.string().trim().max(64).nullable().optional(),
+  entitlementOverrides: entitlementOverridesSchema.optional(),
+  restoreDefaults: z.boolean().optional(),
+  adminNote: z.string().max(500).nullable().optional(),
+  reason: z
+    .string({ required_error: 'Informe o motivo da alteração.' })
+    .trim()
+    .min(5, 'Informe o motivo da alteração (mínimo de 5 caracteres).')
+    .max(400),
+});
+
+const createAccessCodeSchema = z.object({
+  planTier: z.enum(PLAN_TIERS).default('solo'),
+  boundEmail: z
+    .string()
+    .trim()
+    .email('E-mail restrito inválido.')
+    .max(160)
+    .optional()
+    .nullable()
+    .or(z.literal('')),
+  maxUses: z.coerce.number().int().min(1).max(100).default(1),
+  expiresInDays: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(365)
+    .nullable()
+    .optional(),
+  label: z.string().trim().max(120).nullable().optional(),
+  waitlistRequestId: z.string().uuid().nullable().optional(),
+});
+
+const accessCodeIdParamsSchema = z.object({
+  id: z.string().uuid('Identificador de código inválido.'),
+});
+
+const waitlistQuerySchema = z.object({
+  status: z.enum(['all', 'pending', 'invited', 'dismissed']).default('all'),
+});
+
+const waitlistStatusBodySchema = z.object({
+  status: z.enum(['pending', 'invited', 'dismissed']),
 });
 
 function extractRequestMeta(request: FastifyRequest) {
@@ -56,6 +132,7 @@ export async function registerAdminRoutes(
     prisma: PrismaClient;
     authService: AuthService;
     adminService: AdminService;
+    accessCodesService?: AccessCodesService;
     allowedOrigins?: Iterable<string>;
     adminRateLimiter?: MemoryRateLimiter;
   },
@@ -124,6 +201,9 @@ export async function registerAdminRoutes(
       if (error instanceof AdminServiceError) {
         return reply.status(error.statusCode).send({ error: error.message });
       }
+      if (error instanceof AccessCodeError) {
+        return reply.status(error.statusCode).send({ error: error.message });
+      }
       throw error;
     });
 
@@ -161,10 +241,32 @@ export async function registerAdminRoutes(
         actorId: request.professional!.id,
         targetId: params.data.id,
         action: body.data.action,
+        approvalPlanTier: body.data.planTier,
+        approvalSubscriptionStatus: body.data.subscriptionStatus ?? body.data.status,
+        approvalTrialDays: body.data.trialDays,
+        reason: body.data.reason,
         meta: extractRequestMeta(request),
       });
       return reply.status(200).send(updated);
     });
+
+    adminApi.post(
+      '/api/admin/accounts/:id/resend-approval-email',
+      async (request, reply) => {
+        const params = accountIdParamsSchema.safeParse(request.params);
+        if (!params.success) {
+          return reply.status(400).send({
+            error: 'Identificador de conta inválido.',
+          });
+        }
+        const result = await deps.adminService.resendApprovalEmail({
+          actorId: request.professional!.id,
+          targetId: params.data.id,
+          meta: extractRequestMeta(request),
+        });
+        return reply.status(200).send(result);
+      },
+    );
 
     adminApi.patch('/api/admin/settings', async (request, reply) => {
       const body = updatePlatformSettingsSchema.safeParse(request.body);
@@ -190,8 +292,158 @@ export async function registerAdminRoutes(
         });
       }
 
-      const data = await deps.adminService.listAuditLogs(query.data.limit);
+      const data = await deps.adminService.listAuditLogs({
+        limit: query.data.limit,
+        actorSource: query.data.actorSource,
+        search: query.data.search,
+      });
       return reply.status(200).send(data);
     });
+
+    adminApi.get('/api/admin/clinics', async (_request, reply) => {
+      const data = await deps.adminService.listClinics();
+      return reply.status(200).send(data);
+    });
+
+    adminApi.get('/api/admin/access-codes', async (_request, reply) => {
+      if (!deps.accessCodesService) {
+        return reply.status(503).send({ error: 'Serviço de convites indisponível.' });
+      }
+      const data = await deps.accessCodesService.listAccessCodes();
+      return reply.status(200).send(data);
+    });
+
+    adminApi.post('/api/admin/access-codes', async (request, reply) => {
+      if (!deps.accessCodesService) {
+        return reply.status(503).send({ error: 'Serviço de convites indisponível.' });
+      }
+      const parsed = createAccessCodeSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send({
+          error: parsed.error.issues[0]?.message ?? 'Dados inválidos para gerar o código.',
+        });
+      }
+      const created = await deps.accessCodesService.createAccessCode(
+        request.professional!.id,
+        {
+          planTier: parsed.data.planTier,
+          boundEmail: parsed.data.boundEmail ? parsed.data.boundEmail : null,
+          maxUses: parsed.data.maxUses,
+          expiresInDays:
+            parsed.data.expiresInDays !== undefined ? parsed.data.expiresInDays : null,
+          label: parsed.data.label ?? null,
+          waitlistRequestId: parsed.data.waitlistRequestId ?? null,
+        },
+        extractRequestMeta(request),
+      );
+      return reply.status(201).send(created);
+    });
+
+    const handleRevokeCode = async (request: FastifyRequest, reply: any) => {
+      if (!deps.accessCodesService) {
+        return reply.status(503).send({ error: 'Serviço de convites indisponível.' });
+      }
+      const params = accessCodeIdParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.status(400).send({ error: 'Identificador de código inválido.' });
+      }
+      const result = await deps.accessCodesService.revokeAccessCode(
+        request.professional!.id,
+        params.data.id,
+        extractRequestMeta(request),
+      );
+      return reply.status(200).send(result);
+    };
+
+    adminApi.delete('/api/admin/access-codes/:id', handleRevokeCode);
+    adminApi.post('/api/admin/access-codes/:id/revoke', handleRevokeCode);
+
+    adminApi.get('/api/admin/access-requests', async (request, reply) => {
+      if (!deps.accessCodesService) {
+        return reply.status(503).send({ error: 'Serviço de pedidos indisponível.' });
+      }
+      const query = waitlistQuerySchema.safeParse(request.query ?? {});
+      if (!query.success) {
+        return reply.status(400).send({ error: 'Filtro inválido.' });
+      }
+      const data = await deps.accessCodesService.listWaitlistRequests(query.data.status);
+      return reply.status(200).send(data);
+    });
+
+    adminApi.patch('/api/admin/access-requests/:id', async (request, reply) => {
+      if (!deps.accessCodesService) {
+        return reply.status(503).send({ error: 'Serviço de pedidos indisponível.' });
+      }
+      const params = accessCodeIdParamsSchema.safeParse(request.params);
+      const body = waitlistStatusBodySchema.safeParse(request.body ?? {});
+      if (!params.success || !body.success) {
+        return reply.status(400).send({ error: 'Dados inválidos para atualizar o pedido.' });
+      }
+      const updated = await deps.accessCodesService.updateWaitlistStatus(
+        request.professional!.id,
+        params.data.id,
+        body.data.status,
+        extractRequestMeta(request),
+      );
+      return reply.status(200).send(updated);
+    });
+
+    adminApi.get('/api/admin/subscriptions', async (request, reply) => {
+      const query = subscriptionsQuerySchema.safeParse(request.query);
+      if (!query.success) {
+        return reply.status(400).send({
+          error: 'Filtros inválidos para consulta de licenças.',
+        });
+      }
+
+      const data = await deps.adminService.listSubscriptions({
+        search: query.data.search,
+        status: query.data.status === 'all' ? undefined : query.data.status,
+        planTier: query.data.planTier === 'all' ? undefined : query.data.planTier,
+      });
+      return reply.status(200).send(data);
+    });
+
+    adminApi.put(
+      '/api/admin/subscriptions/:subscriptionId',
+      async (request, reply) => {
+        const params = subscriptionIdParamsSchema.safeParse(request.params);
+        const body = updateSubscriptionBodySchema.safeParse(request.body ?? {});
+        if (!params.success || !body.success) {
+          const firstIssue = body.success
+            ? undefined
+            : body.error.issues[0]?.message;
+          return reply.status(400).send({
+            error: firstIssue ?? 'Dados inválidos para atualização da assinatura.',
+          });
+        }
+
+        const updated = await deps.adminService.updateSubscription({
+          actorId: request.professional!.id,
+          subscriptionId: params.data.subscriptionId,
+          payload: body.data,
+        });
+        return reply.status(200).send(updated);
+      },
+    );
+
+    adminApi.get(
+      '/api/admin/subscriptions/:subscriptionId/audit',
+      async (request, reply) => {
+        const params = subscriptionIdParamsSchema.safeParse(request.params);
+        const query = auditLogsQuerySchema.safeParse(request.query);
+        if (!params.success || !query.success) {
+          return reply.status(400).send({
+            error: 'Parâmetros inválidos para histórico da assinatura.',
+          });
+        }
+
+        const data = await deps.adminService.listSubscriptionAuditLogs(
+          params.data.subscriptionId,
+          query.data.limit,
+        );
+        return reply.status(200).send(data);
+      },
+    );
   });
 }

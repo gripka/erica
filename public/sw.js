@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vernapsi-static-v27';
+const CACHE_NAME = 'vernapsi-static-v52';
 const STATIC_ASSET_ALLOWLIST = [
   '/apple-touch-icon.png?v=3',
   '/pwa-icon-192.png?v=3',
@@ -6,16 +6,16 @@ const STATIC_ASSET_ALLOWLIST = [
   '/pwa-icon-512-maskable.png?v=3',
   '/vernapsilogo2.png?v=2',
   '/vernapsiicon.png?v=2',
-  '/panel-base.css?v=13',
-  '/panel-motion.css?v=18',
+  '/panel-base.css?v=35',
+  '/panel-motion.css?v=31',
   '/vendor/gsap.min.js?v=1',
   '/vendor/gsap-flip.min.js?v=1',
   '/vendor/gsap-scrolltrigger.min.js?v=1',
-  '/landing-home.js?v=1',
-  '/panel-motion.js?v=13',
+  '/landing-home.js?v=4',
+  '/panel-motion.js?v=15',
   '/panel-editor.css?v=1',
   '/panel-editor.js?v=1',
-  '/panel-app.js?v=12',
+  '/panel-app.js?v=33',
   '/manifest.json',
 ];
 
@@ -32,7 +32,11 @@ function isAllowedStaticAsset(url) {
     path.startsWith('/painel/') ||
     path === '/login' ||
     path.startsWith('/anamnese/') ||
-    path.startsWith('/agendar/')
+    path.startsWith('/agendar/') ||
+    path === '/acesso' ||
+    path.startsWith('/acesso/') ||
+    path === '/aguardando-ativacao' ||
+    path.startsWith('/convite-consultorio/')
   ) {
     return false;
   }
