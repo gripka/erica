@@ -306,6 +306,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     entitlementsService,
     emailProvider,
     deps.env.APP_BASE_URL,
+    app.log,
   );
   const clinicFinanceService = new ClinicFinanceService(
     deps.prisma,

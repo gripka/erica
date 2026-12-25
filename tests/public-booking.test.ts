@@ -75,7 +75,7 @@ function makeProfessional(overrides: Partial<Professional> = {}): Professional {
   };
 }
 
-function buildTestEnv() {
+function buildTestEnv(overrides: Partial<Record<string, string>> = {}) {
   return loadEnv({
     NODE_ENV: 'test',
     DATABASE_URL: 'postgresql://user:pass@localhost:5432/test',
@@ -83,6 +83,7 @@ function buildTestEnv() {
     WHATSAPP_PROVIDER: 'disabled',
     ENABLE_DEV_ROUTES: 'false',
     REMINDER_ENABLED: 'true',
+    ...overrides,
   });
 }
 
@@ -792,7 +793,7 @@ describe('Public booking API & web page', () => {
       professionalInitials: 'CD',
     });
 
-    // 3. Confirmed booking email uses publicEmail as Reply-To and displayName as fromName — never leaking Google login email
+    // 3. Confirmed booking email uses publicEmail as Reply-To (for patient) and notifies professional via publicEmail — never leaking Google login email
     const bookRes = await app.inject({
       method: 'POST',
       url: '/api/public/professionals/psicologo-principal/appointments',
@@ -808,9 +809,72 @@ describe('Public booking API & web page', () => {
     });
     expect(bookRes.statusCode).toBe(201);
     expect(bookRes.json().appointment.professionalName).toBe('Dra. Camila Duarte');
-    expect(sentEmails).toHaveLength(1);
-    expect(sentEmails[0]?.replyTo).toBe('consultorio@camiladuarte.com.br');
-    expect(sentEmails[0]?.replyTo).not.toBe('pessoal.privado@gmail.com');
-    expect(sentEmails[0]?.fromName).toBe('Dra. Camila Duarte');
+    expect(sentEmails).toHaveLength(2);
+    const patientEmail = sentEmails.find((e) => e.to === 'marina@exemplo.com');
+    const profAlertEmail = sentEmails.find((e) => e.to === 'consultorio@camiladuarte.com.br');
+    expect(patientEmail).toBeDefined();
+    expect(patientEmail?.replyTo).toBe('consultorio@camiladuarte.com.br');
+    expect(patientEmail?.replyTo).not.toBe('pessoal.privado@gmail.com');
+    expect(patientEmail?.fromName).toBe('Dra. Camila Duarte');
+    expect(profAlertEmail).toBeDefined();
+    expect(profAlertEmail?.to).not.toBe('pessoal.privado@gmail.com');
+  });
+
+  it('sends pending booking request alerts to professional (fallback to Google login email) and patient (never leaking Google login email in Reply-To)', async () => {
+    const profPending = makeProfessional({
+      slug: 'dra-pendente',
+      requireBookingApproval: true,
+      email: 'login.privado@gmail.com',
+      publicEmail: null,
+      displayName: 'Dra. Helena Rocha',
+    });
+    const { prisma, targetDateIso } = createPrismaStub({ professional: profPending });
+    const sentEmails: Array<{ to: string; replyTo?: string; subject: string; text: string; html?: string }> = [];
+    const emailProvider = {
+      name: 'mock',
+      sendEmail: vi.fn().mockImplementation(async (input: { to: string; replyTo?: string; subject: string; text: string; html?: string }) => {
+        sentEmails.push(input);
+        return { sent: true, messageId: `req-${sentEmails.length}` };
+      }),
+    };
+
+    const app = await buildApp({
+      env: buildTestEnv({ APP_BASE_URL: 'https://vernapsi.com.br', EMAIL_PROVIDER: 'log' }),
+      prisma,
+      emailProvider,
+    });
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/public/professionals/dra-pendente/appointments',
+      payload: {
+        date: targetDateIso,
+        time: '09:00',
+        name: 'Rafael Lima',
+        phone: '11977776666',
+        email: 'rafael@exemplo.com',
+        modality: 'ONLINE',
+        lgpdConsent: true,
+      },
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().requiresApproval).toBe(true);
+    expect(res.json().appointment.status).toBe('PENDING');
+
+    expect(sentEmails).toHaveLength(2);
+    const profMail = sentEmails.find((e) => e.to === 'login.privado@gmail.com');
+    const patientMail = sentEmails.find((e) => e.to === 'rafael@exemplo.com');
+
+    expect(profMail).toBeDefined();
+    expect(profMail?.subject).toBe('Nova solicitação de agendamento — Rafael Lima');
+    expect(profMail?.html).toContain('https://vernapsi.com.br/painel/pedidos');
+    expect(profMail?.replyTo).toBe('suporte@vernapsi.com.br');
+
+    expect(patientMail).toBeDefined();
+    expect(patientMail?.subject).toBe('Solicitação de agendamento recebida — Dra. Helena Rocha');
+    expect(patientMail?.replyTo).toBe('suporte@vernapsi.com.br');
+    expect(patientMail?.replyTo).not.toBe('login.privado@gmail.com');
+    expect(patientMail?.text).not.toContain('login.privado@gmail.com');
+    expect(patientMail?.text).not.toContain('meet.google.com');
   });
 });

@@ -101,6 +101,7 @@ import {
   ProfessionalAvatarMode,
   resolveProfessionalAvatar,
   resolveProfessionalDisplayName,
+  resolveProfessionalPatientReplyTo,
   resolveProfessionalPublicEmail,
 } from '../profile/professional-identity';
 import { ProcessedAvatarResult } from '../profile/avatar-processor';
@@ -2906,7 +2907,7 @@ export class PanelService {
     const professionalDisplayName = resolveProfessionalDisplayName(
       appointment.professional,
     );
-    const professionalReplyEmail = resolveProfessionalPublicEmail(
+    const professionalPatientReplyTo = resolveProfessionalPatientReplyTo(
       appointment.professional,
     );
 
@@ -2925,7 +2926,7 @@ export class PanelService {
       appointmentId: mergedAppt.id,
       professionalName: professionalDisplayName,
       professionalCrp: appointment.professional.crp,
-      professionalEmail: professionalReplyEmail,
+      professionalEmail: professionalPatientReplyTo,
       clinicAddress: appointment.professional.clinicAddress,
       patientName,
       patientEmail: mergedAppt.patient.email,
@@ -3508,7 +3509,7 @@ export class PanelService {
       appointmentId: created.appointmentId,
       professionalName: resolveProfessionalDisplayName(professional),
       professionalCrp: professional.crp,
-      professionalEmail: resolveProfessionalPublicEmail(professional),
+      professionalEmail: resolveProfessionalPatientReplyTo(professional),
       clinicAddress: professional.clinicAddress,
       patientName: saved?.patient.name ?? patientName,
       patientEmail: saved?.patient.email ?? patientEmail,
@@ -3731,7 +3732,7 @@ export class PanelService {
         appointmentId: created.appointmentId,
         professionalName: resolveProfessionalDisplayName(professional),
         professionalCrp: professional.crp,
-        professionalEmail: resolveProfessionalPublicEmail(professional),
+        professionalEmail: resolveProfessionalPatientReplyTo(professional),
         clinicAddress: professional.clinicAddress,
         patientName: saved?.patient.name ?? patientName,
         patientEmail: saved?.patient.email ?? patientEmail,
@@ -6072,7 +6073,7 @@ export class PanelService {
         appointmentId: ctx.appointment.id,
         professionalName: resolveProfessionalDisplayName(ctx.professional),
         professionalCrp: ctx.professional.crp,
-        professionalEmail: resolveProfessionalPublicEmail(ctx.professional),
+        professionalEmail: resolveProfessionalPatientReplyTo(ctx.professional),
         patientName: ctx.patient.name ?? 'Paciente',
         patientEmail,
         startsAt: ctx.appointment.startsAt,

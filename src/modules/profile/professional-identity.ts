@@ -55,6 +55,37 @@ export function resolveProfessionalPublicEmail(
   return null;
 }
 
+/**
+ * Resolves the destination e-mail for notifications sent TO the professional
+ * (e.g., new booking requests and confirmed public appointments): uses the
+ * configured contact/public e-mail first, falling back to the Google login e-mail.
+ */
+export function resolveProfessionalNotificationEmail(
+  prof: Pick<ProfessionalIdentitySource, 'email' | 'publicEmail'>,
+): string | null {
+  return resolveProfessionalPublicEmail(prof);
+}
+
+/**
+ * Resolves the Reply-To header for e-mails sent TO patients.
+ * Strictly uses ONLY the professional's explicitly configured public/contact e-mail
+ * and NEVER exposes the private Google login e-mail (`prof.email`).
+ */
+export function resolveProfessionalPatientReplyTo(
+  prof: Pick<ProfessionalIdentitySource, 'publicEmail'>,
+  fallbackSupportEmail?: string | null,
+): string | undefined {
+  const custom = prof.publicEmail?.trim();
+  if (custom && custom.length > 0) {
+    return custom;
+  }
+  const fallback = fallbackSupportEmail?.trim();
+  if (fallback && fallback.length > 0) {
+    return fallback;
+  }
+  return undefined;
+}
+
 export function resolveProfessionalInitials(name?: string | null): string {
   const raw = (name ?? '').trim();
   if (!raw) return 'VP';

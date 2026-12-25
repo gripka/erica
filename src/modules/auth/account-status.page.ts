@@ -28,9 +28,10 @@ export function renderAccountStatusPage(options: {
   const heading = isSuspended
     ? 'Acesso temporariamente suspenso'
     : 'Sua conta aguarda aprovação';
+  const supportEmail = options.site?.supportEmail ?? 'suporte@vernapsi.com.br';
   const description = isSuspended
-    ? 'O acesso ao painel profissional e ao link público de agendamento foi pausado pela administração da plataforma. Caso precise de suporte, entre em contato com nossa equipe.'
-    : 'Recebemos seu cadastro com sucesso. Assim que sua conta profissional for aprovada, o acesso ao painel e ao seu link público de agendamento será liberado automaticamente.';
+    ? `O acesso ao painel profissional e ao link público de agendamento foi pausado pela administração da plataforma. Caso precise de suporte, fale com <a href="mailto:${escapeHtml(supportEmail)}" style="color:var(--primary);font-weight:600;text-decoration:none;">${escapeHtml(supportEmail)}</a>.`
+    : `Recebemos seu cadastro com sucesso. Assim que sua conta profissional for aprovada, o acesso ao painel e ao seu link público de agendamento será liberado automaticamente. Se precisar de ajuda, escreva para <a href="mailto:${escapeHtml(supportEmail)}" style="color:var(--primary);font-weight:600;text-decoration:none;">${escapeHtml(supportEmail)}</a>.`;
 
   const safeEmail = options.email ? escapeHtml(options.email) : null;
   const safeName = options.name ? escapeHtml(options.name) : null;

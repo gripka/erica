@@ -17,7 +17,8 @@ import {
   ProfessionalAvatarMode,
   resolveProfessionalAvatar,
   resolveProfessionalDisplayName,
-  resolveProfessionalPublicEmail,
+  resolveProfessionalNotificationEmail,
+  resolveProfessionalPatientReplyTo,
 } from '../profile/professional-identity';
 import {
   ClinicError,
@@ -555,24 +556,75 @@ export class PublicBookingService {
         : null;
 
     const professionalDisplayName = resolveProfessionalDisplayName(professional);
-    const professionalReplyEmail = resolveProfessionalPublicEmail(professional);
+    const professionalNotificationEmail =
+      resolveProfessionalNotificationEmail(professional);
+    const professionalPatientReplyTo =
+      resolveProfessionalPatientReplyTo(professional);
 
     if (initialStatus === AppointmentStatus.CONFIRMED) {
-      await this.confirmationEmailService?.sendInitialConfirmation({
-        professionalId: professional.id,
-        appointmentId: created.appointmentId,
-        professionalName: professionalDisplayName,
-        professionalCrp: professional.crp,
-        professionalEmail: professionalReplyEmail,
-        clinicAddress,
-        patientName: trimmedName,
-        patientEmail: patient.email ?? null,
-        startsAt: created.startsAt,
-        endsAt: created.endsAt,
-        timezone: professional.timezone,
-        modality,
-        meetingUrl,
-      });
+      await Promise.all([
+        this.confirmationEmailService?.sendInitialConfirmation({
+          professionalId: professional.id,
+          appointmentId: created.appointmentId,
+          professionalName: professionalDisplayName,
+          professionalCrp: professional.crp,
+          professionalEmail: professionalPatientReplyTo,
+          clinicAddress,
+          patientName: trimmedName,
+          patientEmail: patient.email ?? null,
+          startsAt: created.startsAt,
+          endsAt: created.endsAt,
+          timezone: professional.timezone,
+          modality,
+          meetingUrl,
+        }),
+        this.confirmationEmailService?.sendConfirmedBookingAlertToProfessional({
+          professionalId: professional.id,
+          appointmentId: created.appointmentId,
+          professionalName: professionalDisplayName,
+          professionalEmail: professionalNotificationEmail,
+          patientName: trimmedName,
+          patientPhone: normalizedPhone,
+          patientEmail: patient.email ?? null,
+          startsAt: created.startsAt,
+          endsAt: created.endsAt,
+          timezone: professional.timezone,
+          modality,
+          clinicAddress,
+          meetingUrl,
+        }),
+      ]);
+    } else if (initialStatus === AppointmentStatus.PENDING) {
+      await Promise.all([
+        this.confirmationEmailService?.sendNewBookingRequestToProfessional({
+          professionalId: professional.id,
+          appointmentId: created.appointmentId,
+          professionalName: professionalDisplayName,
+          professionalEmail: professionalNotificationEmail,
+          patientName: trimmedName,
+          patientPhone: normalizedPhone,
+          patientEmail: patient.email ?? null,
+          startsAt: created.startsAt,
+          endsAt: created.endsAt,
+          timezone: professional.timezone,
+          modality,
+          clinicAddress,
+        }),
+        this.confirmationEmailService?.sendBookingRequestReceivedToPatient({
+          professionalId: professional.id,
+          appointmentId: created.appointmentId,
+          professionalName: professionalDisplayName,
+          professionalCrp: professional.crp,
+          professionalEmail: professionalPatientReplyTo,
+          clinicAddress,
+          patientName: trimmedName,
+          patientEmail: patient.email ?? null,
+          startsAt: created.startsAt,
+          endsAt: created.endsAt,
+          timezone: professional.timezone,
+          modality,
+        }),
+      ]);
     }
 
     const whatsappUrl = buildWhatsAppConfirmationUrl({

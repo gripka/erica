@@ -7,8 +7,10 @@ import {
 } from '@prisma/client';
 import { DateTime } from 'luxon';
 import { createHash, randomBytes } from 'node:crypto';
+import { resolvePublicSiteConfig } from '../../config/public-url';
+import { maskEmail } from '../../lib/phone';
 import { AvailableDay, TimeSlot } from '../../providers/calendar/calendar.provider';
-import { EmailProvider } from '../../providers/email/email.provider';
+import { EmailLogger, EmailProvider } from '../../providers/email/email.provider';
 import {
   Entitlements,
   assertCapability,
@@ -234,6 +236,7 @@ export class ClinicService {
     private readonly entitlementsService: EntitlementsService,
     private readonly emailProvider?: EmailProvider,
     private readonly appBaseUrl = 'https://vernapsi.com.br',
+    private readonly logger?: EmailLogger,
   ) {}
 
   private hasClinicModels(): boolean {
@@ -1336,18 +1339,22 @@ export class ClinicService {
     });
 
     const invitePath = `/convite-consultorio/${rawToken}`;
-    const baseUrl = (this.appBaseUrl || 'https://vernapsi.com.br').replace(/\/+$/, '');
-    const inviteUrl = `${baseUrl}${invitePath}`;
+    const site = resolvePublicSiteConfig(this.appBaseUrl);
+    const inviteUrl = `${site.baseUrl}${invitePath}`;
 
     let emailSent = false;
     if (this.emailProvider && this.emailProvider.name !== 'disabled') {
       const clinicName = membership.clinic.name;
       const safeClinicName = escapeHtml(clinicName);
       const safeInviteUrl = escapeHtml(inviteUrl);
+      const safeSupportEmail = escapeHtml(site.supportEmail);
+      const safeHost = escapeHtml(site.host);
+      const recipientHint = maskEmail(emailNormalized);
       try {
         const sendResult = await this.emailProvider.sendEmail({
           to: emailNormalized,
-          subject: `Convite para sala compartilhada · ${clinicName}`,
+          replyTo: site.supportEmail,
+          subject: `Convite para sala compartilhada — ${clinicName}`,
           text: [
             `Você foi convidado(a) para compartilhar a agenda física do consultório "${clinicName}" no VernaPsi.`,
             '',
@@ -1355,18 +1362,69 @@ export class ClinicService {
             '',
             'Seus pacientes, prontuários, evoluções e financeiro continuam 100% separados e visíveis apenas para você.',
             'Este link expira em 7 dias.',
+            '',
+            `VernaPsi — ${site.host} · Suporte: ${site.supportEmail}`,
           ].join('\n'),
-          html: `<div style="font-family:sans-serif;color:#112a1f;line-height:1.55;">
-  <h2 style="color:#134a31;margin-bottom:8px;">Convite para ${safeClinicName}</h2>
-  <p>Você foi convidado(a) para compartilhar salas físicas de atendimento no VernaPsi.</p>
-  <p><strong>Sigilo garantido:</strong> seus pacientes, prontuários, evoluções e financeiro continuam 100% separados e visíveis apenas para você.</p>
-  <p style="margin:20px 0;"><a href="${safeInviteUrl}" style="background:#134a31;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;">Ver e aceitar convite</a></p>
-  <p style="color:#4b6357;font-size:13px;">Este convite expira em 7 dias.</p>
-</div>`,
+          html: `<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f8f7f3;color:#18241d;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f8f7f3;padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <div style="max-width:540px;width:100%;margin:0 auto;background:#ffffff;border:1px solid #dfe5e0;border-radius:14px;padding:24px;box-sizing:border-box;text-align:left;">
+          <h2 style="color:#134a31;margin:0 0 10px;font-size:20px;line-height:1.3;">Convite para ${safeClinicName}</h2>
+          <p style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#18241d;">Você foi convidado(a) para compartilhar salas físicas de atendimento no VernaPsi.</p>
+          <p style="margin:0 0 18px;font-size:14px;line-height:1.55;color:#34473c;background:#f8f7f3;border:1px solid #dfe5e0;border-radius:10px;padding:12px 14px;"><strong>Sigilo garantido:</strong> seus pacientes, prontuários, evoluções e financeiro continuam 100% separados e visíveis apenas para você.</p>
+          <p style="margin:0 0 16px;"><a href="${safeInviteUrl}" style="display:inline-block;background:#134a31;color:#f8f7f3;padding:11px 18px;border-radius:9px;text-decoration:none;font-size:14px;font-weight:600;">Ver e aceitar convite</a></p>
+          <p style="color:#62756a;font-size:13px;margin:0 0 16px;">Este convite expira em 7 dias.</p>
+          <div style="padding-top:12px;border-top:1px solid #e6ece8;font-size:11px;color:#62756a;">VernaPsi &middot; ${safeHost} &middot; Suporte: <a href="mailto:${safeSupportEmail}" style="color:#134a31;text-decoration:none;">${safeSupportEmail}</a></div>
+        </div>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`,
         });
         emailSent = Boolean(sendResult.sent);
-      } catch {
+        if (emailSent) {
+          this.logger?.info?.(
+            {
+              provider: this.emailProvider.name,
+              kind: 'clinic_invite',
+              clinicId: membership.clinicId,
+              inviteId: invite.id,
+              recipientHint,
+              messageId: sendResult.messageId,
+            },
+            'E-mail de convite do consultório enviado com sucesso.',
+          );
+        } else {
+          this.logger?.warn?.(
+            {
+              provider: this.emailProvider.name,
+              kind: 'clinic_invite',
+              clinicId: membership.clinicId,
+              inviteId: invite.id,
+              recipientHint,
+              skippedReason: sendResult.skippedReason ?? 'provider_not_sent',
+            },
+            'E-mail de convite do consultório não enviado pelo provedor.',
+          );
+        }
+      } catch (error) {
         emailSent = false;
+        this.logger?.error(
+          {
+            err: error,
+            provider: this.emailProvider.name,
+            kind: 'clinic_invite',
+            clinicId: membership.clinicId,
+            inviteId: invite.id,
+            recipientHint,
+          },
+          'Falha ao enviar e-mail de convite do consultório.',
+        );
       }
     }
 

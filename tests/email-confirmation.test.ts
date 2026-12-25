@@ -9,7 +9,10 @@ import { OAuthGoogleCalendarApi, OAuthGoogleCalendarProvider } from '../src/prov
 import { LocalCalendarProvider } from '../src/providers/calendar/local-calendar.provider';
 import {
   AppointmentConfirmationEmailService,
+  buildBookingRequestReceivedPatientEmailContent,
+  buildConfirmedBookingProfessionalEmailContent,
   buildInitialConfirmationEmailContent,
+  buildNewBookingRequestProfessionalEmailContent,
   buildPixChargeEmailContent,
 } from '../src/providers/email/appointment-confirmation-email';
 import { DisabledEmailProvider } from '../src/providers/email/disabled-email.provider';
@@ -423,11 +426,15 @@ describe('Initial Confirmation Email Provider & Service', () => {
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       slug: 'dra-imediata',
       requireBookingApproval: false,
+      email: 'beatriz.login.privado@gmail.com',
+      publicEmail: null,
     });
     const profApproval = makeProfessional({
       id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
       slug: 'dra-aprovacao',
       requireBookingApproval: true,
+      email: 'aprovacao.login.privado@gmail.com',
+      publicEmail: 'consultorio@beatrizpsi.com.br',
       calendarProvider: 'GOOGLE',
       googleCalendarConnected: true,
       autoCreateGoogleMeet: true,
@@ -556,7 +563,7 @@ describe('Initial Confirmation Email Provider & Service', () => {
       oauthCalendarApiFactory: async () => fakeApi,
     });
 
-    // 1. Immediate booking WITH email -> sends initial confirmation email
+    // 1. Immediate booking WITH email -> sends initial confirmation to patient (replyTo falls back to suporte, NEVER private Google login email) + confirmed alert to professional
     const immediateRes = await app.inject({
       method: 'POST',
       url: '/api/public/professionals/dra-imediata/appointments',
@@ -571,12 +578,20 @@ describe('Initial Confirmation Email Provider & Service', () => {
       },
     });
     expect(immediateRes.statusCode).toBe(201);
-    expect(sentEmails).toHaveLength(1);
-    expect(sentEmails[0]?.to).toBe('marina@exemplo.com');
-    expect(sentEmails[0]?.replyTo).toBe('beatriz@exemplo.com');
-    expect(sentEmails[0]?.text).toContain('confirmação inicial');
+    expect(sentEmails).toHaveLength(2);
+    const immediatePatientMail = sentEmails.find((m) => m.to === 'marina@exemplo.com');
+    const immediateProfMail = sentEmails.find((m) => m.to === 'beatriz.login.privado@gmail.com');
+    expect(immediatePatientMail).toBeDefined();
+    expect(immediatePatientMail?.replyTo).toBe('suporte@ngtserver.com.br');
+    expect(immediatePatientMail?.replyTo).not.toBe('beatriz.login.privado@gmail.com');
+    expect(immediatePatientMail?.text).toContain('confirmação inicial');
+    expect(immediateProfMail).toBeDefined();
+    expect(immediateProfMail?.subject).toContain('Nova consulta confirmada');
+    expect(immediateProfMail?.subject).toContain('Marina Costa');
+    expect(immediateProfMail?.html).toContain('/painel/agenda');
+    expect(immediateProfMail?.replyTo).toBe('suporte@ngtserver.com.br');
 
-    // 2. Immediate booking WITHOUT email -> confirms 201 and sends nothing
+    // 2. Immediate booking WITHOUT patient email -> confirms 201, skips patient email, still alerts professional
     const noEmailRes = await app.inject({
       method: 'POST',
       url: '/api/public/professionals/dra-imediata/appointments',
@@ -590,9 +605,11 @@ describe('Initial Confirmation Email Provider & Service', () => {
       },
     });
     expect(noEmailRes.statusCode).toBe(201);
-    expect(sentEmails).toHaveLength(1);
+    expect(sentEmails).toHaveLength(3);
+    expect(sentEmails[2]?.to).toBe('beatriz.login.privado@gmail.com');
+    expect(sentEmails[2]?.subject).toContain('Nova consulta confirmada');
 
-    // 3. Approval-required booking starts PENDING -> does NOT send confirmation email yet
+    // 3. Approval-required booking starts PENDING -> sends request alert to professional (publicEmail first) + request-received email to patient (no Meet link, replyTo = publicEmail)
     const pendingRes = await app.inject({
       method: 'POST',
       url: '/api/public/professionals/dra-aprovacao/appointments',
@@ -608,9 +625,26 @@ describe('Initial Confirmation Email Provider & Service', () => {
     });
     expect(pendingRes.statusCode).toBe(201);
     expect(pendingRes.json().appointment.status).toBe('PENDING');
-    expect(sentEmails).toHaveLength(1);
+    expect(sentEmails).toHaveLength(5);
+    const pendingBatch = sentEmails.slice(3, 5);
+    const pendingProfMail = pendingBatch.find((m) => m.to === 'consultorio@beatrizpsi.com.br');
+    const pendingPatientMail = pendingBatch.find((m) => m.to === 'clara@exemplo.com');
+    expect(pendingProfMail).toBeDefined();
+    expect(pendingProfMail?.subject).toBe('Nova solicitação de agendamento — Clara Mendes');
+    expect(pendingProfMail?.text).toContain('Online');
+    expect(pendingProfMail?.text).toContain('(11) 98888-3333');
+    expect(pendingProfMail?.text).toContain('clara@exemplo.com');
+    expect(pendingProfMail?.html).toContain('/painel/pedidos');
+    expect(pendingProfMail?.replyTo).toBe('suporte@ngtserver.com.br');
+    expect(pendingPatientMail).toBeDefined();
+    expect(pendingPatientMail?.subject).toBe('Solicitação de agendamento recebida — Dra. Beatriz Oliveira');
+    expect(pendingPatientMail?.replyTo).toBe('consultorio@beatrizpsi.com.br');
+    expect(pendingPatientMail?.replyTo).not.toBe('aprovacao.login.privado@gmail.com');
+    expect(pendingPatientMail?.text).toContain('aguarda confirmação');
+    expect(pendingPatientMail?.text).not.toContain('meet.google.com');
+    expect(pendingPatientMail?.html).not.toContain('meet.google.com');
 
-    // 4. Panel approves PENDING -> syncs Meet & sends confirmation email with Meet link
+    // 4. Panel approves PENDING -> syncs Meet & sends confirmation email with Meet link and publicEmail Reply-To
     const approvalCookie = `agenda_session=${signToken({ pid: profApproval.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
     const approveRes = await app.inject({
       method: 'POST',
@@ -618,10 +652,11 @@ describe('Initial Confirmation Email Provider & Service', () => {
       headers: { cookie: approvalCookie },
     });
     expect(approveRes.statusCode).toBe(200);
-    expect(sentEmails).toHaveLength(2);
-    expect(sentEmails[1]?.to).toBe('clara@exemplo.com');
-    expect(sentEmails[1]?.replyTo).toBe('beatriz@exemplo.com');
-    expect(sentEmails[1]?.text).toContain('https://meet.google.com/ok-meet-link');
+    expect(sentEmails).toHaveLength(6);
+    expect(sentEmails[5]?.to).toBe('clara@exemplo.com');
+    expect(sentEmails[5]?.replyTo).toBe('consultorio@beatrizpsi.com.br');
+    expect(sentEmails[5]?.replyTo).not.toBe('aprovacao.login.privado@gmail.com');
+    expect(sentEmails[5]?.text).toContain('https://meet.google.com/ok-meet-link');
 
     // 5. Even if SMTP throws on immediate booking, appointment is STILL confirmed (201)
     shouldFailSmtp = true;
@@ -640,6 +675,105 @@ describe('Initial Confirmation Email Provider & Service', () => {
     });
     expect(smtpFailRes.statusCode).toBe(201);
     expect(smtpFailRes.json().appointment.status).toBe('CONFIRMED');
+  });
+
+  it('builds editorial VernaPsi request/confirmation templates with suporte@vernapsi.com.br footer, zero emojis, and masked-PII logging', async () => {
+    const startsAt = DateTime.fromISO('2026-12-26T14:00:00', {
+      zone: 'America/Sao_Paulo',
+    }).toJSDate();
+    const endsAt = DateTime.fromISO('2026-12-26T14:50:00', {
+      zone: 'America/Sao_Paulo',
+    }).toJSDate();
+
+    const patientReq = buildBookingRequestReceivedPatientEmailContent({
+      professionalId: 'prof-1',
+      appointmentId: 'apt-req-1',
+      professionalName: 'Dra. Beatriz Oliveira',
+      professionalCrp: '06/12345',
+      patientName: 'Lucas Almeida',
+      patientEmail: 'lucas@exemplo.com',
+      startsAt,
+      endsAt,
+      modality: AppointmentModality.ONLINE,
+      appBaseUrl: 'https://vernapsi.com.br',
+    });
+    expect(patientReq.subject).toBe('Solicitação de agendamento recebida — Dra. Beatriz Oliveira');
+    expect(patientReq.html).toContain('#f8f7f3');
+    expect(patientReq.html).toContain('#134a31');
+    expect(patientReq.html).toContain('suporte@vernapsi.com.br');
+    expect(patientReq.html).not.toContain('meet.google.com');
+    expect(patientReq.html).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
+
+    const profReq = buildNewBookingRequestProfessionalEmailContent({
+      professionalId: 'prof-1',
+      appointmentId: 'apt-req-1',
+      professionalName: 'Dra. Beatriz Oliveira',
+      professionalEmail: 'contato@beatriz.com.br',
+      patientName: 'Lucas Almeida',
+      patientPhone: '5511998877665',
+      patientEmail: 'lucas@exemplo.com',
+      startsAt,
+      endsAt,
+      modality: AppointmentModality.IN_PERSON,
+      clinicAddress: 'Av. Paulista, 1000',
+      appBaseUrl: 'https://vernapsi.com.br',
+    });
+    expect(profReq.subject).toBe('Nova solicitação de agendamento — Lucas Almeida');
+    expect(profReq.html).toContain('https://vernapsi.com.br/painel/pedidos');
+    expect(profReq.html).toContain('(11) 99887-7665');
+    expect(profReq.html).toContain('suporte@vernapsi.com.br');
+    expect(profReq.html).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
+
+    const profConfirmed = buildConfirmedBookingProfessionalEmailContent({
+      professionalId: 'prof-1',
+      appointmentId: 'apt-conf-1',
+      professionalName: 'Dra. Beatriz Oliveira',
+      professionalEmail: 'contato@beatriz.com.br',
+      patientName: 'Lucas Almeida',
+      patientPhone: '5511998877665',
+      patientEmail: 'lucas@exemplo.com',
+      startsAt,
+      endsAt,
+      modality: AppointmentModality.ONLINE,
+      meetingUrl: 'https://meet.google.com/xyz-1234-abc',
+      appBaseUrl: 'https://vernapsi.com.br',
+    });
+    expect(profConfirmed.subject).toBe('Nova consulta confirmada — Lucas Almeida');
+    expect(profConfirmed.html).toContain('https://vernapsi.com.br/painel/agenda');
+    expect(profConfirmed.html).toContain('suporte@vernapsi.com.br');
+
+    // Structured logging masks email PII and records Resend messageId
+    const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const sent: SendEmailInput[] = [];
+    const svc = new AppointmentConfirmationEmailService(
+      {
+        name: 'resend',
+        sendEmail: async (input) => {
+          sent.push(input);
+          return { sent: true, messageId: 're_msg_12345' };
+        },
+      },
+      logger,
+      'https://vernapsi.com.br',
+    );
+
+    const res = await svc.sendBookingRequestReceivedToPatient({
+      professionalId: 'prof-1',
+      appointmentId: 'apt-req-1',
+      professionalName: 'Dra. Beatriz Oliveira',
+      professionalEmail: null,
+      patientName: 'Lucas Almeida',
+      patientEmail: 'lucas.sigiloso@exemplo.com',
+      startsAt,
+      endsAt,
+      modality: AppointmentModality.ONLINE,
+    });
+    expect(res).toEqual({ sent: true, messageId: 're_msg_12345' });
+    expect(sent[0]?.replyTo).toBe('suporte@vernapsi.com.br');
+    expect(logger.info).toHaveBeenCalledTimes(1);
+    const loggedMeta = JSON.stringify(logger.info.mock.calls[0]?.[0] ?? {});
+    expect(loggedMeta).toContain('re_msg_12345');
+    expect(loggedMeta).not.toContain('lucas.sigiloso@exemplo.com');
   });
 
   it('respects invitePatientToGoogleEvent across insert, approved sync, and cancel while still creating Google Meet', async () => {

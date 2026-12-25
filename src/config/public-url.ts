@@ -17,10 +17,15 @@ export interface PublicSiteConfig {
   baseUrl: string;
   host: string;
   contactEmail: string;
+  privacyEmail: string;
+  supportEmail: string;
+  generalContactEmail: string;
 }
 
 const DEFAULT_PUBLIC_BASE_URL = 'https://vernapsi.com.br';
 const DEFAULT_PRIVACY_EMAIL = 'privacidade@vernapsi.com.br';
+const DEFAULT_SUPPORT_EMAIL = 'suporte@vernapsi.com.br';
+const DEFAULT_GENERAL_CONTACT_EMAIL = 'contato@vernapsi.com.br';
 
 function isLocalOrIpHost(hostname: string): boolean {
   const lower = hostname.toLowerCase();
@@ -89,29 +94,29 @@ export function resolvePublicSiteConfig(
 
   const baseUrl = `${parsed.protocol}//${parsed.host}`;
   const customEmail = contactEmailOverride?.trim();
-  if (customEmail) {
-    return {
-      baseUrl,
-      host: parsed.host,
-      contactEmail: customEmail,
-    };
-  }
-
-  if (isLocalOrIpHost(parsed.hostname)) {
-    return {
-      baseUrl,
-      host: parsed.host,
-      contactEmail: DEFAULT_PRIVACY_EMAIL,
-    };
-  }
-
+  const isLocal = isLocalOrIpHost(parsed.hostname);
   const rootDomain = parsed.hostname
     .toLowerCase()
     .replace(/^(www|agenda)\./, '');
+  const privacyEmail = customEmail
+    ? customEmail
+    : isLocal
+      ? DEFAULT_PRIVACY_EMAIL
+      : `privacidade@${rootDomain}`;
+  const supportEmail = isLocal
+    ? DEFAULT_SUPPORT_EMAIL
+    : `suporte@${rootDomain}`;
+  const generalContactEmail = isLocal
+    ? DEFAULT_GENERAL_CONTACT_EMAIL
+    : `contato@${rootDomain}`;
+
   return {
     baseUrl,
     host: parsed.host,
-    contactEmail: `privacidade@${rootDomain}`,
+    contactEmail: privacyEmail,
+    privacyEmail,
+    supportEmail,
+    generalContactEmail,
   };
 }
 
