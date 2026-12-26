@@ -261,6 +261,12 @@
         patientTimer: null,
         confirmHandler: null,
         confirmSubmitting: false,
+        seriesCancelSubmitting: false,
+        idempKeys: {
+          newAppointment: null,
+          evolution: null,
+          document: null
+        },
         apptDetailReqSeq: 0,
         pickerTarget: null,
         pickerMonthIso: '',
@@ -10183,7 +10189,28 @@
         updateNewConsultationSummary();
       }
 
+      function createIdempotencyKey() {
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+          return crypto.randomUUID();
+        }
+        return 'vp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+      }
+
+      function getOrCreateIdempKey(slot) {
+        if (!state.idempKeys) state.idempKeys = { newAppointment: null, evolution: null, document: null };
+        if (!state.idempKeys[slot]) {
+          state.idempKeys[slot] = createIdempotencyKey();
+        }
+        return state.idempKeys[slot];
+      }
+
+      function resetIdempKey(slot) {
+        if (!state.idempKeys) return;
+        state.idempKeys[slot] = null;
+      }
+
       async function openNewAppointmentScreen(prefill) {
+        resetIdempKey('newAppointment');
         var prevTab = state.activeTab;
         var targetDate = prepareNewAppointmentForm(prefill);
         var slotsUrl = '/api/panel/slots-preview?date=' + encodeURIComponent(targetDate);
@@ -15651,6 +15678,8 @@
       }
 
       async function openPatientProfile(patientId, initialPane) {
+        resetIdempKey('document');
+        resetIdempKey('evolution');
         showAlert('');
         showBoxError(el.pfError, '');
         var patUrl = '/api/panel/patients/' + encodeURIComponent(patientId);
@@ -15879,6 +15908,7 @@
       }
 
       function openEvolutionForm(evo, prefill) {
+        resetIdempKey('evolution');
         showBoxError(el.recEvoError, '');
         renderEvolutionAppointmentOptions();
         if (evo) {
@@ -20060,7 +20090,10 @@
           if (useSeriesEndpoint) {
             createRes = await apiFetch('/api/appointments/series', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                'Idempotency-Key': getOrCreateIdempKey('newAppointment')
+              },
               body: JSON.stringify({
                 patientId: state.ncSelectedPatient.id,
                 startDate: dateIso,
@@ -20081,10 +20114,14 @@
           } else {
             createRes = await apiFetch('/api/panel/appointments', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                'Idempotency-Key': getOrCreateIdempKey('newAppointment')
+              },
               body: JSON.stringify(body)
             });
           }
+          resetIdempKey('newAppointment');
           apiFetch('/api/panel/patients').then(function (d) { state.patients = d.patients || []; }).catch(function () {});
           state.ncMonthCache = {};
           state.agendaCursorIso = dateIso;
@@ -21992,9 +22029,13 @@
           } else {
             await apiFetch('/api/panel/patients/' + encodeURIComponent(state.currentPatientId) + '/evolutions', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                'Idempotency-Key': getOrCreateIdempKey('evolution')
+              },
               body: JSON.stringify(payload)
             });
+            resetIdempKey('evolution');
             showAlert('Evolução registrada com sucesso.', 'ok');
           }
           evoSavedOk = true;
@@ -22075,6 +22116,7 @@
       });
 
       el.pdocTemplate.addEventListener('change', function () {
+        resetIdempKey('document');
         var tplId = el.pdocTemplate.value;
         if (!tplId) return;
         var tpl = (state.docTemplates || []).find(function (t) { return t.id === tplId; });
@@ -22109,7 +22151,10 @@
         try {
           var res = await apiFetch('/api/panel/patients/' + encodeURIComponent(state.currentPatientId) + '/documents', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              'Idempotency-Key': getOrCreateIdempKey('document')
+            },
             body: JSON.stringify({
               templateId: el.pdocTemplate.value || null,
               title: title,
@@ -22117,6 +22162,7 @@
               content: content
             })
           });
+          resetIdempKey('document');
           showAlert('Documento emitido e salvo com sucesso.', 'ok');
           await loadPatientDocuments();
           if (res && res.document) {
@@ -24726,9 +24772,13 @@
       if (el.ssCancelBtn) el.ssCancelBtn.addEventListener('click', closeSeriesScopeModal);
       async function executeSeriesCancel(scope) {
         var ctx = state.pendingSeriesCancel;
-        if (!ctx || !ctx.appt || !ctx.appt.id) return;
+        if (!ctx || !ctx.appt || !ctx.appt.id || state.seriesCancelSubmitting) return;
+        state.seriesCancelSubmitting = true;
         var btn = scope === 'future' ? el.ssFutureBtn : el.ssSingleBtn;
+        var otherBtn = scope === 'future' ? el.ssSingleBtn : el.ssFutureBtn;
         setActionButtonBusy(btn, true, 'Cancelando...');
+        if (otherBtn) otherBtn.disabled = true;
+        if (el.ssCancelBtn) el.ssCancelBtn.disabled = true;
         try {
           var res = await apiFetch('/api/appointments/' + encodeURIComponent(ctx.appt.id) + '?scope=' + scope, {
             method: 'DELETE'
@@ -24746,7 +24796,10 @@
         } catch (err) {
           showAlert(err.message, 'error');
         } finally {
+          state.seriesCancelSubmitting = false;
           setActionButtonBusy(btn, false);
+          if (otherBtn) otherBtn.disabled = false;
+          if (el.ssCancelBtn) el.ssCancelBtn.disabled = false;
         }
       }
       if (el.ssSingleBtn) el.ssSingleBtn.addEventListener('click', function () { executeSeriesCancel('single'); });

@@ -48,7 +48,11 @@ import {
   recordClinicAuditLog,
 } from './rbac';
 
-export const ROOM_CONFLICT_MESSAGE = 'Esta sala já está ocupada neste horário.';
+import {
+  ROOM_CONFLICT_MESSAGE,
+  isRoomOverlapDbError,
+} from '../../lib/db-conflicts';
+export { ROOM_CONFLICT_MESSAGE, isRoomOverlapDbError };
 
 export const ACTIVE_ROOM_APPOINTMENT_STATUSES: AppointmentStatus[] = [
   AppointmentStatus.PENDING,
@@ -67,33 +71,6 @@ export class ClinicError extends Error {
     super(message);
     this.name = 'ClinicError';
   }
-}
-
-export function isRoomOverlapDbError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') {
-    return false;
-  }
-  const err = error as {
-    code?: unknown;
-    message?: unknown;
-    meta?: { code?: unknown; message?: unknown; driverAdapterError?: unknown };
-    cause?: { code?: unknown; message?: unknown };
-  };
-  if (err.code === '23P01') return true;
-  if (err.meta?.code === '23P01') return true;
-  if (err.cause?.code === '23P01') return true;
-  const combined = [
-    typeof err.message === 'string' ? err.message : '',
-    typeof err.meta?.message === 'string' ? err.meta.message : '',
-    typeof err.cause?.message === 'string' ? err.cause.message : '',
-  ]
-    .join(' ')
-    .toLowerCase();
-  return (
-    combined.includes('23p01') ||
-    combined.includes('appointments_room_time_excl') ||
-    combined.includes('conflicting key value violates exclusion constraint')
-  );
 }
 
 export function hashInviteToken(rawToken: string): string {

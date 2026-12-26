@@ -15,8 +15,9 @@ import {
 import { HolidaysService } from '../../services/holidays.service';
 import {
   ROOM_CONFLICT_MESSAGE,
-  isRoomOverlapDbError,
-} from '../../modules/clinic/clinic.service';
+  classifyAppointmentDbConflict,
+  getAppointmentConflictMessage,
+} from '../../lib/db-conflicts';
 import {
   AvailableDay,
   CalendarProvider,
@@ -353,6 +354,50 @@ export class LocalCalendarProvider implements CalendarProvider {
           }
         }
 
+        if (input.roomId) {
+          const txRaw = tx as unknown as {
+            $queryRaw?: (strings: TemplateStringsArray, ...values: unknown[]) => Promise<unknown>;
+            clinic?: {
+              findUnique?: (args: {
+                where: { id: string };
+                select: { turnaroundMinutes: true };
+              }) => Promise<{ turnaroundMinutes: number | null } | null>;
+            };
+          };
+          if (typeof txRaw.$queryRaw === 'function') {
+            await txRaw.$queryRaw`SELECT id FROM clinic_rooms WHERE id = ${input.roomId}::uuid FOR UPDATE`;
+          }
+          let turnaroundMinutes = 0;
+          if (input.clinicId && typeof txRaw.clinic?.findUnique === 'function') {
+            const clinicRow = await txRaw.clinic.findUnique({
+              where: { id: input.clinicId },
+              select: { turnaroundMinutes: true },
+            });
+            turnaroundMinutes = Math.max(0, clinicRow?.turnaroundMinutes ?? 0);
+          }
+          const turnaroundMs = turnaroundMinutes * 60_000;
+          const expandedStart = new Date(input.startsAt.getTime() - turnaroundMs);
+          const expandedEnd = new Date(input.endsAt.getTime() + turnaroundMs);
+          const roomConflict = await tx.appointment.findFirst({
+            where: {
+              roomId: input.roomId,
+              status: {
+                in: [
+                  AppointmentStatus.PENDING,
+                  AppointmentStatus.CONFIRMED,
+                  AppointmentStatus.COMPLETED,
+                ],
+              },
+              endsAt: { gt: expandedStart },
+              startsAt: { lt: expandedEnd },
+            },
+            select: { id: true },
+          });
+          if (roomConflict) {
+            throw new SlotUnavailableError(ROOM_CONFLICT_MESSAGE);
+          }
+        }
+
         const created = await tx.appointment.create({
           data: {
             professionalId: input.professionalId,
@@ -383,14 +428,9 @@ export class LocalCalendarProvider implements CalendarProvider {
         };
       });
     } catch (error) {
-      if (isRoomOverlapDbError(error)) {
-        throw new SlotUnavailableError(ROOM_CONFLICT_MESSAGE);
-      }
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        throw new SlotUnavailableError();
+      const conflictKind = classifyAppointmentDbConflict(error);
+      if (conflictKind) {
+        throw new SlotUnavailableError(getAppointmentConflictMessage(conflictKind));
       }
       throw error;
     }

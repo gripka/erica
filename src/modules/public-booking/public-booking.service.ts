@@ -21,10 +21,12 @@ import {
   resolveProfessionalPatientReplyTo,
 } from '../profile/professional-identity';
 import {
+  classifyAppointmentDbConflict,
+  getAppointmentConflictMessage,
+} from '../../lib/db-conflicts';
+import {
   ClinicError,
   ClinicService,
-  ROOM_CONFLICT_MESSAGE,
-  isRoomOverlapDbError,
 } from '../clinic/clinic.service';
 import { EntitlementsService } from '../entitlements/entitlements.service';
 import { SchedulingService } from '../scheduling/scheduling.service';
@@ -309,7 +311,7 @@ export class PublicBookingService {
 
   async getPublicProfessional(
     slug: string,
-    _modality?: AppointmentModality,
+    modality?: AppointmentModality,
   ): Promise<PublicProfessionalResponse> {
     const professional = await this.schedulingService.getProfessionalBySlug(slug);
     if (!professional) {
@@ -320,7 +322,7 @@ export class PublicBookingService {
       professional.id,
     );
 
-    const [rules, availableDays] = await Promise.all([
+    const [rules, rawAvailableDays] = await Promise.all([
       this.prisma.availabilityRule.findMany({
         where: { professionalId: professional.id, isActive: true },
         select: { dayOfWeek: true },
@@ -332,6 +334,47 @@ export class PublicBookingService {
           )
         : Promise.resolve([]),
     ]);
+
+    let availableDays = rawAvailableDays;
+    const mustFilterInPerson =
+      (!professional.offersOnline && professional.offersInPerson) ||
+      modality === AppointmentModality.IN_PERSON;
+    if (
+      isOperational &&
+      mustFilterInPerson &&
+      this.clinicService &&
+      rawAvailableDays.length > 0
+    ) {
+      const perDaySlots = await Promise.all(
+        rawAvailableDays.map((day) =>
+          this.schedulingService.getAvailableSlots(professional, day.dateIso),
+        ),
+      );
+      const flatSlots = perDaySlots.flat();
+      if (flatSlots.length > 0) {
+        const roomEval =
+          await this.clinicService.evaluatePublicSlotsRoomAvailability(
+            professional.id,
+            flatSlots,
+          );
+        if (roomEval.hasSharedRoomConstraint) {
+          let cursor = 0;
+          availableDays = rawAvailableDays
+            .map((day, idx) => {
+              const daySlots = perDaySlots[idx] ?? [];
+              let freeCount = 0;
+              for (let i = 0; i < daySlots.length; i += 1) {
+                if (roomEval.availableFlags[cursor + i]) {
+                  freeCount += 1;
+                }
+              }
+              cursor += daySlots.length;
+              return { ...day, slotsCount: freeCount };
+            })
+            .filter((day) => day.slotsCount > 0);
+        }
+      }
+    }
 
     const availableWeekdays = Array.from(
       new Set(rules.map((rule) => rule.dayOfWeek)),
@@ -582,8 +625,12 @@ export class PublicBookingService {
         lgpdConsentAt,
       });
     } catch (error) {
-      if (isRoomOverlapDbError(error)) {
-        throw new PublicBookingError(ROOM_CONFLICT_MESSAGE, 409);
+      const conflictKind = classifyAppointmentDbConflict(error);
+      if (conflictKind) {
+        throw new PublicBookingError(
+          getAppointmentConflictMessage(conflictKind),
+          409,
+        );
       }
       if (error instanceof SlotUnavailableError) {
         throw new PublicBookingError(error.message, 409);

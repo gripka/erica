@@ -178,7 +178,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
       );
       reply.header(
         'access-control-allow-headers',
-        'Content-Type,Authorization,X-API-Key,X-Webhook-Secret',
+        'Content-Type,Authorization,X-API-Key,X-Webhook-Secret,Idempotency-Key',
       );
       reply.header('vary', 'Origin');
       return reply.status(204).send();
@@ -475,6 +475,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   });
   await registerPublicBookingRoutes(app, {
     publicBookingService,
+    prisma: deps.prisma,
     env: deps.env,
   });
   await registerIntakeRoutes(app, {

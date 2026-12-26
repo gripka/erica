@@ -4104,7 +4104,7 @@ export function renderPanelPage(options?: {
   <script src="/panel-motion.js?v=15"></script>
   <script src="/panel-editor.js?v=1"></script>
   ${panelBootTag.trimStart()}
-  <script src="/panel-app.js?v=39"></script>
+  <script src="/panel-app.js?v=40"></script>
 </body>
 </html>`;
 }

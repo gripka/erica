@@ -861,7 +861,7 @@ function assertNoInlineHandlersAndValidScripts(html: string, cspHeader: string |
     expect(panelRes.body).toContain('<script nonce="');
     expect(panelRes.body).toContain('src="/vendor/gsap.min.js?v=1"');
     expect(panelRes.body).toContain('src="/vendor/gsap-flip.min.js?v=1"');
-    expect(panelRes.body).toContain('src="/panel-app.js?v=39"');
+    expect(panelRes.body).toContain('src="/panel-app.js?v=40"');
     expect(panelRes.body).not.toMatch(/cdnjs|jsdelivr|unpkg/i);
     const panelBaseCssRes = await app.inject({ method: 'GET', url: '/panel-base.css?v=42' });
     expect(panelBaseCssRes.statusCode).toBe(200);

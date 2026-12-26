@@ -1,8 +1,14 @@
-import { AppointmentModality } from '@prisma/client';
+import { AppointmentModality, PrismaClient } from '@prisma/client';
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AppEnv } from '../../config/env';
 import { resolvePublicSiteConfig } from '../../config/public-url';
+import {
+  IdempotencyConflictError,
+  IdempotencyValidationError,
+  executeWithIdempotency,
+  extractIdempotencyKey,
+} from '../../lib/idempotency';
 import { MemoryRateLimiter } from '../../lib/rate-limit';
 import { SlotUnavailableError } from '../../providers/calendar/local-calendar.provider';
 import {
@@ -54,6 +60,7 @@ export async function registerPublicBookingRoutes(
   app: FastifyInstance,
   deps: {
     publicBookingService: PublicBookingService;
+    prisma?: PrismaClient;
     publicBookingRateLimiter?: MemoryRateLimiter;
     publicReadRateLimiter?: MemoryRateLimiter;
     ogImageRateLimiter?: MemoryRateLimiter;
@@ -77,6 +84,15 @@ export async function registerPublicBookingRoutes(
     publicApp.setErrorHandler((error, _request, reply) => {
       if (error instanceof PublicBookingError) {
         return reply.status(error.statusCode).send({ error: error.message });
+      }
+      if (error instanceof IdempotencyValidationError) {
+        return reply.status(error.statusCode).send({ error: error.message });
+      }
+      if (error instanceof IdempotencyConflictError) {
+        return reply.status(error.statusCode).send({
+          error: error.message,
+          code: 'IDEMPOTENCY_CONFLICT',
+        });
       }
       if (error instanceof SlotUnavailableError) {
         return reply.status(409).send({ error: error.message });
@@ -165,20 +181,33 @@ export async function registerPublicBookingRoutes(
             });
         }
 
-        const result = await deps.publicBookingService.createPublicAppointment(
-          params.data.slug,
-          {
-            date: body.data.date,
-            time: body.data.time,
-            name: body.data.name,
-            phone: body.data.phone,
-            email: body.data.email || null,
-            modality: body.data.modality,
-            lgpdConsent: body.data.lgpdConsent,
+        const idempotencyKey = extractIdempotencyKey(request.headers);
+        const idempRes = await executeWithIdempotency({
+          prisma: deps.prisma,
+          scope: 'public:appointments:create',
+          actorKey: params.data.slug,
+          idempotencyKey,
+          requestPayload: body.data,
+          execute: async () => {
+            const result = await deps.publicBookingService.createPublicAppointment(
+              params.data.slug,
+              {
+                date: body.data.date,
+                time: body.data.time,
+                name: body.data.name,
+                phone: body.data.phone,
+                email: body.data.email || null,
+                modality: body.data.modality,
+                lgpdConsent: body.data.lgpdConsent,
+              },
+            );
+            return { statusCode: 201, body: result };
           },
-        );
-
-        return reply.status(201).send(result);
+        });
+        if (idempRes.replayed) {
+          reply.header('idempotency-replayed', 'true');
+        }
+        return reply.status(idempRes.statusCode).send(idempRes.body);
       },
     );
 

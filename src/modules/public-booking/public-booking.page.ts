@@ -1652,7 +1652,26 @@ ${VERNAPSI_APP_TOKENS}
         selectedModality: 'ONLINE',
         currentStep: null,
         isSubmitting: false,
+        bookingIdempotencyKey: null,
       };
+
+      function createBookingIdempotencyKey() {
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+          return crypto.randomUUID();
+        }
+        return 'bk-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+      }
+
+      function getBookingIdempotencyKey() {
+        if (!state.bookingIdempotencyKey) {
+          state.bookingIdempotencyKey = createBookingIdempotencyKey();
+        }
+        return state.bookingIdempotencyKey;
+      }
+
+      function resetBookingIdempotencyKey() {
+        state.bookingIdempotencyKey = null;
+      }
 
       const el = {
         profAvatar: document.getElementById('prof-avatar'),
@@ -2300,6 +2319,14 @@ ${VERNAPSI_APP_TOKENS}
         if (box) box.classList.remove('is-invalid');
       });
 
+      el.bookingForm.addEventListener('input', function () {
+        resetBookingIdempotencyKey();
+      });
+
+      el.bookingForm.addEventListener('change', function () {
+        resetBookingIdempotencyKey();
+      });
+
       el.bookingForm.addEventListener('submit', async function (event) {
         event.preventDefault();
         if (state.isSubmitting) return;
@@ -2356,7 +2383,10 @@ ${VERNAPSI_APP_TOKENS}
             '/api/public/professionals/' + encodeURIComponent(SLUG) + '/appointments',
             {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                'Idempotency-Key': getBookingIdempotencyKey(),
+              },
               body: JSON.stringify(payload),
             }
           );
@@ -2458,6 +2488,7 @@ ${VERNAPSI_APP_TOKENS}
             el.gcalCta.classList.add('hidden');
           }
 
+          resetBookingIdempotencyKey();
           showStep('success');
         } catch (err) {
           var fallbackErr = err && err.name === 'TypeError'
@@ -2471,6 +2502,7 @@ ${VERNAPSI_APP_TOKENS}
       });
 
       el.newBookingBtn.addEventListener('click', function () {
+        resetBookingIdempotencyKey();
         el.bookingForm.reset();
         state.selectedDate = null;
         state.selectedTime = null;

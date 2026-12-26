@@ -1,0 +1,650 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import {
+  AppointmentModality,
+  AppointmentStatus,
+  PrismaClient,
+} from '@prisma/client';
+import { DateTime } from 'luxon';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { buildApp } from '../../src/app';
+import { loadEnv } from '../../src/config/env';
+import {
+  hashSessionToken,
+  SESSION_COOKIE_NAME,
+} from '../../src/modules/auth/auth.service';
+import { ROOM_CONFLICT_MESSAGE } from '../../src/lib/db-conflicts';
+
+const rawTestDbUrl = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL || '';
+
+function assertSafeTestDatabaseUrl(urlStr: string): string {
+  if (!urlStr) {
+    throw new Error(
+      'TEST_DATABASE_URL (ou DATABASE_URL apontando para banco de teste) é obrigatório para rodar testes de integração.',
+    );
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(urlStr);
+  } catch {
+    throw new Error('TEST_DATABASE_URL inválida.');
+  }
+  const dbName = parsed.pathname.replace(/^\/+/, '').toLowerCase();
+  if (!dbName.includes('test')) {
+    throw new Error(
+      `Recusando executar testes de integração contra o banco "${dbName}". O nome do banco deve conter "test" (ex.: vernapsi_test).`,
+    );
+  }
+  return urlStr;
+}
+
+const TEST_DB_URL = assertSafeTestDatabaseUrl(rawTestDbUrl);
+const TEST_ORIGIN = 'https://vernapsi.com.br';
+const TIMEZONE = 'America/Sao_Paulo';
+
+function makeEnv() {
+  return loadEnv({
+    NODE_ENV: 'test',
+    DATABASE_URL: TEST_DB_URL,
+    APP_BASE_URL: TEST_ORIGIN,
+    SESSION_SECRET: 'integration-test-session-secret-0123456789abcdef',
+    TOKEN_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+    CLINICAL_DATA_ENCRYPTION_KEY:
+      'fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210',
+    WHATSAPP_PROVIDER: 'disabled',
+    EMAIL_PROVIDER: 'disabled',
+    REMINDER_ENABLED: 'false',
+    ADMIN_API_KEY: 'integration-test-admin-key-super-secret',
+  });
+}
+
+function buildHeaders(sessionToken: string, extra?: Record<string, string>) {
+  return {
+    origin: TEST_ORIGIN,
+    cookie: `${SESSION_COOKIE_NAME}=${sessionToken}`,
+    ...(extra ?? {}),
+  };
+}
+
+describe('Onda 1A — Integração real PostgreSQL: concorrência, rollback e idempotência', () => {
+  const prisma = new PrismaClient({
+    datasources: { db: { url: TEST_DB_URL } },
+  });
+  let app: Awaited<ReturnType<typeof buildApp>>;
+
+  const createdClinicIds: string[] = [];
+  const createdProfIds: string[] = [];
+  const createdIdempotencyKeys: string[] = [];
+
+  async function createAuthenticatedProfessional(options: {
+    name: string;
+    slugPrefix: string;
+    planTier?: 'solo' | 'shared_room' | 'clinic';
+    requireBookingApproval?: boolean;
+  }) {
+    const suffix = randomBytes(4).toString('hex');
+    const slug = `${options.slugPrefix}-${suffix}`;
+    const prof = await prisma.professional.create({
+      data: {
+        name: options.name,
+        slug,
+        email: `${slug}@vernapsi-test.local`,
+        timezone: TIMEZONE,
+        sessionDurationMinutes: 50,
+        bufferMinutes: 0,
+        minAdvanceHours: 0,
+        isBookingOpen: true,
+        bookingWindowDays: 30,
+        offersOnline: true,
+        offersInPerson: true,
+        requireBookingApproval: options.requireBookingApproval ?? false,
+        role: 'professional',
+        accountStatus: 'active',
+        isActive: true,
+      },
+    });
+    createdProfIds.push(prof.id);
+
+    await prisma.subscription.create({
+      data: {
+        professionalId: prof.id,
+        planTier: options.planTier ?? 'solo',
+        status: 'active',
+        billingSource: 'manual',
+      },
+    });
+
+    const rawToken = randomBytes(32).toString('hex');
+    await prisma.session.create({
+      data: {
+        professionalId: prof.id,
+        tokenHash: hashSessionToken(rawToken),
+        deviceLabel: 'Integration Test',
+        ipMasked: '127.0.0.1',
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      },
+    });
+
+    return { prof, token: rawToken };
+  }
+
+  async function createPatient(professionalId: string, name: string) {
+    const digits = `119${String(Math.floor(10000000 + Math.random() * 89999999))}`;
+    return prisma.patient.create({
+      data: {
+        professionalId,
+        phone: `55${digits}`,
+        name,
+        email: `${randomUUID().slice(0, 8)}@patient-test.local`,
+      },
+    });
+  }
+
+  function nextBusinessMondayIso(weeksAhead = 2): string {
+    let dt = DateTime.now().setZone(TIMEZONE).startOf('day').plus({ weeks: weeksAhead });
+    while (dt.weekday !== 1) {
+      dt = dt.plus({ days: 1 });
+    }
+    return dt.toISODate()!;
+  }
+
+  beforeAll(async () => {
+    await prisma.$connect();
+    app = await buildApp({ env: makeEnv(), prisma });
+  });
+
+  afterAll(async () => {
+    if (app) {
+      await app.close();
+    }
+    if (createdIdempotencyKeys.length > 0) {
+      await prisma.idempotencyKey
+        .deleteMany({ where: { idempotencyKey: { in: createdIdempotencyKeys } } })
+        .catch(() => undefined);
+    }
+    if (createdProfIds.length > 0) {
+      await prisma.clinicalEvolution.deleteMany({
+        where: { professionalId: { in: createdProfIds } },
+      });
+      await prisma.issuedDocument.deleteMany({
+        where: { professionalId: { in: createdProfIds } },
+      });
+      await prisma.appointment.deleteMany({
+        where: { professionalId: { in: createdProfIds } },
+      });
+      await prisma.appointmentSeries.deleteMany({
+        where: { professionalId: { in: createdProfIds } },
+      });
+      await prisma.patient.deleteMany({
+        where: { professionalId: { in: createdProfIds } },
+      });
+    }
+    if (createdClinicIds.length > 0) {
+      await prisma.clinic.deleteMany({
+        where: { id: { in: createdClinicIds } },
+      });
+    }
+    if (createdProfIds.length > 0) {
+      await prisma.professional.deleteMany({
+        where: { id: { in: createdProfIds } },
+      });
+    }
+    await prisma.$disconnect();
+  });
+
+  it('1) bloqueia sobreposição concorrente com starts_at diferentes para o mesmo profissional (201 vs 409)', async () => {
+    const { prof, token } = await createAuthenticatedProfessional({
+      name: 'Psi Concorrência Slot',
+      slugPrefix: 'int-overlap',
+    });
+    const patient = await createPatient(prof.id, 'Paciente Sobreposição');
+    const dateIso = nextBusinessMondayIso(2);
+
+    const [resA, resB] = await Promise.all([
+      app.inject({
+        method: 'POST',
+        url: '/api/panel/appointments',
+        headers: buildHeaders(token),
+        payload: {
+          patientId: patient.id,
+          date: dateIso,
+          time: '14:00',
+          durationMinutes: 50,
+          modality: AppointmentModality.ONLINE,
+        },
+      }),
+      app.inject({
+        method: 'POST',
+        url: '/api/panel/appointments',
+        headers: buildHeaders(token),
+        payload: {
+          patientId: patient.id,
+          date: dateIso,
+          time: '14:30',
+          durationMinutes: 50,
+          modality: AppointmentModality.ONLINE,
+        },
+      }),
+    ]);
+
+    const statuses = [resA.statusCode, resB.statusCode].sort((a, b) => a - b);
+    expect(statuses).toEqual([201, 409]);
+
+    const countInDb = await prisma.appointment.count({
+      where: {
+        professionalId: prof.id,
+        status: { in: [AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED] },
+      },
+    });
+    expect(countInDb).toBe(1);
+
+    const conflictRes = resA.statusCode === 409 ? resA : resB;
+    expect(String(conflictRes.json().error)).not.toContain('sala');
+  });
+
+  it('2) bloqueia alocação concorrente na mesma sala violando turnaroundMinutes (201 vs 409)', async () => {
+    const owner = await createAuthenticatedProfessional({
+      name: 'Psi Dona Sala',
+      slugPrefix: 'int-room-owner',
+      planTier: 'clinic',
+    });
+    const colleague = await createAuthenticatedProfessional({
+      name: 'Psi Colega Sala',
+      slugPrefix: 'int-room-col',
+      planTier: 'clinic',
+    });
+
+    const clinic = await prisma.clinic.create({
+      data: {
+        name: 'Clínica Teste Turnaround',
+        slug: `clinica-turn-${randomBytes(4).toString('hex')}`,
+        ownerProfessionalId: owner.prof.id,
+        turnaroundMinutes: 15,
+        isActive: true,
+      },
+    });
+    createdClinicIds.push(clinic.id);
+
+    await prisma.subscription.create({
+      data: {
+        clinicId: clinic.id,
+        planTier: 'clinic',
+        status: 'active',
+        billingSource: 'manual',
+      },
+    });
+
+    const room = await prisma.clinicRoom.create({
+      data: {
+        clinicId: clinic.id,
+        name: 'Sala 1',
+        colorHex: '#134a31',
+        isActive: true,
+      },
+    });
+
+    await prisma.clinicMember.createMany({
+      data: [
+        {
+          clinicId: clinic.id,
+          professionalId: owner.prof.id,
+          role: 'owner',
+          defaultRoomId: room.id,
+          status: 'active',
+        },
+        {
+          clinicId: clinic.id,
+          professionalId: colleague.prof.id,
+          role: 'psychologist',
+          defaultRoomId: room.id,
+          status: 'active',
+        },
+      ],
+    });
+
+    const patientA = await createPatient(owner.prof.id, 'Paciente Sala A');
+    const patientB = await createPatient(colleague.prof.id, 'Paciente Sala B');
+    const dateIso = nextBusinessMondayIso(3);
+
+    // 14:00-14:50 and 15:00-15:50 have a 10 min gap < turnaroundMinutes (15)
+    const [resA, resB] = await Promise.all([
+      app.inject({
+        method: 'POST',
+        url: '/api/panel/appointments',
+        headers: buildHeaders(owner.token),
+        payload: {
+          patientId: patientA.id,
+          date: dateIso,
+          time: '14:00',
+          durationMinutes: 50,
+          modality: AppointmentModality.IN_PERSON,
+          roomId: room.id,
+          useSharedRoom: true,
+        },
+      }),
+      app.inject({
+        method: 'POST',
+        url: '/api/panel/appointments',
+        headers: buildHeaders(colleague.token),
+        payload: {
+          patientId: patientB.id,
+          date: dateIso,
+          time: '15:00',
+          durationMinutes: 50,
+          modality: AppointmentModality.IN_PERSON,
+          roomId: room.id,
+          useSharedRoom: true,
+        },
+      }),
+    ]);
+
+    const statuses = [resA.statusCode, resB.statusCode].sort((a, b) => a - b);
+    expect(statuses).toEqual([201, 409]);
+
+    const conflictRes = resA.statusCode === 409 ? resA : resB;
+    expect(conflictRes.json().error).toBe(ROOM_CONFLICT_MESSAGE);
+
+    const countInRoom = await prisma.appointment.count({
+      where: {
+        roomId: room.id,
+        status: { in: [AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED] },
+      },
+    });
+    expect(countInRoom).toBe(1);
+  });
+
+  it('3) faz rollback total ao reagendar série FUTURE com conflito de sala na 3ª ocorrência', async () => {
+    const owner = await createAuthenticatedProfessional({
+      name: 'Psi Série Rollback',
+      slugPrefix: 'int-series-owner',
+      planTier: 'clinic',
+    });
+    const colleague = await createAuthenticatedProfessional({
+      name: 'Psi Bloqueio Sala',
+      slugPrefix: 'int-series-col',
+      planTier: 'clinic',
+    });
+
+    const clinic = await prisma.clinic.create({
+      data: {
+        name: 'Clínica Teste Rollback',
+        slug: `clinica-rb-${randomBytes(4).toString('hex')}`,
+        ownerProfessionalId: owner.prof.id,
+        turnaroundMinutes: 0,
+        isActive: true,
+      },
+    });
+    createdClinicIds.push(clinic.id);
+
+    await prisma.subscription.create({
+      data: {
+        clinicId: clinic.id,
+        planTier: 'clinic',
+        status: 'active',
+        billingSource: 'manual',
+      },
+    });
+
+    const room = await prisma.clinicRoom.create({
+      data: {
+        clinicId: clinic.id,
+        name: 'Sala Rollback',
+        colorHex: '#134a31',
+        isActive: true,
+      },
+    });
+
+    await prisma.clinicMember.createMany({
+      data: [
+        {
+          clinicId: clinic.id,
+          professionalId: owner.prof.id,
+          role: 'owner',
+          defaultRoomId: room.id,
+          status: 'active',
+        },
+        {
+          clinicId: clinic.id,
+          professionalId: colleague.prof.id,
+          role: 'psychologist',
+          defaultRoomId: room.id,
+          status: 'active',
+        },
+      ],
+    });
+
+    const patientOwner = await createPatient(owner.prof.id, 'Paciente Série');
+    const patientCol = await createPatient(colleague.prof.id, 'Paciente Colega');
+    const startDate = nextBusinessMondayIso(4);
+
+    // Create 3 weekly in-person appointments at 10:00 in the shared room
+    const seriesRes = await app.inject({
+      method: 'POST',
+      url: '/api/appointments/series',
+      headers: buildHeaders(owner.token),
+      payload: {
+        patientId: patientOwner.id,
+        startDate,
+        startTime: '10:00',
+        durationMinutes: 50,
+        frequency: 'weekly',
+        modality: AppointmentModality.IN_PERSON,
+        roomId: room.id,
+        useSharedRoom: true,
+        skipBlockedHolidays: false,
+        skipConflicts: false,
+        totalOccurrences: 3,
+      },
+    });
+    expect(seriesRes.statusCode).toBe(201);
+    const createdAppts = seriesRes.json().appointments as Array<{
+      id: string;
+      dateIso: string;
+      startsAt: string;
+    }>;
+    expect(createdAppts.length).toBe(3);
+
+    const seriesId = seriesRes.json().series.id as string;
+    const originalStarts = createdAppts.map((a) => ({
+      id: a.id,
+      startsAt: new Date(a.startsAt).toISOString(),
+    }));
+
+    // Colleague occupies the room at 16:00 on the 3rd occurrence's date
+    const thirdDate = createdAppts[2]!.dateIso;
+    const blockRes = await app.inject({
+      method: 'POST',
+      url: '/api/panel/appointments',
+      headers: buildHeaders(colleague.token),
+      payload: {
+        patientId: patientCol.id,
+        date: thirdDate,
+        time: '16:00',
+        durationMinutes: 50,
+        modality: AppointmentModality.IN_PERSON,
+        roomId: room.id,
+        useSharedRoom: true,
+      },
+    });
+    expect(blockRes.statusCode).toBe(201);
+
+    // Reschedule entire series from 10:00 to 16:00 -> must fail 409 with zero partial moves
+    const rescheduleRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/panel/appointments/${createdAppts[0]!.id}`,
+      headers: buildHeaders(owner.token),
+      payload: {
+        date: startDate,
+        time: '16:00',
+        durationMinutes: 50,
+        scope: 'FUTURE',
+      },
+    });
+    expect(rescheduleRes.statusCode).toBe(409);
+    expect(String(rescheduleRes.json().error)).toContain('sala');
+
+    // Confirm NONE of the 3 appointments moved
+    for (const orig of originalStarts) {
+      const current = await prisma.appointment.findUnique({ where: { id: orig.id } });
+      expect(current?.startsAt.toISOString()).toBe(orig.startsAt);
+    }
+    const seriesAfter = await prisma.appointmentSeries.findUnique({
+      where: { id: seriesId },
+    });
+    expect(seriesAfter?.startTime).toBe('10:00');
+  });
+
+  it('4) promove rascunho rápido atomicamente sob chamadas concorrentes (201 vs 409, apenas 1 evolução)', async () => {
+    const { prof, token } = await createAuthenticatedProfessional({
+      name: 'Psi Rascunho Atômico',
+      slugPrefix: 'int-draft',
+    });
+    const patient = await createPatient(prof.id, 'Paciente Rascunho');
+    const dateIso = nextBusinessMondayIso(2);
+
+    const apptRes = await app.inject({
+      method: 'POST',
+      url: '/api/panel/appointments',
+      headers: buildHeaders(token),
+      payload: {
+        patientId: patient.id,
+        date: dateIso,
+        time: '09:00',
+        durationMinutes: 50,
+        modality: AppointmentModality.ONLINE,
+      },
+    });
+    expect(apptRes.statusCode).toBe(201);
+    const apptId = apptRes.json().appointment.id as string;
+
+    const saveDraftRes = await app.inject({
+      method: 'PUT',
+      url: `/api/appointments/${apptId}/quick-draft`,
+      headers: buildHeaders(token),
+      payload: { text: 'Anotação pós-sessão para teste concorrente.' },
+    });
+    expect(saveDraftRes.statusCode).toBe(200);
+
+    const [p1, p2] = await Promise.all([
+      app.inject({
+        method: 'POST',
+        url: `/api/appointments/${apptId}/quick-draft/promote`,
+        headers: buildHeaders(token),
+        payload: { title: 'Evolução Concorrente' },
+      }),
+      app.inject({
+        method: 'POST',
+        url: `/api/appointments/${apptId}/quick-draft/promote`,
+        headers: buildHeaders(token),
+        payload: { title: 'Evolução Concorrente' },
+      }),
+    ]);
+
+    const statuses = [p1.statusCode, p2.statusCode].sort((a, b) => a - b);
+    expect(statuses).toEqual([201, 409]);
+
+    const evoCount = await prisma.clinicalEvolution.count({
+      where: { professionalId: prof.id, appointmentId: apptId },
+    });
+    expect(evoCount).toBe(1);
+  });
+
+  it('5) garante idempotência real via Idempotency-Key em evoluções e agendamento público', async () => {
+    const { prof, token } = await createAuthenticatedProfessional({
+      name: 'Psi Idempotência',
+      slugPrefix: 'int-idemp',
+      requireBookingApproval: false,
+    });
+    const patient = await createPatient(prof.id, 'Paciente Idempotente');
+    const dateIso = nextBusinessMondayIso(2);
+
+    // Open full weekday availability for public booking test
+    await prisma.availabilityRule.create({
+      data: {
+        professionalId: prof.id,
+        dayOfWeek: 1,
+        startTime: '08:00',
+        endTime: '18:00',
+        isActive: true,
+      },
+    });
+
+    // 5a. Concurrent POST /api/panel/patients/:id/evolutions with same Idempotency-Key
+    const evoKey = `evo-${randomUUID()}`;
+    createdIdempotencyKeys.push(evoKey);
+    const evoPayload = {
+      sessionDate: dateIso,
+      title: 'Evolução Idempotente',
+      content: 'Conteúdo clínico idempotente testado contra PostgreSQL real.',
+    };
+
+    const [e1, e2] = await Promise.all([
+      app.inject({
+        method: 'POST',
+        url: `/api/panel/patients/${patient.id}/evolutions`,
+        headers: buildHeaders(token, { 'idempotency-key': evoKey }),
+        payload: evoPayload,
+      }),
+      app.inject({
+        method: 'POST',
+        url: `/api/panel/patients/${patient.id}/evolutions`,
+        headers: buildHeaders(token, { 'idempotency-key': evoKey }),
+        payload: evoPayload,
+      }),
+    ]);
+
+    expect(e1.statusCode).toBe(201);
+    expect(e2.statusCode).toBe(201);
+    expect(e1.json().evolution.id).toBe(e2.json().evolution.id);
+
+    const evoCount = await prisma.clinicalEvolution.count({
+      where: { professionalId: prof.id, patientId: patient.id },
+    });
+    expect(evoCount).toBe(1);
+
+    // 5b. Same Idempotency-Key with different payload -> 409 Conflict
+    const eConflict = await app.inject({
+      method: 'POST',
+      url: `/api/panel/patients/${patient.id}/evolutions`,
+      headers: buildHeaders(token, { 'idempotency-key': evoKey }),
+      payload: { ...evoPayload, title: 'Outro título divergente' },
+    });
+    expect(eConflict.statusCode).toBe(409);
+
+    // 5c. Public booking replay with same Idempotency-Key -> same appointment ID, single DB row
+    const pubKey = `pub-${randomUUID()}`;
+    createdIdempotencyKeys.push(pubKey);
+    const pubPayload = {
+      date: dateIso,
+      time: '08:00',
+      name: 'Paciente Público Idemp',
+      phone: '11988887777',
+      modality: AppointmentModality.ONLINE,
+      lgpdConsent: true,
+    };
+
+    const pub1 = await app.inject({
+      method: 'POST',
+      url: `/api/public/professionals/${prof.slug}/appointments`,
+      headers: { 'idempotency-key': pubKey },
+      payload: pubPayload,
+      remoteAddress: '198.51.100.42',
+    });
+    expect(pub1.statusCode).toBe(201);
+
+    const pub2 = await app.inject({
+      method: 'POST',
+      url: `/api/public/professionals/${prof.slug}/appointments`,
+      headers: { 'idempotency-key': pubKey },
+      payload: pubPayload,
+      remoteAddress: '198.51.100.42',
+    });
+    expect(pub2.statusCode).toBe(201);
+    expect(pub2.headers['idempotency-replayed']).toBe('true');
+    expect(pub2.json().appointment.id).toBe(pub1.json().appointment.id);
+
+    const pubCount = await prisma.appointment.count({
+      where: { professionalId: prof.id },
+    });
+    expect(pubCount).toBe(1);
+  });
+});

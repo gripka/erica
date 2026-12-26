@@ -176,44 +176,66 @@ export class ClinicalRoutineService {
     options: { title?: string | null; fallbackText?: string | null } = {},
     now = new Date(),
   ) {
-    const appt = await this.prisma.appointment.findFirst({
-      where: { id: appointmentId, professionalId },
-      include: {
-        professional: { select: { timezone: true } },
-      },
-    });
-    if (!appt) {
-      throw new ClinicalRoutineError('Consulta não encontrada.', 404);
-    }
-
-    let text = '';
-    if (
-      appt.quickDraftCiphertext &&
-      appt.quickDraftIv &&
-      appt.quickDraftTag
-    ) {
-      text = this.decryptEnv(
-        appt.quickDraftCiphertext,
-        appt.quickDraftIv,
-        appt.quickDraftTag,
-        professionalId,
-      ).trim();
-    }
-    if (!text && options.fallbackText && options.fallbackText.trim()) {
-      text = options.fallbackText.trim();
-    }
-    if (!text) {
-      throw new ClinicalRoutineError(
-        'Escreva uma anotação rápida antes de transformar em evolução.',
-        400,
-      );
-    }
-
-    const zone = appt.professional?.timezone || 'America/Sao_Paulo';
-    const sessionDateIso = DateTime.fromJSDate(appt.startsAt, { zone }).toISODate()!;
-    const evoTitle = options.title?.trim() || 'Evolução da sessão';
-
     const runPromote = async (tx: any) => {
+      const appt = await tx.appointment.findFirst({
+        where: { id: appointmentId, professionalId },
+        include: {
+          professional: { select: { timezone: true } },
+        },
+      });
+      if (!appt) {
+        throw new ClinicalRoutineError('Consulta não encontrada.', 404);
+      }
+
+      const hasStoredDraft = Boolean(
+        appt.quickDraftCiphertext && appt.quickDraftIv && appt.quickDraftTag,
+      );
+      let text = '';
+      if (hasStoredDraft) {
+        text = this.decryptEnv(
+          appt.quickDraftCiphertext,
+          appt.quickDraftIv,
+          appt.quickDraftTag,
+          professionalId,
+        ).trim();
+      }
+      if (!text && options.fallbackText && options.fallbackText.trim()) {
+        text = options.fallbackText.trim();
+      }
+      if (!text) {
+        throw new ClinicalRoutineError(
+          'Escreva uma anotação rápida antes de transformar em evolução.',
+          400,
+        );
+      }
+
+      // Atomically consume the stored draft before inserting the evolution to prevent duplicate promotions
+      if (hasStoredDraft) {
+        const cleared = await tx.appointment.updateMany({
+          where: {
+            id: appt.id,
+            professionalId,
+            quickDraftCiphertext: { not: null },
+          },
+          data: {
+            quickDraftCiphertext: null,
+            quickDraftIv: null,
+            quickDraftTag: null,
+            quickDraftUpdatedAt: null,
+          },
+        });
+        if (!cleared || cleared.count !== 1) {
+          throw new ClinicalRoutineError(
+            'Este rascunho rápido já foi transformado em evolução.',
+            409,
+          );
+        }
+      }
+
+      const zone = appt.professional?.timezone || 'America/Sao_Paulo';
+      const sessionDateIso = DateTime.fromJSDate(appt.startsAt, { zone }).toISODate()!;
+      const evoTitle = options.title?.trim() || 'Evolução da sessão';
+
       const created = await tx.clinicalEvolution.create({
         data: {
           professionalId,
@@ -224,19 +246,11 @@ export class ClinicalRoutineService {
           content: this.encryptText(text, professionalId),
         },
       });
-      await tx.appointment.updateMany({
-        where: { id: appt.id, professionalId },
-        data: {
-          quickDraftCiphertext: null,
-          quickDraftIv: null,
-          quickDraftTag: null,
-          quickDraftUpdatedAt: null,
-        },
-      });
-      return created;
+
+      return { created, sessionDateIso, evoTitle, text };
     };
 
-    const evolution =
+    const { created: evolution, sessionDateIso, evoTitle, text } =
       typeof (this.prisma as unknown as { $transaction?: unknown }).$transaction ===
       'function'
         ? await (this.prisma as any).$transaction(runPromote)

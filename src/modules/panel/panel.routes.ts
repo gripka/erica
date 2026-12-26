@@ -22,6 +22,12 @@ import {
   serializeCookie,
 } from '../../lib/cookies';
 import {
+  IdempotencyConflictError,
+  IdempotencyValidationError,
+  executeWithIdempotency,
+  extractIdempotencyKey,
+} from '../../lib/idempotency';
+import {
   createCsrfProtectionHook,
   createRequireProfessionalAuth,
   isAccountActive,
@@ -1162,6 +1168,15 @@ export async function registerPanelRoutes(
           ...(error.code ? { code: error.code } : {}),
         });
       }
+      if (error instanceof IdempotencyValidationError) {
+        return reply.status(error.statusCode).send({ error: error.message });
+      }
+      if (error instanceof IdempotencyConflictError) {
+        return reply.status(error.statusCode).send({
+          error: error.message,
+          code: 'IDEMPOTENCY_CONFLICT',
+        });
+      }
       if (isRoomOverlapDbError(error)) {
         return reply.status(409).send({
           error: ROOM_CONFLICT_MESSAGE,
@@ -2007,46 +2022,60 @@ export async function registerPanelRoutes(
         });
       }
 
+      const idempotencyKey = extractIdempotencyKey(request.headers);
       const basePayload = mapAppointmentPayload(body.data);
-      if (body.data.recurrence) {
-        const result = await deps.panelService.createRecurringAppointments(
-          ctx.actingProfessionalId,
-          {
-            ...basePayload,
-            recurrence: {
-              frequency: body.data.recurrence.frequency,
-              occurrences: body.data.recurrence.occurrences,
-              skip_blocked_holidays:
-                body.data.recurrence.skip_blocked_holidays ??
-                body.data.skip_blocked_holidays,
-              skipBlockedHolidays:
-                body.data.recurrence.skipBlockedHolidays ??
-                body.data.skipBlockedHolidays,
-            },
-          },
-        );
-        if (ctx.isActingOnBehalf && result.appointment?.id) {
-          await writeAudit(ctx, 'appointment', result.appointment.id, 'recurring_created', {
-            modality: basePayload.modality,
-            count: result.createdCount,
-          });
-        }
-        return reply.status(201).send(result);
-      }
+      const idempRes = await executeWithIdempotency<unknown>({
+        prisma: deps.prisma,
+        scope: 'panel:appointments:create',
+        actorKey: ctx.actingProfessionalId,
+        idempotencyKey,
+        requestPayload: body.data,
+        execute: async () => {
+          if (body.data.recurrence) {
+            const result = await deps.panelService.createRecurringAppointments(
+              ctx.actingProfessionalId,
+              {
+                ...basePayload,
+                recurrence: {
+                  frequency: body.data.recurrence.frequency,
+                  occurrences: body.data.recurrence.occurrences,
+                  skip_blocked_holidays:
+                    body.data.recurrence.skip_blocked_holidays ??
+                    body.data.skip_blocked_holidays,
+                  skipBlockedHolidays:
+                    body.data.recurrence.skipBlockedHolidays ??
+                    body.data.skipBlockedHolidays,
+                },
+              },
+            );
+            if (ctx.isActingOnBehalf && result.appointment?.id) {
+              await writeAudit(ctx, 'appointment', result.appointment.id, 'recurring_created', {
+                modality: basePayload.modality,
+                count: result.createdCount,
+              });
+            }
+            return { statusCode: 201, body: result };
+          }
 
-      const result = await deps.panelService.createManualAppointment(
-        ctx.actingProfessionalId,
-        basePayload,
-      );
-      if (ctx.isActingOnBehalf || result.appointment?.roomId) {
-        await writeAudit(ctx, 'appointment', result.appointment.id, 'appointment_created', {
-          startsAt: result.appointment.startsAt,
-          endsAt: result.appointment.endsAt,
-          roomId: result.appointment.roomId ?? null,
-          modality: result.appointment.modality,
-        });
+          const result = await deps.panelService.createManualAppointment(
+            ctx.actingProfessionalId,
+            basePayload,
+          );
+          if (ctx.isActingOnBehalf || result.appointment?.roomId) {
+            await writeAudit(ctx, 'appointment', result.appointment.id, 'appointment_created', {
+              startsAt: result.appointment.startsAt,
+              endsAt: result.appointment.endsAt,
+              roomId: result.appointment.roomId ?? null,
+              modality: result.appointment.modality,
+            });
+          }
+          return { statusCode: 201, body: result };
+        },
+      });
+      if (idempRes.replayed) {
+        reply.header('idempotency-replayed', 'true');
       }
-      return reply.status(201).send(result);
+      return reply.status(idempRes.statusCode).send(idempRes.body);
     });
 
     panelApp.post('/api/panel/appointments/recurring', async (request, reply) => {
@@ -2065,30 +2094,44 @@ export async function registerPanelRoutes(
         });
       }
 
+      const idempotencyKey = extractIdempotencyKey(request.headers);
       const basePayload = mapAppointmentPayload(body.data);
-      const result = await deps.panelService.createRecurringAppointments(
-        ctx.actingProfessionalId,
-        {
-          ...basePayload,
-          recurrence: {
-            frequency: body.data.recurrence.frequency,
-            occurrences: body.data.recurrence.occurrences,
-            skip_blocked_holidays:
-              body.data.recurrence.skip_blocked_holidays ??
-              body.data.skip_blocked_holidays,
-            skipBlockedHolidays:
-              body.data.recurrence.skipBlockedHolidays ??
-              body.data.skipBlockedHolidays,
-          },
+      const idempRes = await executeWithIdempotency<unknown>({
+        prisma: deps.prisma,
+        scope: 'panel:appointments:create',
+        actorKey: ctx.actingProfessionalId,
+        idempotencyKey,
+        requestPayload: body.data,
+        execute: async () => {
+          const result = await deps.panelService.createRecurringAppointments(
+            ctx.actingProfessionalId,
+            {
+              ...basePayload,
+              recurrence: {
+                frequency: body.data.recurrence.frequency,
+                occurrences: body.data.recurrence.occurrences,
+                skip_blocked_holidays:
+                  body.data.recurrence.skip_blocked_holidays ??
+                  body.data.skip_blocked_holidays,
+                skipBlockedHolidays:
+                  body.data.recurrence.skipBlockedHolidays ??
+                  body.data.skipBlockedHolidays,
+              },
+            },
+          );
+          if (ctx.isActingOnBehalf && result.appointment?.id) {
+            await writeAudit(ctx, 'appointment', result.appointment.id, 'recurring_created', {
+              modality: basePayload.modality,
+              count: result.createdCount,
+            });
+          }
+          return { statusCode: 201, body: result };
         },
-      );
-      if (ctx.isActingOnBehalf && result.appointment?.id) {
-        await writeAudit(ctx, 'appointment', result.appointment.id, 'recurring_created', {
-          modality: basePayload.modality,
-          count: result.createdCount,
-        });
+      });
+      if (idempRes.replayed) {
+        reply.header('idempotency-replayed', 'true');
       }
-      return reply.status(201).send(result);
+      return reply.status(idempRes.statusCode).send(idempRes.body);
     });
 
     panelApp.get('/api/panel/appointments/:id', async (request, reply) => {
@@ -2234,35 +2277,49 @@ export async function registerPanelRoutes(
           details: body.error.flatten().fieldErrors,
         });
       }
+      const idempotencyKey = extractIdempotencyKey(request.headers);
       const rawFreq = body.data.frequency.toLowerCase() as 'weekly' | 'biweekly';
-      const result = await deps.panelService.createAppointmentSeries(
-        ctx.actingProfessionalId,
-        {
-          patientId: body.data.patientId,
-          startDate: (body.data.startDate ?? body.data.date)!,
-          startTime: (body.data.startTime ?? body.data.time)!,
-          durationMinutes: body.data.durationMinutes,
-          frequency: rawFreq,
-          modality: body.data.modality,
-          roomId: body.data.roomId,
-          useSharedRoom: body.data.useSharedRoom,
-          packageId: body.data.packageId,
-          skipBlockedHolidays:
-            body.data.skipBlockedHolidays ?? body.data.skip_blocked_holidays ?? true,
-          skipConflicts: body.data.skipConflicts ?? false,
-          totalOccurrences:
-            body.data.totalOccurrences ?? body.data.occurrences ?? null,
-          untilDate: body.data.untilDate ?? null,
-          notes: body.data.notes ?? null,
+      const idempRes = await executeWithIdempotency({
+        prisma: deps.prisma,
+        scope: 'panel:appointments:series',
+        actorKey: ctx.actingProfessionalId,
+        idempotencyKey,
+        requestPayload: body.data,
+        execute: async () => {
+          const result = await deps.panelService.createAppointmentSeries(
+            ctx.actingProfessionalId,
+            {
+              patientId: body.data.patientId,
+              startDate: (body.data.startDate ?? body.data.date)!,
+              startTime: (body.data.startTime ?? body.data.time)!,
+              durationMinutes: body.data.durationMinutes,
+              frequency: rawFreq,
+              modality: body.data.modality,
+              roomId: body.data.roomId,
+              useSharedRoom: body.data.useSharedRoom,
+              packageId: body.data.packageId,
+              skipBlockedHolidays:
+                body.data.skipBlockedHolidays ?? body.data.skip_blocked_holidays ?? true,
+              skipConflicts: body.data.skipConflicts ?? false,
+              totalOccurrences:
+                body.data.totalOccurrences ?? body.data.occurrences ?? null,
+              untilDate: body.data.untilDate ?? null,
+              notes: body.data.notes ?? null,
+            },
+          );
+          if (ctx.isActingOnBehalf && result.series?.id) {
+            await writeAudit(ctx, 'appointment', result.series.id, 'recurring_created', {
+              modality: body.data.modality,
+              count: result.createdCount,
+            });
+          }
+          return { statusCode: 201, body: result };
         },
-      );
-      if (ctx.isActingOnBehalf && result.series?.id) {
-        await writeAudit(ctx, 'appointment', result.series.id, 'recurring_created', {
-          modality: body.data.modality,
-          count: result.createdCount,
-        });
+      });
+      if (idempRes.replayed) {
+        reply.header('idempotency-replayed', 'true');
       }
-      return reply.status(201).send(result);
+      return reply.status(idempRes.statusCode).send(idempRes.body);
     };
 
     panelApp.post('/api/appointments/series', handleCreateAppointmentSeries);
@@ -2750,12 +2807,26 @@ export async function registerPanelRoutes(
             ctx.loggedProfessionalId,
           );
         }
-        const result = await deps.panelService.createPatientEvolution(
-          ctx.loggedProfessionalId,
-          params.data.id,
-          body.data,
-        );
-        return reply.status(201).send(result);
+        const idempotencyKey = extractIdempotencyKey(request.headers);
+        const idempRes = await executeWithIdempotency({
+          prisma: deps.prisma,
+          scope: 'panel:evolutions:create',
+          actorKey: `${ctx.loggedProfessionalId}:${params.data.id}`,
+          idempotencyKey,
+          requestPayload: body.data,
+          execute: async () => {
+            const result = await deps.panelService.createPatientEvolution(
+              ctx.loggedProfessionalId,
+              params.data.id,
+              body.data,
+            );
+            return { statusCode: 201, body: result };
+          },
+        });
+        if (idempRes.replayed) {
+          reply.header('idempotency-replayed', 'true');
+        }
+        return reply.status(idempRes.statusCode).send(idempRes.body);
       },
     );
 
@@ -2913,12 +2984,26 @@ export async function registerPanelRoutes(
             ctx.loggedProfessionalId,
           );
         }
-        const result = await deps.panelService.createPatientDocument(
-          ctx.loggedProfessionalId,
-          params.data.id,
-          body.data,
-        );
-        return reply.status(201).send(result);
+        const idempotencyKey = extractIdempotencyKey(request.headers);
+        const idempRes = await executeWithIdempotency({
+          prisma: deps.prisma,
+          scope: 'panel:documents:create',
+          actorKey: `${ctx.loggedProfessionalId}:${params.data.id}`,
+          idempotencyKey,
+          requestPayload: body.data,
+          execute: async () => {
+            const result = await deps.panelService.createPatientDocument(
+              ctx.loggedProfessionalId,
+              params.data.id,
+              body.data,
+            );
+            return { statusCode: 201, body: result };
+          },
+        });
+        if (idempRes.replayed) {
+          reply.header('idempotency-replayed', 'true');
+        }
+        return reply.status(idempRes.statusCode).send(idempRes.body);
       },
     );
 

@@ -44,10 +44,13 @@ import {
 } from '../../providers/calendar/oauth-google-calendar.provider';
 import { SlotUnavailableError } from '../../providers/calendar/local-calendar.provider';
 import {
+  ROOM_CONFLICT_MESSAGE,
+  classifyAppointmentDbConflict,
+  getAppointmentConflictMessage,
+} from '../../lib/db-conflicts';
+import {
   ClinicError,
   ClinicService,
-  ROOM_CONFLICT_MESSAGE,
-  isRoomOverlapDbError,
 } from '../clinic/clinic.service';
 import { AppointmentConfirmationEmailService } from '../../providers/email/appointment-confirmation-email';
 import {
@@ -2825,39 +2828,76 @@ export class PanelService {
     });
 
     try {
-      const updated = await this.prisma.appointment.updateMany({
-        where: {
-          id: appointment.id,
-          professionalId,
-          status: AppointmentStatus.PENDING,
-        },
-        data: {
-          status: AppointmentStatus.CONFIRMED,
-          cancelledAt: null,
-          rejectionReason: null,
-          ...(resolvedRoom.roomId !== existingRoomId || resolvedRoom.clinicId !== null
-            ? {
-                roomId: resolvedRoom.roomId,
-                clinicId: resolvedRoom.clinicId,
-              }
-            : {}),
-        },
-      });
-      if (updated.count === 0) {
-        throw new PanelError('Este pedido já foi processado.', 409);
+      const runApprove = async (tx: any) => {
+        if (resolvedRoom.roomId) {
+          if (typeof tx.$queryRaw === 'function') {
+            await tx.$queryRaw`SELECT id FROM clinic_rooms WHERE id = ${resolvedRoom.roomId}::uuid FOR UPDATE`;
+          }
+          let turnaroundMinutes = 0;
+          if (resolvedRoom.clinicId && typeof tx.clinic?.findUnique === 'function') {
+            const clinicRow = await tx.clinic.findUnique({
+              where: { id: resolvedRoom.clinicId },
+              select: { turnaroundMinutes: true },
+            });
+            turnaroundMinutes = Math.max(0, clinicRow?.turnaroundMinutes ?? 0);
+          }
+          const turnaroundMs = turnaroundMinutes * 60_000;
+          const roomConflict = await tx.appointment.findFirst({
+            where: {
+              roomId: resolvedRoom.roomId,
+              id: { not: appointment.id },
+              status: {
+                in: [
+                  AppointmentStatus.PENDING,
+                  AppointmentStatus.CONFIRMED,
+                  AppointmentStatus.COMPLETED,
+                ],
+              },
+              endsAt: { gt: new Date(appointment.startsAt.getTime() - turnaroundMs) },
+              startsAt: { lt: new Date(appointment.endsAt.getTime() + turnaroundMs) },
+            },
+            select: { id: true },
+          });
+          if (roomConflict) {
+            throw new PanelError(ROOM_CONFLICT_MESSAGE, 409);
+          }
+        }
+
+        const updated = await tx.appointment.updateMany({
+          where: {
+            id: appointment.id,
+            professionalId,
+            status: AppointmentStatus.PENDING,
+          },
+          data: {
+            status: AppointmentStatus.CONFIRMED,
+            cancelledAt: null,
+            rejectionReason: null,
+            ...(resolvedRoom.roomId !== existingRoomId || resolvedRoom.clinicId !== null
+              ? {
+                  roomId: resolvedRoom.roomId,
+                  clinicId: resolvedRoom.clinicId,
+                }
+              : {}),
+          },
+        });
+        if (updated.count === 0) {
+          throw new PanelError('Este pedido já foi processado.', 409);
+        }
+      };
+
+      if (typeof (this.prisma as unknown as { $transaction?: unknown }).$transaction === 'function') {
+        await (this.prisma as any).$transaction(runApprove);
+      } else {
+        await runApprove(this.prisma);
       }
     } catch (error) {
-      if (isRoomOverlapDbError(error)) {
-        throw new PanelError(ROOM_CONFLICT_MESSAGE, 409);
+      if (error instanceof PanelError) {
+        throw error;
       }
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        throw new PanelError(
-          'Já existe outra consulta confirmada neste mesmo horário.',
-          409,
-        );
+      const conflictKind = classifyAppointmentDbConflict(error);
+      if (conflictKind) {
+        throw new PanelError(getAppointmentConflictMessage(conflictKind), 409);
       }
       throw error;
     }
@@ -3485,8 +3525,9 @@ export class PanelService {
         });
       }
     } catch (error) {
-      if (isRoomOverlapDbError(error)) {
-        throw new PanelError(ROOM_CONFLICT_MESSAGE, 409);
+      const conflictKind = classifyAppointmentDbConflict(error);
+      if (conflictKind) {
+        throw new PanelError(getAppointmentConflictMessage(conflictKind), 409);
       }
       if (error instanceof SlotUnavailableError) {
         throw new PanelError(error.message, 409);
@@ -3696,12 +3737,14 @@ export class PanelService {
           bypassScheduleRules: true,
         });
       } catch (error) {
-        if (isRoomOverlapDbError(error)) {
-          skippedConflicts.push({ date: dateIso, reason: ROOM_CONFLICT_MESSAGE });
+        const conflictKind = classifyAppointmentDbConflict(error);
+        if (conflictKind) {
+          const msg = getAppointmentConflictMessage(conflictKind);
+          skippedConflicts.push({ date: dateIso, reason: msg });
           conflicts.push({
             date: dateIso,
             type: 'TIME_CONFLICT',
-            reason: ROOM_CONFLICT_MESSAGE,
+            reason: msg,
           });
           continue;
         }
@@ -3994,11 +4037,13 @@ export class PanelService {
           bypassScheduleRules: true,
         });
       } catch (err) {
-        if (isRoomOverlapDbError(err)) {
+        const conflictKind = classifyAppointmentDbConflict(err);
+        if (conflictKind) {
+          const msg = getAppointmentConflictMessage(conflictKind);
           if (!skipConflicts) {
-            throw new PanelError(ROOM_CONFLICT_MESSAGE, 409);
+            throw new PanelError(msg, 409);
           }
-          skippedConflicts.push({ date: dateIso, reason: ROOM_CONFLICT_MESSAGE });
+          skippedConflicts.push({ date: dateIso, reason: msg });
           continue;
         }
         if (err instanceof SlotUnavailableError) {
@@ -4106,6 +4151,17 @@ export class PanelService {
         now,
       );
       ids.push(row.id);
+    }
+    if (
+      target.seriesId &&
+      typeof (this.prisma as unknown as {
+        appointmentSeries?: { updateMany?: (args: unknown) => Promise<unknown> };
+      }).appointmentSeries?.updateMany === 'function'
+    ) {
+      await (this.prisma as any).appointmentSeries.updateMany({
+        where: { id: target.seriesId, professionalId },
+        data: { isActive: false },
+      });
     }
     return {
       scope: 'future' as const,
@@ -4398,9 +4454,14 @@ export class PanelService {
       );
     }
 
-    const updatedAppointments: Array<
-      ReturnType<PanelService['serializeAppointment']>
-    > = [];
+    const plannedMovesWithRooms: Array<{
+      move: typeof acceptedMoves[number];
+      nextModality: AppointmentModality;
+      nextNotes: string | null;
+      nextRoomId: string | null;
+      nextClinicId: string | null;
+      shouldUpdateRoom: boolean;
+    }> = [];
 
     for (const move of acceptedMoves) {
       const nextModality = input.modality ?? move.item.modality;
@@ -4428,60 +4489,199 @@ export class PanelService {
             : input.useSharedRoom === false
               ? null
               : existingRoomId ?? undefined;
-        const resolvedRoom = await this.resolveAppointmentRoomSafe({
-          professionalId,
-          modality: nextModality,
-          startsAt: move.startsAt,
-          endsAt: move.endsAt,
-          requestedRoomId,
-          useSharedRoom: input.useSharedRoom,
-          excludeAppointmentIds: [move.item.id],
-        });
-        nextRoomId = resolvedRoom.roomId;
-        nextClinicId = resolvedRoom.clinicId;
-        shouldUpdateRoom =
-          nextRoomId !== existingRoomId || nextClinicId !== existingClinicId;
-      }
-
-      let updatedRow;
-      try {
-        updatedRow = await this.prisma.appointment.update({
-          where: {
-            id: move.item.id,
+        try {
+          const resolvedRoom = await this.resolveAppointmentRoomSafe({
             professionalId,
-          },
-          data: {
+            modality: nextModality,
             startsAt: move.startsAt,
             endsAt: move.endsAt,
-            modality: nextModality,
-            notes: nextNotes,
-            reminderSentAt: null,
-            ...(shouldUpdateRoom
-              ? { roomId: nextRoomId, clinicId: nextClinicId }
-              : {}),
-          },
-          include: {
-            patient: true,
-          },
-        });
-      } catch (error) {
-        if (isRoomOverlapDbError(error)) {
-          throw new PanelError(ROOM_CONFLICT_MESSAGE, 409);
+            requestedRoomId,
+            useSharedRoom: input.useSharedRoom,
+            excludeAppointmentIds: movingIds,
+          });
+          nextRoomId = resolvedRoom.roomId;
+          nextClinicId = resolvedRoom.clinicId;
+          shouldUpdateRoom =
+            nextRoomId !== existingRoomId || nextClinicId !== existingClinicId;
+        } catch (error) {
+          if (error instanceof PanelError && error.statusCode === 409) {
+            const conflictDate = formatFullDatePtBr(move.startsAt, professional.timezone);
+            throw new PanelError(`${error.message} (${conflictDate})`, 409);
+          }
+          throw error;
         }
-        throw error;
       }
 
-      if (move.item.googleEventId && typeof this.schedulingService.updateAppointmentEvent === 'function') {
+      plannedMovesWithRooms.push({
+        move,
+        nextModality,
+        nextNotes,
+        nextRoomId,
+        nextClinicId,
+        shouldUpdateRoom,
+      });
+    }
+
+    const runRescheduleTx = async (tx: any) => {
+      const distinctRoomIds = Array.from(
+        new Set(
+          plannedMovesWithRooms
+            .map((p) => p.nextRoomId)
+            .filter((id): id is string => Boolean(id)),
+        ),
+      ).sort();
+
+      // Lock distinct physical rooms in lexicographical order to avoid deadlocks
+      if (distinctRoomIds.length > 0 && typeof tx.$queryRaw === 'function') {
+        for (const rid of distinctRoomIds) {
+          await tx.$queryRaw`SELECT id FROM clinic_rooms WHERE id = ${rid}::uuid FOR UPDATE`;
+        }
+      }
+
+      // Pre-validate all room slots (including clinic turnaroundMinutes and self-series clashes) before updating any row
+      const clinicTurnaroundCache = new Map<string, number>();
+      const reservedByRoom: Array<{ roomId: string; startsAt: number; endsAt: number }> = [];
+
+      for (const pm of plannedMovesWithRooms) {
+        if (!pm.nextRoomId) continue;
+
+        let turnaroundMinutes = 0;
+        if (pm.nextClinicId) {
+          if (clinicTurnaroundCache.has(pm.nextClinicId)) {
+            turnaroundMinutes = clinicTurnaroundCache.get(pm.nextClinicId)!;
+          } else if (typeof tx.clinic?.findUnique === 'function') {
+            const clinicRow = await tx.clinic.findUnique({
+              where: { id: pm.nextClinicId },
+              select: { turnaroundMinutes: true },
+            });
+            turnaroundMinutes = Math.max(0, clinicRow?.turnaroundMinutes ?? 0);
+            clinicTurnaroundCache.set(pm.nextClinicId, turnaroundMinutes);
+          }
+        }
+        const turnaroundMs = turnaroundMinutes * 60_000;
+        const expandedStartMs = pm.move.startsAt.getTime() - turnaroundMs;
+        const expandedEndMs = pm.move.endsAt.getTime() + turnaroundMs;
+
+        const selfRoomClash = reservedByRoom.some(
+          (r) =>
+            r.roomId === pm.nextRoomId &&
+            expandedStartMs < r.endsAt &&
+            expandedEndMs > r.startsAt,
+        );
+        if (selfRoomClash) {
+          const conflictDate = formatFullDatePtBr(pm.move.startsAt, professional.timezone);
+          throw new PanelError(`${ROOM_CONFLICT_MESSAGE} (${conflictDate})`, 409);
+        }
+
+        const roomConflict = await tx.appointment.findFirst({
+          where: {
+            roomId: pm.nextRoomId,
+            id: { notIn: movingIds },
+            status: {
+              in: [
+                AppointmentStatus.PENDING,
+                AppointmentStatus.CONFIRMED,
+                AppointmentStatus.COMPLETED,
+              ],
+            },
+            endsAt: { gt: new Date(expandedStartMs) },
+            startsAt: { lt: new Date(expandedEndMs) },
+          },
+          select: { id: true },
+        });
+        if (roomConflict) {
+          const conflictDate = formatFullDatePtBr(pm.move.startsAt, professional.timezone);
+          throw new PanelError(`${ROOM_CONFLICT_MESSAGE} (${conflictDate})`, 409);
+        }
+
+        reservedByRoom.push({
+          roomId: pm.nextRoomId,
+          startsAt: pm.move.startsAt.getTime(),
+          endsAt: pm.move.endsAt.getTime(),
+        });
+      }
+
+      const txUpdatedRows: any[] = [];
+      for (const pm of plannedMovesWithRooms) {
+        try {
+          const updatedRow = await tx.appointment.update({
+            where: {
+              id: pm.move.item.id,
+              professionalId,
+            },
+            data: {
+              startsAt: pm.move.startsAt,
+              endsAt: pm.move.endsAt,
+              modality: pm.nextModality,
+              notes: pm.nextNotes,
+              reminderSentAt: null,
+              ...(pm.shouldUpdateRoom
+                ? { roomId: pm.nextRoomId, clinicId: pm.nextClinicId }
+                : {}),
+            },
+            include: {
+              patient: true,
+            },
+          });
+          txUpdatedRows.push({ pm, updatedRow });
+        } catch (error) {
+          const conflictKind = classifyAppointmentDbConflict(error);
+          if (conflictKind) {
+            throw new PanelError(getAppointmentConflictMessage(conflictKind), 409);
+          }
+          throw error;
+        }
+      }
+
+      if (
+        requestedScope === 'FUTURE' &&
+        targetSeriesId &&
+        plannedMovesWithRooms.length > 0 &&
+        typeof tx.appointmentSeries?.updateMany === 'function'
+      ) {
+        const firstPm = plannedMovesWithRooms[0]!;
+        await tx.appointmentSeries.updateMany({
+          where: { id: targetSeriesId, professionalId },
+          data: {
+            weekday: newTargetDayDt.weekday % 7,
+            startTime: input.time,
+            durationMinutes,
+            modality:
+              firstPm.nextModality === AppointmentModality.IN_PERSON
+                ? 'in_person'
+                : 'online',
+            roomId: firstPm.nextRoomId,
+          },
+        });
+      }
+
+      return txUpdatedRows;
+    };
+
+    const txUpdatedRows =
+      typeof (this.prisma as unknown as { $transaction?: unknown }).$transaction === 'function'
+        ? await (this.prisma as any).$transaction(runRescheduleTx)
+        : await runRescheduleTx(this.prisma);
+
+    const updatedAppointments: Array<
+      ReturnType<PanelService['serializeAppointment']>
+    > = [];
+
+    for (const { pm, updatedRow } of txUpdatedRows) {
+      if (
+        pm.move.item.googleEventId &&
+        typeof this.schedulingService.updateAppointmentEvent === 'function'
+      ) {
         await this.schedulingService.updateAppointmentEvent({
           professional,
-          appointmentId: move.item.id,
-          googleEventId: move.item.googleEventId,
-          patientName: move.item.patient.name ?? 'Paciente',
-          patientEmail: move.item.patient.email,
-          startsAt: move.startsAt,
-          endsAt: move.endsAt,
-          modality: nextModality,
-          notes: nextNotes,
+          appointmentId: pm.move.item.id,
+          googleEventId: pm.move.item.googleEventId,
+          patientName: pm.move.item.patient.name ?? 'Paciente',
+          patientEmail: pm.move.item.patient.email,
+          startsAt: pm.move.startsAt,
+          endsAt: pm.move.endsAt,
+          modality: pm.nextModality,
+          notes: pm.nextNotes,
         });
       }
 
