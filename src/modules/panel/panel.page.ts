@@ -152,6 +152,7 @@ export type PanelInitialTab =
   | 'agenda'
   | 'requests'
   | 'patients'
+  | 'patient-form'
   | 'finance'
   | 'availability'
   | 'shared-room'
@@ -164,6 +165,7 @@ const PANEL_SSR_TITLES: Record<PanelInitialTab, string> = {
   agenda: 'Agenda · VernaPsi',
   requests: 'Pedidos · VernaPsi',
   patients: 'Pacientes · VernaPsi',
+  'patient-form': 'Ficha do paciente · VernaPsi',
   finance: 'Financeiro · VernaPsi',
   availability: 'Horários e Bloqueios · VernaPsi',
   'shared-room': 'Sala compartilhada · VernaPsi',
@@ -177,6 +179,7 @@ const PANEL_MOBILE_TITLES: Record<PanelInitialTab, string> = {
   agenda: 'Agenda',
   requests: 'Pedidos',
   patients: 'Pacientes',
+  'patient-form': 'Paciente',
   finance: 'Financeiro',
   availability: 'Horários',
   'shared-room': 'Sala',
@@ -505,7 +508,9 @@ export function renderPanelPage(options?: {
   const initialMobileTitle = PANEL_MOBILE_TITLES[activeTab];
   const mbnMoreTabs: PanelInitialTab[] = ['new-appointment', 'requests', 'availability', 'settings'];
   const mbnCls = (tab: PanelInitialTab): string =>
-    activeTab === tab ? 'mbn-item active' : 'mbn-item';
+    activeTab === tab || (tab === 'patients' && activeTab === 'patient-form')
+      ? 'mbn-item active'
+      : 'mbn-item';
   const mbnMoreCls = mbnMoreTabs.includes(activeTab) ? 'mbn-item active' : 'mbn-item';
   const loginMetaTags =
     initialView === 'login'
@@ -518,7 +523,9 @@ export function renderPanelPage(options?: {
         })
       : '';
   const navCls = (tab: PanelInitialTab): string =>
-    activeTab === tab ? 'nav-item active' : 'nav-item';
+    activeTab === tab || (tab === 'patients' && activeTab === 'patient-form')
+      ? 'nav-item active'
+      : 'nav-item';
   const financeNavItemMarkup = clinicCanManageFinance
     ? `\n        <a class="${navCls('finance')}" data-tab="finance" href="/painel/financeiro">\n          <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>\n          <span class="nav-label">Financeiro</span>\n        </a>`
     : '';
@@ -607,7 +614,7 @@ export function renderPanelPage(options?: {
   <meta name="robots" content="noindex, nofollow" />
   <title>${initialTitle}</title>${loginMetaTags}
   ${VERNAPSI_APP_HEAD_ASSETS}
-  <link rel="stylesheet" href="/panel-base.css?v=42" />
+  <link rel="stylesheet" href="/panel-base.css?v=44" />
   <link rel="stylesheet" href="/panel-motion.css?v=35" />
   <link rel="stylesheet" href="/panel-editor.css?v=1" />
   <script>
@@ -926,15 +933,19 @@ export function renderPanelPage(options?: {
                     <a id="myday-wa-btn" class="btn btn-secondary btn-sm hidden" href="#" target="_blank" rel="noopener noreferrer">WhatsApp</a>
                     <button id="myday-done-btn" class="btn btn-secondary btn-sm" type="button">Marcar realizada</button>
                     <button id="myday-noshow-btn" class="btn btn-secondary btn-sm" type="button">Registrar falta</button>
+                    <button id="myday-reschedule-btn" class="btn btn-secondary btn-sm" type="button">Reagendar</button>
                     <button id="myday-open-record-btn" class="btn btn-secondary btn-sm" type="button">Abrir prontuário</button>
+                    <button id="myday-open-anamnesis-btn" class="btn btn-secondary btn-sm" type="button">Anamnese</button>
                   </div>
+
+                  <div id="myday-briefing-box" class="presession-box hidden"></div>
 
                   <div id="myday-last-evo-box" class="myday-last-evo hidden">
                     <div id="myday-last-evo-title" class="myday-last-evo-title">Resumo da última evolução</div>
                     <div id="myday-last-evo-body" class="myday-last-evo-body privacy-blur"></div>
                   </div>
 
-                  <div class="form-block" style="margin-bottom:0;padding:14px;">
+                  <div id="myday-evo-card" class="form-block" style="margin-bottom:0;padding:14px;">
                     <div class="section-header" style="margin-bottom:10px;">
                       <h4 style="margin:0;font-size:0.92rem;color:var(--primary);">Anotação rápida pós-sessão</h4>
                       <select id="myday-evo-template" style="width:auto;min-width:190px;max-width:100%;font-size:0.84rem;" aria-label="Aplicar modelo de evolução">
@@ -949,6 +960,10 @@ export function renderPanelPage(options?: {
                     <div class="field" style="margin-bottom:10px;">
                       <label for="myday-evo-content">Registro da sessão *</label>
                       <textarea id="myday-evo-content" class="privacy-blur" rows="5" maxlength="10000" lang="pt-BR" spellcheck="true" placeholder="Anote os pontos principais da sessão..."></textarea>
+                    </div>
+                    <div class="field" style="margin-bottom:10px;">
+                      <label for="myday-evo-next-focus">Retomar na próxima sessão (opcional)</label>
+                      <input id="myday-evo-next-focus" class="privacy-blur" type="text" maxlength="500" lang="pt-BR" spellcheck="true" placeholder="Ponto curto para retomar no próximo encontro..." />
                     </div>
                     <div class="myday-draft-footer">
                       <span id="myday-draft-status" class="item-meta myday-draft-status" role="status" aria-live="polite">Rascunho salvo com sigilo no servidor.</span>
@@ -1375,6 +1390,10 @@ export function renderPanelPage(options?: {
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
               <span>Copiar livres</span>
             </button>
+            <button id="agenda-gcal-sync-btn" class="btn btn-secondary btn-sm hidden" type="button" title="Verificar alterações feitas no Google Calendar">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+              <span>Sincronizar Google</span>
+            </button>
             <button id="agenda-block-range-btn" class="btn btn-secondary btn-sm" type="button">Bloquear período</button>
             <button id="refresh-appts-btn" class="btn btn-secondary btn-sm" type="button">
               <svg class="vm-refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
@@ -1395,6 +1414,7 @@ export function renderPanelPage(options?: {
         </div>
 
         <div id="agenda-conflicts-banner" class="agenda-conflicts-banner vm-banner hidden" role="status"></div>
+        <div id="agenda-gcal-conflicts-banner" class="agenda-gcal-conflicts-banner hidden" role="status"></div>
 
         <div id="agenda-layout" class="agenda-layout">
           <aside id="agenda-side-panel" class="agenda-side-panel" aria-label="Painel auxiliar da agenda">
@@ -1750,7 +1770,7 @@ export function renderPanelPage(options?: {
       </section>
 
       <!-- TAB: FICHA DO PACIENTE (CRIAR / EDITAR EM 2 COLUNAS) -->
-      <section id="tab-patient-form" class="panel-card hidden">
+      <section id="tab-patient-form"${secCls('patient-form', 'panel-card')}>
         <div class="section-header pf-page-header">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
             <button id="pf-back-btn" class="btn btn-secondary btn-sm" type="button">&larr; Voltar para Pacientes</button>
@@ -2167,6 +2187,10 @@ export function renderPanelPage(options?: {
                   <div class="field" style="margin-bottom:12px;">
                     <label for="rec-evo-content">Registro da evolução *</label>
                     <textarea id="rec-evo-content" rows="5" maxlength="25000" lang="pt-BR" spellcheck="true" placeholder="Descreva os aspectos clínicos observados, intervenções realizadas e encaminhamentos..."></textarea>
+                  </div>
+                  <div class="field" style="margin-bottom:12px;">
+                    <label for="rec-evo-next-focus">Retomar na próxima sessão (opcional)</label>
+                    <textarea id="rec-evo-next-focus" class="privacy-blur" rows="2" maxlength="500" lang="pt-BR" spellcheck="true" placeholder="Ex.: Revisar combinados, tema pendente ou ponto de atenção..."></textarea>
                   </div>
                   <div class="modal-actions">
                     <button id="rec-evo-cancel-btn" class="btn btn-secondary btn-sm" type="button">Cancelar</button>
@@ -3407,12 +3431,12 @@ export function renderPanelPage(options?: {
       <p class="item-meta" style="margin:0 0 14px;">Escolha como esta ausência deve refletir no Financeiro:</p>
       <div class="abs-choice-stack">
         <button id="abs-billed-btn" class="abs-choice-btn" type="button">
-          <strong>Falta cobrada</strong>
-          <span>Mantém o valor ativo no Financeiro (pendente ou em atraso até o pagamento).</span>
+          <strong>Falta cobrável</strong>
+          <span>Mantém o valor ativo no Financeiro e no saldo pendente até o pagamento.</span>
         </button>
         <button id="abs-excused-btn" class="abs-choice-btn abs-choice-excused" type="button">
-          <strong>Falta isenta / reagendada</strong>
-          <span>Marca como isenta automaticamente, sem entrar no total a receber.</span>
+          <strong>Falta justificada</strong>
+          <span>Isenta de cobrança e excluída do saldo pendente no briefing e no Financeiro.</span>
         </button>
       </div>
       <div class="modal-actions" style="margin-top:12px;">
@@ -3717,6 +3741,20 @@ export function renderPanelPage(options?: {
             </div>
           </div>
         </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="rs-modality">Modalidade</label>
+            <select id="rs-modality">
+              <option value="ONLINE">Online</option>
+              <option value="IN_PERSON">Presencial</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="rs-price">Valor da sessão (R$)</label>
+            <input id="rs-price" type="text" inputmode="decimal" maxlength="16" placeholder="Ex.: 200,00" autocomplete="off" />
+          </div>
+        </div>
+        <p id="rs-price-hint" class="item-meta hidden" style="margin:-4px 0 2px;font-size:0.78rem;"></p>
         <div id="rs-scope-wrap" class="scope-radio-group hidden">
           <span style="font-size:0.8rem;font-weight:700;color:var(--muted);">Aplicar alteração na série recorrente:</span>
           <label class="day-toggle">
@@ -4112,7 +4150,7 @@ export function renderPanelPage(options?: {
   <script src="/panel-motion.js?v=15"></script>
   <script src="/panel-editor.js?v=1"></script>
   ${panelBootTag.trimStart()}
-  <script src="/panel-app.js?v=42"></script>
+  <script src="/panel-app.js?v=44"></script>
 </body>
 </html>`;
 }

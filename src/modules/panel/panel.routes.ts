@@ -331,15 +331,20 @@ const createRecurringAppointmentsSchema = z
   });
 
 const rescheduleAppointmentSchema = z.object({
-  date: dateIsoSchema,
-  time: timeStringSchema,
+  date: dateIsoSchema.optional(),
+  time: timeStringSchema.optional(),
   endTime: timeStringSchema.optional(),
   durationMinutes: z.number().int().min(15).max(240).optional(),
   modality: z.nativeEnum(AppointmentModality).optional(),
+  priceCents: z.number().int().min(0).max(10_000_000).nullable().optional(),
   notes: z.string().trim().max(500).nullable().optional(),
   scope: z.enum(['SINGLE', 'FUTURE', 'single', 'future']).optional(),
   roomId: z.string().uuid().nullable().optional(),
   useSharedRoom: z.boolean().optional(),
+});
+
+const googleReconcileActionSchema = z.object({
+  action: z.enum(['apply_google', 'keep_local']),
 });
 
 const createAppointmentSeriesSchema = z
@@ -382,6 +387,7 @@ const quickDraftBodySchema = z.object({
 const promoteQuickDraftBodySchema = z.object({
   title: z.string().trim().max(160).nullable().optional(),
   fallbackText: z.string().max(20000).nullable().optional(),
+  nextSessionFocus: z.string().trim().max(500).nullable().optional(),
 });
 
 const anamnesisFieldDefSchema = z
@@ -642,6 +648,7 @@ const createEvolutionSchema = z.object({
   appointmentId: z.string().uuid().nullable().optional(),
   title: z.string().trim().max(160).nullable().optional(),
   content: z.string().trim().min(1, 'Informe o conteúdo da evolução').max(25000),
+  nextSessionFocus: z.string().trim().max(500).nullable().optional(),
 });
 
 const updateEvolutionSchema = z.object({
@@ -649,6 +656,7 @@ const updateEvolutionSchema = z.object({
   appointmentId: z.string().uuid().nullable().optional(),
   title: z.string().trim().max(160).nullable().optional(),
   content: z.string().trim().min(1, 'O conteúdo não pode ficar vazio').max(25000).optional(),
+  nextSessionFocus: z.string().trim().max(500).nullable().optional(),
 });
 
 const createDocumentTemplateSchema = z.object({
@@ -1141,6 +1149,77 @@ export async function registerPanelRoutes(
     });
   }
 
+  app.get('/painel/pacientes/:id', async (request, reply) => {
+    const params = uuidIdParamsSchema.safeParse(request.params);
+    if (!params.success) {
+      return reply.status(404).send({ error: 'Página não encontrada.' });
+    }
+    const cookies = parseCookies(request.headers.cookie);
+    const professional = await deps.authService.getAuthenticatedProfessional(
+      cookies[SESSION_COOKIE_NAME],
+    );
+    const rawAba = String((request.query as { aba?: unknown } | undefined)?.aba ?? '').trim().toLowerCase();
+    const allowedAbas = new Set([
+      'dados',
+      'endereco',
+      'responsavel',
+      'adicionais',
+      'sessoes',
+      'financeiro',
+      'prontuario',
+      'anamnese',
+      'documentos',
+    ]);
+    const safeNext =
+      `/painel/pacientes/${params.data.id}` +
+      (allowedAbas.has(rawAba) ? `?aba=${rawAba}` : '');
+    if (!professional) {
+      return reply.redirect('/login?next=' + encodeURIComponent(safeNext));
+    }
+
+    if (!isAccountActive(professional)) {
+      if (professional.accountStatus !== 'suspended') {
+        return reply.redirect('/aguardando-ativacao');
+      }
+      return reply
+        .status(403)
+        .header('content-type', 'text/html; charset=utf-8')
+        .header('cache-control', 'no-store')
+        .header('x-robots-tag', 'noindex, nofollow')
+        .send(
+          renderAccountStatusPage({
+            status: 'suspended',
+            name: professional.name,
+            email: professional.email,
+            site,
+          }),
+        );
+    }
+
+    const bootstrapProfile = deps.panelService.formatPublicProfile(professional);
+    const ssrShell = await buildSsrShellData(
+      professional,
+      bootstrapProfile,
+      'patient-form',
+      cookies[WORKSPACE_CTX_COOKIE_NAME],
+    );
+    return reply
+      .status(200)
+      .header('content-type', 'text/html; charset=utf-8')
+      .header('cache-control', 'no-store')
+      .header('x-robots-tag', 'noindex, nofollow')
+      .send(
+        renderPanelPage({
+          initialTab: 'patient-form',
+          initialView: 'app',
+          site,
+          bootstrapProfile,
+          ssrShell,
+          isAdmin: isActiveAdmin(professional),
+        }),
+      );
+  });
+
   app.register(async (panelApp) => {
     const csrfProtect = createCsrfProtectionHook({
       allowedOrigins:
@@ -1314,10 +1393,16 @@ export async function registerPanelRoutes(
     });
 
     panelApp.get('/api/panel/overview', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
+      const includeClinical =
+        ctx.clinicRole !== 'receptionist' && !ctx.isActingOnBehalf;
+      const includeFinance = ctx.canManageFinance;
       const overview = await deps.panelService.getOverview(
-        request.professional!.id,
+        ctx.actingProfessionalId,
+        new Date(),
+        { includeClinical, includeFinance },
       );
-      return reply.status(200).send(overview);
+      return reply.status(200).header('cache-control', 'no-store').send(overview);
     });
 
     panelApp.get('/api/panel/me', async (request, reply) => {
@@ -1358,6 +1443,53 @@ export async function registerPanelRoutes(
       );
       return reply.status(200).send(result);
     });
+
+    panelApp.post(
+      '/api/panel/integrations/google/reconcile',
+      async (request, reply) => {
+        const ctx = await resolveOpCtx(request);
+        if (entitlementsService) {
+          await entitlementsService.assertOperationalAccessForProfessional(
+            ctx.actingProfessionalId,
+          );
+        }
+        const result = await deps.panelService.reconcileGoogleCalendar(
+          ctx.actingProfessionalId,
+        );
+        return reply.status(200).send(result);
+      },
+    );
+
+    panelApp.post(
+      '/api/panel/appointments/:id/google-reconcile',
+      async (request, reply) => {
+        const params = appointmentParamsSchema.safeParse(request.params);
+        const body = googleReconcileActionSchema.safeParse(request.body ?? {});
+        if (!params.success || !body.success) {
+          return reply.status(400).send({
+            error: 'Parâmetros inválidos para resolver divergência com o Google Calendar.',
+          });
+        }
+        const ctx = await resolveOpCtxForAppointment(request, params.data.id);
+        if (entitlementsService) {
+          await entitlementsService.assertOperationalAccessForProfessional(
+            ctx.actingProfessionalId,
+          );
+        }
+        const result = await deps.panelService.resolveGoogleConflict(
+          ctx.actingProfessionalId,
+          params.data.id,
+          body.data.action,
+        );
+        if (ctx.isActingOnBehalf) {
+          await writeAudit(ctx, 'appointment', params.data.id, 'google_conflict_resolved', {
+            action: body.data.action,
+            outcome: result.outcome,
+          });
+        }
+        return reply.status(200).send(result);
+      },
+    );
 
     panelApp.post(
       '/api/panel/google-calendar/create-dedicated',
@@ -2143,19 +2275,36 @@ export async function registerPanelRoutes(
         return reply.status(400).send({ error: 'ID inválido.' });
       }
       const ctx = await resolveOpCtxForAppointment(request, params.data.id);
+      const includeClinical =
+        ctx.clinicRole !== 'receptionist' && !ctx.isActingOnBehalf;
+      const includeFinance = ctx.canManageFinance;
       const detail = await deps.panelService.getAppointmentDetail(
         ctx.actingProfessionalId,
         params.data.id,
+        { includeClinical, includeFinance },
       );
-      if (ctx.clinicRole === 'receptionist' || ctx.isActingOnBehalf) {
+      if (!includeClinical) {
+        const prevSummary = (detail.preSessionSummary ?? null) as Record<string, unknown> | null;
         const safeDetail = {
           ...detail,
           sessionTranscript: null,
           hasQuickDraft: false,
-          preSessionSummary: {
-            financial: ctx.canManageFinance ? detail.preSessionSummary?.financial : null,
-            lastEvolution: null,
-          },
+          preSessionSummary: prevSummary
+            ? {
+                continuity: null,
+                lastEvolution: null,
+                context: {
+                  preferredModality:
+                    (prevSummary.context as { preferredModality?: unknown } | undefined)
+                      ?.preferredModality ?? null,
+                  patientGroup:
+                    (prevSummary.context as { patientGroup?: unknown } | undefined)
+                      ?.patientGroup ?? 'ADULT',
+                },
+                bond: prevSummary.bond ?? null,
+                financial: includeFinance ? (prevSummary.financial ?? null) : null,
+              }
+            : null,
         };
         return reply
           .status(200)
@@ -3033,8 +3182,15 @@ export async function registerPanelRoutes(
 
     panelApp.get('/api/panel/my-day', async (request, reply) => {
       const ctx = await resolveOpCtx(request);
-      const result = await deps.panelService.getMyDay(ctx.actingProfessionalId);
-      return reply.status(200).send(result);
+      const includeClinical =
+        ctx.clinicRole !== 'receptionist' && !ctx.isActingOnBehalf;
+      const includeFinance = ctx.canManageFinance;
+      const result = await deps.panelService.getMyDay(
+        ctx.actingProfessionalId,
+        new Date(),
+        { includeClinical, includeFinance },
+      );
+      return reply.status(200).header('cache-control', 'no-store').send(result);
     });
 
     panelApp.get('/api/panel/evolution-templates', async (request, reply) => {

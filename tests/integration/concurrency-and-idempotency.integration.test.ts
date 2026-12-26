@@ -847,4 +847,340 @@ describe('Onda 1A — Integração real PostgreSQL: concorrência, rollback e id
     expect(doneRow?.status).toBe('DONE');
     expect(doneRow?.lastError).toBeNull();
   });
+
+  it('8) Onda 2A: nextSessionFocus é cifrado no PostgreSQL, decifrado no preSessionSummary com saldo acumulado e faltas 90d', async () => {
+    const { prof, token } = await createAuthenticatedProfessional({
+      name: 'Psi Briefing 2A',
+      slugPrefix: 'int-briefing-2a',
+      planTier: 'solo',
+    });
+    const patient = await createPatient(prof.id, 'Paciente Briefing Real');
+    const nowDt = DateTime.now().setZone(TIMEZONE);
+
+    // 1 past completed unpaid session
+    const pastDone = await prisma.appointment.create({
+      data: {
+        professionalId: prof.id,
+        patientId: patient.id,
+        startsAt: nowDt.minus({ days: 7 }).set({ hour: 10, minute: 0 }).toUTC().toJSDate(),
+        endsAt: nowDt.minus({ days: 7 }).set({ hour: 10, minute: 50 }).toUTC().toJSDate(),
+        modality: AppointmentModality.ONLINE,
+        status: AppointmentStatus.COMPLETED,
+        paymentStatus: 'PENDING',
+        priceCents: 22000,
+      },
+    });
+
+    // 1 recent NO_SHOW (within 90d, excused)
+    await prisma.appointment.create({
+      data: {
+        professionalId: prof.id,
+        patientId: patient.id,
+        startsAt: nowDt.minus({ days: 14 }).set({ hour: 10, minute: 0 }).toUTC().toJSDate(),
+        endsAt: nowDt.minus({ days: 14 }).set({ hour: 10, minute: 50 }).toUTC().toJSDate(),
+        modality: AppointmentModality.ONLINE,
+        status: AppointmentStatus.NO_SHOW,
+        paymentStatus: 'PENDING',
+        priceCents: 22000,
+        absenceBillingMode: 'excused',
+      },
+    });
+
+    // 1 upcoming confirmed unpaid session
+    const upcoming = await prisma.appointment.create({
+      data: {
+        professionalId: prof.id,
+        patientId: patient.id,
+        startsAt: nowDt.plus({ days: 3 }).set({ hour: 14, minute: 0 }).toUTC().toJSDate(),
+        endsAt: nowDt.plus({ days: 3 }).set({ hour: 14, minute: 50 }).toUTC().toJSDate(),
+        modality: AppointmentModality.ONLINE,
+        status: AppointmentStatus.CONFIRMED,
+        paymentStatus: 'PENDING',
+        priceCents: 25000,
+      },
+    });
+
+    const secretFocus = 'RETOMAR-SEGREDO-2A-ANSIEDADE';
+    const evoRes = await app.inject({
+      method: 'POST',
+      url: `/api/panel/patients/${patient.id}/evolutions`,
+      headers: buildHeaders(token, { 'content-type': 'application/json' }),
+      payload: {
+        sessionDate: nowDt.minus({ days: 7 }).toISODate()!,
+        appointmentId: pastDone.id,
+        title: 'Evolução base',
+        content: 'Conteúdo clínico sigiloso da sessão anterior.',
+        nextSessionFocus: secretFocus,
+      },
+    });
+    expect(evoRes.statusCode).toBe(201);
+    const evoId = evoRes.json().evolution.id as string;
+
+    // Raw DB row must NOT contain plaintext nextSessionFocus
+    const rawRows = (await prisma.$queryRaw`
+      SELECT next_session_focus_ciphertext
+      FROM clinical_evolutions
+      WHERE id = ${evoId}::uuid
+    `) as Array<{ next_session_focus_ciphertext: string | null }>;
+    expect(rawRows[0]?.next_session_focus_ciphertext).toBeTruthy();
+    expect(rawRows[0]?.next_session_focus_ciphertext).not.toContain(secretFocus);
+
+    const detailRes = await app.inject({
+      method: 'GET',
+      url: `/api/panel/appointments/${upcoming.id}`,
+      headers: buildHeaders(token),
+    });
+    expect(detailRes.statusCode).toBe(200);
+    const summary = detailRes.json().preSessionSummary;
+    expect(summary.continuity.nextSessionFocus).toBe(secretFocus);
+    expect(summary.bond.completedSessionsCount).toBe(1);
+    expect(summary.bond.recentNoShowsCount).toBe(1);
+    expect(summary.bond.lastNoShowDate).toBe(nowDt.minus({ days: 14 }).toISODate());
+    // 22000 (completed pending) + 25000 (confirmed pending) = 47000 (excused no-show excluded)
+    expect(summary.financial.totalOpenCents).toBe(47000);
+    expect(summary.financial.openItemsCount).toBe(2);
+
+    // Real patient route serves panel HTML (not 404)
+    const routeRes = await app.inject({
+      method: 'GET',
+      url: `/painel/pacientes/${patient.id}?aba=prontuario`,
+      headers: buildHeaders(token),
+    });
+    expect(routeRes.statusCode).toBe(200);
+    expect(routeRes.body).toContain('id="tab-patient-form"');
+  });
+
+  it('9) Onda 2B: edição em lote de série preserva preço PAID, atualiza appointment_series e faz rollback 409 em choque de sala', async () => {
+    const { prof, token } = await createAuthenticatedProfessional({
+      name: 'Psi Lote 2B',
+      slugPrefix: 'int-batch-2b',
+      planTier: 'shared_room',
+    });
+    const { prof: colleague } = await createAuthenticatedProfessional({
+      name: 'Psi Colega 2B',
+      slugPrefix: 'int-col-2b',
+      planTier: 'shared_room',
+    });
+
+    const clinic = await prisma.clinic.create({
+      data: {
+        name: 'Clínica Lote 2B',
+        slug: `clin-lote-2b-${randomBytes(3).toString('hex')}`,
+        ownerProfessionalId: prof.id,
+        turnaroundMinutes: 0,
+      },
+    });
+    createdClinicIds.push(clinic.id);
+    await prisma.subscription.create({
+      data: {
+        clinicId: clinic.id,
+        planTier: 'shared_room',
+        status: 'active',
+        billingSource: 'manual',
+      },
+    });
+    const room = await prisma.clinicRoom.create({
+      data: { clinicId: clinic.id, name: 'Sala 2B', colorHex: '#134a31' },
+    });
+    await prisma.clinicMember.createMany({
+      data: [
+        { clinicId: clinic.id, professionalId: prof.id, role: 'owner', status: 'active', defaultRoomId: room.id },
+        { clinicId: clinic.id, professionalId: colleague.id, role: 'psychologist', status: 'active', defaultRoomId: room.id },
+      ],
+    });
+
+    const pat = await createPatient(prof.id, 'Paciente Lote 2B');
+    const colPat = await createPatient(colleague.id, 'Paciente Colega 2B');
+    const d1 = nextBusinessMondayIso(7);
+
+    const seriesRes = await app.inject({
+      method: 'POST',
+      url: '/api/appointments/series',
+      headers: buildHeaders(token),
+      payload: {
+        patientId: pat.id,
+        startDate: d1,
+        startTime: '15:00',
+        durationMinutes: 50,
+        frequency: 'weekly',
+        modality: AppointmentModality.IN_PERSON,
+        roomId: room.id,
+        totalOccurrences: 3,
+      },
+    });
+    expect(seriesRes.statusCode).toBe(201);
+    const appts = seriesRes.json().appointments as Array<{ id: string; startsAt: string; endsAt: string }>;
+    expect(appts).toHaveLength(3);
+
+    // Initialize prices and mark 2nd occurrence as PAID
+    await prisma.appointment.updateMany({
+      where: { id: { in: appts.map((a) => a.id) } },
+      data: { priceCents: 20000 },
+    });
+    await prisma.appointment.update({
+      where: { id: appts[1]!.id },
+      data: { paymentStatus: 'PAID', priceCents: 18500, paidAt: new Date() },
+    });
+
+    // Batch update price + modality to ONLINE (clears roomId, preserves PAID price)
+    const batchRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/panel/appointments/${appts[0]!.id}`,
+      headers: buildHeaders(token),
+      payload: {
+        scope: 'FUTURE',
+        modality: AppointmentModality.ONLINE,
+        priceCents: 26000,
+      },
+    });
+    expect(batchRes.statusCode).toBe(200);
+    expect(batchRes.json().updatedCount).toBe(3);
+    expect(batchRes.json().skippedPaidPriceCount).toBe(1);
+
+    const afterBatch = await prisma.appointment.findMany({
+      where: { id: { in: appts.map((a) => a.id) } },
+      orderBy: { startsAt: 'asc' },
+    });
+    expect(afterBatch[0]!.priceCents).toBe(26000);
+    expect(afterBatch[1]!.priceCents).toBe(18500); // PAID preserved
+    expect(afterBatch[2]!.priceCents).toBe(26000);
+    expect(afterBatch.every((a) => a.modality === AppointmentModality.ONLINE && a.roomId === null)).toBe(true);
+
+    const seriesRow = await prisma.appointmentSeries.findUnique({
+      where: { id: seriesRes.json().series.id },
+    });
+    expect(seriesRow?.priceCents).toBe(26000);
+    expect(seriesRow?.modality).toBe('online');
+
+    // Colleague occupies room during 3rd occurrence slot -> switching back to IN_PERSON must roll back ALL 3 with 409
+    await prisma.appointment.create({
+      data: {
+        professionalId: colleague.id,
+        patientId: colPat.id,
+        roomId: room.id,
+        clinicId: clinic.id,
+        startsAt: new Date(appts[2]!.startsAt),
+        endsAt: new Date(appts[2]!.endsAt),
+        modality: AppointmentModality.IN_PERSON,
+        status: AppointmentStatus.CONFIRMED,
+      },
+    });
+
+    const clashRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/panel/appointments/${appts[0]!.id}`,
+      headers: buildHeaders(token),
+      payload: {
+        scope: 'FUTURE',
+        modality: AppointmentModality.IN_PERSON,
+        roomId: room.id,
+      },
+    });
+    expect(clashRes.statusCode).toBe(409);
+
+    const afterRollback = await prisma.appointment.findMany({
+      where: { id: { in: appts.map((a) => a.id) } },
+      orderBy: { startsAt: 'asc' },
+    });
+    expect(afterRollback.every((a) => a.modality === AppointmentModality.ONLINE && a.roomId === null)).toBe(true);
+  });
+
+  it('10) Onda 2B: google-reconcile bloqueia apply_google em colisão (409) e keep_local enfileira GOOGLE_SYNC', async () => {
+    const gcalApp = await buildApp({
+      env: loadEnv({
+        NODE_ENV: 'test',
+        DATABASE_URL: TEST_DB_URL,
+        APP_BASE_URL: TEST_ORIGIN,
+        SESSION_SECRET: 'integration-test-session-secret-0123456789abcdef',
+        TOKEN_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+        CLINICAL_DATA_ENCRYPTION_KEY:
+          'fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210',
+        WHATSAPP_PROVIDER: 'disabled',
+        EMAIL_PROVIDER: 'disabled',
+        REMINDER_ENABLED: 'false',
+        ADMIN_API_KEY: 'integration-test-admin-key-super-secret',
+        GOOGLE_OAUTH_CLIENT_ID: 'int-test-client-id.apps.googleusercontent.com',
+        GOOGLE_OAUTH_CLIENT_SECRET: 'int-test-client-secret',
+      }),
+      prisma,
+    });
+    try {
+      const { prof, token } = await createAuthenticatedProfessional({
+        name: 'Psi Google 2B',
+        slugPrefix: 'int-gcal-2b',
+        planTier: 'solo',
+      });
+      await prisma.professional.update({
+        where: { id: prof.id },
+        data: { googleCalendarConnected: true },
+      });
+      const pat = await createPatient(prof.id, 'Paciente GCal 2B');
+      const baseDt = DateTime.fromISO(nextBusinessMondayIso(8), { zone: TIMEZONE }).set({ hour: 10, minute: 0 });
+
+      const apptA = await prisma.appointment.create({
+        data: {
+          professionalId: prof.id,
+          patientId: pat.id,
+          startsAt: baseDt.toUTC().toJSDate(),
+          endsAt: baseDt.plus({ minutes: 50 }).toUTC().toJSDate(),
+          modality: AppointmentModality.ONLINE,
+          status: AppointmentStatus.CONFIRMED,
+          googleEventId: 'gev-int-a',
+          googleConflictType: 'EXTERNAL_MOVED',
+          googleConflictStartsAt: baseDt.plus({ hours: 2 }).toUTC().toJSDate(),
+          googleConflictEndsAt: baseDt.plus({ hours: 2, minutes: 50 }).toUTC().toJSDate(),
+          googleConflictDetectedAt: new Date(),
+        },
+      });
+
+      // Existing appointment occupies 12:00-12:50
+      await prisma.appointment.create({
+        data: {
+          professionalId: prof.id,
+          patientId: pat.id,
+          startsAt: baseDt.plus({ hours: 2 }).toUTC().toJSDate(),
+          endsAt: baseDt.plus({ hours: 2, minutes: 50 }).toUTC().toJSDate(),
+          modality: AppointmentModality.ONLINE,
+          status: AppointmentStatus.CONFIRMED,
+        },
+      });
+
+      const applyClash = await gcalApp.inject({
+        method: 'POST',
+        url: `/api/panel/appointments/${apptA.id}/google-reconcile`,
+        headers: buildHeaders(token),
+        payload: { action: 'apply_google' },
+      });
+      expect(applyClash.statusCode).toBe(409);
+
+      const unchanged = await prisma.appointment.findUnique({ where: { id: apptA.id } });
+      expect(unchanged?.googleConflictType).toBe('EXTERNAL_MOVED');
+      expect(unchanged?.startsAt.getTime()).toBe(baseDt.toUTC().toJSDate().getTime());
+
+      const keepRes = await gcalApp.inject({
+        method: 'POST',
+        url: `/api/panel/appointments/${apptA.id}/google-reconcile`,
+        headers: buildHeaders(token),
+        payload: { action: 'keep_local' },
+      });
+      expect(keepRes.statusCode).toBe(200);
+      expect(keepRes.json().outcome).toBe('queued_sync');
+
+      const cleared = await prisma.appointment.findUnique({ where: { id: apptA.id } });
+      expect(cleared?.googleConflictType).toBeNull();
+      expect(cleared?.googleSyncStatus).toBe('PENDING');
+
+      const outboxRows = await prisma.integrationOutbox.findMany({
+        where: {
+          professionalId: prof.id,
+          appointmentId: apptA.id,
+          kind: 'GOOGLE_SYNC',
+        },
+      });
+      expect(outboxRows.length).toBeGreaterThanOrEqual(1);
+      expect(outboxRows[0]?.action).toBe('google_update');
+    } finally {
+      await gcalApp.close();
+    }
+  });
 });

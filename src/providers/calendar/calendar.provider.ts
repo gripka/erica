@@ -142,6 +142,25 @@ export interface UpdateCalendarEventInput {
   endsAt: Date;
   modality?: AppointmentModality;
   notes?: string | null;
+  createGoogleMeet?: boolean;
+}
+
+export interface GoogleCalendarEventSnapshot {
+  id: string;
+  status: string;
+  startsAt: Date | null;
+  endsAt: Date | null;
+}
+
+export interface GoogleReconcileResult {
+  connected: boolean;
+  checked: number;
+  conflictsFound: number;
+  cleared: number;
+  skippedCooldown: boolean;
+  retryAfterSeconds?: number;
+  needsReconnect: boolean;
+  error?: string | null;
 }
 
 export type GoogleSyncStatus = 'NOT_APPLICABLE' | 'SYNCED' | 'PENDING' | 'FAILED';
@@ -228,6 +247,18 @@ export interface CalendarProvider {
   clearMissingCalendar?(professionalId: string): void;
 
   markMissingCalendar?(professionalId: string, calendarId: string): void;
+
+  enqueueGoogleSync?(params: {
+    professional: Professional;
+    appointmentId: string;
+    action: 'google_create' | 'google_update';
+    googleEventId?: string | null;
+  }): Promise<boolean>;
+
+  reconcileUpcomingEvents?(
+    professionalId: string,
+    options?: { now?: Date; force?: boolean; cooldownMs?: number },
+  ): Promise<GoogleReconcileResult>;
 
   cancelEvent(input: CancelCalendarEventInput): Promise<void>;
 }

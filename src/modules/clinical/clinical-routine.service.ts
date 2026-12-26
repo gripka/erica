@@ -173,10 +173,18 @@ export class ClinicalRoutineService {
   async promoteAppointmentQuickDraft(
     professionalId: string,
     appointmentId: string,
-    options: { title?: string | null; fallbackText?: string | null } = {},
+    options: {
+      title?: string | null;
+      fallbackText?: string | null;
+      nextSessionFocus?: string | null;
+    } = {},
     now = new Date(),
   ) {
     const runPromote = async (tx: any) => {
+      if (typeof tx.$queryRaw === 'function') {
+        await tx.$queryRaw`SELECT id FROM appointments WHERE id = ${appointmentId}::uuid AND professional_id = ${professionalId}::uuid FOR UPDATE`;
+      }
+
       const appt = await tx.appointment.findFirst({
         where: { id: appointmentId, professionalId },
         include: {
@@ -203,6 +211,21 @@ export class ClinicalRoutineService {
         text = options.fallbackText.trim();
       }
       if (!text) {
+        if (
+          !hasStoredDraft &&
+          typeof tx.clinicalEvolution?.findFirst === 'function'
+        ) {
+          const existingEvolution = await tx.clinicalEvolution.findFirst({
+            where: { appointmentId: appt.id, professionalId },
+            select: { id: true },
+          });
+          if (existingEvolution) {
+            throw new ClinicalRoutineError(
+              'Este rascunho rápido já foi transformado em evolução.',
+              409,
+            );
+          }
+        }
         throw new ClinicalRoutineError(
           'Escreva uma anotação rápida antes de transformar em evolução.',
           400,
@@ -235,6 +258,8 @@ export class ClinicalRoutineService {
       const zone = appt.professional?.timezone || 'America/Sao_Paulo';
       const sessionDateIso = DateTime.fromJSDate(appt.startsAt, { zone }).toISODate()!;
       const evoTitle = options.title?.trim() || 'Evolução da sessão';
+      const nextFocusClean = options.nextSessionFocus?.trim() || '';
+      const nextFocusLimited = nextFocusClean ? nextFocusClean.slice(0, 500) : null;
 
       const created = await tx.clinicalEvolution.create({
         data: {
@@ -244,13 +269,22 @@ export class ClinicalRoutineService {
           sessionDate: dateOnlyIsoToUtcDate(sessionDateIso),
           title: this.encryptText(evoTitle, professionalId),
           content: this.encryptText(text, professionalId),
+          nextSessionFocusCiphertext: nextFocusLimited
+            ? this.encryptText(nextFocusLimited, professionalId)
+            : null,
         },
       });
 
-      return { created, sessionDateIso, evoTitle, text };
+      return { created, sessionDateIso, evoTitle, text, nextSessionFocus: nextFocusLimited };
     };
 
-    const { created: evolution, sessionDateIso, evoTitle, text } =
+    const {
+      created: evolution,
+      sessionDateIso,
+      evoTitle,
+      text,
+      nextSessionFocus,
+    } =
       typeof (this.prisma as unknown as { $transaction?: unknown }).$transaction ===
       'function'
         ? await (this.prisma as any).$transaction(runPromote)
@@ -264,6 +298,7 @@ export class ClinicalRoutineService {
         sessionDate: sessionDateIso,
         title: evoTitle,
         content: text,
+        nextSessionFocus,
         createdAt:
           evolution.createdAt instanceof Date
             ? evolution.createdAt.toISOString()

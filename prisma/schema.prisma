@@ -253,9 +253,13 @@ model Appointment {
   status              AppointmentStatus   @default(CONFIRMED)
   modality            AppointmentModality @default(ONLINE)
   googleEventId       String?             @map("google_event_id")
-  googleSyncStatus    String              @default("NOT_APPLICABLE") @map("google_sync_status") @db.VarChar(24)
-  googleSyncError     String?             @map("google_sync_error") @db.VarChar(80)
-  meetingUrl          String?           @map("meeting_url")
+  googleSyncStatus         String              @default("NOT_APPLICABLE") @map("google_sync_status") @db.VarChar(24)
+  googleSyncError          String?             @map("google_sync_error") @db.VarChar(80)
+  googleConflictType       String?             @map("google_conflict_type") @db.VarChar(32)
+  googleConflictStartsAt   DateTime?           @map("google_conflict_starts_at") @db.Timestamptz(3)
+  googleConflictEndsAt     DateTime?           @map("google_conflict_ends_at") @db.Timestamptz(3)
+  googleConflictDetectedAt DateTime?           @map("google_conflict_detected_at") @db.Timestamptz(3)
+  meetingUrl               String?             @map("meeting_url")
   notes               String?
   sessionTranscript   String?           @map("session_transcript")
   rejectionReason     String?           @map("rejection_reason")
@@ -298,6 +302,7 @@ model Appointment {
   @@index([professionalId, patientId, status])
   @@index([professionalId, recurrenceGroupId, startsAt])
   @@index([professionalId, seriesId, startsAt])
+  @@index([professionalId, googleConflictType])
   @@index([professionalId, patientPackageId])
   @@index([roomId, startsAt, endsAt])
   @@index([clinicId, startsAt])
@@ -351,9 +356,10 @@ model ClinicalEvolution {
   patientId      String   @map("patient_id") @db.Uuid
   appointmentId  String?  @map("appointment_id") @db.Uuid
   sessionDate    DateTime @map("session_date") @db.Date
-  title          String?
-  content        String
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  title                      String?
+  content                    String
+  nextSessionFocusCiphertext String?  @map("next_session_focus_ciphertext")
+  createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
@@ -487,6 +493,7 @@ model AppointmentSeries {
   durationMinutes     Int       @map("duration_minutes")
   modality            String
   roomId              String?   @map("room_id") @db.Uuid
+  priceCents          Int?      @map("price_cents")
   skipBlockedHolidays Boolean   @default(true) @map("skip_blocked_holidays")
   totalOccurrences    Int?      @map("total_occurrences")
   untilDate           DateTime? @map("until_date") @db.Date

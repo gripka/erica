@@ -307,11 +307,12 @@ export interface UpdateAgendaItemInput {
 export type RescheduleScope = 'SINGLE' | 'FUTURE';
 
 export interface RescheduleAppointmentInput {
-  date: string;
-  time: string;
+  date?: string;
+  time?: string;
   endTime?: string;
   durationMinutes?: number;
   modality?: AppointmentModality;
+  priceCents?: number | null;
   notes?: string | null;
   scope?: RescheduleScope;
   roomId?: string | null;
@@ -2398,6 +2399,22 @@ export class PanelService {
         (appt as { googleSyncStatus?: string }).googleSyncStatus ?? 'NOT_APPLICABLE',
       googleSyncError:
         (appt as { googleSyncError?: string | null }).googleSyncError ?? null,
+      googleConflict: (() => {
+        const conflictType = (appt as { googleConflictType?: string | null }).googleConflictType ?? null;
+        if (!conflictType) return null;
+        const cStartsAt = (appt as { googleConflictStartsAt?: Date | null }).googleConflictStartsAt ?? null;
+        const cEndsAt = (appt as { googleConflictEndsAt?: Date | null }).googleConflictEndsAt ?? null;
+        const cDetectedAt = (appt as { googleConflictDetectedAt?: Date | null }).googleConflictDetectedAt ?? null;
+        return {
+          type: conflictType as 'EXTERNAL_MOVED' | 'EXTERNAL_CANCELLED',
+          startsAt: cStartsAt ? cStartsAt.toISOString() : null,
+          endsAt: cEndsAt ? cEndsAt.toISOString() : null,
+          detectedAt: cDetectedAt ? cDetectedAt.toISOString() : null,
+          dateLabel: cStartsAt ? formatFullDatePtBr(cStartsAt, professional.timezone) : null,
+          timeLabel: cStartsAt ? formatTimePtBr(cStartsAt, professional.timezone) : null,
+          endTimeLabel: cEndsAt ? formatTimePtBr(cEndsAt, professional.timezone) : null,
+        };
+      })(),
       meetingUrl: appt.meetingUrl,
       notes: appt.notes ?? null,
       hasTranscript: Boolean(appt.sessionTranscript),
@@ -2638,7 +2655,13 @@ export class PanelService {
     };
   }
 
-  async getOverview(professionalId: string, now = new Date()) {
+  async getOverview(
+    professionalId: string,
+    now = new Date(),
+    options?: { includeClinical?: boolean; includeFinance?: boolean },
+  ) {
+    const includeClinical = options?.includeClinical !== false;
+    const includeFinance = options?.includeFinance !== false;
     const professional = await this.findProfessionalOrThrow(professionalId);
     const zone = professional.timezone || 'America/Sao_Paulo';
     const nowDt = DateTime.fromJSDate(now, { zone });
@@ -2708,6 +2731,7 @@ export class PanelService {
         nowDt,
         zone,
         now,
+        { includeClinical, includeFinance },
       ),
     ]);
 
@@ -4533,7 +4557,14 @@ export class PanelService {
       );
     }
 
-    const newTargetDayDt = DateTime.fromISO(input.date, {
+    const targetOrigDt = DateTime.fromJSDate(target.startsAt, {
+      zone: professional.timezone,
+    });
+    const effectiveDate = input.date ?? targetOrigDt.toISODate()!;
+    const effectiveTime =
+      input.time ?? formatTimePtBr(target.startsAt, professional.timezone);
+
+    const newTargetDayDt = DateTime.fromISO(effectiveDate, {
       zone: professional.timezone,
     }).startOf('day');
     if (!newTargetDayDt.isValid) {
@@ -4547,7 +4578,7 @@ export class PanelService {
     const durationMinutes =
       input.endTime || input.durationMinutes !== undefined
         ? this.resolveManualSessionDuration(professional, {
-            time: input.time,
+            time: effectiveTime,
             endTime: input.endTime,
             durationMinutes: input.durationMinutes,
           })
@@ -4587,21 +4618,35 @@ export class PanelService {
       }
     }
 
-    const targetOrigDayDt = DateTime.fromJSDate(target.startsAt, {
-      zone: professional.timezone,
-    }).startOf('day');
+    const targetOrigDayDt = targetOrigDt.startOf('day');
     const dayShift = Math.round(
       newTargetDayDt.diff(targetOrigDayDt, 'days').days,
     );
+    const originalTimeStr = formatTimePtBr(target.startsAt, professional.timezone);
+    const timeChanged =
+      dayShift !== 0 ||
+      effectiveTime !== originalTimeStr ||
+      durationMinutes !== existingDurationMinutes;
 
     const plannedCandidates = targetsToMove.map((item) => {
+      if (!timeChanged) {
+        const origDt = DateTime.fromJSDate(item.startsAt, {
+          zone: professional.timezone,
+        });
+        return {
+          item,
+          dateIso: origDt.toISODate()!,
+          startsAt: item.startsAt,
+          endsAt: item.endsAt,
+        };
+      }
       const origDayDt = DateTime.fromJSDate(item.startsAt, {
         zone: professional.timezone,
       }).startOf('day');
       const shiftedDateIso = origDayDt.plus({ days: dayShift }).toISODate()!;
       const startDt = parseLocalDateTime(
         shiftedDateIso,
-        input.time,
+        effectiveTime,
         professional.timezone,
       );
       const endsAt = startDt.plus({ minutes: durationMinutes }).toJSDate();
@@ -4627,18 +4672,30 @@ export class PanelService {
     const sortedDates = Array.from(
       new Set(plannedCandidates.map((c) => c.dateIso)),
     ).sort();
-    const blockOverridesByDate =
-      requestedScope === 'FUTURE' && sortedDates.length > 0
-        ? await this.loadBlockOverridesForRange(
-            professionalId,
-            sortedDates[0]!,
-            sortedDates[sortedDates.length - 1]!,
-          )
-        : new Map<string, Array<{ startTime: string | null; endTime: string | null; reason: string | null }>>();
-    const rescheduleEndTime = this.formatEndTimeFromDuration(input.time, durationMinutes);
+    const rescheduleEndTime = this.formatEndTimeFromDuration(effectiveTime, durationMinutes);
 
-    if (requestedScope === 'FUTURE') {
-      if (sortedDates.length > 0) {
+    const acceptedMoves: Array<typeof plannedCandidates[number]> = [];
+    const conflicts: Array<{
+      appointmentId: string;
+      date: string;
+      type: 'TIME_CONFLICT' | 'HOLIDAY_BLOCKED' | 'BLOCK_OVERRIDE';
+      reason: string;
+      holidayName?: string;
+    }> = [];
+
+    if (!timeChanged) {
+      acceptedMoves.push(...plannedCandidates);
+    } else {
+      const blockOverridesByDate =
+        requestedScope === 'FUTURE' && sortedDates.length > 0
+          ? await this.loadBlockOverridesForRange(
+              professionalId,
+              sortedDates[0]!,
+              sortedDates[sortedDates.length - 1]!,
+            )
+          : new Map<string, Array<{ startTime: string | null; endTime: string | null; reason: string | null }>>();
+
+      if (requestedScope === 'FUTURE' && sortedDates.length > 0) {
         const effectiveRes =
           await this.getHolidaysService().getEffectiveHolidaysForRange(
             professionalId,
@@ -4652,161 +4709,152 @@ export class PanelService {
           }
         }
       }
-    }
 
-    const agendaRepo = (
-      this.prisma as unknown as {
-        agendaItem?: {
-          findMany?: (args: {
-            where: {
-              professionalId: string;
-              blocksAvailability: boolean;
-              endAt: { gt: Date };
-              startAt: { lt: Date };
-            };
-            select: { startAt: true; endAt: true };
-          }) => Promise<Array<{ startAt: Date; endAt: Date }>>;
-        };
-      }
-    ).agendaItem;
-
-    const [otherAppointments, blockingAgendaItems, externalBusyIntervals] =
-      await Promise.all([
-        this.prisma.appointment.findMany({
-          where: {
-            professionalId,
-            id: { notIn: movingIds },
-            status: {
-              in: [AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED],
-            },
-            endsAt: { gt: minStart },
-            startsAt: { lt: maxEnd },
-          },
-          select: { id: true, startsAt: true, endsAt: true },
-        }),
-        typeof agendaRepo?.findMany === 'function'
-          ? agendaRepo.findMany({
+      const agendaRepo = (
+        this.prisma as unknown as {
+          agendaItem?: {
+            findMany?: (args: {
               where: {
-                professionalId,
-                blocksAvailability: true,
-                endAt: { gt: minStart },
-                startAt: { lt: maxEnd },
+                professionalId: string;
+                blocksAvailability: boolean;
+                endAt: { gt: Date };
+                startAt: { lt: Date };
+              };
+              select: { startAt: true; endAt: true };
+            }) => Promise<Array<{ startAt: Date; endAt: Date }>>;
+          };
+        }
+      ).agendaItem;
+
+      const [otherAppointments, blockingAgendaItems, externalBusyIntervals] =
+        await Promise.all([
+          this.prisma.appointment.findMany({
+            where: {
+              professionalId,
+              id: { notIn: movingIds },
+              status: {
+                in: [AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED],
               },
-              select: { startAt: true, endAt: true },
-            })
-          : Promise.resolve([]),
-        typeof this.schedulingService.getExternalBusyIntervals === 'function'
-          ? this.schedulingService.getExternalBusyIntervals(professional, {
-              timeMin: minStart,
-              timeMax: maxEnd,
-            })
-          : Promise.resolve([]),
-      ]);
+              endsAt: { gt: minStart },
+              startsAt: { lt: maxEnd },
+            },
+            select: { id: true, startsAt: true, endsAt: true },
+          }),
+          typeof agendaRepo?.findMany === 'function'
+            ? agendaRepo.findMany({
+                where: {
+                  professionalId,
+                  blocksAvailability: true,
+                  endAt: { gt: minStart },
+                  startAt: { lt: maxEnd },
+                },
+                select: { startAt: true, endAt: true },
+              })
+            : Promise.resolve([]),
+          typeof this.schedulingService.getExternalBusyIntervals === 'function'
+            ? this.schedulingService.getExternalBusyIntervals(professional, {
+                timeMin: minStart,
+                timeMax: maxEnd,
+              })
+            : Promise.resolve([]),
+        ]);
 
-    // Filter out Google busy periods matching the original slots of the appointments being moved
-    const filteredExternalBusy = externalBusyIntervals.filter(
-      (b) =>
-        !targetsToMove.some(
-          (orig) =>
-            orig.googleEventId &&
-            Math.abs(b.startsAt.getTime() - orig.startsAt.getTime()) < 1000 &&
-            Math.abs(b.endsAt.getTime() - orig.endsAt.getTime()) < 1000,
-        ),
-    );
+      // Filter out Google busy periods matching the original slots of the appointments being moved
+      const filteredExternalBusy = externalBusyIntervals.filter(
+        (b) =>
+          !targetsToMove.some(
+            (orig) =>
+              orig.googleEventId &&
+              Math.abs(b.startsAt.getTime() - orig.startsAt.getTime()) < 1000 &&
+              Math.abs(b.endsAt.getTime() - orig.endsAt.getTime()) < 1000,
+          ),
+      );
 
-    const acceptedMoves: Array<typeof plannedCandidates[number]> = [];
-    const conflicts: Array<{
-      appointmentId: string;
-      date: string;
-      type: 'TIME_CONFLICT' | 'HOLIDAY_BLOCKED' | 'BLOCK_OVERRIDE';
-      reason: string;
-      holidayName?: string;
-    }> = [];
-
-    for (const candidate of plannedCandidates) {
-      if (
-        requestedScope === 'FUTURE' &&
-        holidayByDate.has(candidate.dateIso) &&
-        !openHolidayDates.has(candidate.dateIso)
-      ) {
-        const holidayName = holidayByDate.get(candidate.dateIso)!;
-        conflicts.push({
-          appointmentId: candidate.item.id,
-          date: candidate.dateIso,
-          type: 'HOLIDAY_BLOCKED',
-          reason: `Feriado bloqueado: ${holidayName}`,
-          holidayName,
-        });
-        continue;
-      }
-
-      if (requestedScope === 'FUTURE') {
-        const blockMatch = this.findMatchingBlockOverride(
-          blockOverridesByDate.get(candidate.dateIso),
-          input.time,
-          rescheduleEndTime,
-        );
-        if (blockMatch) {
+      for (const candidate of plannedCandidates) {
+        if (
+          requestedScope === 'FUTURE' &&
+          holidayByDate.has(candidate.dateIso) &&
+          !openHolidayDates.has(candidate.dateIso)
+        ) {
+          const holidayName = holidayByDate.get(candidate.dateIso)!;
           conflicts.push({
             appointmentId: candidate.item.id,
             date: candidate.dateIso,
-            type: 'BLOCK_OVERRIDE',
-            reason: blockMatch.reason
-              ? `Bloqueio na agenda: ${blockMatch.reason}`
-              : 'Bloqueio na agenda',
+            type: 'HOLIDAY_BLOCKED',
+            reason: `Feriado bloqueado: ${holidayName}`,
+            holidayName,
           });
           continue;
         }
+
+        if (requestedScope === 'FUTURE') {
+          const blockMatch = this.findMatchingBlockOverride(
+            blockOverridesByDate.get(candidate.dateIso),
+            effectiveTime,
+            rescheduleEndTime,
+          );
+          if (blockMatch) {
+            conflicts.push({
+              appointmentId: candidate.item.id,
+              date: candidate.dateIso,
+              type: 'BLOCK_OVERRIDE',
+              reason: blockMatch.reason
+                ? `Bloqueio na agenda: ${blockMatch.reason}`
+                : 'Bloqueio na agenda',
+            });
+            continue;
+          }
+        }
+
+        const startMs = candidate.startsAt.getTime();
+        const endMs = candidate.endsAt.getTime();
+
+        const hasApptClash = otherAppointments.some(
+          (other) =>
+            startMs < other.endsAt.getTime() && endMs > other.startsAt.getTime(),
+        );
+        const hasSelfSeriesClash = acceptedMoves.some(
+          (acc) => startMs < acc.endsAt.getTime() && endMs > acc.startsAt.getTime(),
+        );
+        const hasAgendaBlockClash = blockingAgendaItems.some(
+          (item) => startMs < item.endAt.getTime() && endMs > item.startAt.getTime(),
+        );
+        const hasExternalClash = filteredExternalBusy.some(
+          (ext) => startMs < ext.endsAt.getTime() && endMs > ext.startsAt.getTime(),
+        );
+
+        if (hasApptClash || hasSelfSeriesClash) {
+          conflicts.push({
+            appointmentId: candidate.item.id,
+            date: candidate.dateIso,
+            type: 'TIME_CONFLICT',
+            reason: 'Já existe uma consulta confirmada neste horário.',
+          });
+          continue;
+        }
+
+        if (hasAgendaBlockClash) {
+          conflicts.push({
+            appointmentId: candidate.item.id,
+            date: candidate.dateIso,
+            type: 'TIME_CONFLICT',
+            reason: 'Existe uma tarefa ou compromisso bloqueando este horário.',
+          });
+          continue;
+        }
+
+        if (hasExternalClash) {
+          conflicts.push({
+            appointmentId: candidate.item.id,
+            date: candidate.dateIso,
+            type: 'TIME_CONFLICT',
+            reason: 'Horário ocupado no Google Calendar.',
+          });
+          continue;
+        }
+
+        acceptedMoves.push(candidate);
       }
-
-      const startMs = candidate.startsAt.getTime();
-      const endMs = candidate.endsAt.getTime();
-
-      const hasApptClash = otherAppointments.some(
-        (other) =>
-          startMs < other.endsAt.getTime() && endMs > other.startsAt.getTime(),
-      );
-      const hasSelfSeriesClash = acceptedMoves.some(
-        (acc) => startMs < acc.endsAt.getTime() && endMs > acc.startsAt.getTime(),
-      );
-      const hasAgendaBlockClash = blockingAgendaItems.some(
-        (item) => startMs < item.endAt.getTime() && endMs > item.startAt.getTime(),
-      );
-      const hasExternalClash = filteredExternalBusy.some(
-        (ext) => startMs < ext.endsAt.getTime() && endMs > ext.startsAt.getTime(),
-      );
-
-      if (hasApptClash || hasSelfSeriesClash) {
-        conflicts.push({
-          appointmentId: candidate.item.id,
-          date: candidate.dateIso,
-          type: 'TIME_CONFLICT',
-          reason: 'Já existe uma consulta confirmada neste horário.',
-        });
-        continue;
-      }
-
-      if (hasAgendaBlockClash) {
-        conflicts.push({
-          appointmentId: candidate.item.id,
-          date: candidate.dateIso,
-          type: 'TIME_CONFLICT',
-          reason: 'Existe uma tarefa ou compromisso bloqueando este horário.',
-        });
-        continue;
-      }
-
-      if (hasExternalClash) {
-        conflicts.push({
-          appointmentId: candidate.item.id,
-          date: candidate.dateIso,
-          type: 'TIME_CONFLICT',
-          reason: 'Horário ocupado no Google Calendar.',
-        });
-        continue;
-      }
-
-      acceptedMoves.push(candidate);
     }
 
     if (acceptedMoves.length === 0) {
@@ -4823,7 +4871,12 @@ export class PanelService {
       nextRoomId: string | null;
       nextClinicId: string | null;
       shouldUpdateRoom: boolean;
+      shouldUpdatePrice: boolean;
+      nextPriceCents: number | null;
+      skippedPaidPrice: boolean;
     }> = [];
+
+    let skippedPaidPriceCount = 0;
 
     for (const move of acceptedMoves) {
       const nextModality = input.modality ?? move.item.modality;
@@ -4831,6 +4884,20 @@ export class PanelService {
         input.notes !== undefined
           ? (this.trimOrNull(input.notes) ?? null)
           : move.item.notes;
+
+      const isPaid = move.item.paymentStatus === 'PAID';
+      let shouldUpdatePrice = false;
+      let nextPriceCents: number | null = move.item.priceCents ?? null;
+      let skippedPaidPrice = false;
+      if (input.priceCents !== undefined) {
+        if (isPaid) {
+          skippedPaidPrice = true;
+          skippedPaidPriceCount += 1;
+        } else {
+          shouldUpdatePrice = true;
+          nextPriceCents = input.priceCents;
+        }
+      }
 
       const existingRoomId = (move.item as { roomId?: string | null }).roomId ?? null;
       const existingClinicId = (move.item as { clinicId?: string | null }).clinicId ?? null;
@@ -4844,7 +4911,10 @@ export class PanelService {
           nextClinicId = null;
           shouldUpdateRoom = true;
         }
-      } else if (this.clinicService) {
+      } else if (
+        this.clinicService &&
+        (timeChanged || input.roomId !== undefined || input.modality !== undefined || input.useSharedRoom !== undefined)
+      ) {
         const requestedRoomId =
           input.roomId !== undefined
             ? input.roomId
@@ -4881,6 +4951,9 @@ export class PanelService {
         nextRoomId,
         nextClinicId,
         shouldUpdateRoom,
+        shouldUpdatePrice,
+        nextPriceCents,
+        skippedPaidPrice,
       });
     }
 
@@ -4975,14 +5048,23 @@ export class PanelService {
               professionalId,
             },
             data: {
-              startsAt: pm.move.startsAt,
-              endsAt: pm.move.endsAt,
+              ...(timeChanged
+                ? {
+                    startsAt: pm.move.startsAt,
+                    endsAt: pm.move.endsAt,
+                    reminderSentAt: null,
+                  }
+                : {}),
               modality: pm.nextModality,
               notes: pm.nextNotes,
-              reminderSentAt: null,
+              ...(pm.shouldUpdatePrice ? { priceCents: pm.nextPriceCents } : {}),
               ...(pm.shouldUpdateRoom
                 ? { roomId: pm.nextRoomId, clinicId: pm.nextClinicId }
                 : {}),
+              googleConflictType: null,
+              googleConflictStartsAt: null,
+              googleConflictEndsAt: null,
+              googleConflictDetectedAt: null,
             },
             include: {
               patient: true,
@@ -5009,13 +5091,16 @@ export class PanelService {
           where: { id: targetSeriesId, professionalId },
           data: {
             weekday: newTargetDayDt.weekday % 7,
-            startTime: input.time,
+            startTime: effectiveTime,
             durationMinutes,
             modality:
               firstPm.nextModality === AppointmentModality.IN_PERSON
                 ? 'in_person'
                 : 'online',
             roomId: firstPm.nextRoomId,
+            ...(input.priceCents !== undefined
+              ? { priceCents: input.priceCents }
+              : {}),
           },
         });
       }
@@ -5034,7 +5119,57 @@ export class PanelService {
 
     const googleSyncWarnings: AppointmentSlotWarning[] = [];
     for (const { pm, updatedRow } of txUpdatedRows) {
+      const switchedToOnlineWithoutMeet =
+        pm.nextModality === AppointmentModality.ONLINE &&
+        pm.move.item.modality !== AppointmentModality.ONLINE &&
+        !pm.move.item.meetingUrl &&
+        Boolean(professional.autoCreateGoogleMeet);
+
       if (
+        requestedScope === 'FUTURE' &&
+        professional.googleCalendarConnected &&
+        typeof this.schedulingService.enqueueGoogleSyncForAppointment === 'function'
+      ) {
+        const action = pm.move.item.googleEventId ? 'google_update' : 'google_create';
+        const queued = await this.schedulingService.enqueueGoogleSyncForAppointment({
+          professional,
+          appointmentId: pm.move.item.id,
+          action,
+          googleEventId: pm.move.item.googleEventId,
+        });
+        if (!queued && pm.move.item.googleEventId && typeof this.schedulingService.updateAppointmentEvent === 'function') {
+          const updRes = await this.schedulingService.updateAppointmentEvent({
+            professional,
+            appointmentId: pm.move.item.id,
+            googleEventId: pm.move.item.googleEventId,
+            patientName: pm.move.item.patient.name ?? 'Paciente',
+            patientEmail: pm.move.item.patient.email,
+            startsAt: pm.move.startsAt,
+            endsAt: pm.move.endsAt,
+            modality: pm.nextModality,
+            notes: pm.nextNotes,
+            createGoogleMeet: switchedToOnlineWithoutMeet,
+          });
+          if (updRes?.meetingUrl) {
+            updatedRow.meetingUrl = updRes.meetingUrl;
+          }
+          if (updRes?.googleSyncStatus === 'PENDING' && !googleSyncWarnings.some((w) => w.code === 'GOOGLE_SYNC_PENDING')) {
+            googleSyncWarnings.push({
+              code: 'GOOGLE_SYNC_PENDING',
+              message:
+                'Consulta atualizada, mas a sincronização com o Google Calendar ficou pendente — nova tentativa automática em andamento.',
+            });
+          } else if (updRes?.googleSyncStatus === 'FAILED' && !googleSyncWarnings.some((w) => w.code === 'GOOGLE_SYNC_FAILED')) {
+            googleSyncWarnings.push({
+              code: 'GOOGLE_SYNC_FAILED',
+              message:
+                updRes.googleSyncError === 'invalid_grant'
+                  ? 'Consulta atualizada, mas a conexão com o Google Calendar expirou. Reconecte nas configurações.'
+                  : 'Consulta atualizada, mas não foi possível atualizar o evento no Google Calendar.',
+            });
+          }
+        }
+      } else if (
         pm.move.item.googleEventId &&
         typeof this.schedulingService.updateAppointmentEvent === 'function'
       ) {
@@ -5048,7 +5183,11 @@ export class PanelService {
           endsAt: pm.move.endsAt,
           modality: pm.nextModality,
           notes: pm.nextNotes,
+          createGoogleMeet: switchedToOnlineWithoutMeet,
         });
+        if (updRes?.meetingUrl) {
+          updatedRow.meetingUrl = updRes.meetingUrl;
+        }
         if (updRes?.googleSyncStatus === 'PENDING' && !googleSyncWarnings.some((w) => w.code === 'GOOGLE_SYNC_PENDING')) {
           googleSyncWarnings.push({
             code: 'GOOGLE_SYNC_PENDING',
@@ -5064,6 +5203,16 @@ export class PanelService {
                 : 'Consulta reagendada, mas não foi possível atualizar o evento no Google Calendar.',
           });
         }
+      } else if (
+        !pm.move.item.googleEventId &&
+        professional.googleCalendarConnected &&
+        typeof this.schedulingService.enqueueGoogleSyncForAppointment === 'function'
+      ) {
+        await this.schedulingService.enqueueGoogleSyncForAppointment({
+          professional,
+          appointmentId: pm.move.item.id,
+          action: 'google_create',
+        });
       }
 
       updatedAppointments.push(
@@ -5087,10 +5236,10 @@ export class PanelService {
     }));
 
     const singleWarnings =
-      requestedScope === 'SINGLE' && acceptedMoves.length === 1
+      requestedScope === 'SINGLE' && acceptedMoves.length === 1 && timeChanged
         ? await this.collectSingleSlotWarnings(professional, {
             dateIso: acceptedMoves[0]!.dateIso,
-            startTime: input.time,
+            startTime: effectiveTime,
             endTime: rescheduleEndTime,
             startsAt: acceptedMoves[0]!.startsAt,
             endsAt: acceptedMoves[0]!.endsAt,
@@ -5102,13 +5251,553 @@ export class PanelService {
       appointment: finalSerialized[0] ?? null,
       appointments: finalSerialized,
       updatedCount: finalSerialized.length,
+      skippedPaidPriceCount,
       scope: requestedScope,
       conflicts,
       warnings: [...singleWarnings, ...googleSyncWarnings],
     };
   }
 
-  async getAppointmentDetail(professionalId: string, appointmentId: string) {
+  async reconcileGoogleCalendar(
+    professionalId: string,
+    options?: { now?: Date; force?: boolean; cooldownMs?: number },
+  ) {
+    await this.findProfessionalOrThrow(professionalId);
+    return this.schedulingService.reconcileUpcomingGoogleEvents(
+      professionalId,
+      options,
+    );
+  }
+
+  async resolveGoogleConflict(
+    professionalId: string,
+    appointmentId: string,
+    action: 'apply_google' | 'keep_local',
+  ) {
+    const professional = await this.findProfessionalOrThrow(professionalId);
+    const appointment = await this.prisma.appointment.findFirst({
+      where: { id: appointmentId, professionalId },
+      include: { patient: true },
+    });
+    if (!appointment) {
+      throw new PanelError('Consulta não encontrada.', 404);
+    }
+    const conflictType = (appointment as { googleConflictType?: string | null })
+      .googleConflictType;
+    if (!conflictType) {
+      throw new PanelError(
+        'Esta consulta não possui divergência pendente com o Google Calendar.',
+        400,
+      );
+    }
+
+    if (action === 'keep_local') {
+      const updated = await this.prisma.appointment.update({
+        where: { id: appointment.id },
+        data: {
+          googleConflictType: null,
+          googleConflictStartsAt: null,
+          googleConflictEndsAt: null,
+          googleConflictDetectedAt: null,
+          ...(conflictType === 'EXTERNAL_CANCELLED'
+            ? { googleEventId: null }
+            : {}),
+        },
+        include: { patient: true },
+      });
+
+      const syncAction =
+        conflictType === 'EXTERNAL_CANCELLED' || !appointment.googleEventId
+          ? 'google_create'
+          : 'google_update';
+      let queued = false;
+      if (typeof this.schedulingService.enqueueGoogleSyncForAppointment === 'function') {
+        queued = await this.schedulingService.enqueueGoogleSyncForAppointment({
+          professional,
+          appointmentId: appointment.id,
+          action: syncAction,
+          googleEventId:
+            syncAction === 'google_update' ? appointment.googleEventId : null,
+        });
+      }
+      if (!queued && syncAction === 'google_update' && appointment.googleEventId && typeof this.schedulingService.updateAppointmentEvent === 'function') {
+        await this.schedulingService.updateAppointmentEvent({
+          professional,
+          appointmentId: appointment.id,
+          googleEventId: appointment.googleEventId,
+          patientName: appointment.patient?.name ?? 'Paciente',
+          patientEmail: appointment.patient?.email ?? null,
+          startsAt: appointment.startsAt,
+          endsAt: appointment.endsAt,
+          modality: appointment.modality,
+          notes: appointment.notes,
+        });
+      }
+
+      return {
+        action: 'keep_local' as const,
+        outcome: 'queued_sync' as const,
+        appointment: this.serializeAppointment(updated, professional),
+        waitingListSuggestions: [] as WaitingListSuggestion[],
+      };
+    }
+
+    // action === 'apply_google'
+    if (conflictType === 'EXTERNAL_CANCELLED') {
+      const now = new Date();
+      const updated = await this.prisma.appointment.update({
+        where: { id: appointment.id },
+        data: {
+          status: AppointmentStatus.CANCELLED,
+          cancelledAt: now,
+          googleConflictType: null,
+          googleConflictStartsAt: null,
+          googleConflictEndsAt: null,
+          googleConflictDetectedAt: null,
+        },
+        include: { patient: true },
+      });
+
+      const isFutureSession = appointment.startsAt.getTime() > now.getTime();
+      const waitingListSuggestions =
+        isFutureSession && typeof this.prisma.patient?.findMany === 'function'
+          ? await this.listWaitingListPatients(professionalId, {
+              modality: appointment.modality,
+              startsAt: appointment.startsAt,
+              timezone: professional.timezone,
+            })
+          : [];
+
+      return {
+        action: 'apply_google' as const,
+        outcome: 'cancelled' as const,
+        appointment: this.serializeAppointment(updated, professional),
+        waitingListSuggestions,
+      };
+    }
+
+    // EXTERNAL_MOVED
+    const targetStartsAt = (appointment as { googleConflictStartsAt?: Date | null })
+      .googleConflictStartsAt;
+    const targetEndsAt = (appointment as { googleConflictEndsAt?: Date | null })
+      .googleConflictEndsAt;
+    if (!targetStartsAt || !targetEndsAt || targetEndsAt.getTime() <= targetStartsAt.getTime()) {
+      throw new PanelError(
+        'O horário externo do Google Calendar está indisponível ou inválido.',
+        400,
+      );
+    }
+
+    const runApplyMovedTx = async (tx: any) => {
+      if (typeof tx.$queryRaw === 'function') {
+        await tx.$queryRaw`SELECT id FROM professionals WHERE id = ${professionalId}::uuid FOR UPDATE`;
+      }
+      if (appointment.roomId && typeof tx.$queryRaw === 'function') {
+        await tx.$queryRaw`SELECT id FROM clinic_rooms WHERE id = ${appointment.roomId}::uuid FOR UPDATE`;
+      }
+
+      const profClash = await tx.appointment.findFirst({
+        where: {
+          professionalId,
+          id: { not: appointment.id },
+          status: { in: [AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED] },
+          endsAt: { gt: targetStartsAt },
+          startsAt: { lt: targetEndsAt },
+        },
+        select: { id: true },
+      });
+      if (profClash) {
+        throw new PanelError(
+          'Já existe outra consulta confirmada neste horário no VernaPsi.',
+          409,
+        );
+      }
+
+      if (appointment.roomId) {
+        let turnaroundMinutes = 0;
+        if (appointment.clinicId && typeof tx.clinic?.findUnique === 'function') {
+          const clinicRow = await tx.clinic.findUnique({
+            where: { id: appointment.clinicId },
+            select: { turnaroundMinutes: true },
+          });
+          turnaroundMinutes = Math.max(0, clinicRow?.turnaroundMinutes ?? 0);
+        }
+        const turnaroundMs = turnaroundMinutes * 60_000;
+        const roomClash = await tx.appointment.findFirst({
+          where: {
+            roomId: appointment.roomId,
+            id: { not: appointment.id },
+            status: {
+              in: [
+                AppointmentStatus.PENDING,
+                AppointmentStatus.CONFIRMED,
+                AppointmentStatus.COMPLETED,
+              ],
+            },
+            endsAt: { gt: new Date(targetStartsAt.getTime() - turnaroundMs) },
+            startsAt: { lt: new Date(targetEndsAt.getTime() + turnaroundMs) },
+          },
+          select: { id: true },
+        });
+        if (roomClash) {
+          throw new PanelError(ROOM_CONFLICT_MESSAGE, 409);
+        }
+      }
+
+      try {
+        return await tx.appointment.update({
+          where: { id: appointment.id },
+          data: {
+            startsAt: targetStartsAt,
+            endsAt: targetEndsAt,
+            reminderSentAt: null,
+            googleSyncStatus: 'SYNCED',
+            googleSyncError: null,
+            googleConflictType: null,
+            googleConflictStartsAt: null,
+            googleConflictEndsAt: null,
+            googleConflictDetectedAt: null,
+          },
+          include: { patient: true },
+        });
+      } catch (error) {
+        const conflictKind = classifyAppointmentDbConflict(error);
+        if (conflictKind) {
+          throw new PanelError(getAppointmentConflictMessage(conflictKind), 409);
+        }
+        throw error;
+      }
+    };
+
+    const movedRow =
+      typeof (this.prisma as unknown as { $transaction?: unknown }).$transaction === 'function'
+        ? await (this.prisma as any).$transaction(runApplyMovedTx)
+        : await runApplyMovedTx(this.prisma);
+
+    return {
+      action: 'apply_google' as const,
+      outcome: 'moved' as const,
+      appointment: this.serializeAppointment(movedRow, professional),
+      waitingListSuggestions: [] as WaitingListSuggestion[],
+    };
+  }
+
+  private extractClinicalHighlightsFromText(raw: string | null | undefined): string[] {
+    if (!raw) return [];
+    const plain = extractPlainClinicalText(raw);
+    if (!plain) return [];
+    const keywordRe = /(medica[cç][aã]o|rem[eé]dio|psiquiatr|emerg[eê]ncia|risco|idea[cç][aã]o|suic|alerta|interna[cç]|crise|alergia|diagn[oó]st)/i;
+    const lines = plain
+      .split(/\r?\n|[.;]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 6 && keywordRe.test(s));
+    return lines.slice(0, 3).map((s) => (s.length > 160 ? `${s.slice(0, 157)}...` : s));
+  }
+
+  private async buildPreSessionSummariesForAppointments(
+    professional: Professional,
+    appointments: Array<Appointment & { patient: Patient }>,
+    options: { includeClinical: boolean; includeFinance: boolean; now?: Date },
+  ) {
+    const professionalId = professional.id;
+    const zone = professional.timezone || 'America/Sao_Paulo';
+    const now = options.now ?? new Date();
+    const ninetyDaysAgo = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+    const patientIds = Array.from(new Set(appointments.map((a) => a.patientId)));
+
+    const resultMap = new Map<string, Record<string, unknown>>();
+    if (appointments.length === 0) return resultMap;
+
+    const completedCountMap = new Map<string, number>();
+    const recentNoShowCountMap = new Map<string, number>();
+    const lastNoShowDateMap = new Map<string, string>();
+    const openApptCentsMap = new Map<string, number>();
+    const openApptCountMap = new Map<string, number>();
+    const openPkgCentsMap = new Map<string, number>();
+    const openPkgCountMap = new Map<string, number>();
+    const activePkgMap = new Map<
+      string,
+      {
+        id: string;
+        name: string;
+        usedSessions: number;
+        totalSessions: number;
+        remainingSessions: number;
+        replacementCredits: number;
+        validUntil: string | null;
+      }
+    >();
+
+    const latestEvoMap = new Map<
+      string,
+      { id: string; sessionDate: string; title: string | null; excerpt: string; fullContent: string }
+    >();
+    const latestNextFocusMap = new Map<
+      string,
+      { text: string; sessionDate: string }
+    >();
+    const pendingDraftsByPatient = new Map<
+      string,
+      Array<{ id: string; dateIso: string; startsAt: Date }>
+    >();
+    const anamnesisHighlightsMap = new Map<string, string[]>();
+
+    // Operational bond & appointment stats
+    if (patientIds.length > 0 && typeof this.prisma.appointment?.findMany === 'function') {
+      const historyAppts = await this.prisma.appointment.findMany({
+        where: {
+          professionalId,
+          patientId: { in: patientIds },
+          status: { in: [AppointmentStatus.CONFIRMED, AppointmentStatus.COMPLETED, AppointmentStatus.NO_SHOW] },
+        },
+        select: {
+          id: true,
+          patientId: true,
+          startsAt: true,
+          status: true,
+          paymentStatus: true,
+          priceCents: true,
+          absenceBillingMode: true,
+          quickDraftCiphertext: true,
+        },
+        orderBy: { startsAt: 'desc' },
+      });
+
+      for (const h of historyAppts) {
+        if (h.status === AppointmentStatus.COMPLETED) {
+          completedCountMap.set(h.patientId, (completedCountMap.get(h.patientId) ?? 0) + 1);
+        }
+        if (h.status === AppointmentStatus.NO_SHOW) {
+          if (!lastNoShowDateMap.has(h.patientId)) {
+            lastNoShowDateMap.set(
+              h.patientId,
+              DateTime.fromJSDate(h.startsAt, { zone }).toISODate()!,
+            );
+          }
+          if (h.startsAt.getTime() >= ninetyDaysAgo.getTime()) {
+            recentNoShowCountMap.set(
+              h.patientId,
+              (recentNoShowCountMap.get(h.patientId) ?? 0) + 1,
+            );
+          }
+        }
+        if (options.includeFinance) {
+          const isExcusedNoShow =
+            h.status === AppointmentStatus.NO_SHOW &&
+            (h as { absenceBillingMode?: string | null }).absenceBillingMode === 'excused';
+          const pendingAmount = Number(h.priceCents ?? 0);
+          if (h.paymentStatus === 'PENDING' && pendingAmount > 0 && !isExcusedNoShow) {
+            openApptCentsMap.set(h.patientId, (openApptCentsMap.get(h.patientId) ?? 0) + pendingAmount);
+            openApptCountMap.set(h.patientId, (openApptCountMap.get(h.patientId) ?? 0) + 1);
+          }
+        }
+        if (options.includeClinical && (h as { quickDraftCiphertext?: string | null }).quickDraftCiphertext) {
+          const list = pendingDraftsByPatient.get(h.patientId) ?? [];
+          list.push({
+            id: h.id,
+            dateIso: DateTime.fromJSDate(h.startsAt, { zone }).toISODate()!,
+            startsAt: h.startsAt,
+          });
+          pendingDraftsByPatient.set(h.patientId, list);
+        }
+      }
+    }
+
+    // Active packages & pending package balances
+    if (patientIds.length > 0 && typeof this.prisma.patientPackage?.findMany === 'function') {
+      const pkgs = await this.prisma.patientPackage.findMany({
+        where: {
+          professionalId,
+          patientId: { in: patientIds },
+          status: 'ACTIVE',
+        },
+        orderBy: { createdAt: 'asc' },
+      });
+      for (const pkg of pkgs) {
+        if (options.includeFinance && pkg.paymentStatus === 'PENDING' && Number(pkg.totalPriceCents ?? 0) > 0) {
+          openPkgCentsMap.set(pkg.patientId, (openPkgCentsMap.get(pkg.patientId) ?? 0) + Number(pkg.totalPriceCents));
+          openPkgCountMap.set(pkg.patientId, (openPkgCountMap.get(pkg.patientId) ?? 0) + 1);
+        }
+        if (pkg.usedSessions < pkg.totalSessions && !activePkgMap.has(pkg.patientId)) {
+          activePkgMap.set(pkg.patientId, {
+            id: pkg.id,
+            name: pkg.name,
+            usedSessions: pkg.usedSessions,
+            totalSessions: pkg.totalSessions,
+            remainingSessions: Math.max(0, pkg.totalSessions - pkg.usedSessions),
+            replacementCredits: Number(pkg.replacementCredits ?? 0),
+            validUntil: pkg.validUntil ? toDateOnlyIso(pkg.validUntil) : null,
+          });
+        }
+      }
+    }
+
+    // Clinical evolutions (latest + latest non-null nextSessionFocus)
+    if (options.includeClinical && patientIds.length > 0) {
+      let evolutions: Array<Record<string, any>> = [];
+      if (typeof this.prisma.clinicalEvolution?.findMany === 'function') {
+        evolutions = (await this.prisma.clinicalEvolution.findMany({
+          where: {
+            professionalId,
+            patientId: { in: patientIds },
+          },
+          orderBy: [{ sessionDate: 'desc' }, { createdAt: 'desc' }],
+        })) as Array<Record<string, any>>;
+      } else if (
+        appointments.length === 1 &&
+        typeof this.prisma.clinicalEvolution?.findFirst === 'function'
+      ) {
+        const single = await this.prisma.clinicalEvolution.findFirst({
+          where: {
+            professionalId,
+            patientId: appointments[0]!.patientId,
+          },
+          orderBy: [{ sessionDate: 'desc' }, { createdAt: 'desc' }],
+        });
+        if (single) evolutions = [single as Record<string, any>];
+      }
+      for (const evo of evolutions) {
+        const sessionDate = toDateOnlyIso(evo.sessionDate);
+        if (!latestEvoMap.has(evo.patientId)) {
+          const decrypted = this.decryptClinicalRequired(evo.content, professionalId);
+          const plain = extractPlainClinicalText(decrypted);
+          latestEvoMap.set(evo.patientId, {
+            id: evo.id,
+            sessionDate,
+            title: this.decryptClinicalNullable(evo.title, professionalId),
+            excerpt: extractLastLinesExcerpt(plain, 2, 240),
+            fullContent: plain,
+          });
+        }
+        const focusCipher = (evo as { nextSessionFocusCiphertext?: string | null })
+          .nextSessionFocusCiphertext;
+        if (focusCipher && !latestNextFocusMap.has(evo.patientId)) {
+          const decFocus = this.decryptClinicalNullable(focusCipher, professionalId)?.trim();
+          if (decFocus) {
+            latestNextFocusMap.set(evo.patientId, {
+              text: decFocus,
+              sessionDate,
+            });
+          }
+        }
+      }
+    }
+
+    // Anamnesis highlights from existing patient fields (never new tables)
+    if (options.includeClinical) {
+      for (const appt of appointments) {
+        const pid = appt.patientId;
+        if (anamnesisHighlightsMap.has(pid)) continue;
+        const p = appt.patient;
+        const highlights: string[] = [];
+        const anamDec = this.decryptClinicalNullable(p.anamnesisNotes, professionalId);
+        const histDec = this.decryptClinicalNullable(p.clinicalHistory, professionalId);
+        for (const h of this.extractClinicalHighlightsFromText(anamDec)) {
+          if (highlights.length < 3 && !highlights.includes(h)) highlights.push(h);
+        }
+        for (const h of this.extractClinicalHighlightsFromText(histDec)) {
+          if (highlights.length < 3 && !highlights.includes(h)) highlights.push(h);
+        }
+        anamnesisHighlightsMap.set(pid, highlights);
+      }
+    }
+
+    for (const appt of appointments) {
+      const p = appt.patient;
+      const latestEvo = options.includeClinical ? (latestEvoMap.get(p.id) ?? null) : null;
+      const latestFocus = options.includeClinical ? (latestNextFocusMap.get(p.id) ?? null) : null;
+      const priorDrafts = options.includeClinical
+        ? (pendingDraftsByPatient.get(p.id) ?? []).filter((d) => d.id !== appt.id)
+        : [];
+      const pendingDraft = priorDrafts[0] ?? null;
+
+      let emergencyContact: string | null = null;
+      let shortNotes: string | null = null;
+      let anamnesisHighlights: string[] = [];
+      if (options.includeClinical) {
+        const rawNotes = this.decryptClinicalNullable(p.notes, professionalId)?.trim();
+        if (rawNotes) {
+          shortNotes = rawNotes.length > 220 ? `${rawNotes.slice(0, 217)}...` : rawNotes;
+        }
+        anamnesisHighlights = anamnesisHighlightsMap.get(p.id) ?? [];
+        const gName = this.decryptClinicalNullable(p.guardianName, professionalId)?.trim();
+        const gRel = this.decryptClinicalNullable(p.guardianRelationship, professionalId)?.trim();
+        const gPhone = this.decryptClinicalNullable(p.guardianPhone, professionalId)?.trim();
+        if (gName || gPhone) {
+          const parts = [gName || 'Contato', gRel ? `(${gRel})` : '', gPhone ? `· ${gPhone}` : ''].filter(Boolean);
+          emergencyContact = parts.join(' ');
+        }
+      }
+
+      const lastEvoCompact = latestEvo
+        ? {
+            id: latestEvo.id,
+            sessionDate: latestEvo.sessionDate,
+            title: latestEvo.title,
+            excerpt: latestEvo.excerpt,
+          }
+        : null;
+
+      const totalOpenCents = options.includeFinance
+        ? (openApptCentsMap.get(p.id) ?? 0) + (openPkgCentsMap.get(p.id) ?? 0)
+        : 0;
+      const openItemsCount = options.includeFinance
+        ? (openApptCountMap.get(p.id) ?? 0) + (openPkgCountMap.get(p.id) ?? 0)
+        : 0;
+
+      resultMap.set(appt.id, {
+        continuity: options.includeClinical
+          ? {
+              nextSessionFocus: latestFocus?.text ?? null,
+              nextSessionFocusDate: latestFocus?.sessionDate ?? null,
+              lastEvolution: lastEvoCompact,
+              hasPendingQuickDraft: Boolean(pendingDraft),
+              pendingQuickDraftAppointmentId: pendingDraft?.id ?? null,
+              pendingQuickDraftDate: pendingDraft?.dateIso ?? null,
+            }
+          : null,
+        lastEvolution: lastEvoCompact,
+        context: {
+          preferredModality: p.preferredModality ?? appt.modality,
+          patientGroup: p.patientGroup ?? 'ADULT',
+          ...(options.includeClinical
+            ? {
+                notes: shortNotes,
+                anamnesisHighlights,
+                emergencyContact,
+              }
+            : {}),
+        },
+        bond: {
+          completedSessionsCount: completedCountMap.get(p.id) ?? 0,
+          recentNoShowsCount: recentNoShowCountMap.get(p.id) ?? 0,
+          lastNoShowDate: lastNoShowDateMap.get(p.id) ?? null,
+          activePackage: activePkgMap.get(p.id) ?? null,
+        },
+        financial: options.includeFinance
+          ? {
+              paymentStatus: appt.paymentStatus ?? 'PENDING',
+              priceCents: appt.priceCents ?? null,
+              paymentMethod: appt.paymentMethod ?? null,
+              paidAt: appt.paidAt ? appt.paidAt.toISOString() : null,
+              paymentNotes: appt.paymentNotes ?? null,
+              totalOpenCents,
+              openItemsCount,
+            }
+          : null,
+      });
+    }
+
+    return resultMap;
+  }
+
+  async getAppointmentDetail(
+    professionalId: string,
+    appointmentId: string,
+    options?: { includeClinical?: boolean; includeFinance?: boolean; now?: Date },
+  ) {
+    const includeClinical = options?.includeClinical !== false;
+    const includeFinance = options?.includeFinance !== false;
     const professional = await this.findProfessionalOrThrow(professionalId);
     const appointment = await this.prisma.appointment.findFirst({
       where: {
@@ -5124,37 +5813,25 @@ export class PanelService {
       throw new PanelError('Consulta não encontrada.', 404);
     }
 
-    const latestEvolution =
-      typeof this.prisma.clinicalEvolution?.findFirst === 'function'
-        ? await this.prisma.clinicalEvolution.findFirst({
-            where: {
-              professionalId,
-              patientId: appointment.patientId,
-            },
-            orderBy: [{ sessionDate: 'desc' }, { createdAt: 'desc' }],
-          })
-        : null;
-
-    const decryptedExcerpt = latestEvolution
-      ? extractLastLinesExcerpt(
-          extractPlainClinicalText(
-            this.decryptClinicalRequired(latestEvolution.content, professionalId),
-          ),
-          2,
-          240,
+    const sessionTranscript = includeClinical
+      ? this.decryptClinicalNullable(
+          (appointment as { sessionTranscript?: string | null }).sessionTranscript,
+          professionalId,
         )
       : null;
 
-    const sessionTranscript = this.decryptClinicalNullable(
-      (appointment as { sessionTranscript?: string | null }).sessionTranscript,
-      professionalId,
-    );
-
-    const evolutionSet = await this.resolveAppointmentsWithEvolutionSet(
-      professionalId,
-      [appointment],
-      professional.timezone,
-    );
+    const [evolutionSet, summariesMap] = await Promise.all([
+      this.resolveAppointmentsWithEvolutionSet(
+        professionalId,
+        [appointment],
+        professional.timezone,
+      ),
+      this.buildPreSessionSummariesForAppointments(
+        professional,
+        [appointment],
+        { includeClinical, includeFinance, now: options?.now },
+      ),
+    ]);
 
     const serializedAppointment = this.serializeAppointment(
       appointment,
@@ -5165,26 +5842,7 @@ export class PanelService {
     return {
       appointment: serializedAppointment,
       sessionTranscript,
-      preSessionSummary: {
-        financial: {
-          paymentStatus: appointment.paymentStatus ?? 'PENDING',
-          priceCents: appointment.priceCents ?? null,
-          paymentMethod: appointment.paymentMethod ?? null,
-          paidAt: appointment.paidAt ? appointment.paidAt.toISOString() : null,
-          paymentNotes: appointment.paymentNotes ?? null,
-        },
-        lastEvolution: latestEvolution
-          ? {
-              id: latestEvolution.id,
-              sessionDate: toDateOnlyIso(latestEvolution.sessionDate),
-              title: this.decryptClinicalNullable(
-                latestEvolution.title,
-                professionalId,
-              ),
-              excerpt: decryptedExcerpt,
-            }
-          : null,
-      },
+      preSessionSummary: summariesMap.get(appointment.id) ?? null,
     };
   }
 
@@ -6939,6 +7597,7 @@ export class PanelService {
       sessionDate: Date;
       title: string | null;
       content: string;
+      nextSessionFocusCiphertext?: string | null;
       createdAt: Date;
       updatedAt: Date;
     },
@@ -6952,6 +7611,10 @@ export class PanelService {
       sessionDate: sessionDateIso,
       title: this.decryptClinicalNullable(evo.title, professionalId),
       content: this.decryptClinicalRequired(evo.content, professionalId),
+      nextSessionFocus: this.decryptClinicalNullable(
+        evo.nextSessionFocusCiphertext ?? null,
+        professionalId,
+      ),
       createdAt: evo.createdAt.toISOString(),
       updatedAt: evo.updatedAt.toISOString(),
     };
@@ -6989,6 +7652,7 @@ export class PanelService {
       appointmentId?: string | null;
       title?: string | null;
       content: string;
+      nextSessionFocus?: string | null;
     },
   ) {
     const patient = await this.prisma.patient.findFirst({
@@ -7020,6 +7684,9 @@ export class PanelService {
       linkedAppointmentId = appt.id;
     }
 
+    const nextFocusTrimmed = input.nextSessionFocus?.trim() || '';
+    const nextFocusLimited = nextFocusTrimmed ? nextFocusTrimmed.slice(0, 500) : null;
+
     const created = await this.prisma.clinicalEvolution.create({
       data: {
         professionalId,
@@ -7028,6 +7695,9 @@ export class PanelService {
         sessionDate: dateOnlyIsoToUtcDate(input.sessionDate),
         title: this.encryptClinicalNullable(input.title, professionalId) ?? null,
         content: this.encryptClinicalRequired(content, professionalId),
+        nextSessionFocusCiphertext: nextFocusLimited
+          ? (this.encryptClinicalNullable(nextFocusLimited, professionalId) ?? null)
+          : null,
       },
     });
 
@@ -7044,6 +7714,7 @@ export class PanelService {
       appointmentId?: string | null;
       title?: string | null;
       content?: string;
+      nextSessionFocus?: string | null;
     },
   ) {
     const existing = await this.prisma.clinicalEvolution.findFirst({
@@ -7101,6 +7772,16 @@ export class PanelService {
                 sanitizedContent,
                 professionalId,
               ),
+            }
+          : {}),
+        ...(input.nextSessionFocus !== undefined
+          ? {
+              nextSessionFocusCiphertext: (() => {
+                const nf = input.nextSessionFocus?.trim() || '';
+                return nf
+                  ? (this.encryptClinicalNullable(nf.slice(0, 500), professionalId) ?? null)
+                  : null;
+              })(),
             }
           : {}),
       },
@@ -8473,7 +9154,10 @@ export class PanelService {
     nowDt: DateTime,
     zone: string,
     now = new Date(),
+    options?: { includeClinical?: boolean; includeFinance?: boolean },
   ) {
+    const includeClinical = options?.includeClinical !== false;
+    const includeFinance = options?.includeFinance !== false;
     const todayStart = nowDt.startOf('day').toJSDate();
     const todayEnd = nowDt.plus({ days: 1 }).startOf('day').toJSDate();
 
@@ -8492,80 +9176,11 @@ export class PanelService {
           })
         : [];
 
-    const uniquePatientIds = Array.from(
-      new Set(appointments.map((a) => a.patientId)),
+    const preSessionMap = await this.buildPreSessionSummariesForAppointments(
+      professional,
+      appointments,
+      { includeClinical, includeFinance, now },
     );
-
-    const activePkgMap = new Map<
-      string,
-      {
-        id: string;
-        name: string;
-        usedSessions: number;
-        totalSessions: number;
-        remainingSessions: number;
-      }
-    >();
-    if (
-      uniquePatientIds.length > 0 &&
-      typeof this.prisma.patientPackage?.findMany === 'function'
-    ) {
-      const pkgs = await this.prisma.patientPackage.findMany({
-        where: {
-          professionalId: professional.id,
-          patientId: { in: uniquePatientIds },
-          status: 'ACTIVE',
-        },
-        orderBy: { createdAt: 'asc' },
-      });
-      for (const pkg of pkgs) {
-        if (pkg.usedSessions >= pkg.totalSessions) continue;
-        if (!activePkgMap.has(pkg.patientId)) {
-          activePkgMap.set(pkg.patientId, {
-            id: pkg.id,
-            name: pkg.name,
-            usedSessions: pkg.usedSessions,
-            totalSessions: pkg.totalSessions,
-            remainingSessions: Math.max(0, pkg.totalSessions - pkg.usedSessions),
-          });
-        }
-      }
-    }
-
-    const lastEvoMap = new Map<
-      string,
-      {
-        id: string;
-        sessionDate: string;
-        title: string | null;
-        excerpt: string;
-        fullContent: string;
-      }
-    >();
-    if (
-      uniquePatientIds.length > 0 &&
-      typeof this.prisma.clinicalEvolution?.findMany === 'function'
-    ) {
-      const evolutions = await this.prisma.clinicalEvolution.findMany({
-        where: {
-          professionalId: professional.id,
-          patientId: { in: uniquePatientIds },
-        },
-        orderBy: [{ sessionDate: 'desc' }, { createdAt: 'desc' }],
-      });
-      for (const evo of evolutions) {
-        if (lastEvoMap.has(evo.patientId)) continue;
-        const decrypted = this.decryptClinicalRequired(evo.content, professional.id);
-        const plain = extractPlainClinicalText(decrypted);
-        lastEvoMap.set(evo.patientId, {
-          id: evo.id,
-          sessionDate: toDateOnlyIso(evo.sessionDate),
-          title: this.decryptClinicalNullable(evo.title, professional.id),
-          excerpt: extractLastLinesExcerpt(plain, 4, 380),
-          fullContent: plain,
-        });
-      }
-    }
 
     const nowMs = now.getTime();
     const serializedQueue = appointments.map((appt) => {
@@ -8583,13 +9198,19 @@ export class PanelService {
         appt.status !== AppointmentStatus.COMPLETED &&
         appt.status !== AppointmentStatus.NO_SHOW &&
         startsMs > nowMs;
+      const summary = preSessionMap.get(appt.id) ?? null;
+      const bond = (summary as { bond?: { activePackage?: unknown } } | null)?.bond ?? null;
+      const lastEvolution = includeClinical
+        ? ((summary as { lastEvolution?: unknown } | null)?.lastEvolution ?? null)
+        : null;
 
       return {
         ...base,
         isCurrent,
         isUpcoming,
-        activePackage: activePkgMap.get(appt.patientId) ?? null,
-        lastEvolution: lastEvoMap.get(appt.patientId) ?? null,
+        activePackage: bond?.activePackage ?? null,
+        lastEvolution,
+        preSessionSummary: summary,
       };
     });
 
@@ -8602,9 +9223,11 @@ export class PanelService {
       serializedQueue[0] ??
       null;
 
-    const pendingEvolutionsCount = serializedQueue.filter(
-      (item) => item.status === AppointmentStatus.COMPLETED && !item.hasEvolution,
-    ).length;
+    const pendingEvolutionsCount = includeClinical
+      ? serializedQueue.filter(
+          (item) => item.status === AppointmentStatus.COMPLETED && !item.hasEvolution,
+        ).length
+      : 0;
 
     return {
       featuredAppointment,
@@ -8616,7 +9239,13 @@ export class PanelService {
     };
   }
 
-  async getMyDay(professionalId: string, now = new Date()) {
+  async getMyDay(
+    professionalId: string,
+    now = new Date(),
+    options?: { includeClinical?: boolean; includeFinance?: boolean },
+  ) {
+    const includeClinical = options?.includeClinical !== false;
+    const includeFinance = options?.includeFinance !== false;
     const professional = await this.findProfessionalOrThrow(professionalId);
     const zone = professional.timezone || 'America/Sao_Paulo';
     const nowDt = DateTime.fromJSDate(now, { zone });
@@ -8648,6 +9277,7 @@ export class PanelService {
       nowDt,
       zone,
       now,
+      { includeClinical, includeFinance },
     );
 
     return {

@@ -647,7 +647,7 @@ describe('Backend QoL Rules (Buffer, Recurring Holiday Skip, Pre-Session Summary
     expect(resA.headers['cache-control']).toBe('no-store');
     const bodyA = resA.json();
     expect(bodyA.appointment.id).toBe(apptIdA);
-    expect(bodyA.preSessionSummary.financial).toEqual({
+    expect(bodyA.preSessionSummary.financial).toMatchObject({
       paymentStatus: 'PAID',
       priceCents: 21000,
       paymentMethod: 'PIX',
@@ -951,7 +951,7 @@ describe('Backend QoL Rules (Buffer, Recurring Holiday Skip, Pre-Session Summary
 
     // 3. Pre-session summary inside detail modal with privacy-blur on excerpt/title/value
     expect(html).toContain('id="ad-presession"');
-    expect(appJs).toContain('Resumo pré-sessão');
+    expect(appJs).toContain('Briefing pré-sessão');
     expect(appJs).toContain('preSessionSummary');
     expect(appJs).toContain('presession-excerpt privacy-blur');
 

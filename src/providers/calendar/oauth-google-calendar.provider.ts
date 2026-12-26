@@ -23,7 +23,9 @@ import {
   CreateCalendarEventInput,
   CreatedCalendarEvent,
   CreateDedicatedGoogleCalendarInput,
+  GoogleCalendarEventSnapshot,
   GoogleCalendarListItem,
+  GoogleReconcileResult,
   GoogleReminderOverride,
   normalizeGoogleCalendarReminders,
   resolveGoogleCalendarForegroundColor,
@@ -84,7 +86,19 @@ export interface OAuthGoogleCalendarApi {
     endsAt: Date;
     timeZone: string;
     sendUpdates?: 'all' | 'none';
-  }): Promise<void>;
+    createGoogleMeet?: boolean;
+  }): Promise<{ meetingUrl?: string | null } | void>;
+
+  listEvents?(params: {
+    calendarId: string;
+    timeMin: Date;
+    timeMax: Date;
+  }): Promise<GoogleCalendarEventSnapshot[]>;
+
+  getEvent?(params: {
+    calendarId: string;
+    eventId: string;
+  }): Promise<GoogleCalendarEventSnapshot | null>;
 
   listCalendars?(): Promise<GoogleCalendarListItem[]>;
 
@@ -546,7 +560,7 @@ export function createPrismaOAuthCalendarApiFactory(params: {
 
       async patchEvent(input) {
         const sendUpdates = input.sendUpdates ?? 'none';
-        const requestBody = {
+        const requestBody: Record<string, unknown> = {
           ...(input.summary ? { summary: input.summary } : {}),
           ...(input.description !== undefined
             ? { description: input.description }
@@ -560,24 +574,129 @@ export function createPrismaOAuthCalendarApiFactory(params: {
             dateTime: input.endsAt.toISOString(),
             timeZone: input.timeZone,
           },
+          ...(input.createGoogleMeet
+            ? {
+                conferenceData: {
+                  createRequest: {
+                    requestId: randomUUID(),
+                    conferenceSolutionKey: { type: 'hangoutsMeet' },
+                  },
+                },
+              }
+            : {}),
+        };
+        const extractMeetingUrl = (data: {
+          hangoutLink?: string | null;
+          conferenceData?: {
+            entryPoints?: Array<{ entryPointType?: string | null; uri?: string | null }> | null;
+          } | null;
+        }): string | null => {
+          const videoEntryPoint = data.conferenceData?.entryPoints?.find(
+            (ep) => ep.entryPointType === 'video' && Boolean(ep.uri),
+          );
+          return data.hangoutLink ?? videoEntryPoint?.uri ?? null;
+        };
+        const patchParams = {
+          eventId: input.eventId,
+          sendUpdates,
+          ...(input.createGoogleMeet ? { conferenceDataVersion: 1 } : {}),
+          requestBody,
         };
         try {
-          await calendar.events.patch({
+          const res = await calendar.events.patch({
             calendarId: input.calendarId,
-            eventId: input.eventId,
-            sendUpdates,
-            requestBody,
+            ...patchParams,
           });
+          return input.createGoogleMeet ? { meetingUrl: extractMeetingUrl(res.data) } : undefined;
         } catch (error) {
           const status = getHttpStatusCode(error);
           if ((status === 404 || status === 410) && input.calendarId !== 'primary') {
-            await calendar.events.patch({
+            const fallbackRes = await calendar.events.patch({
               calendarId: 'primary',
-              eventId: input.eventId,
-              sendUpdates,
-              requestBody,
+              ...patchParams,
             });
-            return;
+            return input.createGoogleMeet ? { meetingUrl: extractMeetingUrl(fallbackRes.data) } : undefined;
+          }
+          throw error;
+        }
+      },
+
+      async listEvents(input) {
+        const mapEvent = (item: {
+          id?: string | null;
+          status?: string | null;
+          start?: { dateTime?: string | null; date?: string | null } | null;
+          end?: { dateTime?: string | null; date?: string | null } | null;
+        }): GoogleCalendarEventSnapshot | null => {
+          if (!item.id) return null;
+          const startRaw = item.start?.dateTime ?? null;
+          const endRaw = item.end?.dateTime ?? null;
+          const startsAt = startRaw ? new Date(startRaw) : null;
+          const endsAt = endRaw ? new Date(endRaw) : null;
+          return {
+            id: item.id,
+            status: item.status || 'confirmed',
+            startsAt: startsAt && !Number.isNaN(startsAt.getTime()) ? startsAt : null,
+            endsAt: endsAt && !Number.isNaN(endsAt.getTime()) ? endsAt : null,
+          };
+        };
+        const response = await calendar.events.list({
+          calendarId: input.calendarId,
+          timeMin: input.timeMin.toISOString(),
+          timeMax: input.timeMax.toISOString(),
+          singleEvents: true,
+          showDeleted: true,
+          maxResults: 250,
+        });
+        return (response.data.items ?? [])
+          .map(mapEvent)
+          .filter((item): item is GoogleCalendarEventSnapshot => item !== null);
+      },
+
+      async getEvent(input) {
+        const mapEvent = (item: {
+          id?: string | null;
+          status?: string | null;
+          start?: { dateTime?: string | null; date?: string | null } | null;
+          end?: { dateTime?: string | null; date?: string | null } | null;
+        }): GoogleCalendarEventSnapshot | null => {
+          if (!item.id) return null;
+          const startRaw = item.start?.dateTime ?? null;
+          const endRaw = item.end?.dateTime ?? null;
+          const startsAt = startRaw ? new Date(startRaw) : null;
+          const endsAt = endRaw ? new Date(endRaw) : null;
+          return {
+            id: item.id,
+            status: item.status || 'confirmed',
+            startsAt: startsAt && !Number.isNaN(startsAt.getTime()) ? startsAt : null,
+            endsAt: endsAt && !Number.isNaN(endsAt.getTime()) ? endsAt : null,
+          };
+        };
+        try {
+          const response = await calendar.events.get({
+            calendarId: input.calendarId,
+            eventId: input.eventId,
+          });
+          return mapEvent(response.data);
+        } catch (error) {
+          const status = getHttpStatusCode(error);
+          if (status === 404 || status === 410) {
+            if (input.calendarId !== 'primary') {
+              try {
+                const fallbackRes = await calendar.events.get({
+                  calendarId: 'primary',
+                  eventId: input.eventId,
+                });
+                return mapEvent(fallbackRes.data);
+              } catch (fallbackError) {
+                const fbStatus = getHttpStatusCode(fallbackError);
+                if (fbStatus === 404 || fbStatus === 410) {
+                  return { id: input.eventId, status: 'cancelled', startsAt: null, endsAt: null };
+                }
+                throw fallbackError;
+              }
+            }
+            return { id: input.eventId, status: 'cancelled', startsAt: null, endsAt: null };
           }
           throw error;
         }
@@ -723,6 +842,7 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
   private readonly logger: CalendarLogger;
   private readonly freeBusyCache = new Map<string, FreeBusyCacheEntry>();
   private readonly missingCalendarByProfessionalId = new Map<string, string>();
+  private readonly reconcileLastRunByProf = new Map<string, number>();
   private readonly freeBusyCacheTtlMs: number;
   private readonly freeBusyTimeoutMs: number;
   private readonly writeTimeoutMs: number;
@@ -1699,8 +1819,9 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
         this.apiFactory(professional),
         'Tempo esgotado ao autenticar no Google Calendar',
       );
+      let meetingUrl: string | null | undefined;
       if (typeof api.patchEvent === 'function') {
-        await this.runWithWriteTimeout(
+        const patchResult = await this.runWithWriteTimeout(
           api.patchEvent({
             calendarId: insertPayload.calendarId,
             eventId: input.googleEventId,
@@ -1711,12 +1832,25 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
             endsAt: input.endsAt,
             timeZone: professional.timezone,
             sendUpdates: insertPayload.sendUpdates,
+            ...(input.createGoogleMeet ? { createGoogleMeet: true } : {}),
           }),
           'Tempo esgotado ao atualizar evento no Google Calendar',
         );
+        meetingUrl =
+          patchResult && typeof patchResult === 'object' ? patchResult.meetingUrl ?? null : undefined;
       }
-      await this.updateAppointmentSyncState(input.appointmentId, 'SYNCED', null);
-      return { googleEventId: input.googleEventId, googleSyncStatus: 'SYNCED', googleSyncError: null };
+      await this.updateAppointmentSyncState(
+        input.appointmentId,
+        'SYNCED',
+        null,
+        meetingUrl ? { meetingUrl } : undefined,
+      );
+      return {
+        googleEventId: input.googleEventId,
+        ...(meetingUrl ? { meetingUrl } : {}),
+        googleSyncStatus: 'SYNCED',
+        googleSyncError: null,
+      };
     } catch (error) {
       const errCode = sanitizeGoogleSyncErrorCode(error);
       if (isGoogleRevokedTokenError(error)) {
@@ -1924,6 +2058,7 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
         if (!eventId) {
           throw new PermanentOutboxError('missing_google_event_id');
         }
+        let meetingUrl: string | null | undefined;
         if (typeof api.patchEvent === 'function') {
           const insertPayload = this.buildEventInsertPayload({
             professional,
@@ -1934,7 +2069,11 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
             modality: appt.modality,
             notes: appt.notes,
           });
-          await this.runWithWriteTimeout(
+          const shouldCreateMeet =
+            appt.modality === AppointmentModality.ONLINE &&
+            !appt.meetingUrl &&
+            Boolean(professional.autoCreateGoogleMeet);
+          const patchResult = await this.runWithWriteTimeout(
             api.patchEvent({
               calendarId,
               eventId,
@@ -1945,11 +2084,19 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
               endsAt: appt.endsAt,
               timeZone: professional.timezone,
               sendUpdates: insertPayload.sendUpdates,
+              ...(shouldCreateMeet ? { createGoogleMeet: true } : {}),
             }),
             'Tempo esgotado ao atualizar evento no Google Calendar',
           );
+          meetingUrl =
+            patchResult && typeof patchResult === 'object' ? patchResult.meetingUrl ?? null : undefined;
         }
-        await this.updateAppointmentSyncState(appt.id, 'SYNCED', null);
+        await this.updateAppointmentSyncState(
+          appt.id,
+          'SYNCED',
+          null,
+          meetingUrl ? { meetingUrl } : undefined,
+        );
         this.invalidateFreeBusyCache(professional.id);
         return;
       }
@@ -1986,5 +2133,273 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
       await this.updateAppointmentSyncState(appt.id, 'PENDING', errCode);
       throw new Error(errCode);
     }
+  }
+
+  async enqueueGoogleSync(params: {
+    professional: Professional;
+    appointmentId: string;
+    action: 'google_create' | 'google_update';
+    googleEventId?: string | null;
+  }): Promise<boolean> {
+    if (!params.professional.googleCalendarConnected) {
+      return false;
+    }
+    if (this.needsReconnect(params.professional)) {
+      await this.updateAppointmentSyncState(params.appointmentId, 'FAILED', 'invalid_grant');
+      return false;
+    }
+    if (!this.outbox?.isAvailable()) {
+      return false;
+    }
+    await this.updateAppointmentSyncState(params.appointmentId, 'PENDING', null);
+    await this.outbox.enqueue({
+      kind: 'GOOGLE_SYNC',
+      action: params.action,
+      professionalId: params.professional.id,
+      appointmentId: params.appointmentId,
+      dedupeKey: `gcal:${params.action === 'google_create' ? 'create' : 'update'}:${params.appointmentId}:${Math.floor(Date.now() / 1000)}`,
+      payload: {
+        appointmentId: params.appointmentId,
+        calendarId: this.getCalendarId(params.professional),
+        ...(params.googleEventId ? { googleEventId: params.googleEventId } : {}),
+      },
+    });
+    return true;
+  }
+
+  async reconcileUpcomingGoogleEvents(
+    professionalId: string,
+    options?: { now?: Date; force?: boolean; cooldownMs?: number },
+  ): Promise<GoogleReconcileResult> {
+    const now = options?.now ?? new Date();
+    const cooldownMs = options?.cooldownMs ?? 120_000;
+    const nowMs = now.getTime();
+    const lastRunMs = this.reconcileLastRunByProf.get(professionalId) ?? 0;
+
+    if (!options?.force && cooldownMs > 0 && lastRunMs > 0 && nowMs - lastRunMs < cooldownMs) {
+      const existingConflicts =
+        typeof this.prisma.appointment?.count === 'function'
+          ? await this.prisma.appointment.count({
+              where: {
+                professionalId,
+                googleConflictType: { not: null },
+                status: { in: [AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED] },
+              },
+            })
+          : 0;
+      const retryAfterSeconds = Math.max(1, Math.ceil((cooldownMs - (nowMs - lastRunMs)) / 1000));
+      return {
+        connected: true,
+        checked: 0,
+        conflictsFound: existingConflicts,
+        cleared: 0,
+        skippedCooldown: true,
+        retryAfterSeconds,
+        needsReconnect: false,
+      };
+    }
+
+    const professional = await this.prisma.professional.findUnique({
+      where: { id: professionalId },
+    });
+    if (!professional || !professional.isActive || !professional.googleCalendarConnected) {
+      return {
+        connected: false,
+        checked: 0,
+        conflictsFound: 0,
+        cleared: 0,
+        skippedCooldown: false,
+        needsReconnect: false,
+      };
+    }
+    if (this.needsReconnect(professional)) {
+      return {
+        connected: true,
+        checked: 0,
+        conflictsFound: 0,
+        cleared: 0,
+        skippedCooldown: false,
+        needsReconnect: true,
+        error: 'invalid_grant',
+      };
+    }
+
+    const rangeMin = new Date(nowMs - 60 * 60_000);
+    const rangeMax = new Date(nowMs + 7 * 24 * 60 * 60_000);
+    const upcoming = await this.prisma.appointment.findMany({
+      where: {
+        professionalId,
+        googleEventId: { not: null },
+        status: { in: [AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED] },
+        startsAt: { gte: rangeMin, lte: rangeMax },
+      },
+      select: {
+        id: true,
+        startsAt: true,
+        endsAt: true,
+        googleEventId: true,
+        googleConflictType: true,
+      },
+      orderBy: { startsAt: 'asc' },
+      take: 100,
+    });
+
+    this.reconcileLastRunByProf.set(professionalId, nowMs);
+
+    if (upcoming.length === 0) {
+      return {
+        connected: true,
+        checked: 0,
+        conflictsFound: 0,
+        cleared: 0,
+        skippedCooldown: false,
+        needsReconnect: false,
+      };
+    }
+
+    const calendarId = this.getCalendarId(professional);
+    const remoteById = new Map<string, GoogleCalendarEventSnapshot>();
+
+    try {
+      const api = await this.runWithWriteTimeout(
+        this.apiFactory(professional),
+        'Tempo esgotado ao autenticar no Google Calendar',
+      );
+      if (typeof api.listEvents === 'function') {
+        const listed = await this.runWithWriteTimeout(
+          api.listEvents({
+            calendarId,
+            timeMin: new Date(nowMs - 24 * 60 * 60_000),
+            timeMax: new Date(nowMs + 8 * 24 * 60 * 60_000),
+          }),
+          'Tempo esgotado ao consultar eventos no Google Calendar',
+        );
+        for (const ev of listed) {
+          remoteById.set(ev.id, ev);
+        }
+      }
+
+      if (typeof api.getEvent === 'function') {
+        const missingLocal = upcoming
+          .filter((a) => a.googleEventId && !remoteById.has(a.googleEventId))
+          .slice(0, 15);
+        for (const appt of missingLocal) {
+          const eventId = appt.googleEventId!;
+          const fetched = await this.runWithWriteTimeout(
+            api.getEvent({ calendarId, eventId }),
+            'Tempo esgotado ao verificar evento no Google Calendar',
+          );
+          if (fetched) {
+            remoteById.set(eventId, fetched);
+          } else {
+            remoteById.set(eventId, {
+              id: eventId,
+              status: 'cancelled',
+              startsAt: null,
+              endsAt: null,
+            });
+          }
+        }
+      }
+    } catch (error) {
+      const errCode = sanitizeGoogleSyncErrorCode(error);
+      if (isGoogleRevokedTokenError(error)) {
+        await this.markProfessionalNeedsReconnect(professional.id, 'invalid_grant');
+        return {
+          connected: true,
+          checked: 0,
+          conflictsFound: 0,
+          cleared: 0,
+          skippedCooldown: false,
+          needsReconnect: true,
+          error: 'invalid_grant',
+        };
+      }
+      this.logger.warn?.(
+        { professionalSlug: professional.slug, errCode },
+        'Falha transitória ao reconciliar eventos do Google Calendar',
+      );
+      return {
+        connected: true,
+        checked: 0,
+        conflictsFound: 0,
+        cleared: 0,
+        skippedCooldown: false,
+        needsReconnect: false,
+        error: errCode,
+      };
+    }
+
+    let conflictsFound = 0;
+    let cleared = 0;
+    const DIFF_THRESHOLD_MS = 60_000;
+
+    for (const appt of upcoming) {
+      const eventId = appt.googleEventId;
+      if (!eventId) continue;
+      const remote = remoteById.get(eventId) ?? null;
+
+      if (!remote || remote.status === 'cancelled') {
+        await this.prisma.appointment.updateMany({
+          where: { id: appt.id, professionalId },
+          data: {
+            googleConflictType: 'EXTERNAL_CANCELLED',
+            googleConflictStartsAt: null,
+            googleConflictEndsAt: null,
+            googleConflictDetectedAt: now,
+          },
+        });
+        conflictsFound += 1;
+        continue;
+      }
+
+      if (
+        remote.startsAt &&
+        remote.endsAt &&
+        (Math.abs(remote.startsAt.getTime() - appt.startsAt.getTime()) >= DIFF_THRESHOLD_MS ||
+          Math.abs(remote.endsAt.getTime() - appt.endsAt.getTime()) >= DIFF_THRESHOLD_MS)
+      ) {
+        await this.prisma.appointment.updateMany({
+          where: { id: appt.id, professionalId },
+          data: {
+            googleConflictType: 'EXTERNAL_MOVED',
+            googleConflictStartsAt: remote.startsAt,
+            googleConflictEndsAt: remote.endsAt,
+            googleConflictDetectedAt: now,
+          },
+        });
+        conflictsFound += 1;
+        continue;
+      }
+
+      if (appt.googleConflictType) {
+        await this.prisma.appointment.updateMany({
+          where: { id: appt.id, professionalId },
+          data: {
+            googleConflictType: null,
+            googleConflictStartsAt: null,
+            googleConflictEndsAt: null,
+            googleConflictDetectedAt: null,
+          },
+        });
+        cleared += 1;
+      }
+    }
+
+    return {
+      connected: true,
+      checked: upcoming.length,
+      conflictsFound,
+      cleared,
+      skippedCooldown: false,
+      needsReconnect: false,
+    };
+  }
+
+  reconcileUpcomingEvents(
+    professionalId: string,
+    options?: { now?: Date; force?: boolean; cooldownMs?: number },
+  ): Promise<GoogleReconcileResult> {
+    return this.reconcileUpcomingGoogleEvents(professionalId, options);
   }
 }

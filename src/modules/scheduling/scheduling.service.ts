@@ -8,6 +8,7 @@ import {
   CreatedCalendarEvent,
   CreateDedicatedGoogleCalendarInput,
   GoogleCalendarListItem,
+  GoogleReconcileResult,
   GoogleSyncStatus,
   TimeSlot,
   UpdateGoogleCalendarColorInput,
@@ -287,6 +288,7 @@ export class SchedulingService {
     endsAt: Date;
     modality?: AppointmentModality;
     notes?: string | null;
+    createGoogleMeet?: boolean;
   }): Promise<{
     googleEventId: string | null;
     meetingUrl?: string | null;
@@ -307,7 +309,52 @@ export class SchedulingService {
       endsAt: params.endsAt,
       modality: params.modality,
       notes: params.notes,
+      createGoogleMeet: params.createGoogleMeet,
     });
+  }
+
+  async enqueueGoogleSyncForAppointment(params: {
+    professional: Professional;
+    appointmentId: string;
+    action: 'google_create' | 'google_update';
+    googleEventId?: string | null;
+  }): Promise<boolean> {
+    const provider = this.getCalendarProvider(params.professional);
+    if (!provider.enqueueGoogleSync) {
+      return false;
+    }
+    return provider.enqueueGoogleSync(params);
+  }
+
+  async reconcileUpcomingGoogleEvents(
+    professionalId: string,
+    options?: { now?: Date; force?: boolean; cooldownMs?: number },
+  ): Promise<GoogleReconcileResult> {
+    const professional = await this.prisma.professional.findUnique({
+      where: { id: professionalId },
+    });
+    if (!professional || !professional.googleCalendarConnected) {
+      return {
+        connected: false,
+        checked: 0,
+        conflictsFound: 0,
+        cleared: 0,
+        skippedCooldown: false,
+        needsReconnect: false,
+      };
+    }
+    const provider = this.getCalendarProvider(professional);
+    if (!provider.reconcileUpcomingEvents) {
+      return {
+        connected: true,
+        checked: 0,
+        conflictsFound: 0,
+        cleared: 0,
+        skippedCooldown: false,
+        needsReconnect: false,
+      };
+    }
+    return provider.reconcileUpcomingEvents(professionalId, options);
   }
 
   async syncApprovedAppointment(params: {

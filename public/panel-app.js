@@ -1025,14 +1025,19 @@
         mydayWaBtn: document.getElementById('myday-wa-btn'),
         mydayDoneBtn: document.getElementById('myday-done-btn'),
         mydayNoshowBtn: document.getElementById('myday-noshow-btn'),
+        mydayRescheduleBtn: document.getElementById('myday-reschedule-btn'),
         mydayOpenRecordBtn: document.getElementById('myday-open-record-btn'),
+        mydayOpenAnamnesisBtn: document.getElementById('myday-open-anamnesis-btn'),
+        mydayBriefingBox: document.getElementById('myday-briefing-box'),
         mydayLastEvoBox: document.getElementById('myday-last-evo-box'),
         mydayLastEvoTitle: document.getElementById('myday-last-evo-title'),
         mydayLastEvoBody: document.getElementById('myday-last-evo-body'),
+        mydayEvoCard: document.getElementById('myday-evo-card'),
         mydayEvoTemplate: document.getElementById('myday-evo-template'),
         mydayEvoMsg: document.getElementById('myday-evo-msg'),
         mydayEvoTitle: document.getElementById('myday-evo-title'),
         mydayEvoContent: document.getElementById('myday-evo-content'),
+        mydayEvoNextFocus: document.getElementById('myday-evo-next-focus'),
         mydayEvoSaveBtn: document.getElementById('myday-evo-save-btn'),
         mydayTimerPill: document.getElementById('myday-timer-pill'),
         mydayTimerDisplay: document.getElementById('myday-timer-display'),
@@ -1137,11 +1142,13 @@
         agendaRequestsBadge: document.getElementById('agenda-requests-badge'),
         agendaWaitlistBtn: document.getElementById('agenda-waitlist-btn'),
         agendaWaitlistBadge: document.getElementById('agenda-waitlist-badge'),
+        agendaGcalSyncBtn: document.getElementById('agenda-gcal-sync-btn'),
         agendaBlockRangeBtn: document.getElementById('agenda-block-range-btn'),
         agendaGcalMissingBanner: document.getElementById('agenda-gcal-missing-banner'),
         agendaGcalRecoverCreateBtn: document.getElementById('agenda-gcal-recover-create-btn'),
         agendaGcalRecoverPickBtn: document.getElementById('agenda-gcal-recover-pick-btn'),
         agendaConflictsBanner: document.getElementById('agenda-conflicts-banner'),
+        agendaGcalConflictsBanner: document.getElementById('agenda-gcal-conflicts-banner'),
         agendaCalNav: document.getElementById('agenda-cal-nav'),
         calTodayBtn: document.getElementById('cal-today-btn'),
         calPrevBtn: document.getElementById('cal-prev-btn'),
@@ -1306,6 +1313,7 @@
         recEvoTitle: document.getElementById('rec-evo-title'),
         recEvoTemplate: document.getElementById('rec-evo-template'),
         recEvoContent: document.getElementById('rec-evo-content'),
+        recEvoNextFocus: document.getElementById('rec-evo-next-focus'),
         recEvoCancelBtn: document.getElementById('rec-evo-cancel-btn'),
         recEvoSaveBtn: document.getElementById('rec-evo-save-btn'),
         recEvoList: document.getElementById('rec-evo-list'),
@@ -1563,6 +1571,9 @@
         rsStartAmPm: document.getElementById('rs-start-ampm'),
         rsEnd: document.getElementById('rs-end'),
         rsEndAmPm: document.getElementById('rs-end-ampm'),
+        rsModality: document.getElementById('rs-modality'),
+        rsPrice: document.getElementById('rs-price'),
+        rsPriceHint: document.getElementById('rs-price-hint'),
         rsScopeWrap: document.getElementById('rs-scope-wrap'),
         rsScopeSingle: document.getElementById('rs-scope-single'),
         rsScopeFuture: document.getElementById('rs-scope-future'),
@@ -4052,6 +4063,10 @@
 
       function syncGoogleCalendarMissingBanners() {
         var connected = Boolean(state.profile && state.profile.googleCalendarConnected);
+        var needsReconnect = Boolean(state.profile && state.profile.googleNeedsReconnect);
+        if (el.agendaGcalSyncBtn) {
+          el.agendaGcalSyncBtn.classList.toggle('hidden', !connected || needsReconnect);
+        }
         var showMissing = Boolean(connected && state.gcalSelectedCalendarMissing);
         if (el.cfgGcalMissingBanner) {
           if (showMissing) openOverlay(el.cfgGcalMissingBanner);
@@ -5626,7 +5641,7 @@
         if (!wrapEl) return;
         var modVal = prefix === 'nc'
           ? (el.ncModality ? el.ncModality.value : 'ONLINE')
-          : (state.rescheduleAppt ? state.rescheduleAppt.modality : 'ONLINE');
+          : (el.rsModality ? el.rsModality.value : (state.rescheduleAppt ? state.rescheduleAppt.modality : 'ONLINE'));
         var rooms = getActiveClinicRooms();
         if (modVal !== 'IN_PERSON' || !hasActiveClinicWorkspace() || rooms.length === 0) {
           wrapEl.classList.add('hidden');
@@ -7727,14 +7742,163 @@
         }
       }
 
+      function formatGoogleConflictSummary(conflict) {
+        if (!conflict) return '';
+        if (conflict.type === 'EXTERNAL_CANCELLED') {
+          return 'Evento removido no Google Calendar.';
+        }
+        if (conflict.type === 'EXTERNAL_MOVED') {
+          var label = conflict.dateLabel ? conflict.dateLabel : '';
+          var range = conflict.timeLabel && conflict.endTimeLabel
+            ? conflict.timeLabel + '–' + conflict.endTimeLabel
+            : (conflict.timeLabel || '');
+          if (label && range) return 'Movido no Google para ' + label + ' · ' + range + '.';
+          if (range) return 'Horário alterado no Google para ' + range + '.';
+          return 'Horário alterado no Google Calendar.';
+        }
+        return 'Divergência detectada com o Google Calendar.';
+      }
+
+      async function handleResolveGoogleConflict(appt, action, btnGroupEl) {
+        if (!appt || !appt.id) return;
+        var buttons = btnGroupEl ? btnGroupEl.querySelectorAll('button') : [];
+        buttons.forEach(function (b) { b.disabled = true; });
+        try {
+          var res = await apiFetch('/api/panel/appointments/' + encodeURIComponent(appt.id) + '/google-reconcile', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: action })
+          });
+          if (action === 'apply_google' && res && res.outcome === 'cancelled') {
+            var wlCount = Array.isArray(res.waitingListSuggestions) ? res.waitingListSuggestions.length : 0;
+            showAlert(
+              wlCount > 0
+                ? 'Cancelamento do Google aplicado. ' + wlCount + (wlCount === 1 ? ' paciente na lista de espera disponível.' : ' pacientes na lista de espera disponíveis.')
+                : 'Cancelamento do Google aplicado.',
+              'ok'
+            );
+          } else if (action === 'apply_google') {
+            showAlert('Horário do Google Calendar aplicado no VernaPsi.', 'ok');
+          } else {
+            showAlert('Horário do VernaPsi mantido. Sincronização com o Google enfileirada.', 'ok');
+          }
+          if (isOverlayOpen(el.apptDetailModal)) {
+            closeOverlay(el.apptDetailModal);
+          }
+          await loadAgenda(true);
+        } catch (err) {
+          showAlert((err && err.message) || 'Não foi possível resolver a divergência com o Google Calendar.', 'error');
+        } finally {
+          buttons.forEach(function (b) { b.disabled = false; });
+        }
+      }
+
+      function renderAgendaGcalConflictsBanner(appts) {
+        if (!el.agendaGcalConflictsBanner) return;
+        var list = Array.isArray(appts)
+          ? appts.filter(function (a) { return a && a.googleConflict && (a.status === 'PENDING' || a.status === 'CONFIRMED'); })
+          : [];
+        if (list.length === 0) {
+          el.agendaGcalConflictsBanner.textContent = '';
+          el.agendaGcalConflictsBanner.classList.add('hidden');
+          return;
+        }
+        el.agendaGcalConflictsBanner.textContent = '';
+        var head = document.createElement('div');
+        head.className = 'gcal-conflicts-head';
+        var hTitle = document.createElement('span');
+        hTitle.textContent = list.length === 1
+          ? '1 divergência encontrada com o Google Calendar'
+          : list.length + ' divergências encontradas com o Google Calendar';
+        head.appendChild(hTitle);
+        el.agendaGcalConflictsBanner.appendChild(head);
+
+        var rows = document.createElement('div');
+        rows.className = 'gcal-conflict-list';
+        list.forEach(function (appt) {
+          var row = document.createElement('div');
+          row.className = 'gcal-conflict-row';
+
+          var info = document.createElement('div');
+          info.className = 'gcal-conflict-info';
+          var nm = document.createElement('strong');
+          nm.className = 'privacy-blur';
+          nm.textContent = (appt.patient && appt.patient.name) || 'Paciente';
+          var meta = document.createElement('span');
+          meta.className = 'gcal-conflict-meta';
+          meta.textContent = formatDateBr(appt.dateIso) + ' · ' + formatTimeDisplay(appt.time) + ' — ' + formatGoogleConflictSummary(appt.googleConflict);
+          info.appendChild(nm);
+          info.appendChild(meta);
+
+          var actions = document.createElement('div');
+          actions.className = 'gcal-conflict-actions';
+          var applyBtn = document.createElement('button');
+          applyBtn.type = 'button';
+          applyBtn.className = 'btn btn-primary btn-sm';
+          applyBtn.textContent = 'Aplicar do Google';
+          applyBtn.addEventListener('click', function () {
+            handleResolveGoogleConflict(appt, 'apply_google', actions);
+          });
+          var keepBtn = document.createElement('button');
+          keepBtn.type = 'button';
+          keepBtn.className = 'btn btn-secondary btn-sm';
+          keepBtn.textContent = 'Manter do VernaPsi';
+          keepBtn.addEventListener('click', function () {
+            handleResolveGoogleConflict(appt, 'keep_local', actions);
+          });
+          actions.appendChild(applyBtn);
+          actions.appendChild(keepBtn);
+
+          row.appendChild(info);
+          row.appendChild(actions);
+          rows.appendChild(row);
+        });
+        el.agendaGcalConflictsBanner.appendChild(rows);
+        el.agendaGcalConflictsBanner.classList.remove('hidden');
+      }
+
       function buildAppointmentDetailSections(appt, onRefresh) {
         var frag = document.createDocumentFragment();
+
+        if (appt && appt.googleConflict && (appt.status === 'PENDING' || appt.status === 'CONFIRMED')) {
+          var gcBox = document.createElement('div');
+          gcBox.className = 'gcal-conflict-inline';
+          var gcTitle = document.createElement('strong');
+          gcTitle.textContent = 'Divergência com o Google Calendar';
+          var gcDesc = document.createElement('div');
+          gcDesc.className = 'gcal-conflict-meta';
+          gcDesc.textContent = formatGoogleConflictSummary(appt.googleConflict);
+          var gcActions = document.createElement('div');
+          gcActions.className = 'gcal-conflict-actions';
+          var gcApply = document.createElement('button');
+          gcApply.type = 'button';
+          gcApply.className = 'btn btn-primary btn-sm';
+          gcApply.textContent = 'Aplicar do Google';
+          gcApply.addEventListener('click', function () {
+            handleResolveGoogleConflict(appt, 'apply_google', gcActions);
+          });
+          var gcKeep = document.createElement('button');
+          gcKeep.type = 'button';
+          gcKeep.className = 'btn btn-secondary btn-sm';
+          gcKeep.textContent = 'Manter do VernaPsi';
+          gcKeep.addEventListener('click', function () {
+            handleResolveGoogleConflict(appt, 'keep_local', gcActions);
+          });
+          gcActions.appendChild(gcApply);
+          gcActions.appendChild(gcKeep);
+          gcBox.appendChild(gcTitle);
+          gcBox.appendChild(gcDesc);
+          gcBox.appendChild(gcActions);
+          frag.appendChild(gcBox);
+        }
 
         var hasMeet = appt.modality === 'ONLINE' && appt.meetingUrl && appt.status === 'CONFIRMED';
         var waReminderUrl = appt.status !== 'CANCELLED' ? buildWhatsAppReminderUrl(appt) : null;
         var hasWa = Boolean(appt.patient && appt.patient.whatsappUrl);
-        var needsEvolution = appt.status === 'COMPLETED' && appt.hasEvolution === false;
-        if (hasMeet || waReminderUrl || hasWa || needsEvolution) {
+        var isRec = isReceptionistRole();
+        var canWriteEvolution = !isRec && appt.patient && appt.patient.id && (appt.status === 'CONFIRMED' || appt.status === 'COMPLETED');
+        var canOpenClinical = !isRec && appt.patient && appt.patient.id;
+        if (hasMeet || waReminderUrl || hasWa || canWriteEvolution || canOpenClinical) {
           var secCare = document.createElement('div');
           secCare.className = 'ad-section';
 
@@ -7752,8 +7916,60 @@
             meet.href = appt.meetingUrl;
             meet.target = '_blank';
             meet.rel = 'noopener noreferrer';
-            meet.textContent = 'Google Meet';
+            meet.textContent = 'Abrir Google Meet';
             careActions.appendChild(meet);
+          }
+
+          if (canWriteEvolution) {
+            var regEvoBtn = document.createElement('button');
+            regEvoBtn.type = 'button';
+            regEvoBtn.className = hasMeet ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm';
+            regEvoBtn.textContent = appt.hasEvolution ? 'Nova evolução' : 'Registrar evolução';
+            regEvoBtn.addEventListener('click', async function () {
+              regEvoBtn.disabled = true;
+              try {
+                closeOverlay(el.apptDetailModal);
+                await openPatientProfile(appt.patient.id, 'records');
+                openEvolutionForm(null, {
+                  sessionDate: appt.dateIso,
+                  appointmentId: appt.id,
+                  title: 'Sessão de ' + formatDateBr(appt.dateIso),
+                  content: '',
+                  nextSessionFocus: ''
+                });
+              } catch (err) {
+                showAlert((err && err.message) || 'Não foi possível abrir o prontuário.', 'error');
+              } finally {
+                regEvoBtn.disabled = false;
+              }
+            });
+            careActions.appendChild(regEvoBtn);
+          }
+
+          if (canOpenClinical) {
+            var openRecBtn = document.createElement('button');
+            openRecBtn.type = 'button';
+            openRecBtn.className = 'btn btn-secondary btn-sm';
+            openRecBtn.textContent = 'Prontuário';
+            openRecBtn.addEventListener('click', function () {
+              closeOverlay(el.apptDetailModal);
+              openPatientProfile(appt.patient.id, 'records').catch(function (err) {
+                showAlert((err && err.message) || 'Não foi possível abrir o prontuário.', 'error');
+              });
+            });
+            careActions.appendChild(openRecBtn);
+
+            var openAnamBtn = document.createElement('button');
+            openAnamBtn.type = 'button';
+            openAnamBtn.className = 'btn btn-secondary btn-sm';
+            openAnamBtn.textContent = 'Anamnese';
+            openAnamBtn.addEventListener('click', function () {
+              closeOverlay(el.apptDetailModal);
+              openPatientProfile(appt.patient.id, 'anamnesis').catch(function (err) {
+                showAlert((err && err.message) || 'Não foi possível abrir a anamnese.', 'error');
+              });
+            });
+            careActions.appendChild(openAnamBtn);
           }
 
           if (waReminderUrl) {
@@ -7774,31 +7990,6 @@
             wa.rel = 'noopener noreferrer';
             wa.textContent = 'WhatsApp';
             careActions.appendChild(wa);
-          }
-
-          if (needsEvolution && appt.patient && appt.patient.id) {
-            var regEvoBtn = document.createElement('button');
-            regEvoBtn.type = 'button';
-            regEvoBtn.className = 'btn btn-secondary btn-sm';
-            regEvoBtn.textContent = 'Registrar evolução';
-            regEvoBtn.addEventListener('click', async function () {
-              regEvoBtn.disabled = true;
-              try {
-                closeOverlay(el.apptDetailModal);
-                await openPatientProfile(appt.patient.id, 'records');
-                openEvolutionForm(null, {
-                  sessionDate: appt.dateIso,
-                  appointmentId: appt.id,
-                  title: 'Sessão de ' + formatDateBr(appt.dateIso),
-                  content: ''
-                });
-              } catch (err) {
-                showAlert((err && err.message) || 'Não foi possível abrir o prontuário.', 'error');
-              } finally {
-                regEvoBtn.disabled = false;
-              }
-            });
-            careActions.appendChild(regEvoBtn);
           }
 
           secCare.appendChild(careActions);
@@ -10062,7 +10253,12 @@
           formatBrPhone(extractBrPhoneDigits(p.phone)) +
           (p.email ? ' • ' + p.email : '');
         if (p.preferredModality) {
-          el.ncModality.value = p.preferredModality;
+          if (prefill && prefill.professionalId && hasActiveClinicWorkspace && hasActiveClinicWorkspace()) {
+          if (state.actingProfessionalId !== prefill.professionalId) {
+            state.actingProfessionalId = prefill.professionalId;
+          }
+        }
+        el.ncModality.value = p.preferredModality;
         }
         var targetDate = (el.ncDate ? getDateIso(el.ncDate) : null) || getLocalTodayIso();
         var feeRes = resolveEffectiveSessionFeeClient(p, state.profile ? state.profile.defaultSessionPriceCents : null, targetDate);
@@ -10200,6 +10396,11 @@
           setTimeInputValue(el.ncEnd, minsToTime(em));
         } else {
           setTimeInputValue(el.ncEnd, sm !== null ? minsToTime(sm + defaultDur) : '09:50');
+        }
+        if (prefill && prefill.professionalId && hasActiveClinicWorkspace && hasActiveClinicWorkspace()) {
+          if (state.actingProfessionalId !== prefill.professionalId) {
+            state.actingProfessionalId = prefill.professionalId;
+          }
         }
         el.ncModality.value =
           (prefill && prefill.modality) ||
@@ -10901,8 +11102,9 @@
         openOverlay(el.waitingListBanner);
       }
 
-      function renderPreSessionSummary(container, summary) {
+      function renderPreSessionSummary(container, summary, opts) {
         if (!container) return;
+        var options = opts || {};
         container.textContent = '';
         if (!summary) {
           container.classList.add('hidden');
@@ -10913,62 +11115,165 @@
         head.className = 'presession-head';
         var title = document.createElement('span');
         title.className = 'presession-title';
-        title.textContent = 'Resumo pré-sessão';
+        title.textContent = 'Briefing pré-sessão';
         head.appendChild(title);
+
+        var bodyWrap = document.createElement('div');
+        bodyWrap.className = 'briefing-body';
+
+        if (options.collapsible) {
+          var startCollapsed = Boolean(options.defaultCollapsed);
+          bodyWrap.classList.toggle('hidden', startCollapsed);
+          var toggleBtn = document.createElement('button');
+          toggleBtn.type = 'button';
+          toggleBtn.className = 'briefing-toggle-btn';
+          toggleBtn.setAttribute('data-action', 'toggle-briefing');
+          toggleBtn.setAttribute('aria-expanded', startCollapsed ? 'false' : 'true');
+          toggleBtn.textContent = startCollapsed ? 'Expandir' : 'Recolher';
+          toggleBtn.addEventListener('click', function () {
+            var isNowHidden = !bodyWrap.classList.contains('hidden');
+            bodyWrap.classList.toggle('hidden', isNowHidden);
+            toggleBtn.setAttribute('aria-expanded', isNowHidden ? 'false' : 'true');
+            toggleBtn.textContent = isNowHidden ? 'Expandir' : 'Recolher';
+          });
+          head.appendChild(toggleBtn);
+        }
         container.appendChild(head);
 
-        var fin = summary.financial || {};
-        var finRow = document.createElement('div');
-        finRow.className = 'presession-fin-row';
-        var finLabel = document.createElement('span');
-        finLabel.className = 'item-meta';
-        finLabel.textContent = 'Situação financeira:';
-        finRow.appendChild(finLabel);
-
-        var finStatus = fin.paymentStatus || 'PENDING';
-        var payBadge = document.createElement('span');
-        payBadge.className = 'pay-badge pay-badge-' + finStatus;
-        payBadge.textContent = PAYMENT_STATUS_LABELS[finStatus] || 'Pendente';
-        finRow.appendChild(payBadge);
-
-        if (fin.paymentMethod) {
-          var methodSpan = document.createElement('span');
-          methodSpan.className = 'item-meta';
-          methodSpan.textContent = PAYMENT_METHOD_LABELS[fin.paymentMethod] || fin.paymentMethod;
-          finRow.appendChild(methodSpan);
-        }
-
-        if (fin.priceCents !== null && fin.priceCents !== undefined) {
-          var priceBlur = document.createElement('strong');
-          priceBlur.className = 'privacy-blur';
-          priceBlur.textContent = formatBrlFromCents(fin.priceCents);
-          finRow.appendChild(priceBlur);
-        }
-        container.appendChild(finRow);
-
-        var evo = summary.lastEvolution;
-        var evoLabel = document.createElement('div');
-        evoLabel.className = 'presession-evo-label';
-        if (evo) {
-          evoLabel.textContent = 'Última evolução (' + formatDateBr(evo.sessionDate) + ')';
-          if (evo.title) {
-            evoLabel.appendChild(document.createTextNode(' • '));
-            var evoTitleBlur = document.createElement('span');
-            evoTitleBlur.className = 'privacy-blur';
-            evoTitleBlur.textContent = evo.title;
-            evoLabel.appendChild(evoTitleBlur);
+        var continuity = summary.continuity || null;
+        var isRec = isReceptionistRole();
+        if (continuity && !isRec) {
+          if (continuity.nextSessionFocus) {
+            var callout = document.createElement('div');
+            callout.className = 'briefing-focus-callout';
+            var cLbl = document.createElement('div');
+            cLbl.className = 'briefing-focus-label';
+            cLbl.textContent = 'Retomar na próxima sessão' + (continuity.nextSessionFocusDate ? ' · ' + formatDateBr(continuity.nextSessionFocusDate) : '');
+            var cTxt = document.createElement('div');
+            cTxt.className = 'privacy-blur';
+            cTxt.textContent = continuity.nextSessionFocus;
+            callout.appendChild(cLbl);
+            callout.appendChild(cTxt);
+            bodyWrap.appendChild(callout);
           }
-          container.appendChild(evoLabel);
 
-          var excerptEl = document.createElement('div');
-          excerptEl.className = 'presession-excerpt privacy-blur';
-          excerptEl.textContent = evo.excerpt || 'Sem texto registrado.';
-          container.appendChild(excerptEl);
-        } else {
-          evoLabel.textContent = 'Última evolução: Nenhuma evolução clínica registrada ainda.';
-          container.appendChild(evoLabel);
+          if (continuity.hasPendingQuickDraft) {
+            var dFlag = document.createElement('div');
+            dFlag.className = 'briefing-draft-flag';
+            dFlag.textContent = 'Rascunho rápido pendente' + (continuity.pendingQuickDraftDate ? ' de ' + formatDateBr(continuity.pendingQuickDraftDate) : '') + '.';
+            bodyWrap.appendChild(dFlag);
+          }
+
+          var evo = continuity.lastEvolution || summary.lastEvolution;
+          var evoLabel = document.createElement('div');
+          evoLabel.className = 'presession-evo-label';
+          if (evo) {
+            evoLabel.textContent = 'Última evolução (' + formatDateBr(evo.sessionDate) + ')';
+            if (evo.title) {
+              evoLabel.appendChild(document.createTextNode(' • '));
+              var evoTitleBlur = document.createElement('span');
+              evoTitleBlur.className = 'privacy-blur';
+              evoTitleBlur.textContent = evo.title;
+              evoLabel.appendChild(evoTitleBlur);
+            }
+            bodyWrap.appendChild(evoLabel);
+            var excerptEl = document.createElement('div');
+            excerptEl.className = 'presession-excerpt privacy-blur';
+            excerptEl.textContent = evo.excerpt || 'Sem texto registrado.';
+            bodyWrap.appendChild(excerptEl);
+          } else {
+            evoLabel.textContent = 'Última evolução: Nenhuma evolução clínica registrada ainda.';
+            bodyWrap.appendChild(evoLabel);
+          }
         }
 
+        var ctx = summary.context || null;
+        if (ctx) {
+          var ctxItems = [];
+          if (ctx.preferredModality) {
+            ctxItems.push({ label: 'Modalidade', value: ctx.preferredModality === 'IN_PERSON' ? 'Presencial' : 'Online', blur: false });
+          }
+          if (!isRec && ctx.notes) {
+            ctxItems.push({ label: 'Observações', value: ctx.notes, blur: true });
+          }
+          if (!isRec && Array.isArray(ctx.anamnesisHighlights)) {
+            ctx.anamnesisHighlights.forEach(function (h) {
+              ctxItems.push({ label: 'Contexto clínico', value: h, blur: true });
+            });
+          }
+          if (!isRec && ctx.emergencyContact) {
+            ctxItems.push({ label: 'Contato de emergência', value: ctx.emergencyContact, blur: true });
+          }
+          if (ctxItems.length > 0) {
+            var ul = document.createElement('ul');
+            ul.className = 'briefing-ctx-list';
+            ctxItems.forEach(function (ci) {
+              var li = document.createElement('li');
+              var b = document.createElement('strong');
+              b.textContent = ci.label + ': ';
+              li.appendChild(b);
+              var val = document.createElement('span');
+              if (ci.blur) val.className = 'privacy-blur';
+              val.textContent = ci.value;
+              li.appendChild(val);
+              ul.appendChild(li);
+            });
+            bodyWrap.appendChild(ul);
+          }
+        }
+
+        var fin = summary.financial || null;
+        var bond = summary.bond || null;
+        var statsStrip = document.createElement('div');
+        statsStrip.className = 'briefing-stats-strip';
+
+        if (bond) {
+          var doneSpan = document.createElement('span');
+          doneSpan.textContent = String(bond.completedSessionsCount || 0) + (bond.completedSessionsCount === 1 ? ' sessão realizada' : ' sessões realizadas');
+          statsStrip.appendChild(doneSpan);
+
+          var nsCount = Number(bond.recentNoShowsCount || 0);
+          var nsSpan = document.createElement('span');
+          nsSpan.textContent = nsCount + (nsCount === 1 ? ' falta (90d)' : ' faltas (90d)') + (bond.lastNoShowDate ? ' · última ' + formatDateBr(bond.lastNoShowDate) : '');
+          statsStrip.appendChild(nsSpan);
+
+          if (bond.activePackage) {
+            var pkgSpan = document.createElement('span');
+            pkgSpan.textContent = 'Pacote ' + bond.activePackage.usedSessions + '/' + bond.activePackage.totalSessions;
+            statsStrip.appendChild(pkgSpan);
+          }
+        }
+
+        if (fin) {
+          var finStatus = fin.paymentStatus || 'PENDING';
+          var payBadge = document.createElement('span');
+          payBadge.className = 'pay-badge pay-badge-' + finStatus;
+          payBadge.textContent = PAYMENT_STATUS_LABELS[finStatus] || 'Pendente';
+          statsStrip.appendChild(payBadge);
+
+          if (fin.priceCents !== null && fin.priceCents !== undefined) {
+            var priceBlur = document.createElement('strong');
+            priceBlur.className = 'privacy-blur';
+            priceBlur.textContent = formatBrlFromCents(fin.priceCents);
+            statsStrip.appendChild(priceBlur);
+          }
+
+          if (typeof fin.totalOpenCents === 'number' && fin.totalOpenCents > 0) {
+            var openWrap = document.createElement('span');
+            openWrap.appendChild(document.createTextNode('Em aberto: '));
+            var openBlur = document.createElement('strong');
+            openBlur.className = 'privacy-blur';
+            openBlur.textContent = formatBrlFromCents(fin.totalOpenCents) + (fin.openItemsCount > 1 ? ' (' + fin.openItemsCount + ' itens)' : '');
+            openWrap.appendChild(openBlur);
+            statsStrip.appendChild(openWrap);
+          }
+        }
+
+        if (statsStrip.childNodes.length > 0) {
+          bodyWrap.appendChild(statsStrip);
+        }
+
+        container.appendChild(bodyWrap);
         container.classList.remove('hidden');
       }
 
@@ -11975,6 +12280,12 @@
               rMod.textContent = modalityLabel;
               rBadges.appendChild(rMod);
             }
+            if (appt.googleConflict && (appt.status === 'PENDING' || appt.status === 'CONFIRMED')) {
+              var gConfDot = document.createElement('span');
+              gConfDot.className = 'cal-gcal-conflict-dot';
+              gConfDot.title = 'Divergência com o Google Calendar';
+              rBadges.appendChild(gConfDot);
+            }
             if (appt.status !== 'CANCELLED') {
               var rPay = document.createElement('span');
               rPay.className = 'timeline-ev-badge ' + (payStatusCode === 'PAID' ? 'is-paid' : (payStatusCode === 'PENDING' ? 'is-pending' : ''));
@@ -12037,6 +12348,12 @@
             if (appt.status === 'COMPLETED' && appt.hasEvolution === false) {
               sRow.appendChild(createEvoPendingBadge({ compact: true }));
             }
+            if (appt.googleConflict && (appt.status === 'PENDING' || appt.status === 'CONFIRMED')) {
+              var sgDot = document.createElement('span');
+              sgDot.className = 'cal-gcal-conflict-dot';
+              sgDot.title = 'Divergência com o Google Calendar';
+              sRow.appendChild(sgDot);
+            }
             if (appt.status !== 'CANCELLED') {
               var spDot = document.createElement('span');
               spDot.className = 'pay-dot pay-dot-' + (appt.paymentStatus || 'PENDING');
@@ -12053,6 +12370,12 @@
             mTop.appendChild(mTitle);
             if (appt.status === 'COMPLETED' && appt.hasEvolution === false) {
               mTop.appendChild(createEvoPendingBadge({ compact: true }));
+            }
+            if (appt.googleConflict && (appt.status === 'PENDING' || appt.status === 'CONFIRMED')) {
+              var mgDot = document.createElement('span');
+              mgDot.className = 'cal-gcal-conflict-dot';
+              mgDot.title = 'Divergência com o Google Calendar';
+              mTop.appendChild(mgDot);
             }
             if (appt.status !== 'CANCELLED') {
               var mpDot = document.createElement('span');
@@ -12936,6 +13259,7 @@
         }
         state.lastAgendaView = state.agendaView;
         state.lastAgendaAnimKey = state.agendaView;
+        syncOperationalFiltersToUrl('agenda');
 
         refreshAgendaCounters(force);
         if (
@@ -13166,6 +13490,7 @@
             gridEndIso,
             function (winData) {
               var filteredAppts = filterAgendaAppointments((winData && winData.appointments) || []);
+          renderAgendaGcalConflictsBanner((winData && winData.appointments) || []);
           var filteredTasks = filterAgendaItems((winData && winData.items) || []);
           state.agendaItems = filteredTasks;
           state.agendaBlockOverrides = (winData && winData.overrides) || [];
@@ -13468,6 +13793,7 @@
             weekEndIso,
             function (winData) {
               var rawWeekAppts = (winData && winData.appointments) || [];
+              renderAgendaGcalConflictsBanner(rawWeekAppts);
               var rawWeekItems = (winData && winData.items) || [];
               var wAppts = filterAgendaAppointments(rawWeekAppts);
           var wTasks = filterAgendaItems(rawWeekItems);
@@ -13598,7 +13924,8 @@
                     ev.stopPropagation();
                     if (Date.now() < state.suppressNextTimelineClickUntil) return;
                     var clickedTime = getClickedSlotTime(slotDiv, hourVal, WEEK_END_HOUR, ev);
-                    openSlotQuickMenu(slotDiv, dayIso, clickedTime, null, { clientX: ev.clientX, clientY: ev.clientY });
+                    var activeProf = (state.actingProfessionalId && state.actingProfessionalId !== 'ALL') ? state.actingProfessionalId : undefined;
+                    openNewAppointmentScreen({ date: dayIso, time: clickedTime, professionalId: activeProf });
                   });
                   slotDiv.addEventListener('contextmenu', function (ev) {
                     ev.preventDefault();
@@ -13808,6 +14135,7 @@
             lastDayIso,
             function (winData) {
               var rawDayAppts = (winData && winData.appointments) || [];
+              renderAgendaGcalConflictsBanner(rawDayAppts);
               var rawDayItems = (winData && winData.items) || [];
               var dAppts = filterAgendaAppointments(rawDayAppts);
               var dTasks = filterAgendaItems(rawDayItems);
@@ -13937,7 +14265,8 @@
                       ev.stopPropagation();
                       if (Date.now() < state.suppressNextTimelineClickUntil) return;
                       var clickedTime = getClickedSlotTime(dSlot, hourVal, DAY_END_HOUR, ev, timeScale);
-                      openSlotQuickMenu(dSlot, colDateIso, clickedTime, null, { clientX: ev.clientX, clientY: ev.clientY });
+                      var activeProf = (state.actingProfessionalId && state.actingProfessionalId !== 'ALL') ? state.actingProfessionalId : undefined;
+                      openNewAppointmentScreen({ date: colDateIso, time: clickedTime, professionalId: activeProf });
                     });
                     dSlot.addEventListener('contextmenu', function (ev) {
                       ev.preventDefault();
@@ -14063,6 +14392,7 @@
             ? (rawAppts || []).filter(function (a) { return a && a.status === statusFilterVal; })
             : (rawAppts || []);
           var listFiltered = filterAgendaAppointments(filteredByStatus);
+          renderAgendaGcalConflictsBanner(filteredByStatus);
           state.agendaBlockOverrides = listOverrides || [];
           var showListBlocks = !statusFilterVal;
           var listBlocks = showListBlocks
@@ -15446,9 +15776,18 @@
         }
       }
 
-      function switchPatientProfilePane(pane) {
+      function switchPatientProfilePane(pane, opts) {
+        var options = opts || {};
         var prevPane = state.pfPane;
-        state.pfPane = pane;
+        var nextPane = pane || 'personal';
+        if (isReceptionistRole() && (nextPane === 'records' || nextPane === 'anamnesis' || nextPane === 'documents')) {
+          nextPane = 'personal';
+        }
+        state.pfPane = nextPane;
+        pane = nextPane;
+        if (state.currentPatientId && options.syncUrl !== false && typeof syncPatientProfileUrl === 'function') {
+          syncPatientProfileUrl(state.currentPatientId, pane, options.historyMode || 'replace');
+        }
         var panes = ['personal', 'address', 'guardian', 'extra', 'sessions', 'records', 'anamnesis', 'documents'];
         // Pass 1: immediately hide every inactive patient pane & cancel pending animations
         panes.forEach(function (name) {
@@ -15639,7 +15978,8 @@
         switchTab('patient-form', true);
       }
 
-      function hydratePatientProfileDom(data, initialPane) {
+      function hydratePatientProfileDom(data, initialPane, opts) {
+        var preserveOpenForms = Boolean(opts && opts.preserveOpenForms);
         var p = data.patient;
         state.currentPatientId = p.id;
         state.currentPatientDetail = p;
@@ -15734,8 +16074,10 @@
         setRichFieldValue(el.recHistory, p.clinicalHistory || '');
         el.recAnamnesisMsg.className = 'alert';
         el.recAnamnesisMsg.textContent = '';
-        el.recEvoFormBox.classList.add('hidden');
-        state.editingEvolutionId = null;
+        if (!preserveOpenForms || el.recEvoFormBox.classList.contains('hidden')) {
+          el.recEvoFormBox.classList.add('hidden');
+          state.editingEvolutionId = null;
+        }
         el.pdocError.className = 'alert alert-error';
         el.pdocError.textContent = '';
         el.pdocTitle.value = '';
@@ -15764,7 +16106,15 @@
         switchPatientProfilePane(initialPane || 'personal');
       }
 
-      async function openPatientProfile(patientId, initialPane) {
+      async function openPatientProfile(patientId, initialPane, options) {
+        var opts = options || {};
+        var historyMode = opts.historyMode || 'push';
+        if (historyMode === 'push' && state.activeTab && state.activeTab !== 'patient-form') {
+          state.patientReturnTab = state.activeTab;
+          state.patientHistoryPushed = true;
+        } else if (historyMode === 'replace') {
+          state.patientHistoryPushed = false;
+        }
         resetIdempKey('document');
         resetIdempKey('evolution');
         showAlert('');
@@ -15773,8 +16123,12 @@
         var cached = getCachedEntry(patUrl);
         var prevTab = state.activeTab;
         if (cached && cached.data) {
-          hydratePatientProfileDom(cached.data, initialPane);
-          switchTab('patient-form', true);
+          hydratePatientProfileDom(cached.data, initialPane, { preserveOpenForms: false });
+          syncNavChromeForTab('patient-form');
+          applyTabVisibilityDom('patient-form');
+          if (typeof syncPatientProfileUrl === 'function') {
+            syncPatientProfileUrl(patientId, state.pfPane || initialPane || 'personal', historyMode);
+          }
           beginBackgroundRevalidate();
           fetchDedupedGet(patUrl)
             .then(function (fresh) {
@@ -15782,30 +16136,46 @@
               var freshHash = stableJsonFingerprint(fresh);
               if (freshHash !== cached.hash && state.currentPatientId === patientId && state.activeTab === 'patient-form') {
                 panelMemoryCache.set(patUrl, { data: fresh, hash: freshHash, updatedAt: Date.now() });
-                hydratePatientProfileDom(fresh, state.pfPane || initialPane);
+                hydratePatientProfileDom(fresh, state.pfPane || initialPane, { preserveOpenForms: true });
               }
             })
-            .catch(function () {})
+            .catch(function (err) {
+              if (err && (err.status === 404 || err.status === 403)) {
+                showAlert('Paciente não encontrado ou sem permissão de acesso.', 'warn');
+                switchTab('patients', false, 'replace');
+              }
+            })
             .finally(endBackgroundRevalidate);
           return;
         }
         syncNavChromeForTab('patient-form');
-        syncRouteForTab('patient-form', 'push');
-        await runSynchronizedTabBoot(
-          'patient-form',
-          async function () {
-            var data = await fetchDedupedGet(patUrl);
-            if (data) {
-              panelMemoryCache.set(patUrl, {
-                data: data,
-                hash: stableJsonFingerprint(data),
-                updatedAt: Date.now()
-              });
-              hydratePatientProfileDom(data, initialPane);
-            }
-          },
-          { isCached: false, prevTab: prevTab }
-        );
+        if (typeof syncPatientProfileUrl === 'function') {
+          syncPatientProfileUrl(patientId, initialPane || 'personal', historyMode);
+        }
+        try {
+          await runSynchronizedTabBoot(
+            'patient-form',
+            async function () {
+              var data = await fetchDedupedGet(patUrl);
+              if (data) {
+                panelMemoryCache.set(patUrl, {
+                  data: data,
+                  hash: stableJsonFingerprint(data),
+                  updatedAt: Date.now()
+                });
+                hydratePatientProfileDom(data, initialPane);
+              }
+            },
+            { isCached: false, prevTab: prevTab }
+          );
+        } catch (err) {
+          if (err && (err.status === 404 || err.status === 403)) {
+            showAlert('Paciente não encontrado ou sem permissão de acesso.', 'warn');
+            switchTab('patients', false, 'replace');
+            return;
+          }
+          throw err;
+        }
       }
 
       /* ---------- Prontuário & Documentos (CFP 06/2019) ---------- */
@@ -15956,6 +16326,20 @@
 
           main.appendChild(title);
           main.appendChild(body);
+          if (evo.nextSessionFocus) {
+            var nfBox = document.createElement('div');
+            nfBox.className = 'briefing-focus-callout';
+            nfBox.style.marginTop = '8px';
+            var nfLbl = document.createElement('div');
+            nfLbl.className = 'briefing-focus-label';
+            nfLbl.textContent = 'Retomar na próxima sessão';
+            var nfVal = document.createElement('div');
+            nfVal.className = 'privacy-blur';
+            nfVal.textContent = evo.nextSessionFocus;
+            nfBox.appendChild(nfLbl);
+            nfBox.appendChild(nfVal);
+            main.appendChild(nfBox);
+          }
 
           var actions = document.createElement('div');
           actions.className = 'item-actions';
@@ -16005,6 +16389,7 @@
           el.recEvoAppt.value = evo.appointmentId || '';
           el.recEvoTitle.value = evo.title || '';
           setRichFieldValue(el.recEvoContent, evo.content || '');
+          if (el.recEvoNextFocus) el.recEvoNextFocus.value = evo.nextSessionFocus || '';
         } else {
           state.editingEvolutionId = null;
           el.recEvoFormTitle.textContent = 'Nova evolução clínica';
@@ -16012,6 +16397,7 @@
           el.recEvoAppt.value = (prefill && prefill.appointmentId) || '';
           el.recEvoTitle.value = (prefill && prefill.title) || '';
           setRichFieldValue(el.recEvoContent, (prefill && prefill.content) || '');
+          if (el.recEvoNextFocus) el.recEvoNextFocus.value = (prefill && prefill.nextSessionFocus) || '';
         }
         el.recEvoFormBox.classList.remove('hidden');
         focusRichField(el.recEvoContent);
@@ -17312,6 +17698,7 @@
           window.VernaMotion.syncSegmentedControls(Boolean(options.instantPill || !isFinVisible));
         }
         if (options.reload !== false) {
+          syncOperationalFiltersToUrl('finance');
           loadFinance(false, true, { scrollToFirstHighlight: Boolean(options.scrollToFirst) }).catch(function (e) {
             showAlert(e.message, 'error');
           });
@@ -17770,12 +18157,154 @@
         return clean || '/painel';
       }
 
+      var PATIENT_ROUTE_RE = /^\/painel\/pacientes\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+      var PF_PANE_TO_ABA = {
+        personal: 'dados',
+        address: 'endereco',
+        guardian: 'responsavel',
+        extra: 'adicionais',
+        sessions: 'sessoes',
+        records: 'prontuario',
+        anamnesis: 'anamnese',
+        documents: 'documentos'
+      };
+      var ABA_TO_PF_PANE = {
+        dados: 'personal',
+        endereco: 'address',
+        responsavel: 'guardian',
+        adicionais: 'extra',
+        sessoes: 'sessions',
+        financeiro: 'sessions',
+        prontuario: 'records',
+        anamnese: 'anamnesis',
+        documentos: 'documents'
+      };
+
+      function parsePatientRoute(pathname, search) {
+        var norm = normalizePathname(pathname);
+        var m = PATIENT_ROUTE_RE.exec(norm);
+        if (!m) return null;
+        var rawAba = '';
+        try {
+          rawAba = (new URLSearchParams(search || '').get('aba') || '').toLowerCase();
+        } catch (_e) {
+          rawAba = '';
+        }
+        var pane = ABA_TO_PF_PANE[rawAba] || 'personal';
+        if (isReceptionistRole() && (pane === 'records' || pane === 'anamnesis' || pane === 'documents')) {
+          pane = 'personal';
+        }
+        return { patientId: m[1], pane: pane };
+      }
+
+      function syncPatientProfileUrl(patientId, pane, historyMode) {
+        if (!patientId || historyMode === 'none' || !window.history || typeof window.history.pushState !== 'function') {
+          return;
+        }
+        var abaSlug = PF_PANE_TO_ABA[pane] || 'dados';
+        var targetUrl = '/painel/pacientes/' + encodeURIComponent(patientId) + '?aba=' + abaSlug;
+        var currentFull = normalizePathname(window.location.pathname) + (window.location.search || '');
+        var nextTitle = TAB_TITLES['patient-form'] || 'Ficha do paciente · VernaPsi';
+        if (document.title !== nextTitle) document.title = nextTitle;
+        if (currentFull === targetUrl) return;
+        if (historyMode === 'replace' && typeof window.history.replaceState === 'function') {
+          window.history.replaceState({ tab: 'patient-form', patientId: patientId, pane: pane }, nextTitle, targetUrl);
+        } else {
+          window.history.pushState({ tab: 'patient-form', patientId: patientId, pane: pane }, nextTitle, targetUrl);
+        }
+      }
+
+      function buildOperationalQueryString(tabName) {
+        var params = new URLSearchParams();
+        if (tabName === 'agenda') {
+          if (state.agendaView && ['day', 'week', 'month', 'year', 'rooms', 'list'].indexOf(state.agendaView) !== -1) {
+            params.set('view', state.agendaView);
+          }
+          if (state.agendaCursorIso && /^\d{4}-\d{2}-\d{2}$/.test(state.agendaCursorIso)) {
+            params.set('date', state.agendaCursorIso);
+          }
+          var profSel = document.querySelector('#agenda-prof-filter-select');
+          if (profSel && profSel.value) {
+            params.set('prof', profSel.value);
+          }
+        } else if (tabName === 'finance') {
+          if (state.financeMonth && /^\d{4}-\d{2}$/.test(state.financeMonth)) {
+            params.set('month', state.financeMonth);
+          }
+          if (el.finFilterStatus && el.finFilterStatus.value && el.finFilterStatus.value !== 'ALL') {
+            params.set('status', el.finFilterStatus.value);
+          }
+        } else if (tabName === 'patients') {
+          // Never put patient search text (q / name / CPF) in the URL
+          if (el.patientFilterStatus && el.patientFilterStatus.value) {
+            params.set('status', el.patientFilterStatus.value.toLowerCase());
+          }
+        }
+        var qs = params.toString();
+        return qs ? '?' + qs : '';
+      }
+
+      function syncOperationalFiltersToUrl(tabName) {
+        if (!window.history || typeof window.history.replaceState !== 'function') return;
+        if (state.activeTab !== tabName) return;
+        if (tabName !== 'agenda' && tabName !== 'finance' && tabName !== 'patients') return;
+        var targetUrl = (TAB_TO_PATH[tabName] || '/painel') + buildOperationalQueryString(tabName);
+        var currentFull = normalizePathname(window.location.pathname) + (window.location.search || '');
+        if (currentFull !== targetUrl) {
+          window.history.replaceState({ tab: tabName }, document.title, targetUrl);
+        }
+      }
+
+      function applyOperationalFiltersFromUrl(tabName, search) {
+        var params;
+        try {
+          params = new URLSearchParams(search || '');
+        } catch (_e) {
+          return;
+        }
+        if (tabName === 'agenda') {
+          var v = (params.get('view') || '').toLowerCase();
+          if (['day', 'week', 'month', 'year', 'rooms', 'list'].indexOf(v) !== -1) {
+            state.agendaView = v;
+          }
+          var d = params.get('date') || '';
+          if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+            state.agendaCursorIso = d;
+            state.agendaMiniMonthIso = d.slice(0, 7);
+            state.weekStartIso = getSundayIsoFromIso(d);
+          }
+        } else if (tabName === 'finance') {
+          var m = params.get('month') || '';
+          if (/^\d{4}-\d{2}$/.test(m)) {
+            state.financeMonth = m;
+          }
+          var fs = (params.get('status') || '').toUpperCase();
+          if (['ALL', 'PENDING', 'PAID', 'EXEMPT'].indexOf(fs) !== -1 && el.finFilterStatus) {
+            el.finFilterStatus.value = fs;
+            document.querySelectorAll('.fin-status-tab-btn').forEach(function (tb) {
+              var active = tb.getAttribute('data-fin-status') === fs;
+              tb.classList.toggle('active', active);
+              tb.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+          }
+        } else if (tabName === 'patients') {
+          var ps = (params.get('status') || '').toUpperCase();
+          if (el.patientFilterStatus && (ps === 'ACTIVE' || ps === 'INACTIVE' || ps === 'WAITLIST' || ps === '')) {
+            el.patientFilterStatus.value = ps === 'WAITLIST' ? '' : ps;
+          }
+        }
+      }
+
       function resolveTabFromPathname(pathname) {
         var norm = normalizePathname(pathname);
+        if (PATIENT_ROUTE_RE.test(norm)) {
+          return 'patient-form';
+        }
         if (norm === '/login') {
           var nextParam = new URLSearchParams(window.location.search).get('next');
           if (nextParam) {
             var nextNorm = normalizePathname(nextParam);
+            if (PATIENT_ROUTE_RE.test(nextNorm)) return 'patient-form';
             if (PATH_TO_TAB[nextNorm]) return PATH_TO_TAB[nextNorm];
           }
           return 'overview';
@@ -17792,18 +18321,24 @@
         if (document.title !== nextTitle) {
           document.title = nextTitle;
         }
+        if (tabName === 'patient-form') {
+          return;
+        }
         if (historyMode === 'none' || !window.history || typeof window.history.pushState !== 'function') {
           return;
         }
         var targetPath = TAB_TO_PATH[tabName] || '/painel';
         var currentPath = normalizePathname(window.location.pathname);
-        if (currentPath === targetPath && !window.location.search) {
+        var nextQs = buildOperationalQueryString(tabName);
+        var targetFull = targetPath + nextQs;
+        var currentFull = currentPath + (window.location.search || '');
+        if (currentFull === targetFull) {
           return;
         }
         if (historyMode === 'replace' && typeof window.history.replaceState === 'function') {
-          window.history.replaceState({ tab: tabName }, nextTitle, targetPath);
+          window.history.replaceState({ tab: tabName }, nextTitle, targetFull);
         } else if (currentPath !== targetPath) {
-          window.history.pushState({ tab: tabName }, nextTitle, targetPath);
+          window.history.pushState({ tab: tabName }, nextTitle, targetFull);
         }
       }
 
@@ -18410,7 +18945,17 @@
       window.addEventListener('popstate', function () {
         if (!state.profile) return;
         showAlert('');
+        document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach(function (m) {
+          closeOverlay(m);
+        });
+        var patientRoute = parsePatientRoute(window.location.pathname, window.location.search);
+        if (patientRoute) {
+          openPatientProfile(patientRoute.patientId, patientRoute.pane, { historyMode: 'none' })
+            .catch(function () {});
+          return;
+        }
         var tabFromUrl = resolveTabFromPathname(window.location.pathname);
+        applyOperationalFiltersFromUrl(tabFromUrl, window.location.search);
         switchTab(tabFromUrl, false, 'none');
       });
       el.menuToggleBtn.addEventListener('click', function () { toggleMobileSidebar(true); });
@@ -18733,6 +19278,28 @@
         setDateIso(el.rsDate, (prefill && prefill.date) || appt.dateIso || getLocalTodayIso(), false);
         setTimeInputValue(el.rsStart, (prefill && prefill.time) || appt.time || '09:00');
         setTimeInputValue(el.rsEnd, (prefill && prefill.endTime) || appt.endTime || '09:50');
+        if (el.rsModality) {
+          el.rsModality.value = appt.modality || 'ONLINE';
+        }
+        if (el.rsPrice) {
+          el.rsPrice.value = appt.priceCents !== null && appt.priceCents !== undefined
+            ? formatCentsToInput(appt.priceCents)
+            : '';
+          state.rsInitialPriceRaw = el.rsPrice.value;
+        }
+        if (el.rsPriceHint) {
+          var isSeriesAppt = Boolean(appt.seriesId || appt.recurrenceGroupId);
+          if (appt.paymentStatus === 'PAID') {
+            el.rsPriceHint.textContent = 'Esta sessão já está paga. O valor registrado será mantido.';
+            el.rsPriceHint.classList.remove('hidden');
+          } else if (isSeriesAppt) {
+            el.rsPriceHint.textContent = 'Em edições em lote, sessões já pagas mantêm o valor original.';
+            el.rsPriceHint.classList.remove('hidden');
+          } else {
+            el.rsPriceHint.textContent = '';
+            el.rsPriceHint.classList.add('hidden');
+          }
+        }
         if (el.rsScopeSingle) el.rsScopeSingle.checked = true;
         if (el.rsScopeWrap) {
           el.rsScopeWrap.classList.toggle('hidden', !(appt.seriesId || appt.recurrenceGroupId));
@@ -19203,6 +19770,49 @@
           openWaitlistModal();
         });
       }
+      if (el.agendaGcalSyncBtn) {
+        el.agendaGcalSyncBtn.addEventListener('click', async function () {
+          setActionButtonBusy(el.agendaGcalSyncBtn, true, 'Sincronizando...');
+          try {
+            var res = await apiFetch('/api/panel/integrations/google/reconcile', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: '{}'
+            });
+            if (res && res.needsReconnect) {
+              if (state.profile) state.profile.googleNeedsReconnect = true;
+              syncGoogleCalendarMissingBanners();
+              showAlert('A conexão com o Google Calendar expirou. Reconecte nas Configurações.', 'warn');
+              return;
+            }
+            if (res && res.skippedCooldown) {
+              var waitSec = res.retryAfterSeconds || 60;
+              showAlert('Aguarde ' + waitSec + 's antes de sincronizar novamente com o Google Calendar.', 'ok');
+              return;
+            }
+            if (res && res.error) {
+              showAlert('Não foi possível consultar o Google Calendar agora.', 'warn');
+              return;
+            }
+            var found = Number((res && res.conflictsFound) || 0);
+            if (found > 0) {
+              showAlert(
+                found === 1
+                  ? '1 divergência encontrada com o Google Calendar.'
+                  : found + ' divergências encontradas com o Google Calendar.',
+                'warn'
+              );
+            } else {
+              showAlert('Google Calendar verificado. Nenhuma divergência encontrada.', 'ok');
+            }
+            await loadAgenda(true);
+          } catch (err) {
+            showAlert((err && err.message) || 'Erro ao sincronizar com o Google Calendar.', 'error');
+          } finally {
+            setActionButtonBusy(el.agendaGcalSyncBtn, false);
+          }
+        });
+      }
       if (el.agendaBlockRangeBtn) {
         el.agendaBlockRangeBtn.addEventListener('click', function () {
           openBlockRangeModal();
@@ -19615,6 +20225,14 @@
           if (ev.target === el.rescheduleModal) closeOverlay(el.rescheduleModal);
         });
       }
+      if (el.rsModality) {
+        el.rsModality.addEventListener('change', function () {
+          renderSmartRoomSelector('rs');
+        });
+      }
+      if (el.rsPrice) {
+        bindCurrencyMask(el.rsPrice);
+      }
       if (el.rsForm) {
         el.rsForm.addEventListener('submit', async function (ev) {
           ev.preventDefault();
@@ -19635,19 +20253,28 @@
             return;
           }
           var scopeVal = ((appt.seriesId || appt.recurrenceGroupId) && el.rsScopeFuture && el.rsScopeFuture.checked) ? 'FUTURE' : 'SINGLE';
+          var nextModality = (el.rsModality && el.rsModality.value) || appt.modality || 'ONLINE';
+          var payload = {
+            date: dateIso,
+            time: sTime,
+            endTime: eTime,
+            durationMinutes: eMin - sMin,
+            modality: nextModality,
+            scope: scopeVal
+          };
+          if (el.rsPrice) {
+            var rawPrice = String(el.rsPrice.value || '').trim();
+            if (rawPrice !== String(state.rsInitialPriceRaw || '').trim()) {
+              payload.priceCents = rawPrice ? parseBrlInputToCents(rawPrice) : null;
+            }
+          }
           el.rsSaveBtn.disabled = true;
           try {
-            var rsRoomPayload = getRoomPayloadForForm('rs', appt.modality);
+            var rsRoomPayload = getRoomPayloadForForm('rs', nextModality);
             var res = await apiFetch('/api/panel/appointments/' + encodeURIComponent(appt.id) + '/reschedule', {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(Object.assign({
-                date: dateIso,
-                time: sTime,
-                endTime: eTime,
-                durationMinutes: eMin - sMin,
-                scope: scopeVal
-              }, rsRoomPayload))
+              body: JSON.stringify(Object.assign(payload, rsRoomPayload))
             });
             closeOverlay(el.rescheduleModal);
             closeOverlay(el.apptDetailModal);
@@ -19657,10 +20284,14 @@
               hideAgendaConflictsBanner();
             }
             var updCount = Number((res && res.updatedCount) || 1);
+            var skippedPaid = Number((res && res.skippedPaidPriceCount) || 0);
             var rsWarnings = (res && Array.isArray(res.warnings)) ? res.warnings : [];
             var rsBaseMsg = scopeVal === 'FUTURE'
-              ? (updCount === 1 ? '1 sessão reagendada.' : updCount + ' sessões reagendadas.')
-              : 'Consulta reagendada com sucesso.';
+              ? (updCount === 1 ? '1 sessão atualizada.' : updCount + ' sessões atualizadas.')
+              : 'Consulta atualizada com sucesso.';
+            if (skippedPaid > 0) {
+              rsBaseMsg += ' (' + skippedPaid + (skippedPaid === 1 ? ' já paga manteve o valor original.)' : ' já pagas mantiveram o valor original.)');
+            }
             if (rsWarnings.length > 0) {
               showAlert(rsBaseMsg + ' Aviso: ' + rsWarnings.map(function (w) { return w.message; }).join(' • '), 'warn');
             } else {
@@ -20267,6 +20898,7 @@
       });
       el.patientFilterStatus.addEventListener('change', function () {
         state.patientsPage = 1;
+        syncOperationalFiltersToUrl('patients');
         loadPatients(undefined, false, true).catch(function (e) { showAlert(e.message, 'error'); });
       });
       el.patientFilterGroup.addEventListener('change', function () {
@@ -20312,7 +20944,14 @@
       });
 
       el.newPatientOpenBtn.addEventListener('click', openNewPatientProfile);
-      el.pfBackBtn.addEventListener('click', function () { switchTab('patients'); });
+      el.pfBackBtn.addEventListener('click', function () {
+        if (state.patientHistoryPushed && window.history && window.history.length > 1) {
+          state.patientHistoryPushed = false;
+          window.history.back();
+          return;
+        }
+        switchTab(state.patientReturnTab || 'patients', false, 'push');
+      });
       el.pfCancelBtn.addEventListener('click', function () { switchTab('patients'); });
       el.pfExportBtn.addEventListener('click', async function () {
         if (!state.currentPatientId) return;
@@ -22124,7 +22763,8 @@
             sessionDate: sessionDateIso,
             appointmentId: el.recEvoAppt.value || null,
             title: el.recEvoTitle.value.trim() || null,
-            content: content
+            content: content,
+            nextSessionFocus: (el.recEvoNextFocus && el.recEvoNextFocus.value.trim()) || null
           };
           if (state.editingEvolutionId) {
             await apiFetch('/api/panel/evolutions/' + encodeURIComponent(state.editingEvolutionId), {
@@ -22148,6 +22788,7 @@
           evoSavedOk = true;
           el.recEvoFormBox.classList.add('hidden');
           state.editingEvolutionId = null;
+          if (el.recEvoNextFocus) el.recEvoNextFocus.value = '';
           await loadPatientEvolutions();
           if (wasNewEvolution && el.recEvoList && el.recEvoList.firstElementChild && window.VernaMotion && typeof window.VernaMotion.animateInsert === 'function') {
             window.VernaMotion.animateInsert(el.recEvoList.firstElementChild);
@@ -24059,8 +24700,8 @@
           currentAbsenceCtx = null;
           showAlert(
             mode === 'billed'
-              ? 'Falta cobrada registrada e mantida no Financeiro.'
-              : 'Falta isenta / reagendada registrada.',
+              ? 'Falta cobrável registrada e mantida no Financeiro.'
+              : 'Falta justificada registrada (isenta de cobrança).',
             'ok'
           );
           if (ctx.onRefresh) await ctx.onRefresh();
@@ -24571,7 +25212,26 @@
         el.mydayDoneBtn.disabled = appt.status === 'COMPLETED';
         el.mydayNoshowBtn.disabled = appt.status === 'NO_SHOW';
 
-        if (appt.lastEvolution && appt.lastEvolution.excerpt) {
+        if (el.mydayBriefingBox) {
+          var queueLen = (state.myDayData && Array.isArray(state.myDayData.queue)) ? state.myDayData.queue.length : 0;
+          if (appt.preSessionSummary) {
+            renderPreSessionSummary(el.mydayBriefingBox, appt.preSessionSummary, {
+              collapsible: queueLen > 1,
+              defaultCollapsed: false
+            });
+            el.mydayLastEvoBox.classList.add('hidden');
+          } else {
+            el.mydayBriefingBox.classList.add('hidden');
+            el.mydayBriefingBox.textContent = '';
+            if (appt.lastEvolution && appt.lastEvolution.excerpt) {
+              el.mydayLastEvoTitle.textContent = 'Última evolução (' + formatDateBr(appt.lastEvolution.sessionDate) + ')';
+              el.mydayLastEvoBody.textContent = appt.lastEvolution.excerpt;
+              el.mydayLastEvoBox.classList.remove('hidden');
+            } else {
+              el.mydayLastEvoBox.classList.add('hidden');
+            }
+          }
+        } else if (appt.lastEvolution && appt.lastEvolution.excerpt) {
           el.mydayLastEvoTitle.textContent = 'Última evolução (' + formatDateBr(appt.lastEvolution.sessionDate) + ')';
           el.mydayLastEvoBody.textContent = appt.lastEvolution.excerpt;
           el.mydayLastEvoBox.classList.remove('hidden');
@@ -24579,10 +25239,16 @@
           el.mydayLastEvoBox.classList.add('hidden');
         }
 
+        var isMyDayRec = isReceptionistRole();
+        if (el.mydayOpenRecordBtn) el.mydayOpenRecordBtn.classList.toggle('hidden', isMyDayRec);
+        if (el.mydayOpenAnamnesisBtn) el.mydayOpenAnamnesisBtn.classList.toggle('hidden', isMyDayRec);
+        if (el.mydayEvoCard) el.mydayEvoCard.classList.toggle('hidden', isMyDayRec);
+
         el.mydayEvoMsg.className = 'alert';
         el.mydayEvoMsg.textContent = '';
         el.mydayEvoTitle.value = 'Sessão de ' + formatDateBr(appt.dateIso);
         setRichFieldValue(el.mydayEvoContent, '');
+        if (el.mydayEvoNextFocus) el.mydayEvoNextFocus.value = '';
         if (el.mydayEvoTemplate) el.mydayEvoTemplate.value = '';
         if (typeof resetMyDaySessionTimer === 'function') resetMyDaySessionTimer(appt);
         if (typeof loadMyDayQuickDraft === 'function') loadMyDayQuickDraft(appt.id);
@@ -24610,6 +25276,20 @@
         el.mydayNoshowBtn.addEventListener('click', function () {
           var appt = getSelectedMyDayAppt();
           if (appt) requestStatusChange(appt, 'NO_SHOW', function () { return loadOverview(true); });
+        });
+      }
+      if (el.mydayRescheduleBtn) {
+        el.mydayRescheduleBtn.addEventListener('click', function () {
+          var appt = getSelectedMyDayAppt();
+          if (appt) openRescheduleModal(appt, function () { return loadOverview(true); });
+        });
+      }
+      if (el.mydayOpenAnamnesisBtn) {
+        el.mydayOpenAnamnesisBtn.addEventListener('click', function () {
+          var appt = getSelectedMyDayAppt();
+          if (appt && appt.patient && appt.patient.id) {
+            openPatientProfile(appt.patient.id, 'anamnesis').catch(function (e) { showAlert(e.message, 'error'); });
+          }
         });
       }
       if (el.mydayOpenRecordBtn) {
@@ -24641,13 +25321,15 @@
                 sessionDate: appt.dateIso,
                 appointmentId: appt.id,
                 title: el.mydayEvoTitle.value.trim() || null,
-                content: content
+                content: content,
+                nextSessionFocus: (el.mydayEvoNextFocus && el.mydayEvoNextFocus.value.trim()) || null
               })
             });
             mydayEvoSavedOk = true;
             el.mydayEvoMsg.className = 'alert alert-ok visible';
             el.mydayEvoMsg.textContent = 'Evolução salva no prontuário com sigilo.';
             setRichFieldValue(el.mydayEvoContent, '');
+            if (el.mydayEvoNextFocus) el.mydayEvoNextFocus.value = '';
             if (typeof clearMyDayQuickDraftState === 'function') clearMyDayQuickDraftState(appt.id);
             await loadOverview(true);
             if (el.ovwDayCard && window.VernaMotion && typeof window.VernaMotion.pulseUpdated === 'function') {
@@ -24850,10 +25532,12 @@
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 title: (el.mydayEvoTitle && el.mydayEvoTitle.value.trim()) || null,
-                fallbackText: getRichFieldValue(el.mydayEvoContent) || null
+                fallbackText: getRichFieldValue(el.mydayEvoContent) || null,
+                nextSessionFocus: (el.mydayEvoNextFocus && el.mydayEvoNextFocus.value.trim()) || null
               })
             });
             setRichFieldValue(el.mydayEvoContent, '');
+            if (el.mydayEvoNextFocus) el.mydayEvoNextFocus.value = '';
             el.mydayDraftPromoteBtn.classList.add('hidden');
             setMyDayDraftStatus('Rascunho transformado em evolução clínica.', 'saved');
             if (res && res.evolution) {
@@ -25433,11 +26117,19 @@
           return;
         }
 
-        var initialTab = resolveTabFromPathname(window.location.pathname) || (__BOOT && __BOOT.initialTab) || 'overview';
+        var initialPatientRoute = parsePatientRoute(window.location.pathname, window.location.search);
+        var initialTab = initialPatientRoute
+          ? 'patient-form'
+          : (resolveTabFromPathname(window.location.pathname) || (__BOOT && __BOOT.initialTab) || 'overview');
+        if (!initialPatientRoute) {
+          applyOperationalFiltersFromUrl(initialTab, window.location.search);
+        }
         applyTabVisibilityDom(initialTab);
 
         if (el.appView && !el.appView.classList.contains('hidden')) {
-          syncRouteForTab(initialTab, 'replace');
+          if (!initialPatientRoute) {
+            syncRouteForTab(initialTab, 'replace');
+          }
           var ssrBoot = consumeSsrBootstrap();
           if (initialTab !== 'overview') {
             pollPendingRequestsSummary();
@@ -25447,11 +26139,15 @@
             state.profile = ssrBoot.profile;
             renderProfileHeader();
             try {
-              await runSynchronizedTabBoot(
-                initialTab,
-                function () { return loadTabData(initialTab, false); },
-                { isCached: false, prevTab: null }
-              );
+              if (initialPatientRoute) {
+                await openPatientProfile(initialPatientRoute.patientId, initialPatientRoute.pane, { historyMode: 'replace' });
+              } else {
+                await runSynchronizedTabBoot(
+                  initialTab,
+                  function () { return loadTabData(initialTab, false); },
+                  { isCached: false, prevTab: null }
+                );
+              }
             } catch (bootTabErr) {
               showAlert(bootTabErr && bootTabErr.message ? bootTabErr.message : 'Erro ao carregar visão geral do painel.', 'error');
             }

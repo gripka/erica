@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vernapsi-static-v63';
+const CACHE_NAME = 'vernapsi-static-v65';
 const STATIC_ASSET_ALLOWLIST = [
   '/apple-touch-icon.png?v=3',
   '/pwa-icon-192.png?v=3',
@@ -6,7 +6,7 @@ const STATIC_ASSET_ALLOWLIST = [
   '/pwa-icon-512-maskable.png?v=3',
   '/vernapsilogo2.png?v=2',
   '/vernapsiicon.png?v=2',
-  '/panel-base.css?v=42',
+  '/panel-base.css?v=44',
   '/panel-motion.css?v=35',
   '/vendor/gsap.min.js?v=1',
   '/vendor/gsap-flip.min.js?v=1',
@@ -15,7 +15,7 @@ const STATIC_ASSET_ALLOWLIST = [
   '/panel-motion.js?v=15',
   '/panel-editor.css?v=1',
   '/panel-editor.js?v=1',
-  '/panel-app.js?v=42',
+  '/panel-app.js?v=44',
   '/manifest.json',
 ];
 

@@ -228,4 +228,283 @@ test.describe('Onda 1C — Smoke E2E Playwright (5 fluxos críticos)', () => {
 
     await context.close();
   });
+
+  test('6) Onda 2A: consulta CONFIRMED exibe briefing, salva evolução com Retomar sem marcar realizada e aplica .privacy-blur', async ({
+    page,
+  }) => {
+    await loginWithPassword(page);
+
+    const patientsRes = await page.request.get('/api/panel/patients');
+    expect(patientsRes.ok()).toBeTruthy();
+    const patientsData = await patientsRes.json();
+    const targetPatient = (patientsData.patients || patientsData.items || []).find(
+      (p: { name: string }) => p.name.includes('Mariana Paciente E2E'),
+    );
+    expect(targetPatient).toBeTruthy();
+
+    // Create 2 future CONFIRMED sessions for Mariana (self-contained)
+    const baseUrl = new URL(page.url()).origin;
+    const d1 = new Date(Date.now() + 28 * 24 * 60 * 60 * 1000);
+    while (d1.getUTCDay() === 0 || d1.getUTCDay() === 6) d1.setUTCDate(d1.getUTCDate() + 1);
+    const d2 = new Date(d1.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const iso1 = d1.toISOString().slice(0, 10);
+    const iso2 = d2.toISOString().slice(0, 10);
+
+    const c1 = await page.request.post('/api/panel/appointments', {
+      headers: { origin: baseUrl, 'idempotency-key': `e2e-2a-1-${Date.now()}` },
+      data: {
+        patientId: targetPatient.id,
+        date: iso1,
+        time: '11:00',
+        durationMinutes: 50,
+        modality: 'ONLINE',
+      },
+    });
+    expect(c1.status()).toBe(201);
+    const c2 = await page.request.post('/api/panel/appointments', {
+      headers: { origin: baseUrl, 'idempotency-key': `e2e-2a-2-${Date.now()}` },
+      data: {
+        patientId: targetPatient.id,
+        date: iso2,
+        time: '11:00',
+        durationMinutes: 50,
+        modality: 'ONLINE',
+      },
+    });
+    expect(c2.status()).toBe(201);
+    const appt2Id = (await c2.json()).appointment.id as string;
+
+    // Open patient sessions tab and open a CONFIRMED appointment detail modal
+    await page.goto(`/painel/pacientes/${targetPatient.id}?aba=sessoes`, {
+      waitUntil: 'networkidle',
+    });
+    await expect(page.locator('#pf-pane-sessions')).toBeVisible();
+
+    const sessionRow = page.locator('#pf-sessions-list .appt-row').first();
+    await expect(sessionRow).toBeVisible();
+    await sessionRow.click();
+    await expect(page.locator('#appt-detail-modal')).toBeVisible();
+    await expect(page.locator('#ad-presession')).toBeVisible();
+
+    // Verify "Registrar evolução" is available WITHOUT marking COMPLETED first
+    const regEvoBtn = page.locator('#appt-detail-modal').getByRole('button', {
+      name: /Registrar evolução|Nova evolução/i,
+    });
+    await expect(regEvoBtn).toBeVisible();
+    await regEvoBtn.click();
+
+    await expect(page.locator('#rec-evo-form-box')).toBeVisible();
+    const dateVal = await page.locator('#rec-evo-date').inputValue();
+    expect(dateVal).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
+    const editable = page.locator('[data-ve-for="rec-evo-content"]');
+    await expect(editable).toBeVisible();
+    await editable.click();
+    await page.keyboard.type('Registro salvo direto da consulta CONFIRMED.');
+    await expect(editable).toContainText('Registro salvo');
+    const focusMarker = 'Revisar combinados de rotina E2E 2A';
+    await page.fill('#rec-evo-next-focus', focusMarker);
+    const respPromise = page.waitForResponse(
+      (r) => r.url().includes('/evolutions') && r.request().method() === 'POST',
+      { timeout: 10_000 },
+    );
+    await page.click('#rec-evo-save-btn');
+    let saveResp;
+    try {
+      saveResp = await respPromise;
+    } catch (err) {
+      const diag = await page.evaluate(() => ({
+        errText: (document.getElementById('rec-evo-error') as HTMLElement | null)?.textContent?.trim() || '',
+        errClass: (document.getElementById('rec-evo-error') as HTMLElement | null)?.className || '',
+        dateVal: (document.getElementById('rec-evo-date') as HTMLInputElement | null)?.value || '',
+        dateIso: (document.getElementById('rec-evo-date') as HTMLInputElement | null)?.dataset?.iso || '',
+        contentVal: (document.getElementById('rec-evo-content') as HTMLTextAreaElement | null)?.value || '',
+        focusVal: (document.getElementById('rec-evo-next-focus') as HTMLTextAreaElement | null)?.value || '',
+        saveBtnDisabled: (document.getElementById('rec-evo-save-btn') as HTMLButtonElement | null)?.disabled ?? null,
+      }));
+      throw new Error(`POST /evolutions did not fire. Diag=${JSON.stringify(diag)} Original=${String(err)}`);
+    }
+    expect(saveResp.status()).toBe(201);
+    const saveJson = await saveResp.json();
+    expect(saveJson.evolution.nextSessionFocus).toBe(focusMarker);
+    await expect(page.locator('#rec-evo-list')).toContainText(focusMarker);
+
+    // Re-open the 2nd appointment detail modal and confirm saved focus renders with .privacy-blur
+    const detailRes = await page.request.get(`/api/panel/appointments/${appt2Id}`);
+    expect(detailRes.ok()).toBeTruthy();
+    const detail = await detailRes.json();
+    expect(detail.preSessionSummary.continuity.nextSessionFocus).toBe(focusMarker);
+
+    await page.goto(`/painel/pacientes/${targetPatient.id}?aba=sessoes`, {
+      waitUntil: 'networkidle',
+    });
+    await expect(page.locator('#pf-sessions-list .appt-row').first()).toBeVisible();
+    await page.locator('#pf-sessions-list .appt-row').first().click();
+    await expect(page.locator('#ad-presession .briefing-focus-callout .privacy-blur')).toContainText(
+      focusMarker,
+    );
+  });
+
+  test('7) Onda 2A: /painel/pacientes/:id?aba=prontuario sobrevive ao F5 e volta limpo via popstate', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    const cspViolations: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' && !msg.text().includes('favicon.ico')) {
+        consoleErrors.push(msg.text());
+      }
+    });
+    await page.addInitScript(() => {
+      (window as unknown as { __csp2a: string[] }).__csp2a = [];
+      document.addEventListener('securitypolicyviolation', (ev) => {
+        (window as unknown as { __csp2a: string[] }).__csp2a.push(ev.violatedDirective);
+      });
+    });
+
+    await loginWithPassword(page);
+    const patientsRes = await page.request.get('/api/panel/patients');
+    expect(patientsRes.ok()).toBeTruthy();
+    const patientsData = await patientsRes.json();
+    const targetPatient = (patientsData.patients || patientsData.items || []).find(
+      (p: { name: string }) => p.name.includes('Mariana Paciente E2E'),
+    );
+    expect(targetPatient).toBeTruthy();
+
+    await page.goto('/painel/pacientes', { waitUntil: 'networkidle' });
+    await page.goto(`/painel/pacientes/${targetPatient.id}?aba=prontuario`, {
+      waitUntil: 'networkidle',
+    });
+    await expect(page.locator('#tab-patient-form')).toBeVisible();
+    await expect(page.locator('#pf-pane-records')).toBeVisible();
+
+    // F5 reload preserves exact patient and sub-tab
+    await page.reload({ waitUntil: 'networkidle' });
+    expect(page.url()).toContain(`/painel/pacientes/${targetPatient.id}`);
+    expect(page.url()).toContain('aba=prontuario');
+    await expect(page.locator('#tab-patient-form')).toBeVisible();
+    await expect(page.locator('#pf-pane-records')).toBeVisible();
+
+    // Browser Back returns cleanly to /painel/pacientes
+    await page.goBack({ waitUntil: 'networkidle' });
+    await expect(page.locator('#tab-patients')).toBeVisible();
+
+    const recordedCsp = await page.evaluate(
+      () => (window as unknown as { __csp2a: string[] }).__csp2a || [],
+    );
+    cspViolations.push(...recordedCsp);
+    expect(consoleErrors).toEqual([]);
+    expect(cspViolations).toEqual([]);
+  });
+
+  test('8) Onda 2B: clique em slot vazio abre Nova consulta pré-preenchida e edição em lote preserva sessão paga', async ({
+    page,
+  }) => {
+    await loginWithPassword(page);
+
+    // Part A: clicking an empty slot in Agenda Week view opens Nova consulta pre-filled
+    await page.goto('/painel/agenda', { waitUntil: 'networkidle' });
+    await page.locator('#view-week-btn').click();
+    await expect(page.locator('#agenda-week-pane .timeline-hour-slot').first()).toBeVisible();
+    await page.locator('#agenda-week-pane .timeline-hour-slot').nth(3).click();
+    await expect(page.locator('#tab-new-appointment')).toBeVisible();
+    const prefilledDate = await page.locator('#nc-date').inputValue();
+    const prefilledTime = await page.locator('#nc-start').inputValue();
+    expect(prefilledDate.length).toBeGreaterThan(0);
+    expect(prefilledTime.length).toBeGreaterThan(0);
+
+    // Part B: create 3-occurrence recurring series via API, mark 2nd PAID, batch edit price + modality via UI
+    const patientsRes = await page.request.get('/api/panel/patients');
+    expect(patientsRes.ok()).toBeTruthy();
+    const patientsData = await patientsRes.json();
+    const targetPatient = (patientsData.patients || patientsData.items || []).find(
+      (p: { name: string }) => p.name.includes('Mariana Paciente E2E'),
+    );
+    expect(targetPatient).toBeTruthy();
+
+    const targetDate = new Date();
+    targetDate.setDate(targetDate.getDate() + 42);
+    while (targetDate.getDay() !== 4) {
+      targetDate.setDate(targetDate.getDate() + 1);
+    }
+    const startDateIso = targetDate.toISOString().slice(0, 10);
+
+    const seriesRes = await page.request.post('/api/appointments/series', {
+      headers: { origin: new URL(page.url()).origin },
+      data: {
+        patientId: targetPatient.id,
+        startDate: startDateIso,
+        startTime: '16:00',
+        durationMinutes: 50,
+        frequency: 'weekly',
+        modality: 'IN_PERSON',
+        skipBlockedHolidays: false,
+        totalOccurrences: 3,
+      },
+    });
+    expect(seriesRes.status()).toBe(201);
+    const seriesJson = await seriesRes.json();
+    const appts = seriesJson.appointments as Array<{ id: string }>;
+    expect(appts.length).toBe(3);
+
+    // Set price of 2nd occurrence to 18500 and mark it as PAID
+    const priceRes = await page.request.patch(`/api/panel/appointments/${appts[1]!.id}`, {
+      headers: { origin: new URL(page.url()).origin },
+      data: {
+        priceCents: 18500,
+        scope: 'SINGLE',
+      },
+    });
+    expect(priceRes.ok()).toBeTruthy();
+
+    const payRes = await page.request.post(`/api/panel/appointments/${appts[1]!.id}/pay`, {
+      headers: { origin: new URL(page.url()).origin },
+      data: {
+        paymentMethod: 'PIX',
+      },
+    });
+    expect(payRes.ok()).toBeTruthy();
+
+    // Open patient sessions tab and open detail -> Reagendar on 1st occurrence (appts[0])
+    const [sy, sm, sd] = startDateIso.split('-');
+    const firstDateBr = `${sd}/${sm}/${sy}`;
+    await page.goto(`/painel/pacientes/${targetPatient.id}?aba=sessoes`, {
+      waitUntil: 'networkidle',
+    });
+    const sessionRow = page
+      .locator('#pf-sessions-list .appt-row', { hasText: firstDateBr })
+      .first();
+    await expect(sessionRow).toBeVisible();
+    await sessionRow.click();
+    await expect(page.locator('#appt-detail-modal')).toBeVisible();
+    await page.locator('#ad-body button', { hasText: 'Reagendar' }).click();
+    await expect(page.locator('#reschedule-modal')).toBeVisible();
+
+    await page.locator('#rs-modality').selectOption('ONLINE');
+    await page.locator('#rs-price').fill('25000');
+    await page.locator('#rs-scope-future').check();
+
+    const [patchResp] = await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().includes(`/api/panel/appointments/${appts[0]!.id}/reschedule`) &&
+          r.request().method() === 'PATCH',
+      ),
+      page.locator('#rs-save-btn').click(),
+    ]);
+    expect(patchResp.status()).toBe(200);
+    const patchJson = await patchResp.json();
+    expect(patchJson.updatedCount).toBe(3);
+    expect(patchJson.skippedPaidPriceCount).toBe(1);
+
+    // Verify PAID occurrence kept 18500 and unpaid occurrences updated to 25000 + ONLINE
+    const check1 = await (await page.request.get(`/api/panel/appointments/${appts[0]!.id}`)).json();
+    const check2 = await (await page.request.get(`/api/panel/appointments/${appts[1]!.id}`)).json();
+    const check3 = await (await page.request.get(`/api/panel/appointments/${appts[2]!.id}`)).json();
+    expect(check1.appointment.priceCents).toBe(25000);
+    expect(check1.appointment.modality).toBe('ONLINE');
+    expect(check2.appointment.priceCents).toBe(18500);
+    expect(check2.appointment.modality).toBe('ONLINE');
+    expect(check3.appointment.priceCents).toBe(25000);
+    expect(check3.appointment.modality).toBe('ONLINE');
+  });
 });
