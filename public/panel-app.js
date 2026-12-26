@@ -446,8 +446,29 @@
         }
       }
 
+      function getProfileTimezone() {
+        return (
+          (state.profile && state.profile.timezone) ||
+          (typeof __BOOT !== 'undefined' && __BOOT && __BOOT.ssrShell && __BOOT.ssrShell.timezone) ||
+          'America/Sao_Paulo'
+        );
+      }
+
       function getLocalTodayIso() {
         var now = new Date();
+        try {
+          var formatted = new Intl.DateTimeFormat('en-CA', {
+            timeZone: getProfileTimezone(),
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+          }).format(now);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(formatted)) {
+            return formatted;
+          }
+        } catch (err) {
+          // fallback below
+        }
         return (
           now.getFullYear() +
           '-' +
@@ -455,6 +476,21 @@
           '-' +
           String(now.getDate()).padStart(2, '0')
         );
+      }
+
+      function getProfileCurrentHour() {
+        try {
+          var parts = new Intl.DateTimeFormat('en-GB', {
+            timeZone: getProfileTimezone(),
+            hour: '2-digit',
+            hour12: false
+          }).formatToParts(new Date());
+          var hPart = parts.find(function (p) { return p.type === 'hour'; });
+          if (hPart) return Number(hPart.value) % 24;
+        } catch (err) {
+          // fallback below
+        }
+        return new Date().getHours();
       }
 
       function addDaysIso(iso, days) {
@@ -1039,6 +1075,8 @@
         ncPackageBanner: document.getElementById('nc-package-banner'),
         ncPackageBannerText: document.getElementById('nc-package-banner-text'),
         ncUsePackage: document.getElementById('nc-use-package'),
+        ncWaitlistBanner: document.getElementById('nc-waitlist-banner'),
+        ncRemoveWaitlist: document.getElementById('nc-remove-waitlist'),
         ncSkipBlockedHolidays: document.getElementById('nc-skip-blocked-holidays'),
         ncConflictBadge: document.getElementById('nc-conflict-badge'),
         ncSumDate: document.getElementById('nc-sum-date'),
@@ -3631,7 +3669,7 @@
         var tokens = rawName ? rawName.split(/\s+/).filter(Boolean) : [];
         var isTitlePrefix = tokens.length >= 2 && /^(?:dr\.?|dra\.?|prof\.?|profa\.?|psic\.?|psi\.?)$/i.test(tokens[0]);
         var greetingName = isTitlePrefix ? (tokens[0] + ' ' + tokens[1]) : (tokens[0] || '');
-        var prefix = getGreetingPrefixByHour(new Date().getHours());
+        var prefix = getGreetingPrefixByHour(getProfileCurrentHour());
         var nextGreeting = greetingName ? (prefix + ', ' + greetingName + '!') : (prefix + '!');
         if (el.ovwGreeting.textContent !== nextGreeting) {
           el.ovwGreeting.textContent = nextGreeting;
@@ -4720,7 +4758,7 @@
       function getNowMinutesSaoPaulo() {
         try {
           var parts = new Intl.DateTimeFormat('en-GB', {
-            timeZone: 'America/Sao_Paulo',
+            timeZone: getProfileTimezone(),
             hour: '2-digit',
             minute: '2-digit',
             hour12: false
@@ -5130,7 +5168,7 @@
               }
               if (!dragged || !dragged.id || dragged.roomId === room.id) return;
               try {
-                await apiFetch('/api/panel/appointments/' + encodeURIComponent(dragged.id) + '/reschedule', {
+                var moveRes = await apiFetch('/api/panel/appointments/' + encodeURIComponent(dragged.id) + '/reschedule', {
                   method: 'PATCH',
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({
@@ -5141,7 +5179,11 @@
                     scope: 'SINGLE'
                   })
                 });
-                showAlert('Consulta movida para ' + room.name + '.', 'ok');
+                if (moveRes && Array.isArray(moveRes.warnings) && moveRes.warnings.length > 0) {
+                  showAlert('Consulta movida para ' + room.name + '. Aviso: ' + moveRes.warnings.map(function (w) { return w.message; }).join(' • '), 'warn');
+                } else {
+                  showAlert('Consulta movida para ' + room.name + '.', 'ok');
+                }
                 await renderRoomsAgendaView();
               } catch (err) {
                 showAlert((err && err.message) || 'Não foi possível mover a consulta de sala.', 'error');
@@ -7005,7 +7047,7 @@
         var head = document.createElement('div');
         head.className = 'conflicts-head';
         var title = document.createElement('span');
-        title.textContent = (contextLabel || 'Série recorrente') + ': ' + conflicts.length + (conflicts.length === 1 ? ' data não pôde ser aplicada por conflito ou feriado' : ' datas não puderam ser aplicadas por conflito ou feriado');
+        title.textContent = (contextLabel || 'Série recorrente') + ': ' + conflicts.length + (conflicts.length === 1 ? ' data não pôde ser aplicada por conflito, bloqueio ou feriado' : ' datas não puderam ser aplicadas por conflito, bloqueio ou feriado');
         head.appendChild(title);
 
         var dismissBtn = document.createElement('button');
@@ -9999,6 +10041,7 @@
         updateNewAppointmentPriceHint(p, targetDate);
         state.ncActivePackage = null;
         if (el.ncPackageBanner) el.ncPackageBanner.classList.add('hidden');
+        syncNewAppointmentWaitlistBanner(p, false);
         if (p && p.id) {
           apiFetch('/api/panel/patients/' + encodeURIComponent(p.id) + '/packages')
             .then(function (pkgRes) {
@@ -10090,6 +10133,18 @@
         updateNewConsultationSummary();
       }
 
+      function syncNewAppointmentWaitlistBanner(patient, forceShow) {
+        if (!el.ncWaitlistBanner) return;
+        var shouldShow = Boolean(forceShow || (patient && patient.waitingList));
+        if (shouldShow) {
+          if (el.ncRemoveWaitlist) el.ncRemoveWaitlist.checked = true;
+          el.ncWaitlistBanner.classList.remove('hidden');
+        } else {
+          if (el.ncRemoveWaitlist) el.ncRemoveWaitlist.checked = false;
+          el.ncWaitlistBanner.classList.add('hidden');
+        }
+      }
+
       function prepareNewAppointmentForm(prefill) {
         showAlert('');
         showBoxError(el.ncError, '');
@@ -10154,11 +10209,13 @@
             : (state.profile && state.profile.defaultSessionPriceCents);
           el.ncPrice.value = formatCentsToInput(prePrice);
           updateNewAppointmentPriceHint(prefill.patient);
+          syncNewAppointmentWaitlistBanner(prefill.patient, Boolean(prefill.fromWaitingList));
         } else {
           state.ncSelectedPatient = null;
           el.ncSelectedPatient.textContent = '';
           el.ncPrice.value = formatCentsToInput(state.profile && state.profile.defaultSessionPriceCents);
           updateNewAppointmentPriceHint(null);
+          syncNewAppointmentWaitlistBanner(null, false);
         }
         state.ncMiniMonthIso = targetDate.slice(0, 7);
         return targetDate;
@@ -10800,7 +10857,8 @@
               date: freedSlot.dateIso,
               time: freedSlot.time,
               modality: item.preferredModality || freedSlot.modality,
-              patient: fullPatient
+              patient: fullPatient,
+              fromWaitingList: true
             });
           });
           actions.appendChild(fitBtn);
@@ -19570,12 +19628,15 @@
               hideAgendaConflictsBanner();
             }
             var updCount = Number((res && res.updatedCount) || 1);
-            showAlert(
-              scopeVal === 'FUTURE'
-                ? (updCount === 1 ? '1 sessão reagendada.' : updCount + ' sessões reagendadas.')
-                : 'Consulta reagendada com sucesso.',
-              'ok'
-            );
+            var rsWarnings = (res && Array.isArray(res.warnings)) ? res.warnings : [];
+            var rsBaseMsg = scopeVal === 'FUTURE'
+              ? (updCount === 1 ? '1 sessão reagendada.' : updCount + ' sessões reagendadas.')
+              : 'Consulta reagendada com sucesso.';
+            if (rsWarnings.length > 0) {
+              showAlert(rsBaseMsg + ' Aviso: ' + rsWarnings.map(function (w) { return w.message; }).join(' • '), 'warn');
+            } else {
+              showAlert(rsBaseMsg, 'ok');
+            }
             state.agendaCursorIso = dateIso;
             if (typeof state.rescheduleOnRefresh === 'function') {
               await state.rescheduleOnRefresh();
@@ -19830,6 +19891,7 @@
           el.ncSelectedPatient.textContent = '';
           el.ncAutocomplete.classList.add('hidden');
           el.ncPatientSearch.setAttribute('aria-expanded', 'false');
+          syncNewAppointmentWaitlistBanner(null, false);
           updateNewAppointmentPriceHint(null);
           updateNewConsultationSummary();
           el.ncPatientSearch.focus();
@@ -20066,6 +20128,16 @@
           body.packageId = usePkgId;
         }
 
+        var removeFromWaitingList = Boolean(
+          el.ncWaitlistBanner &&
+          !el.ncWaitlistBanner.classList.contains('hidden') &&
+          el.ncRemoveWaitlist &&
+          el.ncRemoveWaitlist.checked
+        );
+        if (removeFromWaitingList) {
+          body.removeFromWaitingList = true;
+        }
+
         var recFreq = el.ncRecurrenceFreq ? el.ncRecurrenceFreq.value : '';
         var untilIso = el.ncRecurrenceUntil ? getDateIso(el.ncRecurrenceUntil) : null;
         var useSeriesEndpoint = Boolean(recFreq && state.ncSelectedPatient && state.ncSelectedPatient.id);
@@ -20108,7 +20180,8 @@
                 skipConflicts: true,
                 totalOccurrences: untilIso ? null : Number(el.ncRecurrenceCount.value || 4),
                 untilDate: untilIso || null,
-                notes: body.notes || null
+                notes: body.notes || null,
+                removeFromWaitingList: removeFromWaitingList || undefined
               })
             });
           } else {
@@ -20140,7 +20213,12 @@
             }
           } else {
             hideAgendaConflictsBanner();
-            showAlert('Consulta agendada com sucesso.', 'ok');
+            var createWarnings = (createRes && Array.isArray(createRes.warnings)) ? createRes.warnings : [];
+            if (createWarnings.length > 0) {
+              showAlert('Consulta agendada. Aviso: ' + createWarnings.map(function (w) { return w.message; }).join(' • '), 'warn');
+            } else {
+              showAlert('Consulta agendada com sucesso.', 'ok');
+            }
           }
           switchTab('agenda');
         } catch (err) {
@@ -24791,7 +24869,15 @@
             'ok'
           );
           var refreshFn = ctx.onRefresh;
+          var freedAppt = ctx.appt;
           closeSeriesScopeModal();
+          if (res && Array.isArray(res.waitingListSuggestions) && res.waitingListSuggestions.length > 0) {
+            showWaitingListSuggestions(res.waitingListSuggestions, {
+              dateIso: freedAppt.dateIso,
+              time: freedAppt.time,
+              modality: freedAppt.modality
+            });
+          }
           if (refreshFn) await refreshFn();
         } catch (err) {
           showAlert(err.message, 'error');

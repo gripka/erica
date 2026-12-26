@@ -1161,6 +1161,13 @@ export function renderPanelPage(options?: {
                 </label>
               </div>
 
+              <div id="nc-waitlist-banner" class="nc-package-banner hidden">
+                <label class="check-row" style="margin:0;">
+                  <input id="nc-remove-waitlist" type="checkbox" checked />
+                  <span id="nc-waitlist-banner-text">Dar baixa da lista de espera ao agendar</span>
+                </label>
+              </div>
+
               <div class="field" style="margin-top:10px;">
                 <label for="nc-notes">Observações da sessão</label>
                 <textarea id="nc-notes" rows="3" maxlength="1000" lang="pt-BR" spellcheck="true" placeholder="Ex.: Primeira entrevista ou lembrete logístico. Evite dados clínicos sensíveis."></textarea>
@@ -4104,7 +4111,7 @@ export function renderPanelPage(options?: {
   <script src="/panel-motion.js?v=15"></script>
   <script src="/panel-editor.js?v=1"></script>
   ${panelBootTag.trimStart()}
-  <script src="/panel-app.js?v=40"></script>
+  <script src="/panel-app.js?v=41"></script>
 </body>
 </html>`;
 }

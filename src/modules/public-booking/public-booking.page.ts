@@ -946,6 +946,8 @@ ${VERNAPSI_APP_TOKENS}
 
     .detail-label { color: var(--muted); }
     .detail-value { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+    .detail-sub { font-size: 0.78rem; color: var(--muted); text-align: right; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .slot-local-tz { display: block; font-size: 0.72rem; font-weight: 500; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
 
     .hidden { display: none !important; }
     .loading { color: var(--muted); font-size: 0.94rem; padding: 18px 0; text-align: center; }
@@ -1488,7 +1490,7 @@ ${VERNAPSI_APP_TOKENS}
             <button id="back-to-date" class="link-btn" type="button">Alterar data</button>
           </div>
           <h2 class="section-title">Escolha um horário</h2>
-          <p class="section-sub">Horários no fuso de Brasília.</p>
+          <p id="slots-tz-sub" class="section-sub">Horários no fuso do profissional.</p>
           <div id="slots-loading" class="bk-slots-skeleton hidden" aria-busy="true" aria-label="Buscando horários livres...">
             <div class="bk-slot-sk-pill bk-shimmer"></div>
             <div class="bk-slot-sk-pill bk-shimmer"></div>
@@ -1550,7 +1552,10 @@ ${VERNAPSI_APP_TOKENS}
               </div>
               <div class="review-row">
                 <span class="detail-label">Horário</span>
-                <span id="rev-time" class="detail-value"></span>
+                <div>
+                  <div id="rev-time" class="detail-value"></div>
+                  <div id="rev-local-tz" class="detail-sub hidden"></div>
+                </div>
               </div>
               <div class="review-row">
                 <span class="detail-label">Modalidade</span>
@@ -1625,7 +1630,7 @@ ${VERNAPSI_APP_TOKENS}
         <img class="footer-brand-logo" src="/vernapsiicon.png?v=2" width="22" height="22" decoding="async" alt="VernaPsi" />
         <span>VernaPsi</span>
       </a>
-      <div>Horário de Brasília</div>
+      <div id="footer-tz"></div>
       <div class="footer-links" aria-label="Documentos legais">
         <a href="/privacidade">Política de Privacidade</a>
         <span aria-hidden="true">&middot;</span>
@@ -1649,6 +1654,7 @@ ${VERNAPSI_APP_TOKENS}
         monthIndex: 0,
         selectedDate: null,
         selectedTime: null,
+        selectedSlotStartsAt: null,
         selectedModality: 'ONLINE',
         currentStep: null,
         isSubmitting: false,
@@ -1696,6 +1702,8 @@ ${VERNAPSI_APP_TOKENS}
         calMonthLabel: document.getElementById('cal-month-label'),
         calGrid: document.getElementById('cal-grid'),
         selectedDateText: document.getElementById('selected-date-text'),
+        slotsTzSub: document.getElementById('slots-tz-sub'),
+        footerTz: document.getElementById('footer-tz'),
         backToDate: document.getElementById('back-to-date'),
         emptyBackToDate: document.getElementById('empty-back-to-date'),
         slotsLoading: document.getElementById('slots-loading'),
@@ -1717,6 +1725,7 @@ ${VERNAPSI_APP_TOKENS}
         revProf: document.getElementById('rev-prof'),
         revDate: document.getElementById('rev-date'),
         revTime: document.getElementById('rev-time'),
+        revLocalTz: document.getElementById('rev-local-tz'),
         revModality: document.getElementById('rev-modality'),
         revAddressRow: document.getElementById('rev-address-row'),
         revAddress: document.getElementById('rev-address'),
@@ -2000,13 +2009,27 @@ ${VERNAPSI_APP_TOKENS}
             btn.type = 'button';
             btn.className = 'slot-btn';
             btn.textContent = slot.time;
+            var profTz = (state.professional && state.professional.timezone) || 'America/Sao_Paulo';
+            var tzHint = getViewerLocalHint(slot.startsAt, profTz);
+            if (tzHint) {
+              var subSpan = document.createElement('span');
+              subSpan.className = 'slot-local-tz';
+              subSpan.textContent = 'Seu fuso: ' + tzHint.shortTime;
+              btn.appendChild(subSpan);
+            }
             if (slot.inPersonAvailable === false && state.professional && state.professional.offersOnline && state.professional.offersInPerson) {
               btn.title = 'Disponível apenas Online (sala presencial ocupada)';
             }
             btn.addEventListener('click', function () {
               state.selectedTime = slot.time;
+              state.selectedSlotStartsAt = slot.startsAt;
               state.selectedSlotInPersonAvailable = slot.inPersonAvailable !== false;
-              el.summaryDateTime.textContent = (dayInfo ? dayInfo.label : dateIso) + ' às ' + slot.time;
+              var selHint = getViewerLocalHint(slot.startsAt, profTz);
+              el.summaryDateTime.textContent =
+                (dayInfo ? dayInfo.label : dateIso) +
+                ' às ' +
+                slot.time +
+                (selHint ? ' · ' + selHint.fullText : '');
               if (state.professional) {
                 var bothMod = state.professional.offersOnline !== false && state.professional.offersInPerson !== false;
                 if (bothMod && slot.inPersonAvailable === false) {
@@ -2046,9 +2069,96 @@ ${VERNAPSI_APP_TOKENS}
         }
       }
 
+      var FRIENDLY_TZ_MAP = {
+        'America/Sao_Paulo': 'Horário de Brasília',
+        'America/Fortaleza': 'Horário de Brasília',
+        'America/Recife': 'Horário de Brasília',
+        'America/Bahia': 'Horário de Brasília',
+        'America/Belem': 'Horário de Brasília',
+        'America/Maceio': 'Horário de Brasília',
+        'America/Araguaina': 'Horário de Brasília',
+        'America/Santarem': 'Horário de Brasília',
+        'America/Manaus': 'Horário de Manaus',
+        'America/Porto_Velho': 'Horário de Manaus',
+        'America/Boa_Vista': 'Horário de Manaus',
+        'America/Cuiaba': 'Horário de Mato Grosso',
+        'America/Campo_Grande': 'Horário de Mato Grosso',
+        'America/Rio_Branco': 'Horário do Acre',
+        'America/Eirunepe': 'Horário do Acre',
+        'America/Noronha': 'Horário de Fernando de Noronha'
+      };
+
+      function getViewerTimezone() {
+        try {
+          return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+        } catch (err) {
+          return '';
+        }
+      }
+
+      function formatInZoneParts(dateObj, tz) {
+        var fmt = new Intl.DateTimeFormat('en-GB', {
+          timeZone: tz,
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        });
+        var map = {};
+        fmt.formatToParts(dateObj).forEach(function (part) {
+          map[part.type] = part.value;
+        });
+        var hh = map.hour === '24' ? '00' : map.hour;
+        return {
+          date: map.year + '-' + map.month + '-' + map.day,
+          time: hh + ':' + map.minute
+        };
+      }
+
+      function getViewerLocalHint(startsAtIso, profTz) {
+        var viewerTz = getViewerTimezone();
+        if (!viewerTz || !startsAtIso || !profTz || viewerTz === profTz) {
+          return null;
+        }
+        try {
+          var dt = new Date(startsAtIso);
+          if (isNaN(dt.getTime())) return null;
+          var profParts = formatInZoneParts(dt, profTz);
+          var viewerParts = formatInZoneParts(dt, viewerTz);
+          if (profParts.date === viewerParts.date && profParts.time === viewerParts.time) {
+            return null;
+          }
+          var daySuffix = '';
+          if (viewerParts.date > profParts.date) daySuffix = ' (+1 dia)';
+          else if (viewerParts.date < profParts.date) daySuffix = ' (-1 dia)';
+          return {
+            shortTime: viewerParts.time + daySuffix,
+            fullText: 'No seu fuso (' + viewerTz + '): ' + viewerParts.time + daySuffix
+          };
+        } catch (err) {
+          return null;
+        }
+      }
+
       function formatTimezoneLabel(tz) {
-        if (!tz || tz === 'America/Sao_Paulo') return 'Horário de Brasília';
-        return tz;
+        var clean = String(tz || '').trim();
+        if (!clean) return 'Horário de Brasília';
+        if (FRIENDLY_TZ_MAP[clean]) return FRIENDLY_TZ_MAP[clean];
+        try {
+          var parts = new Intl.DateTimeFormat('en-US', {
+            timeZone: clean,
+            timeZoneName: 'shortOffset'
+          }).formatToParts(new Date());
+          var offsetPart = parts.find(function (p) { return p.type === 'timeZoneName'; });
+          if (offsetPart && offsetPart.value) {
+            return clean + ' (' + offsetPart.value.replace('GMT', 'UTC') + ')';
+          }
+        } catch (err) {
+          // fallback to IANA name
+        }
+        return clean;
       }
 
       async function loadProfessional() {
@@ -2115,7 +2225,14 @@ ${VERNAPSI_APP_TOKENS}
             el.profCrp.textContent = '';
             el.profCrp.classList.add('is-empty');
           }
-          el.profMeta.textContent = 'Sessão de ' + data.sessionDurationMinutes + ' min • ' + formatTimezoneLabel(data.timezone);
+          var tzLabel = formatTimezoneLabel(data.timezone);
+          el.profMeta.textContent = 'Sessão de ' + data.sessionDurationMinutes + ' min • ' + tzLabel;
+          if (el.slotsTzSub) {
+            el.slotsTzSub.textContent = 'Horários em ' + tzLabel + '.';
+          }
+          if (el.footerTz) {
+            el.footerTz.textContent = tzLabel;
+          }
 
           configureModalityOptions(data);
           updateBookingReview();
@@ -2232,6 +2349,18 @@ ${VERNAPSI_APP_TOKENS}
         el.revDate.textContent = dayInfo ? dayInfo.label : (state.selectedDate || '—');
         var durSuffix = prof.sessionDurationMinutes ? ' (' + prof.sessionDurationMinutes + ' min)' : '';
         el.revTime.textContent = state.selectedTime ? state.selectedTime + durSuffix : '—';
+        if (el.revLocalTz) {
+          var revHint = state.selectedSlotStartsAt
+            ? getViewerLocalHint(state.selectedSlotStartsAt, prof.timezone || 'America/Sao_Paulo')
+            : null;
+          if (revHint) {
+            el.revLocalTz.textContent = revHint.fullText;
+            el.revLocalTz.classList.remove('hidden');
+          } else {
+            el.revLocalTz.textContent = '';
+            el.revLocalTz.classList.add('hidden');
+          }
+        }
         el.revModality.textContent = state.selectedModality === 'IN_PERSON' ? 'Presencial' : 'Online';
         if (state.selectedModality === 'IN_PERSON' && prof.clinicAddress) {
           el.revAddress.textContent = prof.clinicAddress;

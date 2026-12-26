@@ -89,6 +89,10 @@ export function classifyAppointmentDbConflict(error: unknown): AppointmentConfli
     return combinedText.includes('professional') ? 'professional' : 'room';
   }
 
+  if (codes.has('40P01') || combinedText.includes('deadlock detected')) {
+    return 'professional';
+  }
+
   if (codes.has('P2002') || codes.has('23505')) {
     if (
       combinedText.includes('idempotency_keys') ||

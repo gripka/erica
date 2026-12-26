@@ -309,6 +309,7 @@ const manualAppointmentFieldsShape = {
   packageId: z.string().uuid().nullable().optional(),
   skip_blocked_holidays: z.boolean().optional(),
   skipBlockedHolidays: z.boolean().optional(),
+  removeFromWaitingList: z.boolean().optional(),
 };
 
 const createManualAppointmentSchema = z
@@ -361,6 +362,7 @@ const createAppointmentSeriesSchema = z
     occurrences: z.number().int().min(1).max(52).nullable().optional(),
     untilDate: dateIsoSchema.nullable().optional(),
     notes: z.string().trim().max(1000).nullable().optional(),
+    removeFromWaitingList: z.boolean().optional(),
   })
   .refine((d) => Boolean(d.startDate || d.date), {
     message: 'Informe a data inicial da série.',
@@ -2004,6 +2006,7 @@ export async function registerPanelRoutes(
       roomId: data.roomId,
       useSharedRoom: data.useSharedRoom,
       packageId: data.packageId,
+      removeFromWaitingList: data.removeFromWaitingList,
     });
 
     panelApp.post('/api/panel/appointments', async (request, reply) => {
@@ -2305,6 +2308,7 @@ export async function registerPanelRoutes(
                 body.data.totalOccurrences ?? body.data.occurrences ?? null,
               untilDate: body.data.untilDate ?? null,
               notes: body.data.notes ?? null,
+              removeFromWaitingList: body.data.removeFromWaitingList,
             },
           );
           if (ctx.isActingOnBehalf && result.series?.id) {

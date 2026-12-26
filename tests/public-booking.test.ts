@@ -546,7 +546,9 @@ describe('Public booking API & web page', () => {
 
     // Clean Brazilian Portuguese UI labels (no leaked English/technical codes or redundant parens)
     expect(html).toContain('Situação');
-    expect(html).toContain('Horários no fuso de Brasília.');
+    expect(html).toContain('id="slots-tz-sub"');
+    expect(html).toContain('Horários no fuso do profissional.');
+    expect(html).toContain('formatTimezoneLabel');
     expect(html).toContain('Entrar no Google Meet');
     expect(html).toContain('WhatsApp com DDD *');
     expect(html).not.toContain('Horários no fuso de Brasília (America/Sao_Paulo)');

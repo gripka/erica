@@ -238,6 +238,12 @@ export interface CreateManualAppointmentInput {
   notes?: string | null;
   roomId?: string | null;
   useSharedRoom?: boolean;
+  removeFromWaitingList?: boolean;
+}
+
+export interface AppointmentSlotWarning {
+  code: 'BLOCK_OVERRIDE' | 'BUFFER_VIOLATION';
+  message: string;
 }
 
 export type RecurrenceFrequency = 'WEEKLY' | 'BIWEEKLY';
@@ -2829,6 +2835,9 @@ export class PanelService {
 
     try {
       const runApprove = async (tx: any) => {
+        if (typeof tx.$queryRaw === 'function') {
+          await tx.$queryRaw`SELECT id FROM professionals WHERE id = ${professionalId}::uuid FOR UPDATE`;
+        }
         if (resolvedRoom.roomId) {
           if (typeof tx.$queryRaw === 'function') {
             await tx.$queryRaw`SELECT id FROM clinic_rooms WHERE id = ${resolvedRoom.roomId}::uuid FOR UPDATE`;
@@ -3036,7 +3045,11 @@ export class PanelService {
     const isFutureSession = appointment.startsAt.getTime() > now.getTime();
     const waitingListSuggestions =
       isFutureSession && typeof this.prisma.patient?.findMany === 'function'
-        ? await this.listWaitingListPatients(professionalId)
+        ? await this.listWaitingListPatients(professionalId, {
+            modality: appointment.modality,
+            startsAt: appointment.startsAt,
+            timezone: appointment.professional.timezone,
+          })
         : [];
 
     const patientName = mergedAppt.patient.name ?? 'Paciente';
@@ -3436,6 +3449,147 @@ export class PanelService {
     };
   }
 
+  private async loadBlockOverridesForRange(
+    professionalId: string,
+    fromIso: string,
+    toIso: string,
+  ): Promise<
+    Map<
+      string,
+      Array<{ startTime: string | null; endTime: string | null; reason: string | null }>
+    >
+  > {
+    const byDate = new Map<
+      string,
+      Array<{ startTime: string | null; endTime: string | null; reason: string | null }>
+    >();
+    if (typeof this.prisma.availabilityOverride?.findMany !== 'function') {
+      return byDate;
+    }
+    const rows = await this.prisma.availabilityOverride.findMany({
+      where: {
+        professionalId,
+        type: AvailabilityOverrideType.BLOCK,
+        date: {
+          gte: dateOnlyIsoToUtcDate(fromIso),
+          lte: dateOnlyIsoToUtcDate(toIso),
+        },
+      },
+      select: {
+        date: true,
+        startTime: true,
+        endTime: true,
+        reason: true,
+      },
+    });
+    for (const row of rows) {
+      const iso = toDateOnlyIso(row.date);
+      const list = byDate.get(iso) ?? [];
+      list.push({
+        startTime: row.startTime ?? null,
+        endTime: row.endTime ?? null,
+        reason: row.reason ?? null,
+      });
+      byDate.set(iso, list);
+    }
+    return byDate;
+  }
+
+  private findMatchingBlockOverride(
+    blocks:
+      | Array<{ startTime: string | null; endTime: string | null; reason: string | null }>
+      | undefined,
+    startTime: string,
+    endTime: string,
+  ): { reason: string | null } | null {
+    if (!blocks || blocks.length === 0) {
+      return null;
+    }
+    const startMins = timeToMinutes(startTime);
+    const endMins = timeToMinutes(endTime);
+    for (const ov of blocks) {
+      if (!ov.startTime && !ov.endTime) {
+        return { reason: ov.reason?.trim() || null };
+      }
+      if (ov.startTime && ov.endTime) {
+        const ovStart = timeToMinutes(ov.startTime);
+        const ovEnd = timeToMinutes(ov.endTime);
+        if (startMins < ovEnd && endMins > ovStart) {
+          return { reason: ov.reason?.trim() || null };
+        }
+      }
+    }
+    return null;
+  }
+
+  private async collectSingleSlotWarnings(
+    professional: Professional,
+    params: {
+      dateIso: string;
+      startTime: string;
+      endTime: string;
+      startsAt: Date;
+      endsAt: Date;
+      excludeAppointmentIds?: string[];
+    },
+  ): Promise<AppointmentSlotWarning[]> {
+    const warnings: AppointmentSlotWarning[] = [];
+
+    const blocksByDate = await this.loadBlockOverridesForRange(
+      professional.id,
+      params.dateIso,
+      params.dateIso,
+    );
+    const blockMatch = this.findMatchingBlockOverride(
+      blocksByDate.get(params.dateIso),
+      params.startTime,
+      params.endTime,
+    );
+    if (blockMatch) {
+      warnings.push({
+        code: 'BLOCK_OVERRIDE',
+        message: blockMatch.reason
+          ? `Horário sobrepõe bloqueio cadastrado (${blockMatch.reason}).`
+          : 'Horário sobrepõe bloqueio cadastrado.',
+      });
+    }
+
+    const safeBuffer = normalizeBufferMinutes(professional.bufferMinutes);
+    if (safeBuffer > 0 && typeof this.prisma.appointment?.findFirst === 'function') {
+      const bufferMs = safeBuffer * 60_000;
+      const expandedStart = new Date(params.startsAt.getTime() - bufferMs);
+      const expandedEnd = new Date(params.endsAt.getTime() + bufferMs);
+      const nearby = await this.prisma.appointment.findFirst({
+        where: {
+          professionalId: professional.id,
+          ...(params.excludeAppointmentIds && params.excludeAppointmentIds.length > 0
+            ? { id: { notIn: params.excludeAppointmentIds } }
+            : {}),
+          status: { in: [AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED] },
+          endsAt: { gt: expandedStart },
+          startsAt: { lt: expandedEnd },
+        },
+        select: { id: true },
+      });
+      if (nearby) {
+        warnings.push({
+          code: 'BUFFER_VIOLATION',
+          message: `Intervalo menor que o buffer configurado de ${safeBuffer} min.`,
+        });
+      }
+    }
+
+    return warnings;
+  }
+
+  private formatEndTimeFromDuration(startTime: string, durationMinutes: number): string {
+    const endMins = timeToMinutes(startTime) + durationMinutes;
+    const clamped = Math.min(23 * 60 + 59, Math.max(0, endMins));
+    const h = Math.floor(clamped / 60);
+    const m = clamped % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  }
+
   async createManualAppointment(
     professionalId: string,
     input: CreateManualAppointmentInput,
@@ -3458,6 +3612,7 @@ export class PanelService {
 
     const startsAt = startDt.toJSDate();
     const endsAt = startDt.plus({ minutes: durationMinutes }).toJSDate();
+    const computedEndTime = formatTimePtBr(endsAt, professional.timezone);
 
     const {
       patientId,
@@ -3465,6 +3620,14 @@ export class PanelService {
       patientEmail,
       patientFeeData,
     } = await this.resolvePatientForManualAppointment(professionalId, input);
+
+    const warnings = await this.collectSingleSlotWarnings(professional, {
+      dateIso: input.date,
+      startTime: input.time,
+      endTime: computedEndTime,
+      startsAt,
+      endsAt,
+    });
 
     const resolvedPriceCents =
       input.priceCents !== undefined
@@ -3561,6 +3724,13 @@ export class PanelService {
       meetingUrl: saved?.meetingUrl ?? created.meetingUrl ?? null,
     });
 
+    if (input.removeFromWaitingList === true && typeof this.prisma.patient?.updateMany === 'function') {
+      await this.prisma.patient.updateMany({
+        where: { id: patientId, professionalId },
+        data: { waitingList: false },
+      });
+    }
+
     return {
       appointment: this.serializeCreatedManualAppointment({
         professional,
@@ -3577,6 +3747,7 @@ export class PanelService {
           patientName,
         },
       }),
+      warnings,
     };
   }
 
@@ -3632,6 +3803,16 @@ export class PanelService {
       }
     }
 
+    const blockOverridesByDate =
+      candidateDates.length > 0
+        ? await this.loadBlockOverridesForRange(
+            professionalId,
+            candidateDates[0]!,
+            candidateDates[candidateDates.length - 1]!,
+          )
+        : new Map<string, Array<{ startTime: string | null; endTime: string | null; reason: string | null }>>();
+    const occEndTime = this.formatEndTimeFromDuration(input.time, durationMinutes);
+
     const {
       patientId,
       patientName,
@@ -3649,7 +3830,7 @@ export class PanelService {
     const skippedConflicts: Array<{ date: string; reason: string }> = [];
     const conflicts: Array<{
       date: string;
-      type: 'TIME_CONFLICT' | 'HOLIDAY_BLOCKED';
+      type: 'TIME_CONFLICT' | 'HOLIDAY_BLOCKED' | 'BLOCK_OVERRIDE';
       reason: string;
       holidayName?: string;
     }> = [];
@@ -3668,8 +3849,26 @@ export class PanelService {
         conflicts.push({
           date: dateIso,
           type: 'HOLIDAY_BLOCKED',
-          reason: `Feriado nacional bloqueado: ${holidayName}`,
+          reason: `Feriado bloqueado: ${holidayName}`,
           holidayName,
+        });
+        continue;
+      }
+
+      const blockMatch = this.findMatchingBlockOverride(
+        blockOverridesByDate.get(dateIso),
+        input.time,
+        occEndTime,
+      );
+      if (blockMatch) {
+        const reason = blockMatch.reason
+          ? `Bloqueio na agenda: ${blockMatch.reason}`
+          : 'Bloqueio na agenda';
+        skippedConflicts.push({ date: dateIso, reason });
+        conflicts.push({
+          date: dateIso,
+          type: 'BLOCK_OVERRIDE',
+          reason,
         });
         continue;
       }
@@ -3814,6 +4013,17 @@ export class PanelService {
       throw new PanelError(skippedConflicts[0]!.reason, 409);
     }
 
+    if (
+      input.removeFromWaitingList === true &&
+      createdAppointments.length > 0 &&
+      typeof this.prisma.patient?.updateMany === 'function'
+    ) {
+      await this.prisma.patient.updateMany({
+        where: { id: patientId, professionalId },
+        data: { waitingList: false },
+      });
+    }
+
     return {
       recurrenceGroupId,
       appointment: createdAppointments[0] ?? null,
@@ -3848,6 +4058,7 @@ export class PanelService {
       totalOccurrences?: number | null;
       untilDate?: string | null;
       notes?: string | null;
+      removeFromWaitingList?: boolean;
     },
   ) {
     const professional = await this.findProfessionalOrThrow(professionalId);
@@ -3910,41 +4121,27 @@ export class PanelService {
     }
 
     const holidayByDate = new Map<string, string>();
-    const openOverrideDates = new Set<string>();
-    if (skipBlockedHolidays) {
-      const years = Array.from(
-        new Set(candidateDates.map((d) => Number(d.slice(0, 4)))),
-      );
-      const firstDateUtc = dateOnlyIsoToUtcDate(candidateDates[0]!);
-      const lastDateUtc = dateOnlyIsoToUtcDate(
-        candidateDates[candidateDates.length - 1]!,
-      );
-      const [holidayResults, openOverrides] = await Promise.all([
-        Promise.all(
-          years.map((y) => this.getHolidaysService().getHolidaysForYear(y)),
-        ),
-        typeof this.prisma.availabilityOverride?.findMany === 'function'
-          ? this.prisma.availabilityOverride.findMany({
-              where: {
-                professionalId,
-                type: AvailabilityOverrideType.OPEN,
-                date: { gte: firstDateUtc, lte: lastDateUtc },
-              },
-              select: { date: true, type: true },
-            })
-          : Promise.resolve([]),
-      ]);
-      for (const hr of holidayResults) {
-        for (const h of hr.holidays) {
+    if (skipBlockedHolidays && candidateDates.length > 0) {
+      const effectiveRes =
+        await this.getHolidaysService().getEffectiveHolidaysForRange(
+          professionalId,
+          candidateDates[0]!,
+          candidateDates[candidateDates.length - 1]!,
+          this.prisma,
+        );
+      for (const h of effectiveRes.holidays) {
+        if (h.isBlocked && !holidayByDate.has(h.date)) {
           holidayByDate.set(h.date, h.name);
         }
       }
-      for (const ov of openOverrides) {
-        if (ov.type === AvailabilityOverrideType.OPEN) {
-          openOverrideDates.add(toDateOnlyIso(ov.date));
-        }
-      }
     }
+
+    const blockOverridesByDate = await this.loadBlockOverridesForRange(
+      professionalId,
+      candidateDates[0]!,
+      candidateDates[candidateDates.length - 1]!,
+    );
+    const seriesEndTime = this.formatEndTimeFromDuration(input.startTime, durationMinutes);
 
     const weekday = startDt.weekday % 7; // 0=Dom .. 6=Sáb
     const recurrenceGroupId = randomUUID();
@@ -3973,16 +4170,46 @@ export class PanelService {
 
     const skippedHolidays: Array<{ date: string; name: string }> = [];
     const skippedConflicts: Array<{ date: string; reason: string }> = [];
+    const conflicts: Array<{
+      date: string;
+      type: 'TIME_CONFLICT' | 'HOLIDAY_BLOCKED' | 'BLOCK_OVERRIDE';
+      reason: string;
+      holidayName?: string;
+    }> = [];
     const createdAppointments: any[] = [];
     let seriesIndex = 0;
 
     for (const dateIso of candidateDates) {
-      if (
-        skipBlockedHolidays &&
-        holidayByDate.has(dateIso) &&
-        !openOverrideDates.has(dateIso)
-      ) {
-        skippedHolidays.push({ date: dateIso, name: holidayByDate.get(dateIso)! });
+      if (skipBlockedHolidays && holidayByDate.has(dateIso)) {
+        const holidayName = holidayByDate.get(dateIso)!;
+        skippedHolidays.push({ date: dateIso, name: holidayName });
+        conflicts.push({
+          date: dateIso,
+          type: 'HOLIDAY_BLOCKED',
+          reason: `Feriado bloqueado: ${holidayName}`,
+          holidayName,
+        });
+        continue;
+      }
+
+      const blockMatch = this.findMatchingBlockOverride(
+        blockOverridesByDate.get(dateIso),
+        input.startTime,
+        seriesEndTime,
+      );
+      if (blockMatch) {
+        const reason = blockMatch.reason
+          ? `Bloqueio na agenda: ${blockMatch.reason}`
+          : 'Bloqueio na agenda';
+        if (!skipConflicts) {
+          throw new PanelError(reason, 409);
+        }
+        skippedConflicts.push({ date: dateIso, reason });
+        conflicts.push({
+          date: dateIso,
+          type: 'BLOCK_OVERRIDE',
+          reason,
+        });
         continue;
       }
 
@@ -4007,6 +4234,11 @@ export class PanelService {
         if (err instanceof PanelError && err.statusCode === 409) {
           if (!skipConflicts) throw err;
           skippedConflicts.push({ date: dateIso, reason: err.message });
+          conflicts.push({
+            date: dateIso,
+            type: 'TIME_CONFLICT',
+            reason: err.message,
+          });
           continue;
         }
         throw err;
@@ -4044,6 +4276,11 @@ export class PanelService {
             throw new PanelError(msg, 409);
           }
           skippedConflicts.push({ date: dateIso, reason: msg });
+          conflicts.push({
+            date: dateIso,
+            type: 'TIME_CONFLICT',
+            reason: msg,
+          });
           continue;
         }
         if (err instanceof SlotUnavailableError) {
@@ -4051,6 +4288,11 @@ export class PanelService {
             throw new PanelError(err.message, 409);
           }
           skippedConflicts.push({ date: dateIso, reason: err.message });
+          conflicts.push({
+            date: dateIso,
+            type: 'TIME_CONFLICT',
+            reason: err.message,
+          });
           continue;
         }
         throw err;
@@ -4079,6 +4321,17 @@ export class PanelService {
       });
     }
 
+    if (
+      input.removeFromWaitingList === true &&
+      createdAppointments.length > 0 &&
+      typeof this.prisma.patient?.updateMany === 'function'
+    ) {
+      await this.prisma.patient.updateMany({
+        where: { id: patient.id, professionalId },
+        data: { waitingList: false },
+      });
+    }
+
     return {
       series: {
         id: seriesRow.id,
@@ -4092,6 +4345,7 @@ export class PanelService {
       appointments: createdAppointments,
       skippedHolidays,
       skippedConflicts,
+      conflicts,
     };
   }
 
@@ -4163,10 +4417,20 @@ export class PanelService {
         data: { isActive: false },
       });
     }
+    const isFutureSession = target.startsAt.getTime() > now.getTime();
+    const waitingListSuggestions =
+      isFutureSession && typeof this.prisma.patient?.findMany === 'function'
+        ? await this.listWaitingListPatients(professionalId, {
+            modality: target.modality,
+            startsAt: target.startsAt,
+            timezone: target.professional.timezone,
+          })
+        : [];
     return {
       scope: 'future' as const,
       cancelledCount: ids.length,
       cancelledIds: ids,
+      waitingListSuggestions,
     };
   }
 
@@ -4291,10 +4555,20 @@ export class PanelService {
     const holidayByDate = new Map<string, string>();
     const openHolidayDates = new Set<string>();
 
+    const sortedDates = Array.from(
+      new Set(plannedCandidates.map((c) => c.dateIso)),
+    ).sort();
+    const blockOverridesByDate =
+      requestedScope === 'FUTURE' && sortedDates.length > 0
+        ? await this.loadBlockOverridesForRange(
+            professionalId,
+            sortedDates[0]!,
+            sortedDates[sortedDates.length - 1]!,
+          )
+        : new Map<string, Array<{ startTime: string | null; endTime: string | null; reason: string | null }>>();
+    const rescheduleEndTime = this.formatEndTimeFromDuration(input.time, durationMinutes);
+
     if (requestedScope === 'FUTURE') {
-      const sortedDates = Array.from(
-        new Set(plannedCandidates.map((c) => c.dateIso)),
-      ).sort();
       if (sortedDates.length > 0) {
         const effectiveRes =
           await this.getHolidaysService().getEffectiveHolidaysForRange(
@@ -4375,7 +4649,7 @@ export class PanelService {
     const conflicts: Array<{
       appointmentId: string;
       date: string;
-      type: 'TIME_CONFLICT' | 'HOLIDAY_BLOCKED';
+      type: 'TIME_CONFLICT' | 'HOLIDAY_BLOCKED' | 'BLOCK_OVERRIDE';
       reason: string;
       holidayName?: string;
     }> = [];
@@ -4391,10 +4665,29 @@ export class PanelService {
           appointmentId: candidate.item.id,
           date: candidate.dateIso,
           type: 'HOLIDAY_BLOCKED',
-          reason: `Feriado nacional bloqueado: ${holidayName}`,
+          reason: `Feriado bloqueado: ${holidayName}`,
           holidayName,
         });
         continue;
+      }
+
+      if (requestedScope === 'FUTURE') {
+        const blockMatch = this.findMatchingBlockOverride(
+          blockOverridesByDate.get(candidate.dateIso),
+          input.time,
+          rescheduleEndTime,
+        );
+        if (blockMatch) {
+          conflicts.push({
+            appointmentId: candidate.item.id,
+            date: candidate.dateIso,
+            type: 'BLOCK_OVERRIDE',
+            reason: blockMatch.reason
+              ? `Bloqueio na agenda: ${blockMatch.reason}`
+              : 'Bloqueio na agenda',
+          });
+          continue;
+        }
       }
 
       const startMs = candidate.startsAt.getTime();
@@ -4523,6 +4816,9 @@ export class PanelService {
     }
 
     const runRescheduleTx = async (tx: any) => {
+      if (typeof tx.$queryRaw === 'function') {
+        await tx.$queryRaw`SELECT id FROM professionals WHERE id = ${professionalId}::uuid FOR UPDATE`;
+      }
       const distinctRoomIds = Array.from(
         new Set(
           plannedMovesWithRooms
@@ -4705,12 +5001,25 @@ export class PanelService {
       hasEvolution: evolutionSet.has(serialized.id),
     }));
 
+    const singleWarnings =
+      requestedScope === 'SINGLE' && acceptedMoves.length === 1
+        ? await this.collectSingleSlotWarnings(professional, {
+            dateIso: acceptedMoves[0]!.dateIso,
+            startTime: input.time,
+            endTime: rescheduleEndTime,
+            startsAt: acceptedMoves[0]!.startsAt,
+            endsAt: acceptedMoves[0]!.endsAt,
+            excludeAppointmentIds: movingIds,
+          })
+        : [];
+
     return {
       appointment: finalSerialized[0] ?? null,
       appointments: finalSerialized,
       updatedCount: finalSerialized.length,
       scope: requestedScope,
       conflicts,
+      warnings: singleWarnings,
     };
   }
 
@@ -4837,6 +5146,11 @@ export class PanelService {
 
   async listWaitingListPatients(
     professionalId: string,
+    matchContext?: {
+      modality?: AppointmentModality | null;
+      startsAt?: Date | null;
+      timezone?: string | null;
+    },
   ): Promise<WaitingListSuggestion[]> {
     await this.findProfessionalOrThrow(professionalId);
     const patients = await this.prisma.patient.findMany({
@@ -4849,15 +5163,69 @@ export class PanelService {
       take: 50,
     });
 
-    return patients.map((patient) => ({
-      id: patient.id,
-      name: patient.name ?? 'Sem nome',
-      socialName: patient.socialName ?? null,
-      phone: patient.phone,
-      preferredModality: patient.preferredModality ?? null,
-      waitingListPreference: patient.waitingListPreference ?? null,
-      whatsappUrl: buildDirectWhatsAppUrl(patient.phone),
-    }));
+    const mapped = patients.map((patient, idx) => {
+      let score = 0;
+      if (matchContext) {
+        if (matchContext.modality) {
+          if (patient.preferredModality === matchContext.modality) {
+            score += 100;
+          } else if (!patient.preferredModality) {
+            score += 40;
+          }
+        }
+        if (matchContext.startsAt && patient.waitingListPreference) {
+          const prefNorm = patient.waitingListPreference
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase();
+          const dt = DateTime.fromJSDate(matchContext.startsAt, {
+            zone: matchContext.timezone || 'America/Sao_Paulo',
+          });
+          if (dt.isValid) {
+            const weekdayTokens: Record<number, string[]> = {
+              1: ['seg', 'segunda'],
+              2: ['ter', 'terca'],
+              3: ['qua', 'quarta'],
+              4: ['qui', 'quinta'],
+              5: ['sex', 'sexta'],
+              6: ['sab', 'sabado'],
+              7: ['dom', 'domingo'],
+            };
+            const dayTokens = weekdayTokens[dt.weekday] ?? [];
+            if (dayTokens.some((tok) => prefNorm.includes(tok))) {
+              score += 30;
+            }
+            const hour = dt.hour;
+            if (
+              (hour < 12 && prefNorm.includes('manha')) ||
+              (hour >= 12 && hour < 18 && prefNorm.includes('tarde')) ||
+              (hour >= 18 && prefNorm.includes('noite'))
+            ) {
+              score += 20;
+            }
+          }
+        }
+      }
+      return {
+        idx,
+        score,
+        suggestion: {
+          id: patient.id,
+          name: patient.name ?? 'Sem nome',
+          socialName: patient.socialName ?? null,
+          phone: patient.phone,
+          preferredModality: patient.preferredModality ?? null,
+          waitingListPreference: patient.waitingListPreference ?? null,
+          whatsappUrl: buildDirectWhatsAppUrl(patient.phone),
+        },
+      };
+    });
+
+    if (matchContext) {
+      mapped.sort((a, b) => b.score - a.score || a.idx - b.idx);
+    }
+
+    return mapped.map((item) => item.suggestion);
   }
 
   async updateAppointmentStatus(
@@ -4912,7 +5280,11 @@ export class PanelService {
       const isFutureSession = appointment.startsAt.getTime() > now.getTime();
       const waitingListSuggestions =
         isFutureSession && typeof this.prisma.patient?.findMany === 'function'
-          ? await this.listWaitingListPatients(professionalId)
+          ? await this.listWaitingListPatients(professionalId, {
+              modality: appointment.modality,
+              startsAt: appointment.startsAt,
+              timezone: appointment.professional.timezone,
+            })
           : [];
 
       return {

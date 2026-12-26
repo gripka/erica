@@ -229,6 +229,15 @@ export class LocalCalendarProvider implements CalendarProvider {
   async createEvent(input: CreateCalendarEventInput): Promise<CreatedCalendarEvent> {
     try {
       return await this.prisma.$transaction(async (tx) => {
+        // Acquire row lock on professional first (global lock order: professionals -> clinic_rooms)
+        // to serialize concurrent overlapping inserts and prevent PostgreSQL GiST 40P01 deadlocks.
+        const txLock = tx as unknown as {
+          $queryRaw?: (strings: TemplateStringsArray, ...values: unknown[]) => Promise<unknown>;
+        };
+        if (typeof txLock.$queryRaw === 'function') {
+          await txLock.$queryRaw`SELECT id FROM professionals WHERE id = ${input.professionalId}::uuid FOR UPDATE`;
+        }
+
         const professional = await tx.professional.findUnique({
           where: { id: input.professionalId },
         });

@@ -647,4 +647,130 @@ describe('Onda 1A — Integração real PostgreSQL: concorrência, rollback e id
     });
     expect(pubCount).toBe(1);
   });
+
+  it('6) Onda 1B: série pula feriado municipal e BLOCK override, DELETE ?scope=future ordena lista de espera e removeFromWaitingList dá baixa', async () => {
+    const { prof, token } = await createAuthenticatedProfessional({
+      name: 'Psi Onda 1B',
+      slugPrefix: 'int-w1b',
+    });
+    const seriesPatient = await createPatient(prof.id, 'Paciente Série 1B');
+    const wlInPerson = await prisma.patient.create({
+      data: {
+        professionalId: prof.id,
+        phone: `55119${String(Math.floor(10000000 + Math.random() * 89999999))}`,
+        name: 'Espera Presencial',
+        preferredModality: AppointmentModality.IN_PERSON,
+        waitingList: true,
+        waitingListPreference: 'Terça manhã',
+      },
+    });
+    const wlOnline = await prisma.patient.create({
+      data: {
+        professionalId: prof.id,
+        phone: `55119${String(Math.floor(10000000 + Math.random() * 89999999))}`,
+        name: 'Espera Online',
+        preferredModality: AppointmentModality.ONLINE,
+        waitingList: true,
+        waitingListPreference: 'Segunda tarde',
+      },
+    });
+
+    // Pick 4 Mondays starting 5 weeks ahead
+    const d1 = nextBusinessMondayIso(5);
+    const d2 = DateTime.fromISO(d1, { zone: TIMEZONE }).plus({ days: 7 }).toISODate()!;
+    const d3 = DateTime.fromISO(d1, { zone: TIMEZONE }).plus({ days: 14 }).toISODate()!;
+    const d4 = DateTime.fromISO(d1, { zone: TIMEZONE }).plus({ days: 21 }).toISODate()!;
+
+    // Municipal holiday on d2
+    await prisma.professionalHoliday.create({
+      data: {
+        professionalId: prof.id,
+        name: 'Feriado Municipal Teste',
+        scope: 'municipal',
+        uf: 'SP',
+        cityName: 'São Paulo',
+        date: d2,
+        monthDay: d2.slice(5),
+        isRecurringAnnual: false,
+        isBlocked: true,
+        isHidden: false,
+        sourceKey: `int-mun-${randomUUID()}`,
+      },
+    });
+
+    // Partial BLOCK override on d3 covering 14:00-14:50
+    await prisma.availabilityOverride.create({
+      data: {
+        professionalId: prof.id,
+        date: new Date(`${d3}T00:00:00.000Z`),
+        type: 'BLOCK',
+        startTime: '13:30',
+        endTime: '15:30',
+        reason: 'Reunião clínica',
+      },
+    });
+
+    const seriesRes = await app.inject({
+      method: 'POST',
+      url: '/api/appointments/series',
+      headers: buildHeaders(token),
+      payload: {
+        patientId: seriesPatient.id,
+        startDate: d1,
+        startTime: '14:00',
+        durationMinutes: 50,
+        frequency: 'weekly',
+        modality: AppointmentModality.ONLINE,
+        skipBlockedHolidays: true,
+        skipConflicts: true,
+        totalOccurrences: 4,
+      },
+    });
+    expect(seriesRes.statusCode).toBe(201);
+    const seriesBody = seriesRes.json();
+    expect(seriesBody.createdCount).toBe(2);
+    expect(seriesBody.appointments.map((a: { dateIso: string }) => a.dateIso)).toEqual([d1, d4]);
+    expect(seriesBody.conflicts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ date: d2, type: 'HOLIDAY_BLOCKED' }),
+        expect.objectContaining({ date: d3, type: 'BLOCK_OVERRIDE' }),
+      ]),
+    );
+
+    const firstApptId = seriesBody.appointments[0].id as string;
+    const cancelRes = await app.inject({
+      method: 'DELETE',
+      url: `/api/appointments/${firstApptId}?scope=future`,
+      headers: buildHeaders(token),
+    });
+    expect(cancelRes.statusCode).toBe(200);
+    const cancelBody = cancelRes.json();
+    expect(cancelBody.cancelledCount).toBe(2);
+    expect(cancelBody.waitingListSuggestions[0]?.id).toBe(wlOnline.id);
+    expect(cancelBody.waitingListSuggestions[1]?.id).toBe(wlInPerson.id);
+
+    const seriesInDb = await prisma.appointmentSeries.findUnique({
+      where: { id: seriesBody.series.id },
+    });
+    expect(seriesInDb?.isActive).toBe(false);
+
+    // Fit wlOnline into d1 and remove from waiting list automatically
+    const fitRes = await app.inject({
+      method: 'POST',
+      url: '/api/panel/appointments',
+      headers: buildHeaders(token),
+      payload: {
+        patientId: wlOnline.id,
+        date: d1,
+        time: '14:00',
+        durationMinutes: 50,
+        modality: AppointmentModality.ONLINE,
+        removeFromWaitingList: true,
+      },
+    });
+    expect(fitRes.statusCode).toBe(201);
+
+    const updatedWl = await prisma.patient.findUnique({ where: { id: wlOnline.id } });
+    expect(updatedWl?.waitingList).toBe(false);
+  });
 });
