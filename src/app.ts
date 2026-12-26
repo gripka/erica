@@ -219,7 +219,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
 
     if (isBriefingPath) {
       reply.header('x-robots-tag', 'noindex, nofollow, noarchive, nosnippet');
-      reply.header('cache-control', 'no-store, private, max-age=0');
+      reply.header('cache-control', 'no-store, no-cache, must-revalidate');
       reply.header('pragma', 'no-cache');
       reply.header('vary', isAllowedOrigin ? 'Cookie, Origin' : 'Cookie');
     } else if (isSensitiveNoStorePath(request.url)) {
@@ -510,6 +510,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   await registerBriefingRoutes(app, {
     env: deps.env,
     prisma: deps.prisma,
+    allowedOrigins,
   });
   await registerAccessCodeRoutes(app, {
     env: deps.env,

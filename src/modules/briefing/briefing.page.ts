@@ -87,13 +87,57 @@ function renderStackedFrontChart(): string {
 <div class="bf-chart-axis tabular-nums" aria-hidden="true"><span></span><span class="bf-axis-ticks">${ticks}</span><span></span></div>`;
 }
 
+export function renderBriefingGateHtml(): string {
+  return `<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <meta name="referrer" content="no-referrer" />
+  <link rel="icon" type="image/png" href="/vernapsiicon.png?v=2" />
+  <title>Acesso ao resumo técnico · VernaPsi</title>
+  <link rel="stylesheet" href="/briefing/assets/gate.css" />
+  <script src="/briefing/assets/gate.js" defer></script>
+</head>
+<body>
+  <header class="bf-gate-topbar">
+    <div class="bf-gate-topbar-inner">
+      <span class="bf-gate-brand">
+        <img src="/vernapsiicon.png?v=2" width="26" height="26" decoding="async" alt="" aria-hidden="true" />
+        <span>VernaPsi</span>
+      </span>
+      <span class="bf-gate-sep" aria-hidden="true">/</span>
+      <span class="bf-gate-breadcrumb">Briefing técnico</span>
+    </div>
+  </header>
+  <main class="bf-gate-wrap">
+    <section class="bf-gate-card" aria-labelledby="bf-gate-title">
+      <div class="bf-gate-card-head">
+        <h1 id="bf-gate-title" class="bf-gate-title">Acesso ao resumo técnico</h1>
+        <p class="bf-gate-sub">Informe a chave enviada para visualizar o documento.</p>
+      </div>
+      <form id="bf-gate-form" class="bf-gate-form" method="post" action="/briefing/unlock" novalidate>
+        <label for="bf-gate-code" class="bf-gate-label">Chave de acesso</label>
+        <div class="bf-gate-input-wrap">
+          <input id="bf-gate-code" name="code" class="bf-gate-input" type="password" autocomplete="off" spellcheck="false" required placeholder="Cole a chave aqui" />
+          <button id="bf-gate-toggle" type="button" class="bf-gate-toggle" aria-pressed="false">Mostrar</button>
+        </div>
+        <div id="bf-gate-error" class="bf-gate-error" role="alert" hidden></div>
+        <button id="bf-gate-submit" type="submit" class="bf-gate-btn">Continuar</button>
+      </form>
+    </section>
+    <p class="bf-gate-foot">Acesso temporário · Fora de buscadores</p>
+  </main>
+</body>
+</html>`;
+}
+
 export function renderBriefingHtml(params: {
-  token: string;
   expiresLabel: string;
   telemetry: BriefingTelemetrySnapshot;
 }): string {
-  const { token, expiresLabel, telemetry } = params;
-  const safeBase = `/briefing/${encodeURIComponent(token)}`;
+  const { expiresLabel, telemetry } = params;
   const initialLayer = DEFENSE_LAYERS[0]!;
   const latLabel =
     typeof telemetry.databaseLatencyMs === 'number'
@@ -182,8 +226,8 @@ export function renderBriefingHtml(params: {
   <meta name="referrer" content="no-referrer" />
   <link rel="icon" type="image/png" href="/vernapsiicon.png?v=2" />
   <title>Aplicação prática em produção: VernaPsi</title>
-  <link rel="stylesheet" href="${safeBase}/briefing.css" />
-  <script src="${safeBase}/briefing.js" defer></script>
+  <link rel="stylesheet" href="/briefing/assets/briefing.css" />
+  <script src="/briefing/assets/briefing.js" defer></script>
 </head>
 <body>
   <header class="bf-topbar">
@@ -203,6 +247,7 @@ export function renderBriefingHtml(params: {
           <span id="bf-live-text">${telemetry.databaseOk ? `DB OK · ${esc(latLabel)}` : 'DB erro'}</span>
         </span>
         <button type="button" id="bf-btn-refresh" class="bf-btn">Atualizar status</button>
+        <button type="button" id="bf-btn-lock" class="bf-btn">Bloquear</button>
         <button type="button" id="bf-btn-print" class="bf-btn bf-btn-primary">Imprimir / PDF</button>
       </div>
     </div>
@@ -212,19 +257,19 @@ export function renderBriefingHtml(params: {
     <section class="bf-head">
       <div>
         <h1>Aplicação prática em produção: VernaPsi</h1>
-        <p>Consolidado do que apliquei em rede, infraestrutura e código no VernaPsi após concluir CompTIA Security+ (SY0-701), CompTIA Network+ (N10-009) e Cybersecurity Foundations.</p>
+        <p>VernaPsi é uma aplicação web para consultórios de psicologia (agenda, prontuário cifrado e financeiro) rodando em produção em servidor Linux próprio. Abaixo está o que apliquei em rede, infraestrutura e código após concluir CompTIA Security+ (SY0-701), CompTIA Network+ (N10-009) e Cybersecurity Foundations.</p>
       </div>
       <div id="bf-tele-checked" class="bf-head-meta tabular-nums">Atualizado às ${esc(telemetry.checkedAtLabel)}</div>
     </section>
 
     <section class="bf-kpi-strip" aria-label="Indicadores da revisão">
       <div class="bf-kpi-cell">
-        <span class="bf-kpi-label">Revisão técnica</span>
+        <span class="bf-kpi-label">Achados de segurança</span>
         <div class="bf-kpi-value tabular-nums">${BRIEFING_COUNTS.resolved} <span>/ ${BRIEFING_COUNTS.total}</span></div>
-        <div class="bf-seg-bar" role="group" aria-label="${BRIEFING_COUNTS.resolved} resolvidos e ${BRIEFING_COUNTS.kept} mantidos assim">${segButtons}</div>
+        <div class="bf-seg-bar" role="group" aria-label="${BRIEFING_COUNTS.resolved} corrigidos e ${BRIEFING_COUNTS.kept} decisões aceitas">${segButtons}</div>
         <div class="bf-seg-legend tabular-nums">
-          <span class="bf-swatch">${BRIEFING_COUNTS.highResolved}/${BRIEFING_COUNTS.high} alta · ${BRIEFING_COUNTS.resolved} resolvidos</span>
-          <span class="bf-swatch is-kept">${BRIEFING_COUNTS.kept} mantidos assim</span>
+          <span class="bf-swatch">${BRIEFING_COUNTS.highResolved}/${BRIEFING_COUNTS.high} alta · ${BRIEFING_COUNTS.resolved} corrigidos</span>
+          <span class="bf-swatch is-kept">${BRIEFING_COUNTS.kept} decisões aceitas</span>
         </div>
       </div>
 
@@ -237,7 +282,7 @@ export function renderBriefingHtml(params: {
       <div class="bf-kpi-cell">
         <span class="bf-kpi-label">Testes automatizados</span>
         <div class="bf-kpi-value tabular-nums">${BRIEFING_META.testsPassed} <span>/ ${BRIEFING_META.testsTotal}</span></div>
-        <div class="bf-kpi-note tabular-nums">${BRIEFING_META.testSuites} arquivos passando, incluindo ${BRIEFING_META.ruleScenariosCount} cenários tentando burlar planos, convites e permissões.</div>
+        <div class="bf-kpi-note tabular-nums">100% aprovados em ${BRIEFING_META.testSuites} suítes cobrindo autenticação, permissões, sigilo clínico e ${BRIEFING_META.ruleScenariosCount} cenários tentando burlar regras.</div>
       </div>
 
       <div id="bf-kpi-tele" class="bf-kpi-cell">
@@ -272,8 +317,8 @@ export function renderBriefingHtml(params: {
       <article class="bf-card">
         <div class="bf-card-head">
           <div>
-            <h2 class="bf-card-title">Como uma requisição chega ao sistema</h2>
-            <p class="bf-card-sub no-print">Selecione uma etapa para ver os controles ativos e como foram validados.</p>
+            <h2 class="bf-card-title">Do acesso do usuário ao banco de dados</h2>
+            <p class="bf-card-sub no-print">Trajeto de cada acesso (paciente ou psicólogo) até o PostgreSQL. Selecione uma camada para ver os controles e como foram testados.</p>
           </div>
         </div>
 

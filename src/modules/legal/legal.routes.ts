@@ -338,6 +338,7 @@ export async function registerLegalRoutes(
       'Disallow: /auth/',
       'Disallow: /anamnese/',
       'Disallow: /agendar/',
+      'Disallow: /briefing',
       '',
       `Sitemap: ${site.baseUrl}/sitemap.xml`,
       '',

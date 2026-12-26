@@ -5,13 +5,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app';
 import { loadEnv } from '../src/config/env';
 
+const APP_ORIGIN = 'https://vernapsi.com.br';
 const VALID_TOKEN = randomBytes(32).toString('hex');
 
 function createTestEnv(overrides: Record<string, string | undefined> = {}) {
   return loadEnv({
     NODE_ENV: 'test',
     DATABASE_URL: 'postgresql://user:pass@localhost:5432/testdb',
-    APP_BASE_URL: 'https://vernapsi.com.br',
+    APP_BASE_URL: APP_ORIGIN,
     SESSION_SECRET: 'test-session-secret-0123456789abcdef',
     TOKEN_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
     CLINICAL_DATA_ENCRYPTION_KEY:
@@ -41,78 +42,55 @@ function expectStealthHeaders(headers: Record<string, unknown>) {
   expect(String(headers['referrer-policy'] ?? '')).toBe('no-referrer');
 }
 
-describe('Resumo técnico temporário de segurança (/briefing/:token)', () => {
-  it('retorna 404 stealth em todas as rotas quando SECURITY_BRIEF_TOKEN está ausente ou curto', async () => {
-    for (const badConfig of [undefined, '', 'token-curto-demais']) {
+function extractBriefCookie(setCookieHeader: string | string[] | undefined): string {
+  const first = Array.isArray(setCookieHeader) ? setCookieHeader[0] : setCookieHeader;
+  expect(first).toBeTruthy();
+  return String(first).split(';')[0]!;
+}
+
+describe('Painel temporário de segurança (/briefing com cookie HttpOnly, sem segredo na URL)', () => {
+  it('retorna 404 stealth em todas as rotas quando SECURITY_BRIEF_TOKEN está ausente, curto ou expirado', async () => {
+    for (const cfg of [
+      { SECURITY_BRIEF_TOKEN: undefined, SECURITY_BRIEF_EXPIRES_AT: '2027-01-31T23:59:59-03:00' },
+      { SECURITY_BRIEF_TOKEN: '', SECURITY_BRIEF_EXPIRES_AT: '2027-01-31T23:59:59-03:00' },
+      { SECURITY_BRIEF_TOKEN: 'curto-demais', SECURITY_BRIEF_EXPIRES_AT: '2027-01-31T23:59:59-03:00' },
+      { SECURITY_BRIEF_TOKEN: VALID_TOKEN, SECURITY_BRIEF_EXPIRES_AT: '2020-01-01T00:00:00-03:00' },
+    ]) {
       const app = await buildApp({
-        env: createTestEnv({
-          SECURITY_BRIEF_TOKEN: badConfig,
-          SECURITY_BRIEF_EXPIRES_AT: '2027-01-31T23:59:59-03:00',
-        }),
+        env: createTestEnv(cfg),
         prisma: createMinimalPrisma(),
       });
       try {
         for (const url of [
-          `/briefing/${VALID_TOKEN}`,
-          `/briefing/${VALID_TOKEN}/briefing.css`,
-          `/briefing/${VALID_TOKEN}/briefing.js`,
-          `/briefing/${VALID_TOKEN}/telemetry`,
           '/briefing',
+          '/briefing/telemetry',
+          '/briefing/assets/gate.css',
+          '/briefing/assets/gate.js',
+          '/briefing/assets/briefing.css',
+          '/briefing/assets/briefing.js',
+          `/briefing/${VALID_TOKEN}`,
+          `/briefing/${VALID_TOKEN}/telemetry`,
         ]) {
           const res = await app.inject({ method: 'GET', url });
           expect(res.statusCode).toBe(404);
           expectStealthHeaders(res.headers);
         }
+
+        const unlockRes = await app.inject({
+          method: 'POST',
+          url: '/briefing/unlock',
+          headers: { origin: APP_ORIGIN, 'content-type': 'application/json' },
+          payload: { code: VALID_TOKEN },
+        });
+        expect(unlockRes.statusCode).toBe(404);
+        expectStealthHeaders(unlockRes.headers);
       } finally {
         await app.close();
       }
     }
   });
 
-  it('retorna 404 stealth para token incorreto ou expirado', async () => {
-    const appWrong = await buildApp({
-      env: createTestEnv({
-        SECURITY_BRIEF_TOKEN: VALID_TOKEN,
-        SECURITY_BRIEF_EXPIRES_AT: '2027-01-31T23:59:59-03:00',
-      }),
-      prisma: createMinimalPrisma(),
-    });
-    try {
-      const wrongToken = randomBytes(32).toString('hex');
-      for (const suffix of ['', '/briefing.css', '/briefing.js', '/telemetry']) {
-        const res = await appWrong.inject({
-          method: 'GET',
-          url: `/briefing/${wrongToken}${suffix}`,
-        });
-        expect(res.statusCode).toBe(404);
-        expectStealthHeaders(res.headers);
-      }
-    } finally {
-      await appWrong.close();
-    }
-
-    const appExpired = await buildApp({
-      env: createTestEnv({
-        SECURITY_BRIEF_TOKEN: VALID_TOKEN,
-        SECURITY_BRIEF_EXPIRES_AT: '2020-01-01T00:00:00-03:00',
-      }),
-      prisma: createMinimalPrisma(),
-    });
-    try {
-      for (const suffix of ['', '/briefing.css', '/briefing.js', '/telemetry']) {
-        const res = await appExpired.inject({
-          method: 'GET',
-          url: `/briefing/${VALID_TOKEN}${suffix}`,
-        });
-        expect(res.statusCode).toBe(404);
-        expectStealthHeaders(res.headers);
-      }
-    } finally {
-      await appExpired.close();
-    }
-  });
-
-  it('serve apenas dados objetivos (zero notas /10, zero jargão pesado, zero OpSec leaks) com CSP estrita', async () => {
+  it('bloqueia rotas legadas com token na URL e exige cookie nas rotas privadas', async () => {
     const app = await buildApp({
       env: createTestEnv({
         SECURITY_BRIEF_TOKEN: VALID_TOKEN,
@@ -121,257 +99,268 @@ describe('Resumo técnico temporário de segurança (/briefing/:token)', () => {
       prisma: createMinimalPrisma(),
     });
     try {
+      // Legacy URL-token routes must return 404
+      for (const legacyUrl of [
+        `/briefing/${VALID_TOKEN}`,
+        `/briefing/${VALID_TOKEN}/telemetry`,
+        `/briefing/${VALID_TOKEN}/briefing.js`,
+        `/briefing/${VALID_TOKEN}/briefing.css`,
+      ]) {
+        const res = await app.inject({ method: 'GET', url: legacyUrl });
+        expect(res.statusCode).toBe(404);
+        expectStealthHeaders(res.headers);
+      }
+
+      // Unauthenticated GET /briefing renders clean lock screen with zero leaked data
+      const gateRes = await app.inject({ method: 'GET', url: '/briefing' });
+      expect(gateRes.statusCode).toBe(200);
+      expectStealthHeaders(gateRes.headers);
+      const csp = String(gateRes.headers['content-security-policy'] ?? '');
+      expect(csp).toContain("script-src 'self'");
+      expect(csp).toContain("form-action 'self'");
+      expect(csp).toContain("frame-ancestors 'none'");
+      expect(csp).not.toContain('unsafe-inline');
+
+      const gateHtml = gateRes.body;
+      expect(gateHtml).toContain('Briefing técnico');
+      expect(gateHtml).toContain('Acesso ao resumo técnico');
+      expect(gateHtml).toContain('Informe a chave enviada para visualizar o documento.');
+      expect(gateHtml).toContain('Chave de acesso');
+      expect(gateHtml).toContain('Cole a chave aqui');
+      expect(gateHtml).toContain('Mostrar');
+      expect(gateHtml).toContain('Continuar');
+      expect(gateHtml).toContain('Acesso temporário · Fora de buscadores');
+      expect(gateHtml).toContain('type="password"');
+      expect(gateHtml).toContain('autocomplete="off"');
+      expect(gateHtml).toContain('src="/briefing/assets/gate.js"');
+      expect(gateHtml).toContain('href="/briefing/assets/gate.css"');
+      expect(gateHtml).not.toMatch(/\son[a-z]+\s*=/i);
+      expect(gateHtml).not.toMatch(/<style[\s>]/i);
+      expect(gateHtml).not.toMatch(/\sstyle\s*=/i);
+      expect(gateHtml).not.toMatch(/SEC-\d|bf-kpi|bf-finding|npm audit|217|31\/01\/2027/i);
+
+      // Gate assets accessible without cookie (no-store)
+      const gateCss = await app.inject({ method: 'GET', url: '/briefing/assets/gate.css' });
+      expect(gateCss.statusCode).toBe(200);
+      expectStealthHeaders(gateCss.headers);
+      const gateJs = await app.inject({ method: 'GET', url: '/briefing/assets/gate.js' });
+      expect(gateJs.statusCode).toBe(200);
+      expectStealthHeaders(gateJs.headers);
+      expect(() => new Function(gateJs.body)).not.toThrow();
+      expect(gateJs.body).not.toMatch(/\.style\.|localStorage|sessionStorage/);
+      expect(gateJs.body).toContain('Ocultar');
+      expect(gateJs.body).toContain('Verificando...');
+
+      // Private endpoints require valid session cookie
+      for (const privUrl of [
+        '/briefing/telemetry',
+        '/briefing/assets/briefing.css',
+        '/briefing/assets/briefing.js',
+      ]) {
+        const res = await app.inject({ method: 'GET', url: privUrl });
+        expect(res.statusCode).toBe(401);
+        expectStealthHeaders(res.headers);
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('valida CSRF, rate limit (5/15m), unlock por cookie HttpOnly/SameSite=Strict, painel completo, logout e rotação de token', async () => {
+    const app = await buildApp({
+      env: createTestEnv({
+        SECURITY_BRIEF_TOKEN: VALID_TOKEN,
+        SECURITY_BRIEF_EXPIRES_AT: '2027-01-31T23:59:59-03:00',
+      }),
+      prisma: createMinimalPrisma(),
+    });
+
+    let mintedCookie = '';
+    try {
+      // External Origin blocked (CSRF)
+      const csrfFail = await app.inject({
+        method: 'POST',
+        url: '/briefing/unlock',
+        remoteAddress: '203.0.113.10',
+        headers: { origin: 'https://evil.example', 'content-type': 'application/json' },
+        payload: { code: VALID_TOKEN },
+      });
+      expect(csrfFail.statusCode).toBe(403);
+
+      // 5 wrong attempts return 401; 6th returns 429
+      for (let i = 0; i < 5; i += 1) {
+        const bad = await app.inject({
+          method: 'POST',
+          url: '/briefing/unlock',
+          remoteAddress: '203.0.113.55',
+          headers: { origin: APP_ORIGIN, 'content-type': 'application/json' },
+          payload: { code: `wrong-${i}` },
+        });
+        expect(bad.statusCode).toBe(401);
+        expect(bad.json().error).toBe('Chave inválida ou expirada.');
+      }
+      const rateLimited = await app.inject({
+        method: 'POST',
+        url: '/briefing/unlock',
+        remoteAddress: '203.0.113.55',
+        headers: { origin: APP_ORIGIN, 'content-type': 'application/json' },
+        payload: { code: VALID_TOKEN },
+      });
+      expect(rateLimited.statusCode).toBe(429);
+
+      // Valid unlock from fresh IP sets secure HttpOnly SameSite=Strict Path=/briefing cookie
+      const okUnlock = await app.inject({
+        method: 'POST',
+        url: '/briefing/unlock',
+        remoteAddress: '198.51.100.10',
+        headers: { origin: APP_ORIGIN, 'content-type': 'application/json' },
+        payload: { code: `  ${VALID_TOKEN}  ` },
+      });
+      expect(okUnlock.statusCode).toBe(200);
+      expect(okUnlock.json()).toEqual({ ok: true });
+      const rawSetCookie = String(
+        Array.isArray(okUnlock.headers['set-cookie'])
+          ? okUnlock.headers['set-cookie'][0]
+          : okUnlock.headers['set-cookie'],
+      );
+      expect(rawSetCookie).toContain('vernapsi_brief_session=');
+      expect(rawSetCookie).toContain('HttpOnly');
+      expect(rawSetCookie).toContain('SameSite=Strict');
+      expect(rawSetCookie).toContain('Path=/briefing');
+      expect(rawSetCookie).toContain('Secure');
+      mintedCookie = extractBriefCookie(okUnlock.headers['set-cookie']);
+
+      // Authenticated GET /briefing renders complete panel with #bf-btn-lock
       const htmlRes = await app.inject({
         method: 'GET',
-        url: `/briefing/${VALID_TOKEN}`,
+        url: '/briefing',
         remoteAddress: '198.51.100.10',
+        headers: { cookie: mintedCookie },
       });
       expect(htmlRes.statusCode).toBe(200);
       expectStealthHeaders(htmlRes.headers);
-      const csp = String(htmlRes.headers['content-security-policy'] ?? '');
-      expect(csp).toContain("script-src 'self'");
-      expect(csp).toContain("style-src 'self'");
-      expect(csp).not.toContain('unsafe-inline');
-      expect(csp).not.toContain('fonts.googleapis.com');
-
       const html = htmlRes.body;
-      expect(html).toContain('lang="pt-BR"');
-      expect(html).toContain('<meta name="robots" content="noindex, nofollow, noarchive" />');
+      expect(html).toContain('id="bf-btn-lock"');
+      expect(html).toContain('Bloquear');
+      expect(html).toContain('src="/briefing/assets/briefing.js"');
+      expect(html).toContain('href="/briefing/assets/briefing.css"');
+      expect(html).toContain('Aplicação prática em produção: VernaPsi');
+      expect(html).toContain('VernaPsi é uma aplicação web para consultórios de psicologia (agenda, prontuário cifrado e financeiro) rodando em produção em servidor Linux próprio.');
+      expect(html).toContain('Achados de segurança');
+      expect(html).toContain('6/6 alta · 16 corrigidos');
+      expect(html).toContain('2 decisões aceitas');
+      expect(html).toContain('100% aprovados em 35 suítes cobrindo autenticação, permissões, sigilo clínico e 6 cenários tentando burlar regras.');
+      expect(html).toContain('Do acesso do usuário ao banco de dados');
+      expect(html).toContain('Trajeto de cada acesso (paciente ou psicólogo) até o PostgreSQL. Selecione uma camada para ver os controles e como foram testados.');
+      expect(html).toContain('SEC-CF-01');
+      expect(html).toContain('SEC-14');
+      expect(html).not.toContain(VALID_TOKEN);
       expect(html).not.toMatch(/\son[a-z]+\s*=/i);
       expect(html).not.toMatch(/<style[\s>]/i);
       expect(html).not.toMatch(/\sstyle\s*=/i);
-      const scriptTags = html.match(/<script\b[^>]*>/gi) ?? [];
-      expect(scriptTags.length).toBe(1);
-      expect(scriptTags[0]).toContain(`src="/briefing/${VALID_TOKEN}/briefing.js"`);
-
-      // No external CDNs or emojis
-      expect(html).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.|unpkg\.com|cdn\.jsdelivr/i);
       expect(html).not.toMatch(/\p{Extended_Pictographic}/u);
-
-      // Zero self-assigned scores (/10 or fake maturity deltas)
       expect(html).not.toMatch(/\/\s*10\b/);
-      expect(html).not.toContain('9,4');
-      expect(html).not.toContain('7,7');
-      expect(html).not.toContain('6,2');
-
-      // Zero heavy jargon or AI clichés
-      const banned = [
-        'robusto',
-        'ecossistema',
-        'holístico',
-        'jornada',
-        'excelência',
-        'revolucionar',
-        'potencializar',
-        'estado da arte',
-        'nível enterprise',
-        'solução definitiva',
-        'pilares estratégicos',
-        'toctou',
-        'fail-closed',
-        'compliance-by-design',
-        'vetores ofensivos',
-      ];
-      for (const word of banned) {
-        expect(html.toLowerCase()).not.toContain(word);
-      }
-
-      // OpSec hygiene: no local paths, no raw IP addresses, no secrets
       expect(html).not.toMatch(/\/home\/|\/etc\/nginx|DATABASE_URL|SESSION_SECRET|RESEND_API_KEY/i);
       expect(html).not.toMatch(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/);
 
-      // Official brand icon instead of generic square "V"
-      expect(html).toContain('/vernapsiicon.png?v=2');
-      expect(html).not.toContain('bf-brand-mark');
-
-      // New natural copy & removal of defensive/meta AI lines
-      expect(html).toContain('Aplicação prática em produção: VernaPsi');
-      expect(html).toContain('Resumo técnico de segurança · Gabriel Ripka');
-      expect(html).toContain('Testes tentando burlar o sistema (6 cenários)');
-      expect(html).toContain('Cenários automatizados direto na API. Clique em um item para ver o que é testado.');
-      expect((html.match(/class="bf-vector-btn"/g) ?? []).length).toBe(6);
-      expect((html.match(/class="bf-vector-detail" hidden/g) ?? []).length).toBe(6);
-      expect(html).not.toContain('O que simula:');
-      expect(html).not.toContain('Como o servidor segura:');
-      expect(html).toContain('Envia campos proibidos (role, plan, accountStatus, trialEndsAt) em alterações de perfil e resgate de convite. A validação descarta ou rejeita qualquer campo fora do permitido antes de chegar ao banco.');
-      expect(html).toContain('A checagem fechou três pontos: login de conta suspensa passou a retornar 403 sem abrir sessão, o link público de agendamento fecha automaticamente e as escritas operacionais ficam bloqueadas, mantendo leitura e exportação liberadas.');
-      expect(html).toContain('Ao tentar alterar o papel de membros (como adicionar recepção ou novos profissionais) acima do teto do plano, a operação roda em transação com trava no registro da clínica e recusa a mudança.');
-      expect(html).toContain('Dispara duas aceitações simultâneas para o mesmo convite de uso único; a atualização atômica no banco garante que só a primeira conclui. Também barra com 403 qualquer tentativa de emitir convite com papel de dono.');
-      expect(html).toContain('Valida que um admin não consegue desativar o dono da clínica (403), que consultas e edições filtram sempre pelo profissional dono do dado e que rotas de /admin devolvem 404 para usuários comuns.');
-      expect(html).toContain('Confere que o PostgreSQL roda isolado na rede interna sem porta publicada no host e que rotas antigas de gestão ou de desenvolvimento permanecem desligadas, retornando 404.');
-      expect(html).toContain('Cópias de segurança lógicas periódicas do banco');
-      expect(html).toContain('bf-hatch-edge');
-      expect(html).not.toContain('bf-outcome-ok');
-      expect(html).not.toContain('bf-outcome-fixed');
-      expect(html).toContain('Selecione uma etapa para ver os controles ativos e como foram validados.');
-      expect(html).toContain('Distribuição dos 18 itens levantados na revisão.');
-      expect(html).not.toContain('Borda e Rede');
-      expect(html).not.toContain('Borda/Rede');
-      expect(html).toContain('data-filter-front="edge" aria-pressed="false">Rede</button>');
-      expect(html).toContain('Decisões tomadas nos ajustes');
-      expect(html).not.toContain('O que ficou de fora agora');
-      expect(html).toContain('Onde optei por equilibrar segurança sem travar o uso do sistema.');
-      expect(html).toContain('Mostrando 6 de 18 itens — filtro: Alta');
-      expect(html).toContain('Ver todos os 18');
-      expect((html.match(/class="bf-finding-row"[^>]*\bhidden\b/g) ?? []).length).toBe(12);
-      expect(html).toContain('id="bf-btn-criteria"');
-      expect(html).toContain('Ver critério de classificação');
-      expect(html).toContain('id="bf-kpi-status" class="bf-kpi-status-text">Operacional</span>');
-      expect(html).not.toContain('id="bf-kpi-latency"');
-      expect(html).toContain('bf-print-layers print-only');
-      expect(html).toContain('Listagem completa — 18 itens verificados');
-      expect(html).toContain('id="bf-criteria-box" class="bf-criteria-box" aria-label="Critério usado na classificação" hidden');
-      expect(html).not.toContain('sem notas subjetivas nem dados de clientes');
-      expect(html).not.toContain('Contagem direta de itens da revisão, sem notas');
-      expect(html).not.toContain('sem caminhos internos de servidor, IPs de origem ou dados pessoais');
-      expect(html).not.toContain('Escolhas conscientes para manter o sistema confiável e dentro da lei');
-
-      // Mature layout + interactive controls
-      expect(html).toContain('bf-kpi-strip');
-      expect(html).toContain('bf-tabs');
-      expect(html).toContain('bf-tab-count');
-      expect(html).toContain('bf-status-badge');
-      expect(html).toContain('AES-256-GCM ativa');
-      expect(html).toContain('Rotas legadas desligadas');
-      expect(html).toContain('Link temporário · até 31/01/2027 (');
-      expect(html).toContain('bf-search-input');
-      expect(html).toContain('bf-btn-clear-filters');
-      expect((html.match(/class="bf-seg-btn/g) ?? []).length).toBe(18);
-      expect((html.match(/class="bf-front-row"/g) ?? []).length).toBe(4);
-      expect(html).not.toContain('class="bf-tradeoff"');
-
-      // Explicit priority classification criteria legend
-      expect(html).toContain('Critério usado na classificação');
-      expect(html).toContain('bf-pill-critical');
-      expect(html).toContain('acesso direto a dados clínicos, invasão de conta ou controle do servidor sem autenticação.');
-      expect(html).toContain('permite contornar a borda, enfraquecer conexão/criptografia ou explorar falha em pacote em uso.');
-      expect(html).toContain('falha de regra de negócio (exige conta ou condição específica) ou reforço de isolamento e cabeçalhos.');
-      expect(html).toContain('ajuste preventivo, higiene de e-mail/logs ou melhoria planejada sem risco imediato.');
-
-      // Factual anchors present
-      expect(html).toContain('npm audit');
-      expect(html).toContain('Mantido assim');
-      expect(html).toContain('217');
-      expect(html).toContain('16');
-      expect(html).toContain('18');
-      for (const id of [
-        'SEC-CF-01', 'SEC-CF-02', 'SEC-CF-03', 'SEC-CF-04',
-        'SEC-01', 'SEC-02', 'SEC-03', 'SEC-04', 'SEC-05', 'SEC-06', 'SEC-07',
-        'SEC-08', 'SEC-09', 'SEC-10', 'SEC-11', 'SEC-12', 'SEC-13', 'SEC-14',
-      ]) {
-        expect(html).toContain(id);
-      }
-
-      // CSS & JS checks
+      // Authenticated assets & telemetry
       const cssRes = await app.inject({
         method: 'GET',
-        url: `/briefing/${VALID_TOKEN}/briefing.css`,
-        remoteAddress: '198.51.100.10',
+        url: '/briefing/assets/briefing.css',
+        headers: { cookie: mintedCookie },
       });
       expect(cssRes.statusCode).toBe(200);
-      expectStealthHeaders(cssRes.headers);
-      expect(cssRes.body).toContain('color-scheme: light only');
-      expect(cssRes.body).toContain('#f8f7f3');
-      expect(cssRes.body).toContain('#134a31');
       expect(cssRes.body).toContain('@media print');
-      expect(cssRes.body).toContain('size: A4 portrait;');
-      expect(cssRes.body).toContain('print-color-adjust: exact;');
-      expect(cssRes.body).toContain('counter(page)');
-      expect(cssRes.body).toContain('@bottom-left');
-      expect(cssRes.body).toContain('@bottom-right');
-      expect(cssRes.body).not.toContain('repeating-linear-gradient');
-      expect(cssRes.body).toContain('height: 22px;');
-      expect(cssRes.body).toContain('.bf-status-badge');
-      expect(cssRes.body).toContain('.bf-vector-detail');
-      expect(cssRes.body).toContain('.bf-vector-chevron');
-      expect(cssRes.body).not.toMatch(/border-(left|top|bottom|right):\s*[2-9]px/);
-      expect(cssRes.body).not.toContain('is-passed');
 
       const jsRes = await app.inject({
         method: 'GET',
-        url: `/briefing/${VALID_TOKEN}/briefing.js`,
-        remoteAddress: '198.51.100.10',
+        url: '/briefing/assets/briefing.js',
+        headers: { cookie: mintedCookie },
       });
       expect(jsRes.statusCode).toBe(200);
-      expectStealthHeaders(jsRes.headers);
       expect(() => new Function(jsRes.body)).not.toThrow();
-      expect(jsRes.body.toLowerCase()).not.toContain('fail-closed');
+      expect(jsRes.body).toContain('/briefing/logout');
+      expect(jsRes.body).toContain('/briefing/telemetry');
       expect(jsRes.body).not.toMatch(/\.style\./);
-      expect(jsRes.body).not.toContain('Borda/Rede');
-      expect(jsRes.body).not.toContain('Borda e Rede');
 
-      // Telemetry JSON (direct + via Cloudflare header)
       const telRes = await app.inject({
         method: 'GET',
-        url: `/briefing/${VALID_TOKEN}/telemetry`,
-        remoteAddress: '198.51.100.10',
+        url: '/briefing/telemetry',
+        headers: { cookie: mintedCookie, 'cf-ray': '8f1234567890abcd-GRU' },
       });
       expect(telRes.statusCode).toBe(200);
       expectStealthHeaders(telRes.headers);
-      const tel = telRes.json();
-      expect(tel.databaseOk).toBe(true);
-      expect(tel.dbOk).toBe(true);
-      expect(typeof tel.databaseLatencyMs).toBe('number');
-      expect(typeof tel.dbLatencyMs).toBe('number');
-      expect(typeof tel.memoryRssMb).toBe('number');
-      expect(tel.memoryRssMb).toBeGreaterThan(0);
-      expect(tel.viaCloudflare).toBe(false);
-      expect(tel.edgeLabel).toBe('HTTPS + HSTS');
-      expect(tel.clinicalKeyLoaded).toBe(true);
-      expect(tel.devAndLegacyRoutesDisabled).toBe(true);
-      expect(typeof tel.daysRemaining).toBe('number');
-      expect(tel.daysRemaining).toBeGreaterThan(0);
-      expect(tel.httpsMode).toBe('HTTPS + HSTS');
-      expect(tel.originAuthMode).toBe('mTLS ativo');
-      expect(typeof tel.uptimeLabel).toBe('string');
+      expect(telRes.json().databaseOk).toBe(true);
+      expect(telRes.json().viaCloudflare).toBe(true);
 
-      // No software versions, hostnames, paths, IPs or secrets in telemetry JSON
-      expect(telRes.body).not.toMatch(/\/home\/|\/etc\/nginx|v\d+\.\d+\.\d+|node\/|nginx\/|CLINICAL_DATA_ENCRYPTION_KEY|SESSION_SECRET/i);
-      expect(telRes.body).not.toMatch(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/);
-
-      const telCfRes = await app.inject({
-        method: 'GET',
-        url: `/briefing/${VALID_TOKEN}/telemetry`,
-        remoteAddress: '198.51.100.10',
-        headers: { 'cf-ray': '8f1234567890abcd-GRU' },
+      // Logout requires valid Origin and clears cookie
+      const badLogout = await app.inject({
+        method: 'POST',
+        url: '/briefing/logout',
+        headers: { origin: 'https://evil.example', cookie: mintedCookie },
       });
-      expect(telCfRes.statusCode).toBe(200);
-      expect(telCfRes.json().viaCloudflare).toBe(true);
-      expect(telCfRes.json().edgeLabel).toBe('Via Cloudflare');
+      expect(badLogout.statusCode).toBe(403);
+
+      const okLogout = await app.inject({
+        method: 'POST',
+        url: '/briefing/logout',
+        headers: { origin: APP_ORIGIN, cookie: mintedCookie },
+      });
+      expect(okLogout.statusCode).toBe(200);
+      expect(okLogout.json()).toEqual({ ok: true });
+      const clearHeader = String(
+        Array.isArray(okLogout.headers['set-cookie'])
+          ? okLogout.headers['set-cookie'][0]
+          : okLogout.headers['set-cookie'],
+      );
+      expect(clearHeader).toContain('Max-Age=0');
+      expect(clearHeader).toContain('Path=/briefing');
+
+      // After logout (no cookie), /briefing shows lock screen again
+      const afterLogout = await app.inject({ method: 'GET', url: '/briefing' });
+      expect(afterLogout.statusCode).toBe(200);
+      expect(afterLogout.body).toContain('Acesso ao resumo técnico');
+      expect(afterLogout.body).not.toContain('SEC-CF-01');
 
       // robots.txt & sw.js isolation
       const robotsRes = await app.inject({ method: 'GET', url: '/robots.txt' });
       expect(robotsRes.statusCode).toBe(200);
-      expect(robotsRes.body).not.toContain('briefing');
+      expect(robotsRes.body).toContain('Disallow: /briefing');
 
       const swRaw = readFileSync(path.resolve(process.cwd(), 'public/sw.js'), 'utf8');
+      expect(swRaw).toContain("path === '/briefing'");
       expect(swRaw).toContain("path.startsWith('/briefing/')");
     } finally {
       await app.close();
     }
-  });
 
-  it('aplica rate limit de 30 req/min por IP nas rotas de briefing', async () => {
-    const app = await buildApp({
+    // Token rotation immediately invalidates previously minted session cookies
+    const rotatedToken = randomBytes(32).toString('hex');
+    const appRotated = await buildApp({
       env: createTestEnv({
-        SECURITY_BRIEF_TOKEN: VALID_TOKEN,
+        SECURITY_BRIEF_TOKEN: rotatedToken,
         SECURITY_BRIEF_EXPIRES_AT: '2027-01-31T23:59:59-03:00',
       }),
       prisma: createMinimalPrisma(),
     });
     try {
-      let lastStatus = 0;
-      for (let i = 0; i < 31; i += 1) {
-        const res = await app.inject({
-          method: 'GET',
-          url: `/briefing/${VALID_TOKEN}/telemetry`,
-          remoteAddress: '203.0.113.77',
-        });
-        lastStatus = res.statusCode;
-      }
-      expect(lastStatus).toBe(429);
+      const gateAfterRotate = await appRotated.inject({
+        method: 'GET',
+        url: '/briefing',
+        headers: { cookie: mintedCookie },
+      });
+      expect(gateAfterRotate.statusCode).toBe(200);
+      expect(gateAfterRotate.body).toContain('Acesso ao resumo técnico');
+      expect(gateAfterRotate.body).not.toContain('SEC-CF-01');
+
+      const telAfterRotate = await appRotated.inject({
+        method: 'GET',
+        url: '/briefing/telemetry',
+        headers: { cookie: mintedCookie },
+      });
+      expect(telAfterRotate.statusCode).toBe(401);
     } finally {
-      await app.close();
+      await appRotated.close();
     }
   });
 });

@@ -2183,6 +2183,22 @@ export function renderBriefingJs(): string {
       });
     }
 
+    var lockBtn = document.getElementById('bf-btn-lock');
+    if (lockBtn) {
+      lockBtn.addEventListener('click', function () {
+        lockBtn.disabled = true;
+        fetch('/briefing/logout', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' },
+        })
+          .catch(function () {})
+          .finally(function () {
+            window.location.replace('/briefing');
+          });
+      });
+    }
+
     var refreshBtn = document.getElementById('bf-btn-refresh');
     var livePill = document.getElementById('bf-live-pill');
     var liveText = document.getElementById('bf-live-text');
@@ -2204,17 +2220,22 @@ export function renderBriefingJs(): string {
       refreshBtn.textContent = 'Atualizando...';
       if (teleCell) teleCell.classList.add('is-refreshing');
 
-      fetch(getBasePath() + '/telemetry', {
+      fetch('/briefing/telemetry', {
         method: 'GET',
         credentials: 'same-origin',
         cache: 'no-store',
         headers: { Accept: 'application/json' },
       })
         .then(function (res) {
+          if (res.status === 401) {
+            window.location.replace('/briefing');
+            return null;
+          }
           if (!res.ok) throw new Error('Falha ao atualizar');
           return res.json();
         })
         .then(function (data) {
+          if (!data) return;
           var dbOk = Boolean(data.databaseOk || data.dbOk);
           var latVal = typeof data.databaseLatencyMs === 'number'
             ? data.databaseLatencyMs
@@ -2286,6 +2307,336 @@ export function renderBriefingJs(): string {
   initAuditExplorer();
   initRuleAccordions();
   initTelemetryAndPrint();
+})();
+`;
+}
+
+export function renderBriefingGateCss(): string {
+  return `/* VernaPsi Briefing Gate — standalone CSP-strict stylesheet */
+:root {
+  color-scheme: light only;
+  --bg: #f8f7f3;
+  --surface: #ffffff;
+  --topbar-border: rgba(24, 24, 27, 0.08);
+  --card-border: rgba(24, 24, 27, 0.10);
+  --divider: rgba(24, 24, 27, 0.07);
+  --text: #18181b;
+  --muted: #52525b;
+  --soft: #71717a;
+  --primary: #134a31;
+  --primary-hover: #0f3c27;
+  --danger-bg: #fef2f2;
+  --danger-border: rgba(185, 28, 28, 0.25);
+  --danger-text: #991b1b;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.bf-gate-topbar {
+  height: 56px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--topbar-border);
+  display: flex;
+  align-items: center;
+}
+
+.bf-gate-topbar-inner {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bf-gate-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 0.94rem;
+  letter-spacing: -0.01em;
+  color: var(--primary);
+}
+
+.bf-gate-brand img {
+  display: block;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+}
+
+.bf-gate-sep {
+  color: rgba(24, 24, 27, 0.24);
+  font-size: 0.9rem;
+}
+
+.bf-gate-breadcrumb {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.bf-gate-wrap {
+  min-height: calc(100vh - 56px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px 16px;
+}
+
+.bf-gate-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--surface);
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04);
+  overflow: hidden;
+}
+
+.bf-gate-card-head {
+  padding: 20px 22px 16px;
+  border-bottom: 1px solid var(--divider);
+}
+
+.bf-gate-title {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.bf-gate-sub {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.bf-gate-form {
+  padding: 18px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bf-gate-label {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.bf-gate-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.bf-gate-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 74px 0 12px;
+  font-size: 13.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text);
+  background: #ffffff;
+  border: 1px solid rgba(24, 24, 27, 0.16);
+  border-radius: 6px;
+  outline: none;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.bf-gate-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(19, 74, 49, 0.10);
+}
+
+.bf-gate-toggle {
+  position: absolute;
+  right: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.bf-gate-toggle:hover {
+  color: var(--text);
+  background: rgba(24, 24, 27, 0.05);
+}
+
+.bf-gate-toggle:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.bf-gate-error {
+  padding: 9px 11px;
+  border-radius: 6px;
+  border: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.bf-gate-btn {
+  margin-top: 4px;
+  width: 100%;
+  height: 40px;
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+  background: var(--primary);
+  color: #f8f7f3;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, opacity 140ms ease;
+}
+
+.bf-gate-btn:hover {
+  background: var(--primary-hover);
+}
+
+.bf-gate-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.bf-gate-foot {
+  margin: 0;
+  font-size: 12px;
+  color: var(--soft);
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .bf-gate-topbar-inner {
+    padding: 0 16px;
+  }
+  .bf-gate-card-head {
+    padding: 18px 18px 14px;
+  }
+  .bf-gate-form {
+    padding: 16px 18px 18px;
+  }
+}
+`;
+}
+
+export function renderBriefingGateJs(): string {
+  return `(function () {
+  'use strict';
+
+  var form = document.getElementById('bf-gate-form');
+  var input = document.getElementById('bf-gate-code');
+  var toggleBtn = document.getElementById('bf-gate-toggle');
+  var submitBtn = document.getElementById('bf-gate-submit');
+  var errorBox = document.getElementById('bf-gate-error');
+
+  if (!form || !input || !submitBtn) return;
+
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', function () {
+      var reveal = input.type === 'password';
+      input.type = reveal ? 'text' : 'password';
+      toggleBtn.textContent = reveal ? 'Ocultar' : 'Mostrar';
+      toggleBtn.setAttribute('aria-pressed', reveal ? 'true' : 'false');
+      input.focus();
+    });
+  }
+
+  function showError(msg) {
+    if (!errorBox) return;
+    errorBox.textContent = msg;
+    errorBox.hidden = false;
+  }
+
+  function clearError() {
+    if (!errorBox) return;
+    errorBox.textContent = '';
+    errorBox.hidden = true;
+  }
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    clearError();
+    var code = (input.value || '').trim();
+    if (!code) {
+      showError('Informe a chave de acesso.');
+      input.focus();
+      return;
+    }
+
+    input.type = 'password';
+    if (toggleBtn) {
+      toggleBtn.textContent = 'Mostrar';
+      toggleBtn.setAttribute('aria-pressed', 'false');
+    }
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Verificando...';
+
+    fetch('/briefing/unlock', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ code: code }),
+    })
+      .then(function (res) {
+        if (res.ok) {
+          input.value = '';
+          window.location.replace('/briefing');
+          return null;
+        }
+        return res
+          .json()
+          .catch(function () { return {}; })
+          .then(function (data) {
+            var fallback = res.status === 429
+              ? 'Muitas tentativas. Aguarde alguns minutos.'
+              : 'Chave inválida ou expirada.';
+            showError((data && data.error) || fallback);
+            input.value = '';
+            input.focus();
+            return null;
+          });
+      })
+      .catch(function () {
+        showError('Não foi possível verificar a chave agora.');
+        input.focus();
+      })
+      .finally(function () {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Continuar';
+      });
+  });
 })();
 `;
 }
