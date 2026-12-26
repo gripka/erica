@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vernapsi-static-v59';
+const CACHE_NAME = 'vernapsi-static-v60';
 const STATIC_ASSET_ALLOWLIST = [
   '/apple-touch-icon.png?v=3',
   '/pwa-icon-192.png?v=3',
@@ -36,7 +36,9 @@ function isAllowedStaticAsset(url) {
     path === '/acesso' ||
     path.startsWith('/acesso/') ||
     path === '/aguardando-ativacao' ||
-    path.startsWith('/convite-consultorio/')
+    path.startsWith('/convite-consultorio/') ||
+    path === '/briefing' ||
+    path.startsWith('/briefing/')
   ) {
     return false;
   }

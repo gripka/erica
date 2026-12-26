@@ -164,6 +164,20 @@ const envSchema = z
         const clean = val ? val.trim().replace(/^["']|["']$/g, '').trim() : '';
         return clean.length > 0 ? clean : undefined;
       }),
+    SECURITY_BRIEF_TOKEN: z
+      .string()
+      .optional()
+      .transform((val) => {
+        const clean = val ? val.trim().replace(/^["']|["']$/g, '').trim() : '';
+        return clean.length > 0 ? clean : undefined;
+      }),
+    SECURITY_BRIEF_EXPIRES_AT: z
+      .string()
+      .optional()
+      .transform((val) => {
+        const clean = val ? val.trim().replace(/^["']|["']$/g, '').trim() : '';
+        return clean.length > 0 ? clean : undefined;
+      }),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production' && !data.CLINICAL_DATA_ENCRYPTION_KEY) {

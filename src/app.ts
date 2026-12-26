@@ -11,6 +11,7 @@ import { AdminService } from './modules/admin/admin.service';
 import { registerAuthRoutes } from './modules/auth/auth.routes';
 import { AuthService } from './modules/auth/auth.service';
 import { GoogleOAuthClient } from './modules/auth/google-oauth.client';
+import { registerBriefingRoutes } from './modules/briefing/briefing.routes';
 import { BotService } from './modules/bot/bot.service';
 import { ClinicalRoutineService } from './modules/clinical/clinical-routine.service';
 import { registerClinicRoutes } from './modules/clinic/clinic.routes';
@@ -140,7 +141,9 @@ function isSensitiveNoStorePath(url: string): boolean {
     pathOnly === '/api/access-requests' ||
     pathOnly === '/auth/password-login' ||
     pathOnly === '/api/auth/logout' ||
-    pathOnly.startsWith('/convite-consultorio/')
+    pathOnly.startsWith('/convite-consultorio/') ||
+    pathOnly === '/briefing' ||
+    pathOnly.startsWith('/briefing/')
   );
 }
 
@@ -183,9 +186,16 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   });
 
   app.addHook('onSend', async (request, reply, payload) => {
+    const reqPathOnly = (request.url.split('?')[0] ?? '');
+    const isBriefingPath =
+      reqPathOnly === '/briefing' || reqPathOnly.startsWith('/briefing/');
+
     reply.header('x-content-type-options', 'nosniff');
     reply.header('x-frame-options', 'DENY');
-    reply.header('referrer-policy', 'strict-origin-when-cross-origin');
+    reply.header(
+      'referrer-policy',
+      isBriefingPath ? 'no-referrer' : 'strict-origin-when-cross-origin',
+    );
     reply.header('permissions-policy', 'camera=(), microphone=(), geolocation=()');
     if (deps.env.NODE_ENV === 'production') {
       reply.header(
@@ -202,7 +212,12 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
       reply.header('access-control-allow-credentials', 'true');
     }
 
-    if (isSensitiveNoStorePath(request.url)) {
+    if (isBriefingPath) {
+      reply.header('x-robots-tag', 'noindex, nofollow, noarchive, nosnippet');
+      reply.header('cache-control', 'no-store, private, max-age=0');
+      reply.header('pragma', 'no-cache');
+      reply.header('vary', isAllowedOrigin ? 'Cookie, Origin' : 'Cookie');
+    } else if (isSensitiveNoStorePath(request.url)) {
       reply.header('cache-control', 'no-store');
       reply.header('pragma', 'no-cache');
       reply.header('vary', isAllowedOrigin ? 'Cookie, Origin' : 'Cookie');
@@ -213,6 +228,24 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     const contentType = String(reply.getHeader('content-type') ?? '').toLowerCase();
     if (contentType.includes('text/html')) {
       reply.header('content-language', 'pt-BR');
+      if (isBriefingPath) {
+        reply.header(
+          'content-security-policy',
+          [
+            "default-src 'self'",
+            "script-src 'self'",
+            "style-src 'self'",
+            "font-src 'self'",
+            "img-src 'self' data:",
+            "connect-src 'self'",
+            "frame-ancestors 'none'",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+          ].join('; '),
+        );
+        return payload;
+      }
       const nonce = request.cspNonce || randomBytes(16).toString('base64');
       reply.header(
         'content-security-policy',
@@ -429,6 +462,10 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     adminService,
     accessCodesService,
     allowedOrigins,
+  });
+  await registerBriefingRoutes(app, {
+    env: deps.env,
+    prisma: deps.prisma,
   });
   await registerAccessCodeRoutes(app, {
     env: deps.env,
