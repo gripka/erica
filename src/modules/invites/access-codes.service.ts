@@ -888,6 +888,14 @@ export class AccessCodesService {
       throw new AccessCodeError(invalidMsg, 401, 'INVALID_CREDENTIALS');
     }
 
+    if (prof.accountStatus === 'suspended') {
+      throw new AccessCodeError(
+        'Sua conta está suspensa. Entre em contato com o suporte.',
+        403,
+        'ACCOUNT_SUSPENDED',
+      );
+    }
+
     const now = meta?.now ?? new Date();
     const rawSessionToken = randomBytes(32).toString('base64url');
     await this.prisma.session.create({

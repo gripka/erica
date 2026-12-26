@@ -1395,6 +1395,11 @@ export async function registerPanelRoutes(
     });
 
     panelApp.post('/api/panel/availability/overrides', async (request, reply) => {
+      if (entitlementsService) {
+        await entitlementsService.assertOperationalAccessForProfessional(
+          request.professional!.id,
+        );
+      }
       const body = createAvailabilityOverrideSchema.safeParse(request.body ?? {});
       if (!body.success) {
         const firstIssue = body.error.issues[0]?.message;
@@ -1445,6 +1450,11 @@ export async function registerPanelRoutes(
     );
 
     panelApp.put('/api/panel/availability', async (request, reply) => {
+      if (entitlementsService) {
+        await entitlementsService.assertOperationalAccessForProfessional(
+          request.professional!.id,
+        );
+      }
       const body = updateAvailabilitySchema.safeParse(request.body);
       if (!body.success) {
         const firstIssue = body.error.issues[0]?.message;
@@ -1660,6 +1670,11 @@ export async function registerPanelRoutes(
     panelApp.post('/api/panel/holidays/location/remove', handleRemoveHolidayLocation);
 
     panelApp.post('/api/panel/holidays/import', async (request, reply) => {
+      if (entitlementsService) {
+        await entitlementsService.assertOperationalAccessForProfessional(
+          request.professional!.id,
+        );
+      }
       const body = holidayImportBodySchema.safeParse(request.body ?? {});
       if (!body.success) {
         const firstIssue = body.error.issues[0]?.message;
@@ -1675,6 +1690,11 @@ export async function registerPanelRoutes(
     });
 
     panelApp.post('/api/panel/holidays/custom', async (request, reply) => {
+      if (entitlementsService) {
+        await entitlementsService.assertOperationalAccessForProfessional(
+          request.professional!.id,
+        );
+      }
       const body = holidayCustomBodySchema.safeParse(request.body ?? {});
       if (!body.success) {
         const firstIssue = body.error.issues[0]?.message;
@@ -2584,6 +2604,11 @@ export async function registerPanelRoutes(
       }
       const ctx = await resolveOpCtxForAppointment(request, params.data.id);
       assertFinanceAccess(ctx);
+      if (entitlementsService) {
+        await entitlementsService.assertOperationalAccessForProfessional(
+          ctx.actingProfessionalId,
+        );
+      }
       const result = await deps.panelService.generateAppointmentPix(
         ctx.actingProfessionalId,
         params.data.id,
@@ -2621,6 +2646,11 @@ export async function registerPanelRoutes(
       }
       const ctx = await resolveOpCtxForAppointment(request, params.data.id);
       assertFinanceAccess(ctx);
+      if (entitlementsService) {
+        await entitlementsService.assertOperationalAccessForProfessional(
+          ctx.actingProfessionalId,
+        );
+      }
       const result = await deps.panelService.markAppointmentPaid(
         ctx.actingProfessionalId,
         params.data.id,
@@ -2715,6 +2745,11 @@ export async function registerPanelRoutes(
           kind: 'patient',
           id: params.data.id,
         });
+        if (entitlementsService) {
+          await entitlementsService.assertOperationalAccessForProfessional(
+            ctx.loggedProfessionalId,
+          );
+        }
         const result = await deps.panelService.createPatientEvolution(
           ctx.loggedProfessionalId,
           params.data.id,
@@ -2873,6 +2908,11 @@ export async function registerPanelRoutes(
           kind: 'patient',
           id: params.data.id,
         });
+        if (entitlementsService) {
+          await entitlementsService.assertOperationalAccessForProfessional(
+            ctx.loggedProfessionalId,
+          );
+        }
         const result = await deps.panelService.createPatientDocument(
           ctx.loggedProfessionalId,
           params.data.id,
@@ -3334,6 +3374,11 @@ export async function registerPanelRoutes(
     panelApp.post('/api/panel/finance/monthly-closing', async (request, reply) => {
       const ctx = await resolveOpCtx(request);
       assertFinanceAccess(ctx);
+      if (entitlementsService) {
+        await entitlementsService.assertOperationalAccessForProfessional(
+          ctx.actingProfessionalId,
+        );
+      }
       const body = monthlyClosingSchema.safeParse(request.body ?? {});
       if (!body.success) {
         const firstIssue = body.error.issues[0]?.message;
@@ -3351,6 +3396,11 @@ export async function registerPanelRoutes(
     panelApp.post('/api/panel/finance/monthly-closing/pay', async (request, reply) => {
       const ctx = await resolveOpCtx(request);
       assertFinanceAccess(ctx);
+      if (entitlementsService) {
+        await entitlementsService.assertOperationalAccessForProfessional(
+          ctx.actingProfessionalId,
+        );
+      }
       const body = payMonthlyClosingSchema.safeParse(request.body ?? {});
       if (!body.success) {
         const firstIssue = body.error.issues[0]?.message;

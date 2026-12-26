@@ -120,7 +120,7 @@ const updateRoomSchema = z.object({
 
 const createInviteSchema = z.object({
   email: z.string().trim().email('Informe um e-mail válido.').max(160),
-  role: z.enum(['psychologist', 'admin', 'receptionist', 'owner']).optional(),
+  role: z.enum(['psychologist', 'admin', 'receptionist']).optional(),
   canManageFinance: z.boolean().optional(),
   canManageAllAgendas: z.boolean().optional(),
 });

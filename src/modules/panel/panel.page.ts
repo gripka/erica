@@ -607,7 +607,7 @@ export function renderPanelPage(options?: {
   <meta name="robots" content="noindex, nofollow" />
   <title>${initialTitle}</title>${loginMetaTags}
   ${VERNAPSI_APP_HEAD_ASSETS}
-  <link rel="stylesheet" href="/panel-base.css?v=41" />
+  <link rel="stylesheet" href="/panel-base.css?v=42" />
   <link rel="stylesheet" href="/panel-motion.css?v=35" />
   <link rel="stylesheet" href="/panel-editor.css?v=1" />
   <script>
@@ -992,6 +992,12 @@ export function renderPanelPage(options?: {
 
       <!-- TAB: NOVA CONSULTA (TELA DEDICADA) -->
       <section id="tab-new-appointment"${secCls('new-appointment')}>
+        <div class="section-header panel-page-head">
+          <div>
+            <h1 class="section-title">Nova consulta</h1>
+            <p class="item-meta panel-page-sub">Agende uma sessão avulsa ou série recorrente consultando a disponibilidade do dia.</p>
+          </div>
+        </div>
         <div class="new-appt-grid">
           <form id="nc-form">
             <div class="form-block">
@@ -1737,7 +1743,7 @@ export function renderPanelPage(options?: {
 
       <!-- TAB: FICHA DO PACIENTE (CRIAR / EDITAR EM 2 COLUNAS) -->
       <section id="tab-patient-form" class="panel-card hidden">
-        <div class="section-header">
+        <div class="section-header pf-page-header">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
             <button id="pf-back-btn" class="btn btn-secondary btn-sm" type="button">&larr; Voltar para Pacientes</button>
             <h2 id="pf-title" class="section-title">Novo paciente</h2>
@@ -1755,14 +1761,16 @@ export function renderPanelPage(options?: {
 
         <div class="patient-profile-grid">
           <aside class="pf-nav" aria-label="Seções da ficha do paciente">
+            <div class="pf-nav-group">Cadastro</div>
             <button id="pf-nav-personal" class="pf-nav-btn active" data-pf-pane="personal" type="button">Informações pessoais</button>
             <button id="pf-nav-address" class="pf-nav-btn" data-pf-pane="address" type="button">Endereço</button>
             <button id="pf-nav-guardian" class="pf-nav-btn" data-pf-pane="guardian" type="button">Responsável</button>
             <button id="pf-nav-extra" class="pf-nav-btn" data-pf-pane="extra" type="button">Dados adicionais</button>
+            <div id="pf-nav-group-care" class="pf-nav-group hidden">Atendimento</div>
             <button id="pf-nav-sessions" class="pf-nav-btn hidden" data-pf-pane="sessions" type="button">Sessões</button>${isReceptionist ? '' : `\n            <button id="pf-nav-records" class="pf-nav-btn hidden" data-pf-pane="records" type="button">Prontuário</button>\n            <button id="pf-nav-anamnesis" class="pf-nav-btn hidden" data-pf-pane="anamnesis" type="button">Anamnese</button>\n            <button id="pf-nav-documents" class="pf-nav-btn hidden" data-pf-pane="documents" type="button">Documentos</button>`}
           </aside>
 
-          <div>
+          <div class="pf-content-col">
             <form id="pf-form">
               <div id="pf-pane-personal" class="form-block" style="margin-bottom:0;">
                 <h3 class="form-block-title">Informações pessoais</h3>
@@ -2397,9 +2405,10 @@ export function renderPanelPage(options?: {
 
       <!-- TAB: CONFIGURAÇÕES -->
       <section id="tab-settings"${secCls('settings', 'panel-card')}>
-        <div class="section-header" style="margin-bottom:16px;">
+        <div class="section-header panel-page-head" style="margin-bottom:18px;">
           <div>
-            <h2 class="section-title">Configurações</h2>
+            <h1 class="section-title">Configurações</h1>
+            <p class="item-meta panel-page-sub">Gerencie seu perfil público, atendimento, integrações e segurança da conta.</p>
           </div>
         </div>
 
@@ -2434,7 +2443,8 @@ export function renderPanelPage(options?: {
           </aside>
 
           <form id="settings-form" novalidate>
-            <div id="cfg-pane-profile" class="form-block" style="margin-bottom:0;">
+            <div id="cfg-pane-profile" class="form-block cfg-has-preview" style="margin-bottom:0;">
+              <div class="cfg-split-main">
               <h3 class="form-block-title">Perfil profissional e consultório</h3>
               <p class="item-meta" style="margin:0 0 14px;">Defina como seu nome, foto e apresentação aparecem para pacientes no link público, anamnese, documentos e e-mails — independente da conta Google usada para login.</p>
 
@@ -2495,6 +2505,7 @@ export function renderPanelPage(options?: {
                   <input id="cfg-address" type="text" maxlength="255" lang="pt-BR" spellcheck="true" placeholder="Rua Exemplo, 123 - Sala 45" />
                 </div>
               </div>
+              </div>
 
               <div class="cfg-patient-preview-wrap">
                 <div class="cfg-patient-preview-label">
@@ -2521,13 +2532,15 @@ export function renderPanelPage(options?: {
               </div>
             </div>
 
-            <div id="cfg-pane-link" class="form-block hidden" style="margin-bottom:0;">
+            <div id="cfg-pane-link" class="form-block cfg-has-preview hidden" style="margin-bottom:0;">
+              <div class="cfg-split-main">
               <h3 class="form-block-title">Link público</h3>
               <p class="item-meta" style="margin:0 0 12px;">Compartilhe este endereço para que pacientes solicitem ou agendem horários diretamente pela internet.</p>
               <div class="field">
                 <label for="cfg-slug">Identificador do endereço público</label>
                 <input id="cfg-slug" type="text" required minlength="3" maxlength="60" spellcheck="false" placeholder="ex.: seu-nome" autocomplete="off" />
                 <div id="cfg-slug-error" class="field-error hidden" role="alert"></div>
+              </div>
               </div>
               <div class="settings-link-preview">
                 <span class="item-meta" style="font-size:0.8rem;">Endereço completo da sua página:</span>
@@ -2783,7 +2796,7 @@ export function renderPanelPage(options?: {
               <div id="doc-tpl-list" class="list"></div>
             </div>
 
-            <div id="cfg-pane-letterhead" class="form-block hidden" style="margin-bottom:0;">
+            <div id="cfg-pane-letterhead" class="form-block cfg-is-wide-pane hidden" style="margin-bottom:0;">
               <div class="section-header" style="margin-bottom:14px;">
                 <div>
                   <h3 class="form-block-title" style="margin:0;">Papel timbrado</h3>
@@ -4091,7 +4104,7 @@ export function renderPanelPage(options?: {
   <script src="/panel-motion.js?v=15"></script>
   <script src="/panel-editor.js?v=1"></script>
   ${panelBootTag.trimStart()}
-  <script src="/panel-app.js?v=38"></script>
+  <script src="/panel-app.js?v=39"></script>
 </body>
 </html>`;
 }

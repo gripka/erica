@@ -756,8 +756,8 @@ describe('Offline BR Holidays Catalog, Custom Holidays & Multi-tenant Isolation'
     const cookie = `agenda_session=${signToken({ pid: prof.id, exp: Date.now() + 60_000 }, TEST_SESSION_SECRET)}`;
     const [htmlRes, appJsRes, baseCssRes] = await Promise.all([
       app.inject({ method: 'GET', url: '/painel', headers: { cookie } }),
-      app.inject({ method: 'GET', url: '/panel-app.js?v=38' }),
-      app.inject({ method: 'GET', url: '/panel-base.css?v=41' }),
+      app.inject({ method: 'GET', url: '/panel-app.js?v=39' }),
+      app.inject({ method: 'GET', url: '/panel-base.css?v=42' }),
     ]);
 
     expect(htmlRes.statusCode).toBe(200);

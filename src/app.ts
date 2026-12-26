@@ -371,6 +371,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     schedulingService,
     confirmationEmailService,
     clinicService,
+    entitlementsService,
   );
 
   await registerHealthRoutes(app, deps.prisma);

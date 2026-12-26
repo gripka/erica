@@ -1208,6 +1208,7 @@
         pfNavAddress: document.getElementById('pf-nav-address'),
         pfNavGuardian: document.getElementById('pf-nav-guardian'),
         pfNavExtra: document.getElementById('pf-nav-extra'),
+        pfNavGroupCare: document.getElementById('pf-nav-group-care'),
         pfNavSessions: document.getElementById('pf-nav-sessions'),
         pfNavRecords: document.getElementById('pf-nav-records'),
         pfNavAnamnesis: document.getElementById('pf-nav-anamnesis'),
@@ -15510,6 +15511,7 @@
         state.pfTags = [];
         renderProfileTags();
         updateProfileStatusBadge();
+        if (el.pfNavGroupCare) el.pfNavGroupCare.classList.add('hidden');
         el.pfNavSessions.classList.add('hidden');
         if (el.pfNavRecords) el.pfNavRecords.classList.add('hidden');
         if (el.pfNavAnamnesis) el.pfNavAnamnesis.classList.add('hidden');
@@ -15605,6 +15607,7 @@
         renderProfileTags();
         updateProfileStatusBadge();
 
+        if (el.pfNavGroupCare) el.pfNavGroupCare.classList.remove('hidden');
         el.pfNavSessions.classList.remove('hidden');
         var hideClinicalTabs = Boolean(
           (state.clinicSummary && state.clinicSummary.role === 'receptionist') ||

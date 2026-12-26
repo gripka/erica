@@ -26,6 +26,7 @@ import {
   ROOM_CONFLICT_MESSAGE,
   isRoomOverlapDbError,
 } from '../clinic/clinic.service';
+import { EntitlementsService } from '../entitlements/entitlements.service';
 import { SchedulingService } from '../scheduling/scheduling.service';
 import { computeOgVersionHash } from './booking-og-image';
 
@@ -207,7 +208,21 @@ export class PublicBookingService {
     private readonly schedulingService: SchedulingService,
     private readonly confirmationEmailService?: AppointmentConfirmationEmailService,
     private readonly clinicService?: ClinicService,
+    private readonly entitlementsService?: EntitlementsService,
   ) {}
+
+  private async isProfessionalSubscriptionOperational(
+    professionalId: string,
+  ): Promise<boolean> {
+    if (!this.entitlementsService) {
+      return true;
+    }
+    const snapshot =
+      await this.entitlementsService.getProfessionalLicenseSnapshot(
+        professionalId,
+      );
+    return snapshot.access.isOperationalActive;
+  }
 
   private buildProfessionalOgMeta(
     professional: Awaited<ReturnType<SchedulingService['getProfessionalBySlug']>> & {},
@@ -301,15 +316,21 @@ export class PublicBookingService {
       throw new PublicBookingError('Profissional não encontrado.', 404);
     }
 
+    const isOperational = await this.isProfessionalSubscriptionOperational(
+      professional.id,
+    );
+
     const [rules, availableDays] = await Promise.all([
       this.prisma.availabilityRule.findMany({
         where: { professionalId: professional.id, isActive: true },
         select: { dayOfWeek: true },
       }),
-      this.schedulingService.getAvailableDays(
-        professional,
-        Math.max(1, professional.bookingWindowDays || 30),
-      ),
+      isOperational
+        ? this.schedulingService.getAvailableDays(
+            professional,
+            Math.max(1, professional.bookingWindowDays || 30),
+          )
+        : Promise.resolve([]),
     ]);
 
     const availableWeekdays = Array.from(
@@ -331,7 +352,7 @@ export class PublicBookingService {
       crp: professional.crp ?? null,
       sessionDurationMinutes: professional.sessionDurationMinutes,
       timezone: professional.timezone,
-      isBookingOpen: professional.isBookingOpen,
+      isBookingOpen: isOperational ? professional.isBookingOpen : false,
       bookingWindowDays: professional.bookingWindowDays,
       bookingOpenUntil: professional.bookingOpenUntil
         ? toDateOnlyIso(professional.bookingOpenUntil)
@@ -366,6 +387,20 @@ export class PublicBookingService {
 
     if (!DateTime.fromISO(dateIso, { zone: professional.timezone }).isValid) {
       throw new PublicBookingError('Data inválida.', 400);
+    }
+
+    const isOperational = await this.isProfessionalSubscriptionOperational(
+      professional.id,
+    );
+    if (!isOperational) {
+      return {
+        professionalSlug: professional.slug,
+        date: dateIso,
+        timezone: professional.timezone,
+        sessionDurationMinutes: professional.sessionDurationMinutes,
+        isBookingOpen: false,
+        slots: [],
+      };
     }
 
     const rawSlots = await this.schedulingService.getAvailableSlots(
@@ -423,6 +458,16 @@ export class PublicBookingService {
     const professional = await this.schedulingService.getProfessionalBySlug(slug);
     if (!professional) {
       throw new PublicBookingError('Profissional não encontrado.', 404);
+    }
+
+    const isOperational = await this.isProfessionalSubscriptionOperational(
+      professional.id,
+    );
+    if (!isOperational) {
+      throw new PublicBookingError(
+        'A agenda deste profissional está temporariamente indisponível.',
+        403,
+      );
     }
 
     if (!professional.isBookingOpen) {

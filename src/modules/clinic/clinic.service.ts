@@ -782,6 +782,10 @@ export class ClinicService {
     },
   ) {
     const membership = await this.requireOwnerMembership(professionalId);
+    const clinicLicense = await this.entitlementsService.getClinicLicenseSnapshot(
+      membership.clinicId,
+    );
+    assertSubscriptionOperational(clinicLicense.access);
     const touchesPublicPage =
       input.publicBookingEnabled !== undefined ||
       input.publicDescription !== undefined ||
@@ -790,9 +794,6 @@ export class ClinicService {
       input.publicWebsite !== undefined;
 
     if (touchesPublicPage) {
-      const clinicLicense = await this.entitlementsService.getClinicLicenseSnapshot(
-        membership.clinicId,
-      );
       assertCapability(
         clinicLicense.entitlements,
         'canUseClinicPublicPage',
@@ -906,6 +907,10 @@ export class ClinicService {
     if (!membership || !membership.clinic) {
       throw new ClinicError('Você não pertence a uma clínica ativa.', 404);
     }
+    const clinicLicense = await this.entitlementsService.getClinicLicenseSnapshot(
+      membership.clinicId,
+    );
+    assertSubscriptionOperational(clinicLicense.access);
     const actorRole = normalizeClinicRole(membership.role);
     const isReceptionOrManager =
       isClinicManagerRole(actorRole) || actorRole === 'receptionist';
@@ -1139,6 +1144,10 @@ export class ClinicService {
     },
   ) {
     const membership = await this.requireOwnerMembership(professionalId);
+    const clinicLicense = await this.entitlementsService.getClinicLicenseSnapshot(
+      membership.clinicId,
+    );
+    assertSubscriptionOperational(clinicLicense.access);
     const existing = await this.prisma.clinicRoom.findFirst({
       where: { id: roomId, clinicId: membership.clinicId },
       select: { id: true },
@@ -1171,6 +1180,10 @@ export class ClinicService {
 
   async deleteRoom(professionalId: string, roomId: string) {
     const membership = await this.requireOwnerMembership(professionalId);
+    const clinicLicense = await this.entitlementsService.getClinicLicenseSnapshot(
+      membership.clinicId,
+    );
+    assertSubscriptionOperational(clinicLicense.access);
     const existing = await this.prisma.clinicRoom.findFirst({
       where: { id: roomId, clinicId: membership.clinicId, isActive: true },
       select: { id: true },
@@ -1214,6 +1227,13 @@ export class ClinicService {
       canManageAllAgendas?: boolean;
     },
   ) {
+    if (input.role === 'owner') {
+      throw new ClinicError(
+        'Não é permitido convidar outro proprietário.',
+        403,
+        'FORBIDDEN',
+      );
+    }
     const membership = await this.requireOwnerMembership(professionalId);
     const rawToken = randomBytes(32).toString('base64url');
     const tokenHash = hashInviteToken(rawToken);
@@ -1617,6 +1637,39 @@ export class ClinicService {
         select: { id: true },
       });
 
+      if (typeof tx.clinicInvite.updateMany === 'function') {
+        const consumed = await tx.clinicInvite.updateMany({
+          where: {
+            id: invite.id,
+            clinicId: invite.clinicId,
+            acceptedAt: null,
+            revokedAt: null,
+            expiresAt: { gt: now },
+          },
+          data: { acceptedAt: now },
+        });
+        if (consumed.count !== 1) {
+          throw new ClinicError(
+            'Este convite já foi utilizado ou não está mais válido.',
+            409,
+          );
+        }
+      } else {
+        const recheck = await tx.clinicInvite.findUnique({
+          where: { tokenHash },
+        });
+        if (!recheck || recheck.revokedAt || recheck.acceptedAt || recheck.expiresAt.getTime() <= now.getTime()) {
+          throw new ClinicError(
+            'Este convite já foi utilizado ou não está mais válido.',
+            409,
+          );
+        }
+        await tx.clinicInvite.update({
+          where: { id: invite.id },
+          data: { acceptedAt: now },
+        });
+      }
+
       const savedMember = await tx.clinicMember.upsert({
         where: {
           clinicId_professionalId: {
@@ -1644,11 +1697,6 @@ export class ClinicService {
         },
       });
 
-      await tx.clinicInvite.update({
-        where: { id: invite.id },
-        data: { acceptedAt: now },
-      });
-
       await recordClinicAuditLog(tx, {
         clinicId: invite.clinicId,
         actorUserId: professionalId,
@@ -1670,16 +1718,30 @@ export class ClinicService {
 
   async removeMember(ownerProfessionalId: string, memberId: string) {
     const ownerMembership = await this.requireOwnerMembership(ownerProfessionalId);
+    const clinicLicense = await this.entitlementsService.getClinicLicenseSnapshot(
+      ownerMembership.clinicId,
+    );
+    assertSubscriptionOperational(clinicLicense.access);
     const target = await this.prisma.clinicMember.findFirst({
       where: {
         id: memberId,
         clinicId: ownerMembership.clinicId,
         status: 'active',
       },
-      select: { id: true, professionalId: true },
+      select: { id: true, professionalId: true, role: true },
     });
     if (!target) {
       throw new ClinicError('Membro não encontrado neste consultório.', 404);
+    }
+    if (
+      normalizeClinicRole(target.role) === 'owner' ||
+      target.professionalId === ownerMembership.clinic.ownerProfessionalId
+    ) {
+      throw new ClinicError(
+        'Não é possível remover o proprietário do consultório.',
+        403,
+        'FORBIDDEN',
+      );
     }
     if (target.professionalId === ownerProfessionalId) {
       throw new ClinicError('Você não pode remover a própria conta responsável.', 400);
@@ -2043,66 +2105,116 @@ export class ClinicService {
     },
   ) {
     const managerMembership = await this.requireOwnerMembership(actorProfessionalId);
-    const target = await this.prisma.clinicMember.findFirst({
-      where: {
-        id: memberId,
-        clinicId: managerMembership.clinicId,
-        status: 'active',
-      },
-    });
-    if (!target) {
-      throw new ClinicError('Membro não encontrado neste consultório.', 404);
-    }
-    if (normalizeClinicRole(target.role) === 'owner') {
-      throw new ClinicError('Não é possível alterar as permissões do proprietário.', 400);
-    }
 
-    const nextRole = input.role ? normalizeClinicRole(input.role) : normalizeClinicRole(target.role);
-    const nextManager = isClinicManagerRole(nextRole);
-    const nextFinance = nextManager
-      ? true
-      : input.canManageFinance !== undefined
-        ? Boolean(input.canManageFinance)
-        : Boolean((target as { canManageFinance?: boolean }).canManageFinance);
-    const nextAllAgendas = nextManager
-      ? true
-      : input.canManageAllAgendas !== undefined
-        ? Boolean(input.canManageAllAgendas)
-        : Boolean((target as { canManageAllAgendas?: boolean }).canManageAllAgendas);
-
-    if (nextRole === 'receptionist') {
+    const runInTx = async (tx: ClinicTx) => {
+      await lockClinicRowForUpdate(tx, managerMembership.clinicId);
       const clinicLicense = await this.entitlementsService.getClinicLicenseSnapshot(
         managerMembership.clinicId,
+        new Date(),
+        tx,
       );
-      assertCapability(
-        clinicLicense.entitlements,
-        'canUseReception',
-        'O papel de recepção não está disponível na licença atual da clínica.',
-      );
+      assertSubscriptionOperational(clinicLicense.access);
+
+      const target = await tx.clinicMember.findFirst({
+        where: {
+          id: memberId,
+          clinicId: managerMembership.clinicId,
+          status: 'active',
+        },
+      });
+      if (!target) {
+        throw new ClinicError('Membro não encontrado neste consultório.', 404);
+      }
+      const currentRole = normalizeClinicRole(target.role);
+      if (currentRole === 'owner') {
+        throw new ClinicError(
+          'Não é possível alterar as permissões do proprietário.',
+          403,
+          'FORBIDDEN',
+        );
+      }
+
+      const nextRole = input.role ? normalizeClinicRole(input.role) : currentRole;
+      const nextManager = isClinicManagerRole(nextRole);
+      const nextFinance = nextManager
+        ? true
+        : input.canManageFinance !== undefined
+          ? Boolean(input.canManageFinance)
+          : Boolean((target as { canManageFinance?: boolean }).canManageFinance);
+      const nextAllAgendas = nextManager
+        ? true
+        : input.canManageAllAgendas !== undefined
+          ? Boolean(input.canManageAllAgendas)
+          : Boolean((target as { canManageAllAgendas?: boolean }).canManageAllAgendas);
+
+      if (nextRole === 'receptionist') {
+        assertCapability(
+          clinicLicense.entitlements,
+          'canUseReception',
+          'O papel de recepção não está disponível na licença atual da clínica.',
+        );
+        if (currentRole !== 'receptionist' && typeof tx.clinicMember.count === 'function') {
+          const activeRecCount = await tx.clinicMember.count({
+            where: {
+              clinicId: managerMembership.clinicId,
+              status: 'active',
+              role: 'receptionist',
+            },
+          });
+          assertLimit(
+            clinicLicense.entitlements,
+            'maxReceptionists',
+            activeRecCount,
+            `Limite de recepcionistas da clínica atingido (${activeRecCount}/${clinicLicense.entitlements.maxReceptionists}).`,
+          );
+        }
+      } else if (currentRole === 'receptionist' && typeof tx.clinicMember.count === 'function') {
+        const activeMembersCount = await tx.clinicMember.count({
+          where: {
+            clinicId: managerMembership.clinicId,
+            status: 'active',
+            role: { not: 'receptionist' },
+          },
+        });
+        assertLimit(
+          clinicLicense.entitlements,
+          'maxMembers',
+          activeMembersCount,
+          `Limite de profissionais do consultório atingido (${activeMembersCount}/${clinicLicense.entitlements.maxMembers}).`,
+        );
+      }
+
+      await tx.clinicMember.update({
+        where: { id: target.id },
+        data: {
+          role: nextRole,
+          canManageFinance: nextFinance,
+          canManageAllAgendas: nextAllAgendas,
+        },
+      });
+
+      await recordClinicAuditLog(tx, {
+        clinicId: managerMembership.clinicId,
+        actorUserId: actorProfessionalId,
+        targetProfessionalId: target.professionalId,
+        entityType: 'member',
+        entityId: target.id,
+        action: 'member_permissions_updated',
+        metadata: {
+          role: nextRole,
+          canManageFinance: nextFinance,
+          canManageAllAgendas: nextAllAgendas,
+        },
+      });
+    };
+
+    if (typeof this.prisma.$transaction === 'function') {
+      await this.prisma.$transaction(async (rawTx) => {
+        await runInTx(rawTx as ClinicTx);
+      });
+    } else {
+      await runInTx(this.prisma as ClinicTx);
     }
-
-    await this.prisma.clinicMember.update({
-      where: { id: target.id },
-      data: {
-        role: nextRole,
-        canManageFinance: nextFinance,
-        canManageAllAgendas: nextAllAgendas,
-      },
-    });
-
-    await recordClinicAuditLog(this.prisma, {
-      clinicId: managerMembership.clinicId,
-      actorUserId: actorProfessionalId,
-      targetProfessionalId: target.professionalId,
-      entityType: 'member',
-      entityId: target.id,
-      action: 'member_permissions_updated',
-      metadata: {
-        role: nextRole,
-        canManageFinance: nextFinance,
-        canManageAllAgendas: nextAllAgendas,
-      },
-    });
 
     return this.getClinicWorkspace(actorProfessionalId);
   }
@@ -2370,7 +2482,10 @@ export class ClinicService {
     const clinicLicense = await this.entitlementsService.getClinicLicenseSnapshot(
       clinic.id,
     );
-    if (!clinicLicense.entitlements.canUseClinicPublicPage) {
+    if (
+      !clinicLicense.entitlements.canUseClinicPublicPage ||
+      !clinicLicense.access.isOperationalActive
+    ) {
       throw new ClinicError('Página da clínica não encontrada.', 404);
     }
 
@@ -2668,6 +2783,7 @@ export class ClinicService {
     const clinicLicense = await this.entitlementsService.getClinicLicenseSnapshot(
       membership.clinicId,
     );
+    assertSubscriptionOperational(clinicLicense.access);
     assertCapability(
       clinicLicense.entitlements,
       'canUseClinicLetterhead',
@@ -2761,6 +2877,7 @@ export class ClinicService {
     const clinicLicense = await this.entitlementsService.getClinicLicenseSnapshot(
       membership.clinicId,
     );
+    assertSubscriptionOperational(clinicLicense.access);
     assertCapability(
       clinicLicense.entitlements,
       'canUseClinicLetterhead',
@@ -2810,6 +2927,7 @@ export class ClinicService {
     const clinicLicense = await this.entitlementsService.getClinicLicenseSnapshot(
       membership.clinicId,
     );
+    assertSubscriptionOperational(clinicLicense.access);
     assertCapability(
       clinicLicense.entitlements,
       'canUseClinicLetterhead',

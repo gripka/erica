@@ -1632,8 +1632,8 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
 
       if (target.url === '/painel') {
         expect(res.headers['cache-control']).toBe('no-store');
-        expect(res.body).toContain('<link rel="stylesheet" href="/panel-base.css?v=41" />');
-        expect(res.body.indexOf('/panel-base.css?v=41')).toBeLessThan(
+        expect(res.body).toContain('<link rel="stylesheet" href="/panel-base.css?v=42" />');
+        expect(res.body.indexOf('/panel-base.css?v=42')).toBeLessThan(
           res.body.indexOf('/panel-motion.css?v=35'),
         );
         expect(res.body).not.toContain('<style>');
@@ -1642,7 +1642,7 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
         expect(res.body).toMatch(/<script\s+nonce="[^"]+"\s+type="application\/json"\s+id="vernapsi-boot">/);
         expect(res.body).toMatch(/<script\s+nonce="[^"]+"\s+src="\/vendor\/gsap\.min\.js\?v=1"><\/script>/);
         expect(res.body).toMatch(/<script\s+nonce="[^"]+"\s+src="\/vendor\/gsap-flip\.min\.js\?v=1"><\/script>/);
-        expect(res.body).toMatch(/<script\s+nonce="[^"]+"\s+src="\/panel-app\.js\?v=38"><\/script>/);
+        expect(res.body).toMatch(/<script\s+nonce="[^"]+"\s+src="\/panel-app\.js\?v=39"><\/script>/);
         expect(res.body.indexOf('/vendor/gsap.min.js?v=1')).toBeLessThan(res.body.indexOf('/panel-motion.js?v=15'));
         expect(res.body.indexOf('/vendor/gsap-flip.min.js?v=1')).toBeLessThan(res.body.indexOf('/panel-motion.js?v=15'));
         expect(res.body).not.toMatch(/cdnjs|jsdelivr|unpkg/i);
@@ -1687,7 +1687,7 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
     }
 
     // Versioned static assets return immutable long-lived Cache-Control
-    const versionedAppJs = await disabledApp.inject({ method: 'GET', url: '/panel-app.js?v=38' });
+    const versionedAppJs = await disabledApp.inject({ method: 'GET', url: '/panel-app.js?v=39' });
     expect(versionedAppJs.statusCode).toBe(200);
     expect(versionedAppJs.headers['content-type']).toContain('application/javascript');
     expect(versionedAppJs.headers['cache-control']).toBe('public, max-age=31536000, immutable');
@@ -1699,7 +1699,7 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
     expect(versionedAppJs.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
     const versionedAppJs304 = await disabledApp.inject({
       method: 'GET',
-      url: '/panel-app.js?v=38',
+      url: '/panel-app.js?v=39',
       headers: { 'if-none-match': String(versionedAppJs.headers['etag'] || '') },
     });
     expect(versionedAppJs304.statusCode).toBe(304);
@@ -1718,7 +1718,7 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
     expect(xssBootMatch![1]).toContain('\\u003c/script\\u003e');
     expect(xssBootMatch![1]).not.toContain('<');
 
-    const versionedBaseCss = await disabledApp.inject({ method: 'GET', url: '/panel-base.css?v=41' });
+    const versionedBaseCss = await disabledApp.inject({ method: 'GET', url: '/panel-base.css?v=42' });
     expect(versionedBaseCss.statusCode).toBe(200);
     expect(versionedBaseCss.headers['content-type']).toContain('text/css');
     expect(versionedBaseCss.headers['cache-control']).toBe('public, max-age=31536000, immutable');
@@ -1728,7 +1728,7 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
     expect(versionedBaseCss.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
     const versionedBaseCss304 = await disabledApp.inject({
       method: 'GET',
-      url: '/panel-base.css?v=41',
+      url: '/panel-base.css?v=42',
       headers: { 'if-none-match': String(versionedBaseCss.headers['etag'] || '') },
     });
     expect(versionedBaseCss304.statusCode).toBe(304);

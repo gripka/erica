@@ -1224,7 +1224,7 @@ describe('Etapa 4 — Página pública da clínica, Timbre compartilhado, Financ
     expect(finHtmlRes.body).toContain('id="cfr-save-btn"');
     expect(finHtmlRes.body).not.toMatch(/onclick\s*=/i);
 
-    const appJsRes = await app.inject({ method: 'GET', url: '/panel-app.js?v=38' });
+    const appJsRes = await app.inject({ method: 'GET', url: '/panel-app.js?v=39' });
     expect(appJsRes.statusCode).toBe(200);
     expect(appJsRes.body).toContain('data-action="open-clinic-finance-rule"');
     expect(appJsRes.body).toContain('openOverlay(cfrModal)');
@@ -1232,7 +1232,7 @@ describe('Etapa 4 — Página pública da clínica, Timbre compartilhado, Financ
     expect(appJsRes.body).not.toContain("document.getElementById('clinic-finance-rule-modal')");
 
     // Multi-profile overview containment: clinic pulse, receptionist day board, room/professional tags
-    const baseCssRes = await app.inject({ method: 'GET', url: '/panel-base.css?v=41' });
+    const baseCssRes = await app.inject({ method: 'GET', url: '/panel-base.css?v=42' });
     expect(baseCssRes.statusCode).toBe(200);
     expect(baseCssRes.body).toMatch(/\.ovw-workspace-card\s*\{[^}]*min-width:\s*0;[^}]*max-width:\s*100%;[^}]*overflow:\s*hidden;/);
     expect(baseCssRes.body).toMatch(/\.ovw-reception-board\s*\{[^}]*min-width:\s*0;[^}]*max-width:\s*100%;/);

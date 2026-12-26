@@ -4032,7 +4032,8 @@
       align-items: start;
     }
 
-    .settings-nav-group {
+    .settings-nav-group,
+    .pf-nav-group {
       font-size: 0.68rem;
       font-weight: 700;
       letter-spacing: 0.09em;
@@ -4046,7 +4047,8 @@
       cursor: default;
     }
 
-    .settings-nav-group:first-child {
+    .settings-nav-group:first-child,
+    .pf-nav-group:first-child {
       margin-top: 0;
       padding-top: 2px;
       border-top: none;
@@ -4057,7 +4059,7 @@
       appearance: none;
       text-align: left;
       margin-left: 4px;
-      padding: 9px 12px;
+      padding: 8px 12px;
       border-radius: 9px;
       border: 1px solid transparent;
       background: transparent;
@@ -4074,7 +4076,7 @@
       .settings-nav-btn:hover { background: var(--surface); border-color: var(--border); color: var(--primary); }
     }
     .pf-nav-btn.active,
-    .settings-nav-btn.active { background: rgba(19, 74, 49, 0.08); color: #134a31; border-color: transparent; font-weight: 600; }
+    .settings-nav-btn.active { background: #e8f1ec; color: #134a31; border-color: transparent; font-weight: 600; }
 
     .settings-link-preview {
       margin-top: 12px;
@@ -4118,7 +4120,8 @@
       }
       .pf-nav::-webkit-scrollbar,
       .settings-nav::-webkit-scrollbar { display: none; }
-      .settings-nav-group { display: none; }
+      .settings-nav-group,
+      .pf-nav-group { display: none; }
       .pf-nav-btn,
       .settings-nav-btn {
         margin-left: 0;
@@ -15246,6 +15249,7 @@ select:focus {
   }
 
   /* Hide redundant screen titles already shown in mobile topbar */
+  #tab-new-appointment > .section-header,
   #tab-agenda > .section-header > .section-title,
   #tab-requests > .section-header > div:first-child,
   #tab-finance > .section-header > div:first-child,
@@ -16221,9 +16225,151 @@ select:focus {
     box-sizing: border-box;
   }
 
+  #tab-overview,
+  #tab-new-appointment,
+  #tab-agenda,
+  #tab-requests,
+  #tab-patients,
+  #tab-finance,
+  #tab-availability,
+  #tab-shared-room,
+  #tab-clinic,
   #tab-settings,
   #tab-patient-form {
-    margin-inline: auto;
+    margin-inline: 0;
+  }
+}
+
+.panel-page-head {
+  margin-bottom: 18px;
+  align-items: flex-start;
+}
+
+.panel-page-sub {
+  margin: 4px 0 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+/* ---------- Settings & Patient Form unified left-rail + 236px sticky nav ---------- */
+@media (min-width: 961px) {
+  #tab-settings {
+    max-width: 1760px;
+    margin-inline: 0;
+  }
+
+  #tab-settings .settings-grid {
+    grid-template-columns: 236px minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  #tab-settings .settings-nav {
+    position: sticky;
+    top: 20px;
+  }
+
+  #settings-form {
+    min-width: 0;
+    width: 100%;
+  }
+
+  #settings-form > .form-block:not(.cfg-has-preview):not(.cfg-is-wide-pane) {
+    max-width: 980px;
+  }
+
+  #settings-footer {
+    max-width: 980px;
+  }
+
+  #tab-patient-form {
+    max-width: 1760px;
+    margin-inline: 0;
+  }
+
+  #tab-patient-form .patient-profile-grid {
+    grid-template-columns: 236px minmax(0, 1280px);
+    gap: 24px;
+    align-items: start;
+  }
+
+  #tab-patient-form .pf-nav {
+    position: sticky;
+    top: 20px;
+  }
+
+  #tab-patient-form .pf-content-col {
+    min-width: 0;
+    max-width: 1280px;
+    width: 100%;
+  }
+}
+
+@media (max-width: 1559px) {
+  .cfg-split-main {
+    display: contents;
+  }
+}
+
+@media (min-width: 1560px) {
+  #settings-form > .form-block.cfg-has-preview {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(0, 920px) minmax(340px, 440px);
+    gap: 24px;
+    align-items: start;
+  }
+
+  #settings-form > .form-block.cfg-has-preview.hidden {
+    display: none;
+  }
+
+  #settings-form > .form-block.cfg-has-preview > .cfg-split-main {
+    display: block;
+    background: #ffffff;
+    border: 1px solid var(--vm-surface-border);
+    border-radius: var(--radius-card, 14px);
+    padding: 24px;
+    min-width: 0;
+  }
+
+  #settings-form > .form-block.cfg-has-preview > .cfg-patient-preview-wrap,
+  #settings-form > .form-block.cfg-has-preview > .settings-link-preview {
+    position: sticky;
+    top: 20px;
+    margin-top: 0;
+    background: #ffffff;
+    border: 1px solid var(--vm-surface-border);
+    border-radius: var(--radius-card, 14px);
+    padding: 20px;
+    min-width: 0;
+  }
+
+  #settings-form > .form-block.cfg-is-wide-pane {
+    max-width: 1384px;
+  }
+
+  #settings-footer {
+    max-width: 920px;
+  }
+}
+
+/* ---------- New Appointment 2-col (Notebook/FHD) & 3-col (QuadHD/4K) ---------- */
+@media (min-width: 1180px) and (max-width: 1679px) {
+  #tab-new-appointment {
+    max-width: 1560px;
+    margin-inline: 0;
+  }
+
+  #tab-new-appointment .new-appt-grid {
+    grid-template-columns: minmax(0, 1.25fr) minmax(340px, 0.85fr);
+    gap: 22px;
+    align-items: start;
   }
 }
 
@@ -16237,14 +16383,52 @@ select:focus {
   #tab-shared-room,
   #tab-clinic {
     max-width: 2360px;
-    margin-inline: auto;
+    margin-inline: 0;
   }
 
-  #tab-settings,
-  #tab-patient-form,
   #tab-new-appointment {
-    max-width: var(--panel-reading-max);
-    margin-inline: auto;
+    max-width: 1960px;
+    margin-inline: 0;
+  }
+
+  #tab-new-appointment .new-appt-grid {
+    grid-template-columns: minmax(560px, 1.05fr) minmax(680px, 1.35fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  #nc-visual-planner {
+    display: grid;
+    grid-template-columns: 330px minmax(340px, 1fr);
+    gap: 20px;
+    align-items: start;
+    position: sticky;
+    top: 20px;
+  }
+
+  #nc-visual-planner .nc-mini-cal {
+    border-bottom: 0;
+    padding-bottom: 0;
+    padding-right: 16px;
+    border-right: 1px solid var(--vm-divider);
+  }
+
+  #nc-visual-planner .nc-day-timeline-box {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  #nc-visual-planner .nc-day-timeline {
+    min-height: 480px;
+    max-height: calc(100vh - 210px);
+  }
+}
+
+@media (max-width: 960px) {
+  .pf-nav-group {
+    display: none;
   }
 }
 
