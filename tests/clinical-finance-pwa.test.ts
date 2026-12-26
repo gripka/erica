@@ -915,7 +915,7 @@ describe('Rotina Clínica, Financeiro BR & PWA (VernaPsi)', () => {
     expect(swRes.headers['content-type']).toContain('application/javascript');
     expect(swRes.headers['cache-control']).toBe('no-cache');
     expect(swRes.headers['service-worker-allowed']).toBe('/');
-    expect(swRes.body).toContain("vernapsi-static-v62");
+    expect(swRes.body).toContain("vernapsi-static-v63");
     expect(swRes.body).toContain("/panel-base.css?v=42");
     expect(swRes.body).toContain("/panel-motion.css?v=35");
     expect(swRes.body).toContain("/vendor/gsap.min.js?v=1");
@@ -923,7 +923,7 @@ describe('Rotina Clínica, Financeiro BR & PWA (VernaPsi)', () => {
     expect(swRes.body).toContain("/vendor/gsap-scrolltrigger.min.js?v=1");
     expect(swRes.body).toContain("/landing-home.js?v=4");
     expect(swRes.body).toContain("/panel-motion.js?v=15");
-    expect(swRes.body).toContain("/panel-app.js?v=41");
+    expect(swRes.body).toContain("/panel-app.js?v=42");
     expect(swRes.body).toContain("/panel-editor.css?v=1");
     expect(swRes.body).toContain("/panel-editor.js?v=1");
     expect(swRes.body).toContain("path.startsWith('/api/')");

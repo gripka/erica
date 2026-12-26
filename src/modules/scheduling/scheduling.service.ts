@@ -8,6 +8,7 @@ import {
   CreatedCalendarEvent,
   CreateDedicatedGoogleCalendarInput,
   GoogleCalendarListItem,
+  GoogleSyncStatus,
   TimeSlot,
   UpdateGoogleCalendarColorInput,
 } from '../../providers/calendar/calendar.provider';
@@ -286,7 +287,12 @@ export class SchedulingService {
     endsAt: Date;
     modality?: AppointmentModality;
     notes?: string | null;
-  }): Promise<{ googleEventId: string | null; meetingUrl?: string | null }> {
+  }): Promise<{
+    googleEventId: string | null;
+    meetingUrl?: string | null;
+    googleSyncStatus?: GoogleSyncStatus;
+    googleSyncError?: string | null;
+  }> {
     const provider = this.getCalendarProvider(params.professional);
     if (!provider.updateEvent) {
       return { googleEventId: params.googleEventId ?? null };
@@ -313,7 +319,12 @@ export class SchedulingService {
     endsAt: Date;
     modality?: AppointmentModality;
     notes?: string | null;
-  }): Promise<{ googleEventId: string | null; meetingUrl: string | null }> {
+  }): Promise<{
+    googleEventId: string | null;
+    meetingUrl: string | null;
+    googleSyncStatus?: GoogleSyncStatus;
+    googleSyncError?: string | null;
+  }> {
     const provider = this.getCalendarProvider(params.professional);
     if (!provider.syncApprovedEvent) {
       return { googleEventId: null, meetingUrl: null };

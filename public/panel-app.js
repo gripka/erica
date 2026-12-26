@@ -3676,8 +3676,33 @@
         }
       }
 
+      function syncGoogleReconnectBanner(profile) {
+        var banner = document.getElementById('gcal-reconnect-banner');
+        if (!banner) return;
+        if (!profile || !profile.googleNeedsReconnect) {
+          banner.classList.add('hidden');
+          banner.innerHTML = '';
+          return;
+        }
+        banner.classList.remove('hidden');
+        banner.innerHTML =
+          '<span><strong>Google Calendar:</strong> Sua conexão com o Google Calendar expirou. Reconecte nas configurações para voltar a sincronizar e gerar links do Meet.</span>' +
+          '<span style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+            '<button type="button" class="btn btn-secondary btn-sm" data-action="open-gcal-cfg">Abrir configurações</button>' +
+            '<a class="btn btn-primary btn-sm" href="/auth/google">Reconectar agora</a>' +
+          '</span>';
+        var openCfgBtn = banner.querySelector('[data-action="open-gcal-cfg"]');
+        if (openCfgBtn) {
+          openCfgBtn.addEventListener('click', function () {
+            switchTab('settings');
+            switchSettingsPane('gcal');
+          });
+        }
+      }
+
       function renderProfileHeader() {
         var p = state.profile;
+        syncGoogleReconnectBanner(p);
         var displayName = (p.displayName || p.name || 'Profissional').trim();
         var initials = p.initials || computeProfileInitials(displayName);
         el.topName.textContent = displayName;
@@ -4355,7 +4380,11 @@
               var res = await apiFetch('/api/panel/appointments/' + encodeURIComponent(appt.id) + '/approve', {
                 method: 'POST'
               });
-              showAlert('Pedido aprovado e consulta confirmada.', 'ok');
+              if (res && Array.isArray(res.warnings) && res.warnings.length > 0) {
+                showAlert(res.warnings.map(function (w) { return w.message; }).filter(Boolean).join(' '), 'warn');
+              } else {
+                showAlert('Pedido aprovado e consulta confirmada.', 'ok');
+              }
               if (onRefresh) await onRefresh(res, 'approve');
               pulseEntityById(appt.id);
             }

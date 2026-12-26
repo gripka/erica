@@ -78,6 +78,8 @@ model Professional {
   googleRefreshTokenEnc   String?              @map("google_refresh_token_enc")
   googleTokenExpiresAt    DateTime?            @map("google_token_expires_at") @db.Timestamptz(3)
   googleCalendarConnected     Boolean              @default(false) @map("google_calendar_connected")
+  googleNeedsReconnect        Boolean              @default(false) @map("google_needs_reconnect")
+  googleLastSyncError         String?              @map("google_last_sync_error") @db.VarChar(80)
   autoCreateGoogleMeet        Boolean              @default(false) @map("auto_create_google_meet")
   googleCalendarReminders     Json?                @map("google_calendar_reminders")
   invitePatientToGoogleEvent  Boolean              @default(false) @map("invite_patient_to_google_event")
@@ -136,6 +138,7 @@ model Professional {
   createdAccessCodes    AccessInviteCode[]     @relation("AccessCodeCreator")
   accessCodeRedemptions AccessInviteRedemption[]
   professionalHolidays  ProfessionalHoliday[]
+  integrationOutbox     IntegrationOutbox[]
 
   @@index([role, accountStatus])
   @@index([accountStatus, createdAt])
@@ -250,6 +253,8 @@ model Appointment {
   status              AppointmentStatus   @default(CONFIRMED)
   modality            AppointmentModality @default(ONLINE)
   googleEventId       String?             @map("google_event_id")
+  googleSyncStatus    String              @default("NOT_APPLICABLE") @map("google_sync_status") @db.VarChar(24)
+  googleSyncError     String?             @map("google_sync_error") @db.VarChar(80)
   meetingUrl          String?           @map("meeting_url")
   notes               String?
   sessionTranscript   String?           @map("session_transcript")
@@ -286,6 +291,7 @@ model Appointment {
   clinic             Clinic?             @relation(fields: [clinicId], references: [id], onDelete: SetNull)
   clinicalEvolutions ClinicalEvolution[]
   packageEvents      PatientPackageEvent[]
+  integrationOutbox  IntegrationOutbox[]
 
   @@index([professionalId, startsAt, status])
   @@index([professionalId, paymentStatus, startsAt])
@@ -952,4 +958,28 @@ model IdempotencyKey {
   @@unique([scope, actorKey, idempotencyKey], map: "uq_idempotency_scope_actor_key")
   @@index([expiresAt], map: "idx_idempotency_keys_expires_at")
   @@map("idempotency_keys")
+}
+
+model IntegrationOutbox {
+  id             String   @id @default(uuid()) @db.Uuid
+  kind           String   @db.VarChar(32)
+  action         String   @db.VarChar(64)
+  professionalId String?  @map("professional_id") @db.Uuid
+  appointmentId  String?  @map("appointment_id") @db.Uuid
+  dedupeKey      String?  @map("dedupe_key") @db.VarChar(160)
+  payload        Json     @default("{}") @db.JsonB
+  status         String   @default("PENDING") @db.VarChar(16)
+  attempts       Int      @default(0)
+  maxAttempts    Int      @default(4) @map("max_attempts")
+  nextRunAt      DateTime @default(now()) @map("next_run_at") @db.Timestamptz(3)
+  lastError      String?  @map("last_error") @db.VarChar(240)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  professional Professional? @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  appointment  Appointment?  @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+
+  @@index([status, nextRunAt, createdAt], map: "idx_integration_outbox_due")
+  @@index([professionalId, createdAt], map: "idx_integration_outbox_prof")
+  @@map("integration_outbox")
 }

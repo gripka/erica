@@ -13,6 +13,7 @@ import {
   SESSION_COOKIE_NAME,
 } from '../../src/modules/auth/auth.service';
 import { ROOM_CONFLICT_MESSAGE } from '../../src/lib/db-conflicts';
+import { IntegrationOutboxService } from '../../src/lib/integration-outbox';
 
 const rawTestDbUrl = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL || '';
 
@@ -74,6 +75,7 @@ describe('Onda 1A — Integração real PostgreSQL: concorrência, rollback e id
   const createdClinicIds: string[] = [];
   const createdProfIds: string[] = [];
   const createdIdempotencyKeys: string[] = [];
+  const createdOutboxIds: string[] = [];
 
   async function createAuthenticatedProfessional(options: {
     name: string;
@@ -156,12 +158,20 @@ describe('Onda 1A — Integração real PostgreSQL: concorrência, rollback e id
     if (app) {
       await app.close();
     }
+    if (createdOutboxIds.length > 0) {
+      await prisma.integrationOutbox
+        .deleteMany({ where: { id: { in: createdOutboxIds } } })
+        .catch(() => undefined);
+    }
     if (createdIdempotencyKeys.length > 0) {
       await prisma.idempotencyKey
         .deleteMany({ where: { idempotencyKey: { in: createdIdempotencyKeys } } })
         .catch(() => undefined);
     }
     if (createdProfIds.length > 0) {
+      await prisma.integrationOutbox
+        .deleteMany({ where: { professionalId: { in: createdProfIds } } })
+        .catch(() => undefined);
       await prisma.clinicalEvolution.deleteMany({
         where: { professionalId: { in: createdProfIds } },
       });
@@ -772,5 +782,69 @@ describe('Onda 1A — Integração real PostgreSQL: concorrência, rollback e id
 
     const updatedWl = await prisma.patient.findUnique({ where: { id: wlOnline.id } });
     expect(updatedWl?.waitingList).toBe(false);
+  });
+
+  it('7) integration_outbox: falha transitória fica PENDING e dois workers concorrentes (FOR UPDATE SKIP LOCKED) processam exatamente uma vez', async () => {
+    await prisma.integrationOutbox.deleteMany({
+      where: { status: 'PENDING' },
+    });
+    const outboxA = new IntegrationOutboxService(prisma);
+    const outboxB = new IntegrationOutboxService(prisma);
+
+    let sendCount = 0;
+    let shouldFail = true;
+
+    const handler = async () => {
+      if (shouldFail) {
+        throw new Error('Resend HTTP 503');
+      }
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      sendCount += 1;
+    };
+
+    outboxA.registerHandler('EMAIL_SEND', handler);
+    outboxB.registerHandler('EMAIL_SEND', handler);
+
+    const dedupeKey = `int-outbox-${randomUUID()}`;
+    const firstAttempt = await outboxA.enqueueAndAttemptOnce({
+      kind: 'EMAIL_SEND',
+      action: 'integration_test_email',
+      dedupeKey,
+      payload: {
+        to: 'paciente@vernapsi-test.local',
+        subject: 'Teste Outbox Real',
+        text: 'Corpo de teste',
+      },
+      maxAttempts: 4,
+    });
+
+    expect(firstAttempt.queued).toBe(true);
+    expect(firstAttempt.succeeded).toBe(false);
+    expect(firstAttempt.jobId).toBeTruthy();
+    createdOutboxIds.push(firstAttempt.jobId!);
+
+    const pendingRow = await prisma.integrationOutbox.findUnique({
+      where: { id: firstAttempt.jobId! },
+    });
+    expect(pendingRow?.status).toBe('PENDING');
+    expect(pendingRow?.attempts).toBe(1);
+
+    // Move past backoff window and race two independent workers
+    shouldFail = false;
+    const futureNow = new Date(Date.now() + 5 * 60 * 1000);
+    const [resA, resB] = await Promise.all([
+      outboxA.processPendingOutboxBatch(10, futureNow),
+      outboxB.processPendingOutboxBatch(10, futureNow),
+    ]);
+
+    expect(resA.claimed + resB.claimed).toBe(1);
+    expect(resA.succeeded + resB.succeeded).toBe(1);
+    expect(sendCount).toBe(1);
+
+    const doneRow = await prisma.integrationOutbox.findUnique({
+      where: { id: firstAttempt.jobId! },
+    });
+    expect(doneRow?.status).toBe('DONE');
+    expect(doneRow?.lastError).toBeNull();
   });
 });

@@ -384,6 +384,8 @@ export class AuthService {
             : {}),
           googleTokenExpiresAt: exchange.expiresAt,
           googleCalendarConnected: true,
+          googleNeedsReconnect: false,
+          googleLastSyncError: null,
           calendarProvider: CalendarProviderType.GOOGLE,
           googleCalendarId: existing.googleCalendarId ?? 'primary',
           ...(promoteViaBootstrap

@@ -19,3 +19,7 @@ tmp/
 secrets/
 credentials/*.json
 *service-account*.json
+
+# Playwright artifacts
+test-results/
+playwright-report/

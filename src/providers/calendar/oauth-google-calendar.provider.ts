@@ -6,6 +6,11 @@ import { MAX_OFFERED_DAYS } from '../../config/constants';
 import { decryptSecret, encryptSecret } from '../../lib/crypto';
 import { dateOnlyIsoToUtcDate } from '../../lib/date';
 import {
+  IntegrationOutboxService,
+  OutboxJobRow,
+  PermanentOutboxError,
+} from '../../lib/integration-outbox';
+import {
   BusyAppointmentInput,
   calculateAvailableDays,
   calculateSlotsForDate,
@@ -170,6 +175,109 @@ const defaultLogger: CalendarLogger = {
   },
 };
 
+export function isGoogleRevokedTokenError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    const raw = String(error ?? '').toLowerCase();
+    return (
+      raw.includes('invalid_grant') ||
+      raw.includes('token has been expired or revoked') ||
+      raw.includes('invalid_credentials')
+    );
+  }
+  const status = getHttpStatusCode(error);
+  if (status === 401) {
+    return true;
+  }
+  const errObj = error as {
+    message?: unknown;
+    code?: unknown;
+    response?: {
+      data?: {
+        error?: unknown;
+        error_description?: unknown;
+      };
+    };
+  };
+  const parts = [
+    typeof errObj.message === 'string' ? errObj.message : '',
+    typeof errObj.code === 'string' ? errObj.code : '',
+    typeof errObj.response?.data?.error === 'string' ? errObj.response.data.error : '',
+    typeof errObj.response?.data?.error === 'object' && errObj.response?.data?.error
+      ? JSON.stringify(errObj.response.data.error)
+      : '',
+    typeof errObj.response?.data?.error_description === 'string'
+      ? errObj.response.data.error_description
+      : '',
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  return (
+    parts.includes('invalid_grant') ||
+    parts.includes('token has been expired or revoked') ||
+    parts.includes('invalid_credentials') ||
+    parts.includes('unauthenticated')
+  );
+}
+
+export function sanitizeGoogleSyncErrorCode(error: unknown): string {
+  if (isGoogleRevokedTokenError(error)) return 'invalid_grant';
+  if (error instanceof GoogleCalendarNotFoundError || isGoogleNotFoundError(error)) {
+    return 'calendar_not_found';
+  }
+  if (error instanceof GoogleCalendarScopeError) {
+    return 'insufficient_scope';
+  }
+  const status = getHttpStatusCode(error);
+  if (status === 429) return 'http_429';
+  if (status === 408 || status === 504) return 'timeout';
+  if (typeof status === 'number' && status >= 500) return 'http_5xx';
+  if (typeof status === 'number' && status >= 400 && status < 500) return 'http_4xx';
+
+  const msg = (error instanceof Error ? error.message : String(error ?? '')).toLowerCase();
+  if (msg.includes('tempo esgotado') || msg.includes('timeout') || msg.includes('abort')) {
+    return 'timeout';
+  }
+  if (msg.includes('econn') || msg.includes('enotfound') || msg.includes('socket') || msg.includes('network')) {
+    return 'network_error';
+  }
+  return 'sync_error';
+}
+
+function isPermanentGoogleSyncError(error: unknown): boolean {
+  if (isGoogleRevokedTokenError(error)) return true;
+  if (error instanceof GoogleCalendarNotFoundError || isGoogleNotFoundError(error)) return true;
+  if (error instanceof GoogleCalendarScopeError) return true;
+  const status = getHttpStatusCode(error);
+  if (typeof status === 'number' && status >= 400 && status < 500 && status !== 408 && status !== 429) {
+    return true;
+  }
+  return false;
+}
+
+const DEFAULT_OAUTH_REFRESH_TIMEOUT_MS = 5500;
+
+async function withPromiseTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  label: string,
+): Promise<T> {
+  if (timeoutMs <= 0) {
+    return promise;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(label)), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 function getHttpStatusCode(error: unknown): number | undefined {
   if (!error || typeof error !== 'object') {
     return undefined;
@@ -292,7 +400,11 @@ export function createPrismaOAuthCalendarApiFactory(params: {
       !accessToken || (expiresAtMs > 0 && Date.now() >= expiresAtMs - 60_000);
 
     if (needsRefresh && refreshToken) {
-      const refreshed = await oauth2Client.refreshAccessToken();
+      const refreshed = await withPromiseTimeout(
+        oauth2Client.refreshAccessToken(),
+        DEFAULT_OAUTH_REFRESH_TIMEOUT_MS,
+        'Tempo esgotado ao renovar token OAuth do Google Calendar',
+      );
       oauth2Client.setCredentials(refreshed.credentials);
       await persistTokens(refreshed.credentials);
     }
@@ -590,10 +702,13 @@ export function isGoogleFamilyCalendar(id: string): boolean {
 export interface OAuthGoogleCalendarProviderOptions {
   freeBusyCacheTtlMs?: number;
   freeBusyTimeoutMs?: number;
+  writeTimeoutMs?: number;
+  outbox?: IntegrationOutboxService;
 }
 
 const DEFAULT_FREEBUSY_CACHE_TTL_MS = 3 * 60 * 1000;
 const DEFAULT_FREEBUSY_TIMEOUT_MS = 3500;
+const DEFAULT_WRITE_TIMEOUT_MS = 5500;
 
 interface FreeBusyCacheEntry {
   professionalId: string;
@@ -610,6 +725,8 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
   private readonly missingCalendarByProfessionalId = new Map<string, string>();
   private readonly freeBusyCacheTtlMs: number;
   private readonly freeBusyTimeoutMs: number;
+  private readonly writeTimeoutMs: number;
+  private readonly outbox?: IntegrationOutboxService;
 
   constructor(
     private readonly prisma: PrismaClient,
@@ -624,6 +741,57 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
       options?.freeBusyCacheTtlMs ?? DEFAULT_FREEBUSY_CACHE_TTL_MS;
     this.freeBusyTimeoutMs =
       options?.freeBusyTimeoutMs ?? DEFAULT_FREEBUSY_TIMEOUT_MS;
+    this.writeTimeoutMs =
+      options?.writeTimeoutMs ?? DEFAULT_WRITE_TIMEOUT_MS;
+    this.outbox = options?.outbox;
+  }
+
+  private needsReconnect(professional: Professional): boolean {
+    return Boolean((professional as { googleNeedsReconnect?: boolean }).googleNeedsReconnect);
+  }
+
+  private async runWithWriteTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
+    return withPromiseTimeout(promise, this.writeTimeoutMs, label);
+  }
+
+  private async markProfessionalNeedsReconnect(
+    professionalId: string,
+    errorCode: string,
+  ): Promise<void> {
+    if (typeof this.prisma.professional?.updateMany !== 'function') {
+      return;
+    }
+    await this.prisma.professional
+      .updateMany({
+        where: { id: professionalId },
+        data: {
+          googleNeedsReconnect: true,
+          googleLastSyncError: errorCode.slice(0, 80),
+        },
+      })
+      .catch(() => undefined);
+  }
+
+  private async updateAppointmentSyncState(
+    appointmentId: string,
+    status: 'NOT_APPLICABLE' | 'SYNCED' | 'PENDING' | 'FAILED',
+    errorCode: string | null,
+    extra?: { googleEventId?: string | null; meetingUrl?: string | null },
+  ): Promise<void> {
+    if (typeof this.prisma.appointment?.updateMany !== 'function') {
+      return;
+    }
+    await this.prisma.appointment
+      .updateMany({
+        where: { id: appointmentId },
+        data: {
+          googleSyncStatus: status,
+          googleSyncError: errorCode ? errorCode.slice(0, 80) : null,
+          ...(extra?.googleEventId !== undefined ? { googleEventId: extra.googleEventId } : {}),
+          ...(extra?.meetingUrl !== undefined ? { meetingUrl: extra.meetingUrl } : {}),
+        },
+      })
+      .catch(() => undefined);
   }
 
   private getCalendarId(professional: Professional): string {
@@ -806,7 +974,7 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
       range.timeMax,
     );
 
-    if (!professional.googleCalendarConnected) {
+    if (!professional.googleCalendarConnected || this.needsReconnect(professional)) {
       return agendaBusy;
     }
 
@@ -1013,7 +1181,7 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
       return [];
     }
 
-    if (!professional.googleCalendarConnected) {
+    if (!professional.googleCalendarConnected || this.needsReconnect(professional)) {
       return this.localProvider.getAvailableDays(professional, maxDays, now);
     }
 
@@ -1108,7 +1276,7 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
       return [];
     }
 
-    if (!professional.googleCalendarConnected) {
+    if (!professional.googleCalendarConnected || this.needsReconnect(professional)) {
       return this.localProvider.getAvailableSlots(professional, dateIso, now);
     }
 
@@ -1212,6 +1380,16 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
       return this.localProvider.createEvent(input);
     }
 
+    if (this.needsReconnect(professional)) {
+      const localOnly = await this.localProvider.createEvent(input);
+      await this.updateAppointmentSyncState(localOnly.appointmentId, 'FAILED', 'invalid_grant');
+      return {
+        ...localOnly,
+        googleSyncStatus: 'FAILED',
+        googleSyncError: 'invalid_grant',
+      };
+    }
+
     let api: OAuthGoogleCalendarApi | null = null;
     try {
       const freeBusy = await this.queryFreeBusyWithCache(professional, {
@@ -1234,10 +1412,20 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
       if (error instanceof SlotUnavailableError) {
         throw error;
       }
+      if (isGoogleRevokedTokenError(error)) {
+        await this.markProfessionalNeedsReconnect(professional.id, 'invalid_grant');
+        const localOnly = await this.localProvider.createEvent(input);
+        await this.updateAppointmentSyncState(localOnly.appointmentId, 'FAILED', 'invalid_grant');
+        return {
+          ...localOnly,
+          googleSyncStatus: 'FAILED',
+          googleSyncError: 'invalid_grant',
+        };
+      }
       this.logger.error(
         {
           professionalSlug: professional.slug,
-          err: error instanceof Error ? error.message : String(error),
+          err: sanitizeGoogleSyncErrorCode(error),
         },
         'Falha ao verificar FreeBusy no Google Calendar OAuth antes do agendamento (mantendo fluxo local)',
       );
@@ -1266,14 +1454,24 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
     });
 
     try {
-      const calendarApi = api ?? (await this.apiFactory(professional));
-      const { eventId, meetingUrl } = await calendarApi.insertEvent(insertPayload);
+      const calendarApi =
+        api ??
+        (await this.runWithWriteTimeout(
+          this.apiFactory(professional),
+          'Tempo esgotado ao autenticar no Google Calendar',
+        ));
+      const { eventId, meetingUrl } = await this.runWithWriteTimeout(
+        calendarApi.insertEvent(insertPayload),
+        'Tempo esgotado ao criar evento no Google Calendar',
+      );
 
       await this.prisma.appointment.update({
         where: { id: localEvent.appointmentId },
         data: {
           googleEventId: eventId,
           meetingUrl,
+          googleSyncStatus: 'SYNCED',
+          googleSyncError: null,
         },
       });
 
@@ -1281,8 +1479,20 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
         ...localEvent,
         googleEventId: eventId,
         meetingUrl,
+        googleSyncStatus: 'SYNCED',
+        googleSyncError: null,
       };
     } catch (error) {
+      const errCode = sanitizeGoogleSyncErrorCode(error);
+      if (isGoogleRevokedTokenError(error)) {
+        await this.markProfessionalNeedsReconnect(professional.id, 'invalid_grant');
+        await this.updateAppointmentSyncState(localEvent.appointmentId, 'FAILED', 'invalid_grant');
+        return {
+          ...localEvent,
+          googleSyncStatus: 'FAILED',
+          googleSyncError: 'invalid_grant',
+        };
+      }
       // Do NOT roll back local PostgreSQL booking if Google Calendar fails temporarily
       if (
         (error instanceof GoogleCalendarNotFoundError ||
@@ -1291,27 +1501,58 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
       ) {
         this.markMissingCalendar(professional.id, insertPayload.calendarId);
       }
+      const permanent = isPermanentGoogleSyncError(error);
+      await this.updateAppointmentSyncState(
+        localEvent.appointmentId,
+        permanent ? 'FAILED' : 'PENDING',
+        errCode,
+      );
+      if (!permanent && this.outbox?.isAvailable()) {
+        await this.outbox.enqueue({
+          kind: 'GOOGLE_SYNC',
+          action: 'google_create',
+          professionalId: professional.id,
+          appointmentId: localEvent.appointmentId,
+          dedupeKey: `gcal:create:${localEvent.appointmentId}`,
+          payload: { appointmentId: localEvent.appointmentId },
+        });
+      }
       this.logger.error(
         {
           appointmentId: localEvent.appointmentId,
           professionalSlug: professional.slug,
-          err: error instanceof Error ? error.message : String(error),
+          errCode,
+          permanent,
         },
         'Falha ao criar evento no Google Calendar OAuth (agendamento local preservado)',
       );
-      return localEvent;
+      return {
+        ...localEvent,
+        googleSyncStatus: permanent ? 'FAILED' : 'PENDING',
+        googleSyncError: errCode,
+      };
     }
   }
 
   async syncApprovedEvent(
     input: SyncApprovedEventInput,
-  ): Promise<{ googleEventId: string | null; meetingUrl: string | null }> {
+  ): Promise<{
+    googleEventId: string | null;
+    meetingUrl: string | null;
+    googleSyncStatus?: 'NOT_APPLICABLE' | 'SYNCED' | 'PENDING' | 'FAILED';
+    googleSyncError?: string | null;
+  }> {
     const professional = await this.prisma.professional.findUnique({
       where: { id: input.professionalId },
     });
 
     if (!professional || !professional.isActive || !professional.googleCalendarConnected) {
-      return { googleEventId: null, meetingUrl: null };
+      return { googleEventId: null, meetingUrl: null, googleSyncStatus: 'NOT_APPLICABLE', googleSyncError: null };
+    }
+
+    if (this.needsReconnect(professional)) {
+      await this.updateAppointmentSyncState(input.appointmentId, 'FAILED', 'invalid_grant');
+      return { googleEventId: null, meetingUrl: null, googleSyncStatus: 'FAILED', googleSyncError: 'invalid_grant' };
     }
 
     if (typeof this.prisma.appointment?.findUnique === 'function') {
@@ -1325,6 +1566,8 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
         return {
           googleEventId: existingAppt.googleEventId,
           meetingUrl: existingAppt.meetingUrl ?? null,
+          googleSyncStatus: 'SYNCED',
+          googleSyncError: null,
         };
       }
     }
@@ -1340,14 +1583,22 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
     });
 
     try {
-      const api = await this.apiFactory(professional);
-      const { eventId, meetingUrl } = await api.insertEvent(insertPayload);
+      const api = await this.runWithWriteTimeout(
+        this.apiFactory(professional),
+        'Tempo esgotado ao autenticar no Google Calendar',
+      );
+      const { eventId, meetingUrl } = await this.runWithWriteTimeout(
+        api.insertEvent(insertPayload),
+        'Tempo esgotado ao criar evento aprovado no Google Calendar',
+      );
 
       await this.prisma.appointment.update({
         where: { id: input.appointmentId },
         data: {
           googleEventId: eventId,
           meetingUrl,
+          googleSyncStatus: 'SYNCED',
+          googleSyncError: null,
         },
       });
       this.invalidateFreeBusyCache(professional.id);
@@ -1355,8 +1606,16 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
       return {
         googleEventId: eventId,
         meetingUrl,
+        googleSyncStatus: 'SYNCED',
+        googleSyncError: null,
       };
     } catch (error) {
+      const errCode = sanitizeGoogleSyncErrorCode(error);
+      if (isGoogleRevokedTokenError(error)) {
+        await this.markProfessionalNeedsReconnect(professional.id, 'invalid_grant');
+        await this.updateAppointmentSyncState(input.appointmentId, 'FAILED', 'invalid_grant');
+        return { googleEventId: null, meetingUrl: null, googleSyncStatus: 'FAILED', googleSyncError: 'invalid_grant' };
+      }
       if (
         (error instanceof GoogleCalendarNotFoundError ||
           isGoogleNotFoundError(error)) &&
@@ -1364,25 +1623,52 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
       ) {
         this.markMissingCalendar(professional.id, insertPayload.calendarId);
       }
+      const permanent = isPermanentGoogleSyncError(error);
+      await this.updateAppointmentSyncState(
+        input.appointmentId,
+        permanent ? 'FAILED' : 'PENDING',
+        errCode,
+      );
+      if (!permanent && this.outbox?.isAvailable()) {
+        await this.outbox.enqueue({
+          kind: 'GOOGLE_SYNC',
+          action: 'google_create',
+          professionalId: professional.id,
+          appointmentId: input.appointmentId,
+          dedupeKey: `gcal:create:${input.appointmentId}`,
+          payload: { appointmentId: input.appointmentId },
+        });
+      }
       this.logger.error(
         {
           appointmentId: input.appointmentId,
           professionalSlug: professional.slug,
-          err: error instanceof Error ? error.message : String(error),
+          errCode,
+          permanent,
         },
         'Falha ao sincronizar evento aprovado no Google Calendar OAuth',
       );
-      return { googleEventId: null, meetingUrl: null };
+      return {
+        googleEventId: null,
+        meetingUrl: null,
+        googleSyncStatus: permanent ? 'FAILED' : 'PENDING',
+        googleSyncError: errCode,
+      };
     }
   }
 
   async updateEvent(
     input: UpdateCalendarEventInput,
-  ): Promise<{ googleEventId: string | null; meetingUrl?: string | null }> {
+  ): Promise<{
+    googleEventId: string | null;
+    meetingUrl?: string | null;
+    googleSyncStatus?: 'NOT_APPLICABLE' | 'SYNCED' | 'PENDING' | 'FAILED';
+    googleSyncError?: string | null;
+  }> {
     this.invalidateFreeBusyCache(input.professionalId);
 
     if (!input.googleEventId) {
-      return { googleEventId: null };
+      return { googleEventId: null, googleSyncStatus: 'NOT_APPLICABLE', googleSyncError: null };
     }
 
     const professional = await this.prisma.professional.findUnique({
@@ -1390,7 +1676,12 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
     });
 
     if (!professional || !professional.isActive || !professional.googleCalendarConnected) {
-      return { googleEventId: input.googleEventId };
+      return { googleEventId: input.googleEventId, googleSyncStatus: 'NOT_APPLICABLE', googleSyncError: null };
+    }
+
+    if (this.needsReconnect(professional)) {
+      await this.updateAppointmentSyncState(input.appointmentId, 'FAILED', 'invalid_grant');
+      return { googleEventId: input.googleEventId, googleSyncStatus: 'FAILED', googleSyncError: 'invalid_grant' };
     }
 
     const insertPayload = this.buildEventInsertPayload({
@@ -1404,37 +1695,74 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
     });
 
     try {
-      const api = await this.apiFactory(professional);
+      const api = await this.runWithWriteTimeout(
+        this.apiFactory(professional),
+        'Tempo esgotado ao autenticar no Google Calendar',
+      );
       if (typeof api.patchEvent === 'function') {
-        await api.patchEvent({
-          calendarId: insertPayload.calendarId,
-          eventId: input.googleEventId,
-          summary: insertPayload.summary,
-          description: insertPayload.description,
-          location: insertPayload.location,
-          startsAt: input.startsAt,
-          endsAt: input.endsAt,
-          timeZone: professional.timezone,
-          sendUpdates: insertPayload.sendUpdates,
-        });
+        await this.runWithWriteTimeout(
+          api.patchEvent({
+            calendarId: insertPayload.calendarId,
+            eventId: input.googleEventId,
+            summary: insertPayload.summary,
+            description: insertPayload.description,
+            location: insertPayload.location,
+            startsAt: input.startsAt,
+            endsAt: input.endsAt,
+            timeZone: professional.timezone,
+            sendUpdates: insertPayload.sendUpdates,
+          }),
+          'Tempo esgotado ao atualizar evento no Google Calendar',
+        );
       }
-      return { googleEventId: input.googleEventId };
+      await this.updateAppointmentSyncState(input.appointmentId, 'SYNCED', null);
+      return { googleEventId: input.googleEventId, googleSyncStatus: 'SYNCED', googleSyncError: null };
     } catch (error) {
+      const errCode = sanitizeGoogleSyncErrorCode(error);
+      if (isGoogleRevokedTokenError(error)) {
+        await this.markProfessionalNeedsReconnect(professional.id, 'invalid_grant');
+        await this.updateAppointmentSyncState(input.appointmentId, 'FAILED', 'invalid_grant');
+        return { googleEventId: input.googleEventId, googleSyncStatus: 'FAILED', googleSyncError: 'invalid_grant' };
+      }
       if (
         error instanceof GoogleCalendarNotFoundError &&
         insertPayload.calendarId !== 'primary'
       ) {
         this.markMissingCalendar(professional.id, insertPayload.calendarId);
       }
+      const permanent = isPermanentGoogleSyncError(error);
+      await this.updateAppointmentSyncState(
+        input.appointmentId,
+        permanent ? 'FAILED' : 'PENDING',
+        errCode,
+      );
+      if (!permanent && this.outbox?.isAvailable()) {
+        await this.outbox.enqueue({
+          kind: 'GOOGLE_SYNC',
+          action: 'google_update',
+          professionalId: professional.id,
+          appointmentId: input.appointmentId,
+          dedupeKey: `gcal:update:${input.appointmentId}:${Math.floor(Date.now() / 1000)}`,
+          payload: {
+            appointmentId: input.appointmentId,
+            googleEventId: input.googleEventId,
+          },
+        });
+      }
       this.logger.error(
         {
           appointmentId: input.appointmentId,
           professionalSlug: professional.slug,
-          err: error instanceof Error ? error.message : String(error),
+          errCode,
+          permanent,
         },
         'Falha ao atualizar evento reagendado no Google Calendar OAuth',
       );
-      return { googleEventId: input.googleEventId };
+      return {
+        googleEventId: input.googleEventId,
+        googleSyncStatus: permanent ? 'FAILED' : 'PENDING',
+        googleSyncError: errCode,
+      };
     }
   }
 
@@ -1457,44 +1785,206 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
       appointment?.googleEventId &&
       appointment.professional.googleCalendarConnected
     ) {
+      if (this.needsReconnect(appointment.professional)) {
+        return;
+      }
       const calendarId = this.getCalendarId(appointment.professional);
       const sendUpdates = appointment.professional.invitePatientToGoogleEvent
         ? ('all' as const)
         : ('none' as const);
       try {
-        const api = await this.apiFactory(appointment.professional);
+        const api = await this.runWithWriteTimeout(
+          this.apiFactory(appointment.professional),
+          'Tempo esgotado ao autenticar no Google Calendar',
+        );
         try {
-          await api.deleteEvent({
-            calendarId,
-            eventId: appointment.googleEventId,
-            sendUpdates,
-          });
+          await this.runWithWriteTimeout(
+            api.deleteEvent({
+              calendarId,
+              eventId: appointment.googleEventId,
+              sendUpdates,
+            }),
+            'Tempo esgotado ao remover evento no Google Calendar',
+          );
         } catch (err) {
           const status = getHttpStatusCode(err);
           if (status === 404 || status === 410) {
             if (calendarId !== 'primary') {
-              await api
-                .deleteEvent({
+              await this.runWithWriteTimeout(
+                api.deleteEvent({
                   calendarId: 'primary',
                   eventId: appointment.googleEventId,
                   sendUpdates,
-                })
-                .catch(() => undefined);
+                }),
+                'Tempo esgotado ao remover evento no Google Calendar',
+              ).catch(() => undefined);
             }
             return;
           }
           throw err;
         }
       } catch (error) {
+        const errCode = sanitizeGoogleSyncErrorCode(error);
+        if (isGoogleRevokedTokenError(error)) {
+          await this.markProfessionalNeedsReconnect(appointment.professional.id, 'invalid_grant');
+          return;
+        }
+        if (!isPermanentGoogleSyncError(error) && this.outbox?.isAvailable()) {
+          await this.outbox.enqueue({
+            kind: 'GOOGLE_SYNC',
+            action: 'google_delete',
+            professionalId: appointment.professional.id,
+            appointmentId: appointment.id,
+            dedupeKey: `gcal:delete:${appointment.id}`,
+            payload: {
+              appointmentId: appointment.id,
+              googleEventId: appointment.googleEventId,
+              calendarId,
+            },
+          });
+        }
         this.logger.error(
           {
             appointmentId: appointment.id,
             professionalSlug: appointment.professional.slug,
-            err: error instanceof Error ? error.message : String(error),
+            errCode,
           },
           'Falha ao remover evento no Google Calendar OAuth durante cancelamento',
         );
       }
+    }
+  }
+
+  async processOutboxSyncJob(job: OutboxJobRow): Promise<void> {
+    const appointmentId = String(job.appointmentId ?? job.payload.appointmentId ?? '');
+    if (!appointmentId || !job.professionalId) {
+      throw new PermanentOutboxError('missing_appointment_or_professional');
+    }
+
+    const professional = await this.prisma.professional.findUnique({
+      where: { id: job.professionalId },
+    });
+    if (!professional || !professional.isActive || !professional.googleCalendarConnected) {
+      throw new PermanentOutboxError('google_disconnected');
+    }
+    if (this.needsReconnect(professional)) {
+      await this.updateAppointmentSyncState(appointmentId, 'FAILED', 'invalid_grant');
+      throw new PermanentOutboxError('invalid_grant');
+    }
+
+    const appt = await this.prisma.appointment.findFirst({
+      where: { id: appointmentId, professionalId: professional.id },
+      include: {
+        patient: { select: { name: true, email: true } },
+      },
+    });
+    if (!appt) {
+      throw new PermanentOutboxError('appointment_not_found');
+    }
+
+    try {
+      const api = await this.runWithWriteTimeout(
+        this.apiFactory(professional),
+        'Tempo esgotado ao autenticar no Google Calendar',
+      );
+      const calendarId = String(job.payload.calendarId || this.getCalendarId(professional));
+
+      if (job.action === 'google_create') {
+        if (appt.googleEventId) {
+          await this.updateAppointmentSyncState(appt.id, 'SYNCED', null);
+          return;
+        }
+        if (appt.status === AppointmentStatus.CANCELLED) {
+          await this.updateAppointmentSyncState(appt.id, 'NOT_APPLICABLE', null);
+          return;
+        }
+        const insertPayload = this.buildEventInsertPayload({
+          professional,
+          patientName: appt.patient?.name ?? 'Paciente',
+          patientEmail: appt.patient?.email ?? null,
+          startsAt: appt.startsAt,
+          endsAt: appt.endsAt,
+          modality: appt.modality,
+          notes: appt.notes,
+        });
+        const { eventId, meetingUrl } = await this.runWithWriteTimeout(
+          api.insertEvent(insertPayload),
+          'Tempo esgotado ao criar evento no Google Calendar',
+        );
+        await this.updateAppointmentSyncState(appt.id, 'SYNCED', null, {
+          googleEventId: eventId,
+          meetingUrl,
+        });
+        this.invalidateFreeBusyCache(professional.id);
+        return;
+      }
+
+      if (job.action === 'google_update') {
+        const eventId = String(job.payload.googleEventId || appt.googleEventId || '');
+        if (!eventId) {
+          throw new PermanentOutboxError('missing_google_event_id');
+        }
+        if (typeof api.patchEvent === 'function') {
+          const insertPayload = this.buildEventInsertPayload({
+            professional,
+            patientName: appt.patient?.name ?? 'Paciente',
+            patientEmail: appt.patient?.email ?? null,
+            startsAt: appt.startsAt,
+            endsAt: appt.endsAt,
+            modality: appt.modality,
+            notes: appt.notes,
+          });
+          await this.runWithWriteTimeout(
+            api.patchEvent({
+              calendarId,
+              eventId,
+              summary: insertPayload.summary,
+              description: insertPayload.description,
+              location: insertPayload.location,
+              startsAt: appt.startsAt,
+              endsAt: appt.endsAt,
+              timeZone: professional.timezone,
+              sendUpdates: insertPayload.sendUpdates,
+            }),
+            'Tempo esgotado ao atualizar evento no Google Calendar',
+          );
+        }
+        await this.updateAppointmentSyncState(appt.id, 'SYNCED', null);
+        this.invalidateFreeBusyCache(professional.id);
+        return;
+      }
+
+      if (job.action === 'google_delete') {
+        const eventId = String(job.payload.googleEventId || appt.googleEventId || '');
+        if (!eventId) return;
+        const sendUpdates = professional.invitePatientToGoogleEvent
+          ? ('all' as const)
+          : ('none' as const);
+        await this.runWithWriteTimeout(
+          api.deleteEvent({ calendarId, eventId, sendUpdates }),
+          'Tempo esgotado ao remover evento no Google Calendar',
+        );
+        this.invalidateFreeBusyCache(professional.id);
+        return;
+      }
+
+      throw new PermanentOutboxError(`unknown_google_action:${job.action}`);
+    } catch (error) {
+      if (error instanceof PermanentOutboxError) {
+        throw error;
+      }
+      const errCode = sanitizeGoogleSyncErrorCode(error);
+      if (isGoogleRevokedTokenError(error)) {
+        await this.markProfessionalNeedsReconnect(professional.id, 'invalid_grant');
+        await this.updateAppointmentSyncState(appt.id, 'FAILED', 'invalid_grant');
+        throw new PermanentOutboxError('invalid_grant');
+      }
+      if (isPermanentGoogleSyncError(error)) {
+        await this.updateAppointmentSyncState(appt.id, 'FAILED', errCode);
+        throw new PermanentOutboxError(errCode);
+      }
+      await this.updateAppointmentSyncState(appt.id, 'PENDING', errCode);
+      throw new Error(errCode);
     }
   }
 }

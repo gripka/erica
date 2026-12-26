@@ -4,7 +4,8 @@ import { resolvePublicSiteConfig } from '../../config/public-url';
 import { formatFullDatePtBr, formatTimePtBr } from '../../lib/date';
 import { maskEmail } from '../../lib/phone';
 import { formatBrlCents } from '../../modules/finance/pix';
-import { EmailLogger, EmailProvider, SendEmailResult } from './email.provider';
+import type { IntegrationOutboxService } from '../../lib/integration-outbox';
+import { EmailLogger, EmailProvider, SendEmailInput, SendEmailResult } from './email.provider';
 
 export interface InitialConfirmationEmailInput {
   professionalId: string;
@@ -21,6 +22,25 @@ export interface InitialConfirmationEmailInput {
   timezone?: string | null;
   modality: AppointmentModality;
   meetingUrl?: string | null;
+  appBaseUrl?: string;
+}
+
+export interface SeriesConfirmationEmailInput {
+  professionalId: string;
+  seriesGroupId: string;
+  professionalName: string;
+  professionalCrp?: string | null;
+  /** Exclusively the professional's public/contact email (never the Google login email). */
+  professionalEmail?: string | null;
+  clinicAddress?: string | null;
+  patientName: string;
+  patientEmail?: string | null;
+  frequency: string;
+  startTime: string;
+  endTime: string;
+  sessionDates: string[];
+  timezone?: string | null;
+  modality: AppointmentModality;
   appBaseUrl?: string;
 }
 
@@ -578,12 +598,157 @@ export function buildPixChargeEmailContent(
   return { subject, text, html };
 }
 
+export function buildSeriesConfirmationEmailContent(
+  input: SeriesConfirmationEmailInput,
+): { subject: string; text: string; html: string } {
+  const tz = input.timezone || DEFAULT_TIMEZONE;
+  const tzLabel = tz === 'America/Sao_Paulo' ? 'Horário de Brasília' : tz;
+  const patientName = input.patientName.trim() || 'Paciente';
+  const profLine = input.professionalCrp
+    ? `${input.professionalName} (CRP ${input.professionalCrp})`
+    : input.professionalName;
+  const modalityLabel =
+    input.modality === AppointmentModality.IN_PERSON ? 'Presencial' : 'Online';
+  const normalizedFreq = String(input.frequency || '').toUpperCase();
+  const freqLabel = normalizedFreq === 'BIWEEKLY' ? 'Quinzenal' : 'Semanal';
+  const sortedDates = [...input.sessionDates].filter(Boolean).sort();
+  const formatBrDate = (iso: string): string => {
+    const parts = iso.split('-');
+    if (parts.length !== 3) return iso;
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  };
+  const formattedDates = sortedDates.map(formatBrDate);
+  const previewDates = formattedDates.slice(0, 12);
+  const remainingCount = Math.max(0, formattedDates.length - previewDates.length);
+  const totalCount = formattedDates.length;
+  const site = resolvePublicSiteConfig(input.appBaseUrl);
+  const subject = `Resumo da sua série de ${totalCount} ${totalCount === 1 ? 'consulta' : 'consultas'} — ${input.professionalName}`;
+
+  const detailLines: string[] = [
+    `Profissional: ${profLine}`,
+    `Frequência: ${freqLabel}`,
+    `Horário: das ${input.startTime} às ${input.endTime} (${tzLabel})`,
+    `Modalidade: ${modalityLabel}`,
+    `Quantidade de sessões: ${totalCount}`,
+  ];
+  const detailRows: EmailDetailRow[] = [
+    { label: 'Profissional', valueHtml: escapeHtml(profLine) },
+    { label: 'Frequência', valueHtml: escapeHtml(freqLabel) },
+    {
+      label: 'Horário',
+      valueHtml: `Das ${escapeHtml(input.startTime)} às ${escapeHtml(input.endTime)} (${escapeHtml(tzLabel)})`,
+    },
+    { label: 'Modalidade', valueHtml: escapeHtml(modalityLabel) },
+    { label: 'Total de sessões', valueHtml: escapeHtml(String(totalCount)) },
+  ];
+
+  if (
+    input.modality === AppointmentModality.IN_PERSON &&
+    input.clinicAddress
+  ) {
+    detailLines.push(`Endereço do consultório: ${input.clinicAddress}`);
+    detailRows.push({
+      label: 'Endereço',
+      valueHtml: escapeHtml(input.clinicAddress),
+    });
+  }
+
+  const datesLine =
+    previewDates.join(', ') +
+    (remainingCount > 0 ? ` e mais ${remainingCount} data(s)` : '');
+  const datesHtmlList = previewDates
+    .map(
+      (d) =>
+        `<span style="display:inline-block;margin:2px 6px 2px 0;padding:3px 8px;background:#ffffff;border:1px solid #dfe5e0;border-radius:6px;font-size:12px;font-variant-numeric:tabular-nums;color:#18241d;">${escapeHtml(d)}</span>`,
+    )
+    .join('');
+
+  const noticeText =
+    'Este e-mail reúne todas as datas da sua série em uma única mensagem. Caso precise reagendar alguma data, responda a este e-mail.';
+
+  const text = [
+    `Olá, ${patientName}!`,
+    '',
+    `Sua série recorrente foi registrada com ${totalCount} ${totalCount === 1 ? 'sessão' : 'sessões'}:`,
+    ...detailLines,
+    '',
+    `Datas agendadas: ${datesLine}`,
+    '',
+    noticeText,
+    '',
+    'Atenciosamente,',
+    profLine,
+    '',
+    `VernaPsi — ${site.host} · Suporte: ${site.supportEmail}`,
+  ].join('\n');
+
+  const html = renderEmailShell(
+    subject,
+    `<h1 style="margin:0 0 12px;font-size:20px;line-height:1.3;color:#134a31;">Série de consultas confirmada</h1>
+    <p style="margin:0 0 16px;font-size:15px;line-height:1.5;overflow-wrap:anywhere;word-break:break-word;">Olá, <strong>${escapeHtml(patientName)}</strong>! Suas <strong>${escapeHtml(String(totalCount))}</strong> sessões foram organizadas em uma única confirmação.</p>
+    ${renderEmailDetailRows(detailRows)}
+    <div style="margin:14px 0 0;padding:12px 14px;background:#f8f7f3;border:1px solid #dfe5e0;border-radius:10px;">
+      <div style="font-size:12px;font-weight:600;color:#52635d;margin:0 0 6px;">Datas agendadas</div>
+      <div style="line-height:1.7;">${datesHtmlList}${remainingCount > 0 ? `<span style="font-size:12px;color:#52635d;"> + ${escapeHtml(String(remainingCount))} data(s)</span>` : ''}</div>
+    </div>
+    <p style="margin:14px 0 0;font-size:13px;color:#52635d;line-height:1.5;">${escapeHtml(noticeText)}</p>
+    <p style="margin:18px 0 4px;padding:0;font-size:13px;line-height:1.5;color:#52635d;">
+      Atenciosamente,<br>
+      <strong style="color:#18241d;">${escapeHtml(profLine)}</strong>
+    </p>`,
+    site.host,
+    site.supportEmail,
+  );
+
+  return { subject, text, html };
+}
+
 export class AppointmentConfirmationEmailService {
   constructor(
     private readonly emailProvider: EmailProvider,
     private readonly logger?: EmailLogger,
     private readonly appBaseUrl?: string,
+    private readonly outbox?: IntegrationOutboxService,
   ) {}
+
+  private async deliverViaOutboxOrDirect(meta: {
+    action: string;
+    professionalId: string;
+    appointmentId?: string | null;
+    dedupeKey?: string;
+    email: SendEmailInput;
+  }): Promise<SendEmailResult> {
+    if (this.outbox && this.outbox.isAvailable()) {
+      const res = await this.outbox.enqueueAndAttemptOnce({
+        kind: 'EMAIL_SEND',
+        action: meta.action,
+        professionalId: meta.professionalId,
+        appointmentId: meta.appointmentId ?? null,
+        dedupeKey: meta.dedupeKey,
+        payload: {
+          to: meta.email.to,
+          replyTo: meta.email.replyTo,
+          fromName: meta.email.fromName,
+          subject: meta.email.subject,
+          text: meta.email.text,
+          html: meta.email.html,
+        },
+      });
+      if (res.queued) {
+        if (res.succeeded) {
+          return {
+            sent: true,
+            messageId: res.jobId ? `outbox:${res.jobId}` : 'outbox',
+          };
+        }
+        return {
+          sent: false,
+          skippedReason: 'queued_for_retry',
+        };
+      }
+    }
+    return this.emailProvider.sendEmail(meta.email);
+  }
 
   private resolvePatientReplyTo(
     professionalPublicEmail: string | null | undefined,
@@ -681,13 +846,19 @@ export class AppointmentConfirmationEmailService {
     const recipientHint = maskEmail(recipient);
 
     try {
-      const result = await this.emailProvider.sendEmail({
-        to: recipient,
-        replyTo: this.resolvePatientReplyTo(input.professionalEmail, effectiveBaseUrl),
-        fromName: input.professionalName?.trim() || undefined,
-        subject,
-        text,
-        html,
+      const result = await this.deliverViaOutboxOrDirect({
+        action: 'initial_confirmation',
+        professionalId: input.professionalId,
+        appointmentId: input.appointmentId,
+        dedupeKey: `email:initial_confirmation:${input.appointmentId}`,
+        email: {
+          to: recipient,
+          replyTo: this.resolvePatientReplyTo(input.professionalEmail, effectiveBaseUrl),
+          fromName: input.professionalName?.trim() || undefined,
+          subject,
+          text,
+          html,
+        },
       });
 
       if (result.sent) {
@@ -737,6 +908,95 @@ export class AppointmentConfirmationEmailService {
     }
   }
 
+  async sendSeriesConfirmation(
+    input: SeriesConfirmationEmailInput,
+  ): Promise<SendEmailResult> {
+    const recipient = input.patientEmail?.trim();
+    if (!recipient) {
+      return {
+        sent: false,
+        skippedReason: 'patient_without_email',
+      };
+    }
+    if (!input.sessionDates || input.sessionDates.length === 0) {
+      return {
+        sent: false,
+        skippedReason: 'empty_series',
+      };
+    }
+
+    const effectiveBaseUrl = input.appBaseUrl ?? this.appBaseUrl;
+    const { subject, text, html } = buildSeriesConfirmationEmailContent({
+      ...input,
+      appBaseUrl: effectiveBaseUrl,
+    });
+    const recipientHint = maskEmail(recipient);
+
+    try {
+      const result = await this.deliverViaOutboxOrDirect({
+        action: 'series_confirmation',
+        professionalId: input.professionalId,
+        appointmentId: null,
+        dedupeKey: `email:series_confirmation:${input.seriesGroupId}`,
+        email: {
+          to: recipient,
+          replyTo: this.resolvePatientReplyTo(input.professionalEmail, effectiveBaseUrl),
+          fromName: input.professionalName?.trim() || undefined,
+          subject,
+          text,
+          html,
+        },
+      });
+
+      if (result.sent) {
+        this.logger?.info?.(
+          {
+            provider: this.emailProvider.name,
+            kind: 'series_confirmation',
+            seriesGroupId: input.seriesGroupId,
+            professionalId: input.professionalId,
+            sessionCount: input.sessionDates.length,
+            recipientHint,
+            messageId: result.messageId,
+          },
+          'E-mail consolidado de série enviado com sucesso.',
+        );
+      } else {
+        this.logger?.warn?.(
+          {
+            provider: this.emailProvider.name,
+            kind: 'series_confirmation',
+            seriesGroupId: input.seriesGroupId,
+            professionalId: input.professionalId,
+            sessionCount: input.sessionDates.length,
+            recipientHint,
+            skippedReason: result.skippedReason ?? 'provider_not_sent',
+          },
+          'E-mail consolidado de série pendente ou não enviado.',
+        );
+      }
+
+      return result;
+    } catch (error) {
+      this.logger?.error(
+        {
+          err: error,
+          provider: this.emailProvider.name,
+          kind: 'series_confirmation',
+          seriesGroupId: input.seriesGroupId,
+          professionalId: input.professionalId,
+          recipientHint,
+        },
+        'Falha ao enviar e-mail consolidado de série (sessões permanecem confirmadas).',
+      );
+
+      return {
+        sent: false,
+        skippedReason: 'send_error',
+      };
+    }
+  }
+
   async sendBookingRequestReceivedToPatient(
     input: BookingRequestReceivedPatientEmailInput,
   ): Promise<SendEmailResult> {
@@ -756,13 +1016,19 @@ export class AppointmentConfirmationEmailService {
     const recipientHint = maskEmail(recipient);
 
     try {
-      const result = await this.emailProvider.sendEmail({
-        to: recipient,
-        replyTo: this.resolvePatientReplyTo(input.professionalEmail, effectiveBaseUrl),
-        fromName: input.professionalName?.trim() || undefined,
-        subject,
-        text,
-        html,
+      const result = await this.deliverViaOutboxOrDirect({
+        action: 'booking_request_received_patient',
+        professionalId: input.professionalId,
+        appointmentId: input.appointmentId,
+        dedupeKey: `email:booking_request_received_patient:${input.appointmentId}`,
+        email: {
+          to: recipient,
+          replyTo: this.resolvePatientReplyTo(input.professionalEmail, effectiveBaseUrl),
+          fromName: input.professionalName?.trim() || undefined,
+          subject,
+          text,
+          html,
+        },
       });
 
       if (result.sent) {
@@ -841,12 +1107,18 @@ export class AppointmentConfirmationEmailService {
     const recipientHint = maskEmail(recipient);
 
     try {
-      const result = await this.emailProvider.sendEmail({
-        to: recipient,
-        replyTo: this.resolveSystemReplyTo(effectiveBaseUrl),
-        subject,
-        text,
-        html,
+      const result = await this.deliverViaOutboxOrDirect({
+        action: 'booking_request_professional_alert',
+        professionalId: input.professionalId,
+        appointmentId: input.appointmentId,
+        dedupeKey: `email:booking_request_professional_alert:${input.appointmentId}`,
+        email: {
+          to: recipient,
+          replyTo: this.resolveSystemReplyTo(effectiveBaseUrl),
+          subject,
+          text,
+          html,
+        },
       });
 
       if (result.sent) {
@@ -925,12 +1197,18 @@ export class AppointmentConfirmationEmailService {
     const recipientHint = maskEmail(recipient);
 
     try {
-      const result = await this.emailProvider.sendEmail({
-        to: recipient,
-        replyTo: this.resolveSystemReplyTo(effectiveBaseUrl),
-        subject,
-        text,
-        html,
+      const result = await this.deliverViaOutboxOrDirect({
+        action: 'booking_confirmed_professional_alert',
+        professionalId: input.professionalId,
+        appointmentId: input.appointmentId,
+        dedupeKey: `email:booking_confirmed_professional_alert:${input.appointmentId}`,
+        email: {
+          to: recipient,
+          replyTo: this.resolveSystemReplyTo(effectiveBaseUrl),
+          subject,
+          text,
+          html,
+        },
       });
 
       if (result.sent) {

@@ -4,6 +4,8 @@ WORKDIR /app
 
 RUN apk add --no-cache openssl tzdata fontconfig font-inter font-dejavu && fc-cache -f
 
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+
 COPY package*.json ./
 RUN npm ci
 

@@ -812,6 +812,7 @@ export function renderPanelPage(options?: {
               ? '<span><strong>Pendência de pagamento:</strong> há uma pendência financeira em aberto na sua assinatura. Seus atendimentos seguem funcionando normalmente durante o período de carência.</span>'
               : ''
       }</div>
+      <div id="gcal-reconnect-banner" class="subscription-status-banner hidden" role="status" style="flex-wrap:wrap;justify-content:space-between;"></div>
       <div id="waiting-list-banner" class="waiting-list-banner vm-banner hidden" role="region" aria-label="Sugestões da lista de espera"></div>
 
       <!-- TAB: PAINEL UNIFICADO (VISÃO GERAL + FOCO CLÍNICO) -->
@@ -4111,7 +4112,7 @@ export function renderPanelPage(options?: {
   <script src="/panel-motion.js?v=15"></script>
   <script src="/panel-editor.js?v=1"></script>
   ${panelBootTag.trimStart()}
-  <script src="/panel-app.js?v=41"></script>
+  <script src="/panel-app.js?v=42"></script>
 </body>
 </html>`;
 }

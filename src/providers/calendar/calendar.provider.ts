@@ -144,10 +144,14 @@ export interface UpdateCalendarEventInput {
   notes?: string | null;
 }
 
+export type GoogleSyncStatus = 'NOT_APPLICABLE' | 'SYNCED' | 'PENDING' | 'FAILED';
+
 export interface CreatedCalendarEvent {
   appointmentId: string;
   googleEventId: string | null;
   meetingUrl?: string | null;
+  googleSyncStatus?: GoogleSyncStatus;
+  googleSyncError?: string | null;
   status?: AppointmentStatus;
   startsAt: Date;
   endsAt: Date;
@@ -186,11 +190,21 @@ export interface CalendarProvider {
 
   syncApprovedEvent?(
     input: SyncApprovedEventInput,
-  ): Promise<{ googleEventId: string | null; meetingUrl: string | null }>;
+  ): Promise<{
+    googleEventId: string | null;
+    meetingUrl: string | null;
+    googleSyncStatus?: GoogleSyncStatus;
+    googleSyncError?: string | null;
+  }>;
 
   updateEvent?(
     input: UpdateCalendarEventInput,
-  ): Promise<{ googleEventId: string | null; meetingUrl?: string | null }>;
+  ): Promise<{
+    googleEventId: string | null;
+    meetingUrl?: string | null;
+    googleSyncStatus?: GoogleSyncStatus;
+    googleSyncError?: string | null;
+  }>;
 
   getExternalBusyIntervals?(
     professional: Professional,

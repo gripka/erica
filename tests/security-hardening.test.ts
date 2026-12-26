@@ -1642,7 +1642,7 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
         expect(res.body).toMatch(/<script\s+nonce="[^"]+"\s+type="application\/json"\s+id="vernapsi-boot">/);
         expect(res.body).toMatch(/<script\s+nonce="[^"]+"\s+src="\/vendor\/gsap\.min\.js\?v=1"><\/script>/);
         expect(res.body).toMatch(/<script\s+nonce="[^"]+"\s+src="\/vendor\/gsap-flip\.min\.js\?v=1"><\/script>/);
-        expect(res.body).toMatch(/<script\s+nonce="[^"]+"\s+src="\/panel-app\.js\?v=41"><\/script>/);
+        expect(res.body).toMatch(/<script\s+nonce="[^"]+"\s+src="\/panel-app\.js\?v=42"><\/script>/);
         expect(res.body.indexOf('/vendor/gsap.min.js?v=1')).toBeLessThan(res.body.indexOf('/panel-motion.js?v=15'));
         expect(res.body.indexOf('/vendor/gsap-flip.min.js?v=1')).toBeLessThan(res.body.indexOf('/panel-motion.js?v=15'));
         expect(res.body).not.toMatch(/cdnjs|jsdelivr|unpkg/i);
@@ -1687,7 +1687,7 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
     }
 
     // Versioned static assets return immutable long-lived Cache-Control
-    const versionedAppJs = await disabledApp.inject({ method: 'GET', url: '/panel-app.js?v=41' });
+    const versionedAppJs = await disabledApp.inject({ method: 'GET', url: '/panel-app.js?v=42' });
     expect(versionedAppJs.statusCode).toBe(200);
     expect(versionedAppJs.headers['content-type']).toContain('application/javascript');
     expect(versionedAppJs.headers['cache-control']).toBe('public, max-age=31536000, immutable');
@@ -1699,7 +1699,7 @@ describe('Security Hardening: AES-256-GCM Clinical Encryption, Multi-Tenant Isol
     expect(versionedAppJs.body).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
     const versionedAppJs304 = await disabledApp.inject({
       method: 'GET',
-      url: '/panel-app.js?v=41',
+      url: '/panel-app.js?v=42',
       headers: { 'if-none-match': String(versionedAppJs.headers['etag'] || '') },
     });
     expect(versionedAppJs304.statusCode).toBe(304);

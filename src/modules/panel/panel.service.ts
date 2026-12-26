@@ -242,7 +242,11 @@ export interface CreateManualAppointmentInput {
 }
 
 export interface AppointmentSlotWarning {
-  code: 'BLOCK_OVERRIDE' | 'BUFFER_VIOLATION';
+  code:
+    | 'BLOCK_OVERRIDE'
+    | 'BUFFER_VIOLATION'
+    | 'GOOGLE_SYNC_PENDING'
+    | 'GOOGLE_SYNC_FAILED';
   message: string;
 }
 
@@ -579,6 +583,11 @@ export class PanelService {
         : null,
       isBookingOpen: professional.isBookingOpen,
       googleCalendarConnected: professional.googleCalendarConnected,
+      googleNeedsReconnect: Boolean(
+        (professional as { googleNeedsReconnect?: boolean }).googleNeedsReconnect,
+      ),
+      googleLastSyncError:
+        (professional as { googleLastSyncError?: string | null }).googleLastSyncError ?? null,
       googleCalendarId: professional.googleCalendarId?.trim() || 'primary',
       autoCreateGoogleMeet: professional.autoCreateGoogleMeet,
       googleCalendarReminders: normalizeGoogleCalendarReminders(
@@ -2385,6 +2394,10 @@ export class PanelService {
           ? (professional.clinicAddress ?? null)
           : null,
       externalEventId: appt.googleEventId,
+      googleSyncStatus:
+        (appt as { googleSyncStatus?: string }).googleSyncStatus ?? 'NOT_APPLICABLE',
+      googleSyncError:
+        (appt as { googleSyncError?: string | null }).googleSyncError ?? null,
       meetingUrl: appt.meetingUrl,
       notes: appt.notes ?? null,
       hasTranscript: Boolean(appt.sessionTranscript),
@@ -2986,9 +2999,27 @@ export class PanelService {
       meetingUrl: mergedAppt.meetingUrl,
     });
 
+    const approvalWarnings: AppointmentSlotWarning[] = [];
+    if (syncResult.googleSyncStatus === 'PENDING') {
+      approvalWarnings.push({
+        code: 'GOOGLE_SYNC_PENDING',
+        message:
+          'Consulta aprovada, mas a sincronização com o Google Calendar ficou pendente — nova tentativa automática em andamento.',
+      });
+    } else if (syncResult.googleSyncStatus === 'FAILED') {
+      approvalWarnings.push({
+        code: 'GOOGLE_SYNC_FAILED',
+        message:
+          syncResult.googleSyncError === 'invalid_grant'
+            ? 'Consulta aprovada, mas a conexão com o Google Calendar expirou. Reconecte nas configurações para gerar links do Meet.'
+            : 'Consulta aprovada, mas não foi possível sincronizar com o Google Calendar.',
+      });
+    }
+
     return {
       appointment: this.serializeAppointment(mergedAppt, appointment.professional),
       whatsappUrl: buildPatientWhatsAppUrl(mergedAppt.patient.phone, msg),
+      warnings: approvalWarnings,
     };
   }
 
@@ -3724,6 +3755,22 @@ export class PanelService {
       meetingUrl: saved?.meetingUrl ?? created.meetingUrl ?? null,
     });
 
+    if (created.googleSyncStatus === 'PENDING') {
+      warnings.push({
+        code: 'GOOGLE_SYNC_PENDING',
+        message:
+          'Consulta salva, mas a sincronização com o Google Calendar ficou pendente — nova tentativa automática em andamento.',
+      });
+    } else if (created.googleSyncStatus === 'FAILED') {
+      warnings.push({
+        code: 'GOOGLE_SYNC_FAILED',
+        message:
+          created.googleSyncError === 'invalid_grant'
+            ? 'Consulta salva, mas a conexão com o Google Calendar expirou. Reconecte nas configurações para voltar a sincronizar e gerar links do Meet.'
+            : 'Consulta salva, mas não foi possível sincronizar com o Google Calendar.',
+      });
+    }
+
     if (input.removeFromWaitingList === true && typeof this.prisma.patient?.updateMany === 'function') {
       await this.prisma.patient.updateMany({
         where: { id: patientId, professionalId },
@@ -3969,22 +4016,6 @@ export class PanelService {
         },
       });
 
-      await this.confirmationEmailService?.sendInitialConfirmation({
-        professionalId,
-        appointmentId: created.appointmentId,
-        professionalName: resolveProfessionalDisplayName(professional),
-        professionalCrp: professional.crp,
-        professionalEmail: resolveProfessionalPatientReplyTo(professional),
-        clinicAddress: professional.clinicAddress,
-        patientName: saved?.patient.name ?? patientName,
-        patientEmail: saved?.patient.email ?? patientEmail,
-        startsAt: created.startsAt,
-        endsAt: created.endsAt,
-        timezone: professional.timezone,
-        modality: input.modality,
-        meetingUrl: saved?.meetingUrl ?? created.meetingUrl ?? null,
-      });
-
       createdAppointments.push(
         this.serializeCreatedManualAppointment({
           professional,
@@ -4003,6 +4034,25 @@ export class PanelService {
           },
         }),
       );
+    }
+
+    if (createdAppointments.length > 0 && this.confirmationEmailService?.sendSeriesConfirmation) {
+      await this.confirmationEmailService.sendSeriesConfirmation({
+        professionalId,
+        seriesGroupId: recurrenceGroupId,
+        professionalName: resolveProfessionalDisplayName(professional),
+        professionalCrp: professional.crp,
+        professionalEmail: resolveProfessionalPatientReplyTo(professional),
+        clinicAddress: professional.clinicAddress,
+        patientName,
+        patientEmail,
+        frequency: input.recurrence.frequency,
+        startTime: input.time,
+        endTime: occEndTime,
+        sessionDates: createdAppointments.map((a) => a.dateIso),
+        timezone: professional.timezone,
+        modality: input.modality,
+      });
     }
 
     if (
@@ -4329,6 +4379,25 @@ export class PanelService {
       await this.prisma.patient.updateMany({
         where: { id: patient.id, professionalId },
         data: { waitingList: false },
+      });
+    }
+
+    if (createdAppointments.length > 0 && this.confirmationEmailService?.sendSeriesConfirmation) {
+      await this.confirmationEmailService.sendSeriesConfirmation({
+        professionalId,
+        seriesGroupId: seriesRow.id,
+        professionalName: resolveProfessionalDisplayName(professional),
+        professionalCrp: professional.crp,
+        professionalEmail: resolveProfessionalPatientReplyTo(professional),
+        clinicAddress: professional.clinicAddress,
+        patientName: patient.name ?? 'Paciente',
+        patientEmail: patient.email ?? null,
+        frequency: input.frequency,
+        startTime: input.startTime,
+        endTime: seriesEndTime,
+        sessionDates: createdAppointments.map((a) => a.dateIso),
+        timezone: zone,
+        modality: input.modality,
       });
     }
 
@@ -4963,12 +5032,13 @@ export class PanelService {
       ReturnType<PanelService['serializeAppointment']>
     > = [];
 
+    const googleSyncWarnings: AppointmentSlotWarning[] = [];
     for (const { pm, updatedRow } of txUpdatedRows) {
       if (
         pm.move.item.googleEventId &&
         typeof this.schedulingService.updateAppointmentEvent === 'function'
       ) {
-        await this.schedulingService.updateAppointmentEvent({
+        const updRes = await this.schedulingService.updateAppointmentEvent({
           professional,
           appointmentId: pm.move.item.id,
           googleEventId: pm.move.item.googleEventId,
@@ -4979,6 +5049,21 @@ export class PanelService {
           modality: pm.nextModality,
           notes: pm.nextNotes,
         });
+        if (updRes?.googleSyncStatus === 'PENDING' && !googleSyncWarnings.some((w) => w.code === 'GOOGLE_SYNC_PENDING')) {
+          googleSyncWarnings.push({
+            code: 'GOOGLE_SYNC_PENDING',
+            message:
+              'Consulta reagendada, mas a sincronização com o Google Calendar ficou pendente — nova tentativa automática em andamento.',
+          });
+        } else if (updRes?.googleSyncStatus === 'FAILED' && !googleSyncWarnings.some((w) => w.code === 'GOOGLE_SYNC_FAILED')) {
+          googleSyncWarnings.push({
+            code: 'GOOGLE_SYNC_FAILED',
+            message:
+              updRes.googleSyncError === 'invalid_grant'
+                ? 'Consulta reagendada, mas a conexão com o Google Calendar expirou. Reconecte nas configurações.'
+                : 'Consulta reagendada, mas não foi possível atualizar o evento no Google Calendar.',
+          });
+        }
       }
 
       updatedAppointments.push(
@@ -5019,7 +5104,7 @@ export class PanelService {
       updatedCount: finalSerialized.length,
       scope: requestedScope,
       conflicts,
-      warnings: singleWarnings,
+      warnings: [...singleWarnings, ...googleSyncWarnings],
     };
   }
 

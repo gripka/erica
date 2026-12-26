@@ -46,6 +46,10 @@ import { createEmailProvider } from './providers/email/email.factory';
 import { EmailProvider } from './providers/email/email.provider';
 import { createWhatsAppProvider } from './providers/whatsapp/whatsapp.factory';
 import { WhatsAppProvider } from './providers/whatsapp/whatsapp.provider';
+import {
+  IntegrationOutboxService,
+  PermanentOutboxError,
+} from './lib/integration-outbox';
 import { HolidaysService } from './services/holidays.service';
 
 export interface AppDependencies {
@@ -57,6 +61,7 @@ export interface AppDependencies {
   googleOAuthClient?: GoogleOAuthClient;
   oauthCalendarApiFactory?: OAuthCalendarApiFactory;
   holidaysService?: HolidaysService;
+  outboxService?: IntegrationOutboxService;
   insightsFetch?: typeof fetch;
 }
 
@@ -310,10 +315,13 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     deps.whatsappProvider ?? createWhatsAppProvider(deps.env);
   const emailProvider =
     deps.emailProvider ?? createEmailProvider(deps.env, app.log);
+  const outboxService =
+    deps.outboxService ?? new IntegrationOutboxService(deps.prisma, app.log);
   const confirmationEmailService = new AppointmentConfirmationEmailService(
     emailProvider,
     app.log,
     deps.env.APP_BASE_URL,
+    outboxService,
   );
   const holidaysService =
     deps.holidaysService ??
@@ -329,8 +337,44 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
       oauthCalendarApiFactory: deps.oauthCalendarApiFactory,
       logger: app.log,
       holidaysService,
+      outbox: outboxService,
     },
   );
+  outboxService.registerHandler('EMAIL_SEND', async (job) => {
+    const payload = job.payload as {
+      to?: string;
+      replyTo?: string;
+      fromName?: string;
+      subject?: string;
+      text?: string;
+      html?: string;
+    };
+    if (!payload.to || !payload.subject || !payload.text) {
+      throw new PermanentOutboxError('invalid_email_payload');
+    }
+    const result = await emailProvider.sendEmail({
+      to: payload.to,
+      replyTo: payload.replyTo,
+      fromName: payload.fromName,
+      subject: payload.subject,
+      text: payload.text,
+      html: payload.html,
+    });
+    if (
+      !result.sent &&
+      emailProvider.name !== 'disabled' &&
+      result.skippedReason !== 'disabled'
+    ) {
+      throw new Error(result.skippedReason || 'email_provider_not_sent');
+    }
+  });
+  outboxService.registerHandler('GOOGLE_SYNC', async (job) => {
+    const oauthProvider = calendarFactory.getOAuthGoogleProvider();
+    if (!oauthProvider) {
+      throw new PermanentOutboxError('google_provider_unavailable');
+    }
+    await oauthProvider.processOutboxSyncJob(job);
+  });
   const schedulingService = new SchedulingService(deps.prisma, calendarFactory);
   const botService = new BotService(
     deps.prisma,
@@ -511,6 +555,16 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
 
     app.addHook('onClose', async () => {
       reminderScheduler.stop();
+    });
+  }
+
+  if (deps.env.NODE_ENV !== 'test') {
+    app.addHook('onReady', async () => {
+      outboxService.start(20_000);
+    });
+
+    app.addHook('onClose', async () => {
+      outboxService.stop();
     });
   }
 
