@@ -14229,6 +14229,43 @@ html.vm-sidebar-mini .shell .sb-ws-chevron {
   background: #134a31;
 }
 
+.presence-confirmed-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f2f6f3;
+  color: #134a31;
+  border: 1px solid rgba(19, 74, 49, 0.2);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.presence-confirmed-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #134a31;
+}
+
+.presence-confirmed-badge.is-compact {
+  padding: 1px 6px;
+  font-size: 0.66rem;
+}
+
+.ad-reminder-row {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(24, 24, 27, 0.07);
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
 .ovw-reception-board {
   margin-top: 16px;
   background: #ffffff;
@@ -17008,5 +17045,413 @@ select:focus {
     justify-content: flex-start;
     text-align: left;
     width: 100%;
+  }
+}
+
+/* ---------- Onda 3B: Pacotes blindados, Consolidado Anual IRPF / Receita Saúde & Anamnese ---------- */
+.cfg-is-last-block {
+  margin-bottom: 0;
+}
+
+.cfg-pane-head-tight {
+  margin-bottom: 12px;
+}
+
+.cfg-pane-title-reset {
+  margin: 0;
+}
+
+.cfg-pane-sub-reset {
+  margin: 2px 0 0;
+}
+
+.pkg-status-expired {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.pkg-expiry-warn {
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: #92400e;
+  font-weight: 600;
+}
+
+.pkg-balance-warn {
+  margin-top: 4px;
+  font-size: 0.78rem;
+  color: #92400e;
+  font-weight: 600;
+}
+
+.pkg-progress-fill-pct {
+  width: var(--pkg-pct, 0%);
+}
+
+.pkg-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pkg-meta-line {
+  font-size: 0.8rem;
+}
+
+.pkg-empty-note {
+  margin: 0;
+}
+
+.pf-pkg-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pf-irpf-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pf-irpf-year-select,
+.fin-annual-year-select {
+  height: var(--ctrl-h-sm, 32px);
+  min-width: 84px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-ctrl, 10px);
+  background: #ffffff;
+  color: var(--text);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.fin-annual-card {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card, 14px);
+  background: #ffffff;
+}
+
+.fin-annual-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fin-annual-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.fin-annual-sub {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+}
+
+.fin-annual-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fin-annual-body {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.fin-annual-total-bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.fin-annual-total-val {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.fin-annual-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fin-annual-month-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.fin-annual-month-name {
+  font-size: 0.76rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.fin-annual-month-val {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.fin-annual-month-count {
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.fin-missing-cpf-box {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+  background: #fffbeb;
+}
+
+.fin-missing-cpf-title {
+  margin: 0 0 8px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #92400e;
+}
+
+.fin-missing-cpf-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fin-missing-cpf-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.81rem;
+  color: #78350f;
+}
+
+.fin-missing-cpf-link {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.briefing-pkg-warn {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .fin-annual-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .fin-annual-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Fluxo de revisão de paciente no agendamento público ---------- */
+.badge-review-needed {
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
+  font-weight: 600;
+}
+
+.appt-unlinked-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #f4f4f5;
+  border: 1px solid var(--border);
+  color: #52525b;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.arm-modal-card {
+  max-width: 540px;
+}
+
+.arm-modal-head {
+  margin-bottom: 10px;
+}
+
+.arm-match-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.arm-mode-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.arm-mode-btn {
+  height: var(--ctrl-h-sm, 32px);
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.arm-mode-btn.active {
+  background: #ffffff;
+  color: var(--primary);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
+}
+
+.arm-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.arm-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.arm-field-full {
+  grid-column: 1 / -1;
+}
+
+.arm-check-row {
+  margin: 2px 0 0;
+  font-size: 0.83rem;
+}
+
+.arm-matches-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.arm-matches-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.arm-match-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.arm-match-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.arm-match-item:hover {
+  background: #faf9f5;
+  border-color: rgba(24, 24, 27, 0.24);
+}
+
+.arm-match-item.is-selected {
+  background: #f3f7f4;
+  border-color: var(--primary);
+}
+
+.arm-match-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.arm-match-name {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.arm-match-meta {
+  font-size: 0.77rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.arm-match-tag {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.arm-modal-actions {
+  margin-top: 14px;
+}
+
+@media (max-width: 520px) {
+  .arm-fields-grid,
+  .arm-mode-bar {
+    grid-template-columns: 1fr;
   }
 }

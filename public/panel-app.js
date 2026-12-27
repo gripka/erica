@@ -85,6 +85,7 @@
         DECLARACAO_ACOMPANHAMENTO: 'Declaração de acompanhamento',
         DECLARACAO_COMPARECIMENTO: 'Declaração de comparecimento',
         LAUDO: 'Laudo psicológico',
+        PARECER_PSICOLOGICO: 'Parecer psicológico',
         RELATORIO: 'Relatório multiprofissional',
         OUTRO: 'Outro documento'
       };
@@ -1235,6 +1236,7 @@
         patientSearch: document.getElementById('patient-search'),
         patientFilterStatus: document.getElementById('patient-filter-status'),
         patientFilterGroup: document.getElementById('patient-filter-group'),
+        patientFilterReview: document.getElementById('patient-filter-review'),
         patientColsBtn: document.getElementById('patient-cols-btn'),
         patientColsPopover: document.getElementById('patient-cols-popover'),
         patientsTotalBadge: document.getElementById('patients-total-badge'),
@@ -1250,6 +1252,8 @@
         pfBackBtn: document.getElementById('pf-back-btn'),
         pfTitle: document.getElementById('pf-title'),
         pfStatusBadge: document.getElementById('pf-status-badge'),
+        pfNeedsReviewBadge: document.getElementById('pf-needs-review-badge'),
+        pfMarkReviewedBtn: document.getElementById('pf-mark-reviewed-btn'),
         pfHeaderNewApptBtn: document.getElementById('pf-header-new-appt-btn'),
         pfIntakeLinkBtn: document.getElementById('pf-intake-link-btn'),
         pfExportBtn: document.getElementById('pf-export-btn'),
@@ -1278,12 +1282,14 @@
         anamSaveBtn: document.getElementById('anam-save-btn'),
         anamList: document.getElementById('anam-list'),
         anamTplModal: document.getElementById('anam-tpl-modal'),
+        anamTplModalTitle: document.getElementById('anam-tpl-modal-title'),
         anamTplClose: document.getElementById('anam-tpl-close'),
         anamTplCancel: document.getElementById('anam-tpl-cancel'),
         anamTplError: document.getElementById('anam-tpl-error'),
         anamTplForm: document.getElementById('anam-tpl-form'),
         anamTplTitle: document.getElementById('anam-tpl-title'),
         anamTplFields: document.getElementById('anam-tpl-fields'),
+        anamTplSave: document.getElementById('anam-tpl-save'),
         recEvoLastStructBtn: document.getElementById('rec-evo-last-struct-btn'),
         pfPkgValidUntil: document.getElementById('pf-pkg-valid-until'),
         seriesScopeModal: document.getElementById('series-scope-modal'),
@@ -1321,6 +1327,7 @@
         pdocTemplate: document.getElementById('pdoc-template'),
         pdocCategory: document.getElementById('pdoc-category'),
         pdocTitle: document.getElementById('pdoc-title'),
+        pdocAppointment: document.getElementById('pdoc-appointment'),
         pdocContent: document.getElementById('pdoc-content'),
         pdocPreviewBtn: document.getElementById('pdoc-preview-btn'),
         pdocIssueBtn: document.getElementById('pdoc-issue-btn'),
@@ -1363,6 +1370,8 @@
         pfFinGuardianRel: document.getElementById('pf-fin-guardian-rel'),
         pfClosingBtn: document.getElementById('pf-closing-btn'),
         pfConsolidatedReceiptBtn: document.getElementById('pf-consolidated-receipt-btn'),
+        pfIrpfYear: document.getElementById('pf-irpf-year'),
+        pfIrpfBtn: document.getElementById('pf-irpf-btn'),
         pfPkgError: document.getElementById('pf-pkg-error'),
         pfPkgList: document.getElementById('pf-pkg-list'),
         pfPkgName: document.getElementById('pf-pkg-name'),
@@ -1397,6 +1406,12 @@
         finConsolidatedReceiptBtn: document.getElementById('fin-consolidated-receipt-btn'),
         finReceitaCsvBtn: document.getElementById('fin-receita-csv-btn'),
         finReceitaPdfBtn: document.getElementById('fin-receita-pdf-btn'),
+        finRsYear: document.getElementById('fin-rs-year'),
+        finRsAnnualLoadBtn: document.getElementById('fin-rs-annual-load-btn'),
+        finRsAnnualCsvBtn: document.getElementById('fin-rs-annual-csv-btn'),
+        finRsAnnualPdfBtn: document.getElementById('fin-rs-annual-pdf-btn'),
+        finRsAnnualSummary: document.getElementById('fin-rs-annual-summary'),
+        finRsMissingCpf: document.getElementById('fin-rs-missing-cpf'),
         refreshFinanceBtn: document.getElementById('refresh-finance-btn'),
         finReceived: document.getElementById('fin-received'),
         finPending: document.getElementById('fin-pending'),
@@ -1415,6 +1430,7 @@
         cfgNavGcal: document.getElementById('cfg-nav-gcal'),
         cfgNavFinance: document.getElementById('cfg-nav-finance'),
         cfgNavEvoTemplates: document.getElementById('cfg-nav-evo-templates'),
+        cfgNavAnamnesis: document.getElementById('cfg-nav-anamnesis'),
         cfgNavDocuments: document.getElementById('cfg-nav-documents'),
         cfgNavSessions: document.getElementById('cfg-nav-sessions'),
         cfgPaneProfile: document.getElementById('cfg-pane-profile'),
@@ -1423,8 +1439,11 @@
         cfgPaneGcal: document.getElementById('cfg-pane-gcal'),
         cfgPaneFinance: document.getElementById('cfg-pane-finance'),
         cfgPaneEvoTemplates: document.getElementById('cfg-pane-evo-templates'),
+        cfgPaneAnamnesis: document.getElementById('cfg-pane-anamnesis'),
         cfgPaneDocuments: document.getElementById('cfg-pane-documents'),
         cfgPaneSessions: document.getElementById('cfg-pane-sessions'),
+        cfgAnamTplNewBtn: document.getElementById('cfg-anam-tpl-new-btn'),
+        cfgAnamTplList: document.getElementById('cfg-anam-tpl-list'),
         settingsFooter: document.getElementById('settings-footer'),
         cfgRevokeOtherSessionsBtn: document.getElementById('cfg-revoke-other-sessions-btn'),
         cfgSessionsMsg: document.getElementById('cfg-sessions-msg'),
@@ -1626,6 +1645,28 @@
         cmReason: document.getElementById('cm-reason'),
         cmCancelBtn: document.getElementById('cm-cancel-btn'),
         cmConfirmBtn: document.getElementById('cm-confirm-btn'),
+        approveRequestModal: document.getElementById('approve-request-modal'),
+        armClose: document.getElementById('arm-close'),
+        armError: document.getElementById('arm-error'),
+        armSummary: document.getElementById('arm-summary'),
+        armMatchBanner: document.getElementById('arm-match-banner'),
+        armMatchBannerText: document.getElementById('arm-match-banner-text'),
+        armSwitchLinkBtn: document.getElementById('arm-switch-link-btn'),
+        armModeCreate: document.getElementById('arm-mode-create'),
+        armModeLink: document.getElementById('arm-mode-link'),
+        armPaneCreate: document.getElementById('arm-pane-create'),
+        armPaneLink: document.getElementById('arm-pane-link'),
+        armName: document.getElementById('arm-name'),
+        armPhone: document.getElementById('arm-phone'),
+        armEmail: document.getElementById('arm-email'),
+        armNotes: document.getElementById('arm-notes'),
+        armSendReminders: document.getElementById('arm-send-reminders'),
+        armMatchesWrap: document.getElementById('arm-matches-wrap'),
+        armMatchesList: document.getElementById('arm-matches-list'),
+        armExistingPatient: document.getElementById('arm-existing-patient'),
+        armUpdateContact: document.getElementById('arm-update-contact'),
+        armCancelBtn: document.getElementById('arm-cancel-btn'),
+        armConfirmBtn: document.getElementById('arm-confirm-btn'),
         pixChargeModal: document.getElementById('pix-charge-modal'),
         pxClose: document.getElementById('px-close'),
         pxError: document.getElementById('px-error'),
@@ -3950,7 +3991,7 @@
       }
 
       function switchSettingsPane(pane) {
-        var allowedPanes = ['profile', 'link', 'schedule', 'gcal', 'finance', 'evo-templates', 'documents', 'letterhead', 'plan', 'sessions'];
+        var allowedPanes = ['profile', 'link', 'schedule', 'gcal', 'finance', 'evo-templates', 'anamnesis', 'documents', 'letterhead', 'plan', 'sessions'];
         if (document.querySelector('#cfg-pane-clinic')) {
           allowedPanes.push('clinic');
         }
@@ -3989,7 +4030,7 @@
           syncSlidingPillsIn(activePaneEl, { immediate: true });
         }
         syncSettingsMobilePickerLabel(validPane);
-        el.settingsFooter.classList.toggle('hidden', validPane === 'documents' || validPane === 'evo-templates' || validPane === 'letterhead' || validPane === 'sessions' || validPane === 'plan' || validPane === 'clinic');
+        el.settingsFooter.classList.toggle('hidden', validPane === 'documents' || validPane === 'evo-templates' || validPane === 'anamnesis' || validPane === 'letterhead' || validPane === 'sessions' || validPane === 'plan' || validPane === 'clinic');
         if (validPane === 'clinic') {
           loadClinicSettingsWorkspace(true);
         }
@@ -4380,30 +4421,260 @@
         }
       }
 
+      var approveModalCtx = {
+        appt: null,
+        onRefresh: null,
+        mode: 'create_patient'
+      };
+
+      function setApproveModalMode(mode) {
+        approveModalCtx.mode = mode === 'link_existing' ? 'link_existing' : 'create_patient';
+        var isLink = approveModalCtx.mode === 'link_existing';
+        if (el.armModeCreate) {
+          el.armModeCreate.classList.toggle('active', !isLink);
+          el.armModeCreate.setAttribute('aria-pressed', !isLink ? 'true' : 'false');
+        }
+        if (el.armModeLink) {
+          el.armModeLink.classList.toggle('active', isLink);
+          el.armModeLink.setAttribute('aria-pressed', isLink ? 'true' : 'false');
+        }
+        if (el.armPaneCreate) el.armPaneCreate.classList.toggle('hidden', isLink);
+        if (el.armPaneLink) el.armPaneLink.classList.toggle('hidden', !isLink);
+        showBoxError(el.armError, '');
+      }
+
+      function renderApproveMatches(matches) {
+        if (!el.armMatchesWrap || !el.armMatchesList) return;
+        el.armMatchesList.textContent = '';
+        var list = Array.isArray(matches) ? matches : [];
+        if (list.length === 0) {
+          el.armMatchesWrap.classList.add('hidden');
+          if (el.armMatchBanner) el.armMatchBanner.classList.add('hidden');
+          return;
+        }
+        if (el.armMatchBanner) {
+          el.armMatchBanner.classList.remove('hidden');
+          if (el.armMatchBannerText) {
+            el.armMatchBannerText.textContent = list.length === 1
+              ? 'Encontramos 1 paciente parecido com o mesmo telefone ou e-mail.'
+              : 'Encontramos ' + list.length + ' pacientes parecidos com o mesmo telefone ou e-mail.';
+          }
+        }
+        el.armMatchesWrap.classList.remove('hidden');
+        list.forEach(function (m) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'arm-match-item';
+          btn.setAttribute('data-match-patient-id', String(m.id));
+          if (el.armExistingPatient && el.armExistingPatient.value === String(m.id)) {
+            btn.classList.add('is-selected');
+          }
+          var info = document.createElement('div');
+          info.className = 'arm-match-info';
+          var nm = document.createElement('span');
+          nm.className = 'arm-match-name privacy-blur';
+          nm.textContent = m.name || 'Paciente';
+          var meta = document.createElement('span');
+          meta.className = 'arm-match-meta privacy-blur';
+          var parts = [];
+          if (m.phone) parts.push(formatBrPhone(extractBrPhoneDigits(m.phone)));
+          if (m.emailMasked || m.email) parts.push(m.emailMasked || m.email);
+          meta.textContent = parts.join(' · ');
+          info.appendChild(nm);
+          info.appendChild(meta);
+
+          var tag = document.createElement('span');
+          tag.className = 'arm-match-tag';
+          var byLabels = (Array.isArray(m.matchedBy) ? m.matchedBy : []).map(function (k) {
+            return k === 'phone' ? 'Telefone' : 'E-mail';
+          });
+          tag.textContent = byLabels.length ? ('Igual: ' + byLabels.join(' + ')) : 'Selecionar';
+
+          btn.appendChild(info);
+          btn.appendChild(tag);
+          btn.addEventListener('click', function () {
+            if (el.armExistingPatient) {
+              el.armExistingPatient.value = String(m.id);
+              if (typeof el.armExistingPatient._syncCombobox === 'function') {
+                el.armExistingPatient._syncCombobox();
+              }
+            }
+            el.armMatchesList.querySelectorAll('.arm-match-item').forEach(function (node) {
+              node.classList.toggle('is-selected', node === btn);
+            });
+          });
+          el.armMatchesList.appendChild(btn);
+        });
+      }
+
+      async function populateApproveExistingPatientsSelect(preselectId) {
+        if (!el.armExistingPatient) return;
+        if (!state.patients || state.patients.length === 0) {
+          try {
+            var pRes = await apiFetch('/api/panel/patients?pageSize=100');
+            state.patients = (pRes && pRes.patients) || [];
+          } catch (_e) {
+            // keep list empty if request fails
+          }
+        }
+        el.armExistingPatient.textContent = '';
+        var blank = document.createElement('option');
+        blank.value = '';
+        blank.textContent = 'Selecione um paciente...';
+        el.armExistingPatient.appendChild(blank);
+        (state.patients || []).forEach(function (pat) {
+          var opt = document.createElement('option');
+          opt.value = pat.id;
+          opt.textContent = pat.name + (pat.phone ? ' • ' + formatBrPhone(extractBrPhoneDigits(pat.phone)) : '');
+          el.armExistingPatient.appendChild(opt);
+        });
+        if (preselectId) {
+          el.armExistingPatient.value = String(preselectId);
+        }
+        attachPatientSearchCombobox(el.armExistingPatient, {
+          allowAll: false,
+          placeholder: 'Buscar paciente por nome, telefone ou CPF...'
+        });
+        if (typeof el.armExistingPatient._syncCombobox === 'function') {
+          el.armExistingPatient._syncCombobox();
+        }
+      }
+
+      function closeApproveRequestModal() {
+        approveModalCtx.appt = null;
+        approveModalCtx.onRefresh = null;
+        if (el.approveRequestModal) closeOverlay(el.approveRequestModal);
+      }
+
+      function openApproveRequestModal(appt, onRefresh) {
+        if (!el.approveRequestModal) return;
+        approveModalCtx.appt = appt;
+        approveModalCtx.onRefresh = onRefresh || null;
+        showBoxError(el.armError, '');
+        var req = appt.requester || {};
+        var pat = appt.patient || {};
+        var initialName = req.name || pat.name || '';
+        var initialPhone = req.phone || pat.phone || '';
+        var initialEmail = req.email || pat.email || '';
+        var initialNotes = appt.notes || req.notes || '';
+        if (el.armSummary) {
+          var modLbl = appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online';
+          el.armSummary.textContent = (initialName || 'Solicitante') + ' • ' + (appt.dateTimeLabel || '') + ' • ' + modLbl;
+        }
+        if (el.armName) el.armName.value = initialName;
+        if (el.armPhone) el.armPhone.value = formatBrPhone(extractBrPhoneDigits(initialPhone));
+        if (el.armEmail) el.armEmail.value = initialEmail;
+        if (el.armNotes) el.armNotes.value = initialNotes;
+        if (el.armSendReminders) el.armSendReminders.checked = true;
+        if (el.armUpdateContact) el.armUpdateContact.checked = false;
+
+        var matches = Array.isArray(appt.possiblePatientMatches) ? appt.possiblePatientMatches : [];
+        var isAlreadyLinked = Boolean(appt.patient && appt.patient.id && !appt.patient.isUnlinked);
+        renderApproveMatches(isAlreadyLinked ? [] : matches);
+        setApproveModalMode(isAlreadyLinked ? 'link_existing' : 'create_patient');
+        if (el.armModeCreate) el.armModeCreate.classList.toggle('hidden', isAlreadyLinked);
+
+        populateApproveExistingPatientsSelect(
+          isAlreadyLinked ? appt.patient.id : (matches[0] ? matches[0].id : '')
+        ).catch(function () {});
+
+        openOverlay(el.approveRequestModal);
+        if (!isAlreadyLinked && el.armName) el.armName.focus();
+      }
+
+      if (el.armClose) el.armClose.addEventListener('click', closeApproveRequestModal);
+      if (el.armCancelBtn) el.armCancelBtn.addEventListener('click', closeApproveRequestModal);
+      if (el.armModeCreate) el.armModeCreate.addEventListener('click', function () { setApproveModalMode('create_patient'); });
+      if (el.armModeLink) el.armModeLink.addEventListener('click', function () { setApproveModalMode('link_existing'); });
+      if (el.armSwitchLinkBtn) el.armSwitchLinkBtn.addEventListener('click', function () { setApproveModalMode('link_existing'); });
+      if (el.armPhone) {
+        el.armPhone.addEventListener('input', function () {
+          el.armPhone.value = formatBrPhone(extractBrPhoneDigits(el.armPhone.value));
+        });
+      }
+      if (el.armExistingPatient) {
+        el.armExistingPatient.addEventListener('change', function () {
+          if (!el.armMatchesList) return;
+          var val = el.armExistingPatient.value;
+          el.armMatchesList.querySelectorAll('.arm-match-item').forEach(function (node) {
+            node.classList.toggle('is-selected', node.getAttribute('data-match-patient-id') === val);
+          });
+        });
+      }
+      if (el.armConfirmBtn) {
+        el.armConfirmBtn.addEventListener('click', async function () {
+          var appt = approveModalCtx.appt;
+          var onRefresh = approveModalCtx.onRefresh;
+          if (!appt) return;
+          showBoxError(el.armError, '');
+          var payload;
+          if (approveModalCtx.mode === 'link_existing') {
+            var existingId = el.armExistingPatient ? el.armExistingPatient.value : '';
+            if (!existingId) {
+              showBoxError(el.armError, 'Selecione um paciente existente para vincular.');
+              return;
+            }
+            payload = {
+              mode: 'link_existing',
+              existingPatientId: existingId,
+              updateExistingContact: Boolean(el.armUpdateContact && el.armUpdateContact.checked),
+              patientPhone: el.armPhone ? el.armPhone.value.trim() : undefined,
+              patientEmail: el.armEmail ? el.armEmail.value.trim() : undefined
+            };
+          } else {
+            var nm = el.armName ? el.armName.value.trim() : '';
+            var ph = el.armPhone ? el.armPhone.value.trim() : '';
+            var em = el.armEmail ? el.armEmail.value.trim() : '';
+            var nt = el.armNotes ? el.armNotes.value.trim() : '';
+            if (nm.length < 2) {
+              showBoxError(el.armError, 'Informe o nome completo do paciente.');
+              if (el.armName) el.armName.focus();
+              return;
+            }
+            if (extractBrPhoneDigits(ph).length < 10) {
+              showBoxError(el.armError, 'Informe um WhatsApp válido com DDD.');
+              if (el.armPhone) el.armPhone.focus();
+              return;
+            }
+            payload = {
+              mode: 'create_patient',
+              patientName: nm,
+              patientPhone: ph,
+              patientEmail: em || null,
+              notes: nt || null,
+              sendReminders: Boolean(!el.armSendReminders || el.armSendReminders.checked),
+              markReviewed: true
+            };
+          }
+          el.armConfirmBtn.disabled = true;
+          try {
+            var res = await apiFetch('/api/panel/appointments/' + encodeURIComponent(appt.id) + '/approve', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            clearPanelMemoryCache('/api/panel/patients');
+            clearPanelMemoryCache('/api/panel/booking-requests');
+            clearPanelMemoryCache('/api/panel/overview');
+            closeApproveRequestModal();
+            if (res && Array.isArray(res.warnings) && res.warnings.length > 0) {
+              showAlert(res.warnings.map(function (w) { return w.message; }).filter(Boolean).join(' '), 'warn');
+            } else {
+              showAlert('Pedido aprovado e consulta confirmada.', 'ok');
+            }
+            if (onRefresh) await onRefresh(res, 'approve');
+            pulseEntityById(appt.id);
+          } catch (err) {
+            showBoxError(el.armError, err.message || 'Erro ao aprovar pedido.');
+          } finally {
+            el.armConfirmBtn.disabled = false;
+          }
+        });
+      }
+
       function requestStatusChange(appt, nextStatus, onRefresh) {
         if (nextStatus === 'CONFIRMED' && appt.status === 'PENDING') {
-          openConfirmModal({
-            title: 'Aprovar pedido de agendamento?',
-            patientName: appt.patient.name,
-            dateTimeLabel: appt.dateTimeLabel,
-            modality: appt.modality,
-            description: 'Ao aprovar, a consulta será confirmada e sincronizada com o Google Calendar, gerando Google Meet se aplicável.',
-            confirmText: 'Aprovar consulta',
-            confirmBtnClass: 'btn-primary',
-            showReason: false,
-            onConfirm: async function () {
-              var res = await apiFetch('/api/panel/appointments/' + encodeURIComponent(appt.id) + '/approve', {
-                method: 'POST'
-              });
-              if (res && Array.isArray(res.warnings) && res.warnings.length > 0) {
-                showAlert(res.warnings.map(function (w) { return w.message; }).filter(Boolean).join(' '), 'warn');
-              } else {
-                showAlert('Pedido aprovado e consulta confirmada.', 'ok');
-              }
-              if (onRefresh) await onRefresh(res, 'approve');
-              pulseEntityById(appt.id);
-            }
-          });
+          openApproveRequestModal(appt, onRefresh);
           return;
         }
 
@@ -7464,6 +7735,15 @@
         if (appt.checkedInAt) {
           statusCol.appendChild(createCheckinBadge());
         }
+        if (appt.patient && appt.patient.isUnlinked && appt.status === 'PENDING') {
+          var unlinkedSpan = document.createElement('span');
+          unlinkedSpan.className = 'appt-unlinked-badge';
+          unlinkedSpan.textContent = 'Novo solicitante';
+          statusCol.appendChild(unlinkedSpan);
+        }
+        if (appt.presenceConfirmedAt && appt.status === 'CONFIRMED') {
+          statusCol.appendChild(createPresenceConfirmedBadge());
+        }
         if (appt.status === 'COMPLETED' && appt.hasEvolution === false) {
           statusCol.appendChild(createEvoPendingBadge());
         }
@@ -7698,6 +7978,9 @@
           roomBadge.className = 'clinic-room-badge';
           roomBadge.textContent = appt.roomName;
           head.appendChild(roomBadge);
+        }
+        if (appt.presenceConfirmedAt && appt.status === 'CONFIRMED') {
+          head.appendChild(createPresenceConfirmedBadge());
         }
         container.appendChild(head);
 
@@ -8749,6 +9032,9 @@
               pill.className = 'status-pill status-' + item.status;
               pill.textContent = STATUS_LABELS[item.status] || item.status;
               right.appendChild(pill);
+              if (item.presenceConfirmedAt && item.status === 'CONFIRMED') {
+                right.appendChild(createPresenceConfirmedBadge({ compact: true }));
+              }
 
               btn.appendChild(left);
               btn.appendChild(right);
@@ -8870,6 +9156,52 @@
         b.className = 'checkin-badge';
         b.textContent = 'Na recepção';
         return b;
+      }
+
+      function createPresenceConfirmedBadge(opts) {
+        var b = document.createElement('span');
+        b.className = 'presence-confirmed-badge' + (opts && opts.compact ? ' is-compact' : '');
+        b.textContent = opts && opts.compact ? 'Confirmado' : 'Presença confirmada';
+        b.title = 'Paciente confirmou presença pelo link de atendimento';
+        return b;
+      }
+
+      function formatClockHm(iso) {
+        if (!iso) return '';
+        try {
+          return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        } catch (_e) {
+          return '';
+        }
+      }
+
+      function renderAppointmentReminderRow(container, appt, reminderLogs, patientSendReminders) {
+        if (!container) return;
+        var existing = container.querySelector('.ad-reminder-row');
+        if (existing) existing.remove();
+        var parts = [];
+        if (patientSendReminders === false) {
+          parts.push('Lembretes automáticos desativados para este paciente');
+        } else if (Array.isArray(reminderLogs) && reminderLogs.length > 0) {
+          reminderLogs.forEach(function (log) {
+            var winLabel = log.windowKey === '2H' ? '2h' : '24h';
+            if (log.status === 'SENT' && log.sentAt) {
+              parts.push('Lembrete ' + winLabel + ' enviado às ' + formatClockHm(log.sentAt));
+            } else if (log.status === 'QUEUED') {
+              parts.push('Lembrete ' + winLabel + ' na fila');
+            } else if (log.status === 'FAILED') {
+              parts.push('Falha no lembrete ' + winLabel);
+            }
+          });
+        }
+        if (appt && appt.presenceConfirmedAt) {
+          parts.push('Presença confirmada às ' + formatClockHm(appt.presenceConfirmedAt));
+        }
+        if (parts.length === 0) return;
+        var row = document.createElement('div');
+        row.className = 'ad-reminder-row';
+        row.textContent = 'Lembretes e confirmação: ' + parts.join(' · ');
+        container.appendChild(row);
       }
 
       function isReceptionistRole() {
@@ -11241,6 +11573,13 @@
             var pkgSpan = document.createElement('span');
             pkgSpan.textContent = 'Pacote ' + bond.activePackage.usedSessions + '/' + bond.activePackage.totalSessions;
             statsStrip.appendChild(pkgSpan);
+            var pkgWarnTxt = bond.activePackage.expiryWarning || bond.activePackage.lowBalanceWarning || '';
+            if (pkgWarnTxt) {
+              var pkgWarnPill = document.createElement('span');
+              pkgWarnPill.className = 'briefing-pkg-warn';
+              pkgWarnPill.textContent = pkgWarnTxt;
+              statsStrip.appendChild(pkgWarnPill);
+            }
           }
         }
 
@@ -11396,6 +11735,12 @@
               }
             }
             renderPreSessionSummary(el.adPresession, data && data.preSessionSummary);
+            renderAppointmentReminderRow(
+              el.adSummary,
+              (data && data.appointment) || appt,
+              data && data.reminderLogs,
+              data ? data.patientSendReminders : undefined
+            );
             if (el.adTranscriptInput) {
               var loadedTranscript = (data && data.sessionTranscript) || '';
               el.adTranscriptInput.value = loadedTranscript;
@@ -12320,6 +12665,9 @@
               }
               if (appt.checkedInAt) {
                 rAct.appendChild(createCheckinBadge());
+              }
+              if (appt.presenceConfirmedAt && appt.status === 'CONFIRMED') {
+                rAct.appendChild(createPresenceConfirmedBadge({ compact: true }));
               }
               if (appt.status === 'COMPLETED' && appt.hasEvolution === false) {
                 rAct.appendChild(createEvoPendingBadge({ compact: !(interactionOpts && interactionOpts.showFullEvoLabel) }));
@@ -15551,6 +15899,12 @@
             pkgSpan.textContent = 'Pacote ' + p.activePackage.usedSessions + '/' + p.activePackage.totalSessions;
             nameWrap.appendChild(pkgSpan);
           }
+          if (p.needsReview) {
+            var revBadge = document.createElement('span');
+            revBadge.className = 'badge badge-review-needed';
+            revBadge.textContent = 'Revisar cadastro';
+            nameWrap.appendChild(revBadge);
+          }
 
           var mobileHeadRight = document.createElement('div');
           mobileHeadRight.className = 'pt-mobile-head-right';
@@ -15724,9 +16078,11 @@
         var q = queryText !== undefined ? queryText : el.patientSearch.value.trim();
         var st = el.patientFilterStatus.value;
         var grp = el.patientFilterGroup.value;
+        var rev = el.patientFilterReview ? el.patientFilterReview.value : '';
         if (q) params.set('q', q);
         if (st) params.set('status', st);
         if (grp) params.set('group', grp);
+        if (rev) params.set('needsReview', rev);
         params.set('page', String(state.patientsPage || 1));
         params.set('pageSize', String(state.patientsPageSize || 50));
         var qs = params.toString();
@@ -15966,6 +16322,8 @@
         updateProfileStatusBadge();
         if (el.pfNavGroupCare) el.pfNavGroupCare.classList.add('hidden');
         el.pfNavSessions.classList.add('hidden');
+        if (el.pfNeedsReviewBadge) el.pfNeedsReviewBadge.classList.add('hidden');
+        if (el.pfMarkReviewedBtn) el.pfMarkReviewedBtn.classList.add('hidden');
         if (el.pfNavRecords) el.pfNavRecords.classList.add('hidden');
         if (el.pfNavAnamnesis) el.pfNavAnamnesis.classList.add('hidden');
         if (el.pfNavDocuments) el.pfNavDocuments.classList.add('hidden');
@@ -15985,6 +16343,12 @@
         state.currentPatientDetail = p;
         state.currentPatientAppointments = data.appointments || [];
         el.pfTitle.textContent = p.name || 'Ficha do paciente';
+        if (el.pfNeedsReviewBadge) {
+          el.pfNeedsReviewBadge.classList.toggle('hidden', !p.needsReview);
+        }
+        if (el.pfMarkReviewedBtn) {
+          el.pfMarkReviewedBtn.classList.toggle('hidden', !p.needsReview);
+        }
         el.pfHeaderNewApptBtn.classList.remove('hidden');
         if (el.pfIntakeLinkBtn) el.pfIntakeLinkBtn.classList.remove('hidden');
         el.pfExportBtn.classList.remove('hidden');
@@ -16103,6 +16467,8 @@
           });
         }
         renderEvolutionAppointmentOptions();
+        renderDocumentAppointmentOptions();
+        if (el.pfIrpfYear) populateYearSelect(el.pfIrpfYear, el.pfIrpfYear.value || new Date().getFullYear());
         switchPatientProfilePane(initialPane || 'personal');
       }
 
@@ -16246,12 +16612,21 @@
           if (ageNum !== null) ageText = ageNum === 1 ? '1 ano' : ageNum + ' anos';
         }
         var cleanCrp = (prof.crp || '').trim();
+        var selDocApptId = el.pdocAppointment ? el.pdocAppointment.value : '';
+        var selDocAppt = selDocApptId
+          ? (state.currentPatientAppointments || []).find(function (a) { return a.id === selDocApptId; })
+          : null;
+        var lhAddr = (state.letterhead && state.letterhead.address) || prof.address || '';
         var map = {
           paciente_nome: p.name || 'Paciente',
           paciente_cpf: formatCpfDocDisplay(p.cpf),
           paciente_idade: ageText,
+          paciente_data_nascimento: p.birthDate ? formatDateBr(String(p.birthDate).slice(0, 10)) : 'não informada',
+          sessao_data: selDocAppt && selDocAppt.dateIso ? formatDateBr(selDocAppt.dateIso) : '',
+          sessao_horario: selDocAppt && selDocAppt.time ? formatTimeDisplay(selDocAppt.time) : '',
           profissional_nome: prof.displayName || prof.name || 'Profissional',
           profissional_crp: cleanCrp,
+          profissional_endereco: String(lhAddr || '').trim(),
           data_hoje: formatDateBr(getLocalTodayIso())
         };
         var out = String(body || '');
@@ -16265,6 +16640,25 @@
           var k = String(key || '').toLowerCase();
           return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : match;
         });
+      }
+
+      function renderDocumentAppointmentOptions() {
+        if (!el.pdocAppointment) return;
+        var prev = el.pdocAppointment.value;
+        el.pdocAppointment.textContent = '';
+        var noneOpt = document.createElement('option');
+        noneOpt.value = '';
+        noneOpt.textContent = 'Nenhuma sessão específica';
+        el.pdocAppointment.appendChild(noneOpt);
+        (state.currentPatientAppointments || []).forEach(function (appt) {
+          var opt = document.createElement('option');
+          opt.value = appt.id;
+          opt.textContent = formatDateBr(appt.dateIso) + ' às ' + formatTimeDisplay(appt.time) + ' • ' + (STATUS_LABELS[appt.status] || appt.status);
+          el.pdocAppointment.appendChild(opt);
+        });
+        if (prev && (state.currentPatientAppointments || []).some(function (a) { return a.id === prev; })) {
+          el.pdocAppointment.value = prev;
+        }
       }
 
       function renderEvolutionAppointmentOptions() {
@@ -18426,6 +18820,7 @@
           }
           if (state.settingsPane === 'documents') settingsUrls.push('/api/panel/document-templates');
           if (state.settingsPane === 'evo-templates') settingsUrls.push('/api/panel/evolution-templates');
+          if (state.settingsPane === 'anamnesis') settingsUrls.push('/api/anamnesis-templates');
           if (state.settingsPane === 'letterhead') settingsUrls.push('/api/letterhead');
           if (state.settingsPane === 'sessions') settingsUrls.push('/api/panel/sessions');
           return { urls: settingsUrls, agendaWindow: null };
@@ -18637,6 +19032,9 @@
           }
           if (state.settingsPane === 'evo-templates') {
             jobs.push(loadEvolutionTemplates());
+          }
+          if (state.settingsPane === 'anamnesis') {
+            jobs.push(loadSettingsAnamnesisTemplates());
           }
           if (state.settingsPane === 'letterhead') {
             jobs.push(loadLetterheadSettings());
@@ -20905,6 +21303,34 @@
         state.patientsPage = 1;
         loadPatients(undefined, false, true).catch(function (e) { showAlert(e.message, 'error'); });
       });
+      if (el.patientFilterReview) {
+        el.patientFilterReview.addEventListener('change', function () {
+          state.patientsPage = 1;
+          loadPatients(undefined, false, true).catch(function (e) { showAlert(e.message, 'error'); });
+        });
+      }
+      if (el.pfMarkReviewedBtn) {
+        el.pfMarkReviewedBtn.addEventListener('click', async function () {
+          if (!state.currentPatientId) return;
+          el.pfMarkReviewedBtn.disabled = true;
+          try {
+            await apiFetch('/api/panel/patients/' + encodeURIComponent(state.currentPatientId), {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ needsReview: false })
+            });
+            if (state.currentPatientDetail) state.currentPatientDetail.needsReview = false;
+            if (el.pfNeedsReviewBadge) el.pfNeedsReviewBadge.classList.add('hidden');
+            el.pfMarkReviewedBtn.classList.add('hidden');
+            clearPanelMemoryCache('/api/panel/patients');
+            showAlert('Cadastro marcado como revisado.', 'ok');
+          } catch (err) {
+            showAlert(err.message || 'Erro ao marcar cadastro como revisado.', 'error');
+          } finally {
+            el.pfMarkReviewedBtn.disabled = false;
+          }
+        });
+      }
       if (el.patientsPrevPage) {
         el.patientsPrevPage.addEventListener('click', function () {
           if (!state.patientsPagination || !state.patientsPagination.hasPrevPage) return;
@@ -22468,6 +22894,19 @@
                 revalidateFn: function () { return loadEvolutionTemplates(); }
               }
             ).catch(function (e) { showAlert(e.message, 'error'); });
+          } else if (pane === 'anamnesis') {
+            runSubpaneWithSkeleton(
+              paneEl,
+              'cfg:anamnesis',
+              function () { return loadSettingsAnamnesisTemplates(); },
+              {
+                isLoaded: Boolean(loadedMap.anamnesis),
+                variant: 'list',
+                rows: 4,
+                markLoaded: function () { loadedMap.anamnesis = true; },
+                revalidateFn: function () { return loadSettingsAnamnesisTemplates(true); }
+              }
+            ).catch(function (e) { showAlert(e.message, 'error'); });
           } else if (pane === 'letterhead') {
             runSubpaneWithSkeleton(
               paneEl,
@@ -22873,6 +23312,15 @@
         el.pdocCategory.value = tpl.category || 'OUTRO';
         setRichFieldValue(el.pdocContent, computeDocVarsPreview(tpl.body || ''));
       });
+      if (el.pdocAppointment) {
+        el.pdocAppointment.addEventListener('change', function () {
+          var tplId = el.pdocTemplate.value;
+          if (!tplId) return;
+          var tpl = (state.docTemplates || []).find(function (t) { return t.id === tplId; });
+          if (!tpl) return;
+          setRichFieldValue(el.pdocContent, computeDocVarsPreview(tpl.body || ''));
+        });
+      }
       document.querySelectorAll('[data-pdoc-var]').forEach(function (btn) {
         btn.addEventListener('click', function () {
           var rawToken = btn.getAttribute('data-pdoc-var') || '';
@@ -22905,6 +23353,7 @@
             },
             body: JSON.stringify({
               templateId: el.pdocTemplate.value || null,
+              appointmentId: (el.pdocAppointment && el.pdocAppointment.value) || null,
               title: title,
               category: el.pdocCategory.value,
               content: content
@@ -24309,8 +24758,7 @@
         var list = state.currentPatientPackages || [];
         if (list.length === 0) {
           var none = document.createElement('p');
-          none.className = 'item-meta';
-          none.style.margin = '0';
+          none.className = 'item-meta pkg-empty-note';
           none.textContent = 'Nenhum pacote cadastrado para este paciente.';
           el.pfPkgList.appendChild(none);
           return;
@@ -24322,10 +24770,7 @@
 
           var left = document.createElement('div');
           var titleRow = document.createElement('div');
-          titleRow.style.display = 'flex';
-          titleRow.style.alignItems = 'center';
-          titleRow.style.gap = '8px';
-          titleRow.style.flexWrap = 'wrap';
+          titleRow.className = 'pkg-title-row';
 
           var nameEl = document.createElement('strong');
           nameEl.textContent = pkg.name;
@@ -24341,9 +24786,20 @@
           paySt.textContent = pkg.paymentStatus === 'PAID' ? 'Pago' : 'Pendente';
           titleRow.appendChild(paySt);
 
+          if (pkg.status === 'EXPIRED' || pkg.isExpired) {
+            var expSt = document.createElement('span');
+            expSt.className = 'status-pill pkg-status-expired';
+            expSt.textContent = 'Vencido';
+            titleRow.appendChild(expSt);
+          } else if (pkg.status === 'COMPLETED') {
+            var doneSt = document.createElement('span');
+            doneSt.className = 'status-pill status-COMPLETED';
+            doneSt.textContent = 'Encerrado';
+            titleRow.appendChild(doneSt);
+          }
+
           var meta = document.createElement('div');
-          meta.className = 'item-meta privacy-blur';
-          meta.style.fontSize = '0.8rem';
+          meta.className = 'item-meta pkg-meta-line privacy-blur';
           var validTxt = pkg.validUntil ? ' • validade ' + formatDateBr(String(pkg.validUntil).slice(0, 10)) : '';
           meta.textContent = (pkg.totalPriceFormatted || formatBrlFromCents(pkg.totalPriceCents || 0)) +
             ' • ' + (pkg.remainingSessions || 0) + ' restante(s)' + validTxt;
@@ -24375,8 +24831,16 @@
             det.appendChild(sum);
             var ul = document.createElement('ul');
             ul.className = 'pkg-events-list';
-            var evLabels = { consume: 'Sessão utilizada', credit_grant: '+1 reposição (falta isenta)', manual_adjust: 'Ajuste manual' };
-            pkg.events.slice(0, 8).forEach(function (ev) {
+            var evLabels = {
+              consume: 'Sessão utilizada',
+              credit_use: 'Crédito de reposição utilizado',
+              credit_grant: '+1 reposição (falta isenta)',
+              session_refund: '+1 sessão estornada',
+              credit_refund: '+1 crédito estornado',
+              credit_revoke: 'Crédito de reposição revogado',
+              manual_adjust: 'Ajuste manual'
+            };
+            pkg.events.slice(0, 10).forEach(function (ev) {
               var li = document.createElement('li');
               var dtTxt = ev.createdAt ? formatDateBr(String(ev.createdAt).slice(0, 10)) + ' — ' : '';
               li.textContent = dtTxt + (evLabels[ev.eventType] || ev.eventType) + (ev.note ? ' (' + ev.note + ')' : '');
@@ -24386,11 +24850,16 @@
             left.appendChild(det);
           }
 
+          if (pkg.expiryWarning) {
+            var expWarn = document.createElement('div');
+            expWarn.className = 'pkg-expiry-warn';
+            expWarn.textContent = pkg.expiryWarning;
+            left.appendChild(expWarn);
+          }
+
           if (pkg.lowBalanceWarning) {
             var warn = document.createElement('div');
-            warn.style.fontSize = '0.78rem';
-            warn.style.color = '#92400e';
-            warn.style.fontWeight = '600';
+            warn.className = 'pkg-balance-warn';
             warn.textContent = pkg.lowBalanceWarning;
             left.appendChild(warn);
           }
@@ -24398,20 +24867,25 @@
           var actions = document.createElement('div');
           actions.className = 'item-actions';
 
-          if (pkg.status === 'ACTIVE') {
+          var isExpiredPkg = pkg.status === 'EXPIRED' || pkg.isExpired;
+          if (pkg.status === 'ACTIVE' && !isExpiredPkg) {
             var addCreditBtn = document.createElement('button');
             addCreditBtn.type = 'button';
             addCreditBtn.className = 'btn btn-secondary btn-sm';
             addCreditBtn.textContent = '+1 reposição';
             addCreditBtn.addEventListener('click', async function () {
-              await apiFetch('/api/panel/packages/' + encodeURIComponent(pkg.id), {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ creditDelta: 1, creditNote: 'Crédito manual' })
-              });
-              showAlert('Crédito de reposição adicionado.', 'ok');
-              await refreshCurrentPatientPackages();
-              pulseEntityById(pkg.id);
+              try {
+                await apiFetch('/api/panel/packages/' + encodeURIComponent(pkg.id), {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ creditDelta: 1, creditNote: 'Crédito manual' })
+                });
+                showAlert('Crédito de reposição adicionado.', 'ok');
+                await refreshCurrentPatientPackages();
+                pulseEntityById(pkg.id);
+              } catch (err) {
+                showAlert(err.message, 'error');
+              }
             });
             actions.appendChild(addCreditBtn);
           }
@@ -24422,19 +24896,54 @@
             markPaidBtn.className = 'btn btn-secondary btn-sm';
             markPaidBtn.textContent = 'Marcar pago';
             markPaidBtn.addEventListener('click', async function () {
-              await apiFetch('/api/panel/packages/' + encodeURIComponent(pkg.id), {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ paymentStatus: 'PAID', paymentMethod: 'PIX' })
-              });
-              showAlert('Pacote marcado como pago.', 'ok');
-              await refreshCurrentPatientPackages();
-              pulseEntityById(pkg.id);
+              try {
+                await apiFetch('/api/panel/packages/' + encodeURIComponent(pkg.id), {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ paymentStatus: 'PAID', paymentMethod: 'PIX' })
+                });
+                showAlert('Pacote marcado como pago.', 'ok');
+                await refreshCurrentPatientPackages();
+                pulseEntityById(pkg.id);
+              } catch (err) {
+                showAlert(err.message, 'error');
+              }
             });
             actions.appendChild(markPaidBtn);
           }
 
-          if (pkg.status === 'ACTIVE') {
+          var renewBtn = document.createElement('button');
+          renewBtn.type = 'button';
+          renewBtn.className = 'btn btn-secondary btn-sm';
+          renewBtn.textContent = 'Renovar pacote';
+          renewBtn.addEventListener('click', async function () {
+            renewBtn.disabled = true;
+            try {
+              var renewed = await apiFetch('/api/panel/packages/' + encodeURIComponent(pkg.id) + '/renew', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ relinkFutureAppointments: true })
+              });
+              var relinked = renewed && typeof renewed.relinkedAppointmentsCount === 'number' ? renewed.relinkedAppointmentsCount : 0;
+              showAlert(
+                relinked > 0
+                  ? 'Pacote renovado (' + relinked + ' sessão(ões) futura(s) vinculada(s)).'
+                  : 'Pacote renovado com sucesso.',
+                'ok'
+              );
+              await refreshCurrentPatientPackages();
+              if (renewed && renewed.package && renewed.package.id) {
+                pulseEntityById(renewed.package.id);
+              }
+            } catch (err) {
+              showAlert(err.message, 'error');
+            } finally {
+              renewBtn.disabled = false;
+            }
+          });
+          actions.appendChild(renewBtn);
+
+          if (pkg.status === 'ACTIVE' && !isExpiredPkg) {
             var closePkgBtn = document.createElement('button');
             closePkgBtn.type = 'button';
             closePkgBtn.className = 'btn btn-secondary btn-sm';
@@ -25136,6 +25645,169 @@
         });
       }
 
+      function populateYearSelect(selectEl, preferredYear) {
+        if (!selectEl) return;
+        var currentYear = new Date().getFullYear();
+        var target = Number(preferredYear) || currentYear;
+        var minY = Math.min(currentYear - 4, target);
+        var maxY = Math.max(currentYear + 1, target);
+        selectEl.textContent = '';
+        for (var y = maxY; y >= minY; y -= 1) {
+          var opt = document.createElement('option');
+          opt.value = String(y);
+          opt.textContent = String(y);
+          selectEl.appendChild(opt);
+        }
+        selectEl.value = String(target);
+      }
+
+      function triggerDownloadUrl(url, filename) {
+        var a = document.createElement('a');
+        a.href = url;
+        if (filename) a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+
+      function getSelectedAnnualYear() {
+        var raw = el.finRsYear && el.finRsYear.value ? Number(el.finRsYear.value) : NaN;
+        if (Number.isInteger(raw) && raw >= 2020 && raw <= 2100) return raw;
+        return new Date().getFullYear();
+      }
+
+      function renderReceitaSaudeAnnualReport(report) {
+        if (!el.finRsAnnualSummary || !el.finRsMissingCpf) return;
+        el.finRsAnnualSummary.textContent = '';
+        el.finRsMissingCpf.textContent = '';
+        if (!report) {
+          el.finRsAnnualSummary.classList.add('hidden');
+          el.finRsMissingCpf.classList.add('hidden');
+          return;
+        }
+        el.finRsAnnualSummary.classList.remove('hidden');
+
+        var totalBar = document.createElement('div');
+        totalBar.className = 'fin-annual-total-bar';
+        var totalLbl = document.createElement('span');
+        totalLbl.className = 'item-meta';
+        totalLbl.textContent = 'Total pago em ' + report.year + ' (' + (report.count || 0) + ' lançamento(s))';
+        var totalVal = document.createElement('strong');
+        totalVal.className = 'fin-annual-total-val privacy-blur';
+        totalVal.textContent = report.totalFormatted || formatBrlFromCents(report.totalCents || 0);
+        totalBar.appendChild(totalLbl);
+        totalBar.appendChild(totalVal);
+        el.finRsAnnualSummary.appendChild(totalBar);
+
+        var grid = document.createElement('div');
+        grid.className = 'fin-annual-grid';
+        (report.monthlySubtotals || []).forEach(function (m) {
+          var cell = document.createElement('div');
+          cell.className = 'fin-annual-month-cell';
+          var mName = document.createElement('span');
+          mName.className = 'fin-annual-month-name';
+          mName.textContent = m.monthLabel || ('Mês ' + m.month);
+          var mVal = document.createElement('strong');
+          mVal.className = 'fin-annual-month-val privacy-blur';
+          mVal.textContent = m.totalFormatted || formatBrlFromCents(m.totalCents || 0);
+          var mCnt = document.createElement('span');
+          mCnt.className = 'fin-annual-month-count';
+          mCnt.textContent = (m.count || 0) + (m.count === 1 ? ' pagamento' : ' pagamentos');
+          cell.appendChild(mName);
+          cell.appendChild(mVal);
+          cell.appendChild(mCnt);
+          grid.appendChild(cell);
+        });
+        el.finRsAnnualSummary.appendChild(grid);
+
+        var warnings = Array.isArray(report.missingCpfWarnings) ? report.missingCpfWarnings : [];
+        if (warnings.length > 0) {
+          el.finRsMissingCpf.classList.remove('hidden');
+          var wTitle = document.createElement('div');
+          wTitle.className = 'fin-missing-cpf-title';
+          wTitle.textContent = 'Pendências de CPF para o Receita Saúde (' + warnings.length + ')';
+          el.finRsMissingCpf.appendChild(wTitle);
+          var wList = document.createElement('ul');
+          wList.className = 'fin-missing-cpf-list';
+          warnings.forEach(function (w) {
+            var li = document.createElement('li');
+            li.className = 'fin-missing-cpf-item';
+            var txt = document.createElement('span');
+            var nm = document.createElement('strong');
+            nm.className = 'privacy-blur';
+            nm.textContent = w.patientName || 'Paciente';
+            txt.appendChild(nm);
+            txt.appendChild(document.createTextNode(' · ' + (w.reason || 'CPF ausente') + ' (' + (w.count || 1) + ' lanç.)'));
+            var link = document.createElement('a');
+            link.className = 'fin-missing-cpf-link';
+            link.href = w.fixUrl || ('/painel/pacientes/' + encodeURIComponent(w.patientId) + '?aba=dados');
+            link.textContent = 'Completar cadastro';
+            link.addEventListener('click', function (ev) {
+              if (!ev.metaKey && !ev.ctrlKey && !ev.shiftKey && w.patientId) {
+                ev.preventDefault();
+                openPatientProfile(w.patientId, 'personal');
+              }
+            });
+            li.appendChild(txt);
+            li.appendChild(link);
+            wList.appendChild(li);
+          });
+          el.finRsMissingCpf.appendChild(wList);
+        } else {
+          el.finRsMissingCpf.classList.add('hidden');
+        }
+      }
+
+      if (el.finRsYear) {
+        populateYearSelect(el.finRsYear, new Date().getFullYear());
+      }
+      if (el.pfIrpfYear) {
+        populateYearSelect(el.pfIrpfYear, new Date().getFullYear());
+      }
+      if (el.finRsAnnualLoadBtn) {
+        el.finRsAnnualLoadBtn.addEventListener('click', async function () {
+          var year = getSelectedAnnualYear();
+          el.finRsAnnualLoadBtn.disabled = true;
+          try {
+            var report = await apiFetch('/api/panel/finance/receita-saude/annual?year=' + encodeURIComponent(year) + '&format=json');
+            renderReceitaSaudeAnnualReport(report);
+          } catch (err) {
+            showAlert(err.message, 'error');
+          } finally {
+            el.finRsAnnualLoadBtn.disabled = false;
+          }
+        });
+      }
+      if (el.finRsAnnualCsvBtn) {
+        el.finRsAnnualCsvBtn.addEventListener('click', function () {
+          var year = getSelectedAnnualYear();
+          triggerDownloadUrl(
+            '/api/panel/finance/receita-saude/annual?year=' + encodeURIComponent(year) + '&format=csv',
+            'receita-saude-' + year + '.csv'
+          );
+        });
+      }
+      if (el.finRsAnnualPdfBtn) {
+        el.finRsAnnualPdfBtn.addEventListener('click', function () {
+          var year = getSelectedAnnualYear();
+          triggerDownloadUrl(
+            '/api/panel/finance/receita-saude/annual?year=' + encodeURIComponent(year) + '&format=pdf',
+            'receita-saude-' + year + '.pdf'
+          );
+        });
+      }
+      if (el.pfIrpfBtn) {
+        el.pfIrpfBtn.addEventListener('click', function () {
+          if (!state.currentPatientId) return;
+          var year = (el.pfIrpfYear && el.pfIrpfYear.value) ? Number(el.pfIrpfYear.value) : new Date().getFullYear();
+          triggerDownloadUrl(
+            '/api/panel/finance/annual-statement?patientId=' + encodeURIComponent(state.currentPatientId) +
+              '&year=' + encodeURIComponent(year) + '&format=pdf',
+            'extrato-irpf-' + year + '.pdf'
+          );
+        });
+      }
+
       /* ---------- Foco Clínico na Tela Inicial ---------- */
       function renderMyDayFocusAppt(appt) {
         if (!el.mydayFocusEmpty || !el.mydayFocusBody) return;
@@ -25166,7 +25838,13 @@
 
         el.mydayPatientName.textContent = (appt.patient && appt.patient.name) || 'Paciente';
         if (appt.activePackage) {
-          el.mydayPkgBadge.textContent = 'Pacote ' + appt.activePackage.usedSessions + '/' + appt.activePackage.totalSessions;
+          var mydayPkgText = 'Pacote ' + appt.activePackage.usedSessions + '/' + appt.activePackage.totalSessions;
+          if (appt.activePackage.expiryWarning) {
+            mydayPkgText += ' · ' + appt.activePackage.expiryWarning;
+          } else if (appt.activePackage.lowBalanceWarning) {
+            mydayPkgText += ' · Último crédito';
+          }
+          el.mydayPkgBadge.textContent = mydayPkgText;
           el.mydayPkgBadge.classList.remove('hidden');
         } else {
           el.mydayPkgBadge.classList.add('hidden');
@@ -25193,6 +25871,13 @@
         }
 
         el.mydayStatusPill.className = 'status-pill status-' + appt.status;
+        if (el.mydayStatusPill.parentNode) {
+          var prevPres = el.mydayStatusPill.parentNode.querySelector('.presence-confirmed-badge');
+          if (prevPres) prevPres.remove();
+          if (appt.presenceConfirmedAt && appt.status === 'CONFIRMED') {
+            el.mydayStatusPill.parentNode.appendChild(createPresenceConfirmedBadge());
+          }
+        }
         el.mydayStatusPill.textContent = STATUS_LABELS[appt.status] || appt.status;
         el.mydayFinStatus.textContent = PAYMENT_STATUS_LABELS[appt.paymentStatus] || 'Pendente';
 
@@ -25987,12 +26672,160 @@
         });
       }
 
-      if (el.anamTplNewBtn) {
-        el.anamTplNewBtn.addEventListener('click', function () {
-          showBoxError(el.anamTplError, '');
+      state.editingAnamnesisTemplateRecordId = null;
+
+      function openAnamnesisTemplateModal(tpl, asDuplicate) {
+        showBoxError(el.anamTplError, '');
+        if (tpl && !asDuplicate) {
+          state.editingAnamnesisTemplateRecordId = tpl.id;
+          if (el.anamTplModalTitle) el.anamTplModalTitle.textContent = 'Editar modelo de anamnese';
+          if (el.anamTplSave) el.anamTplSave.textContent = 'Salvar alterações';
+          if (el.anamTplTitle) el.anamTplTitle.value = tpl.title || '';
+          if (el.anamTplFields) {
+            el.anamTplFields.value = (tpl.fields || []).map(function (f) { return f.label || ''; }).filter(Boolean).join('\n');
+          }
+        } else if (tpl && asDuplicate) {
+          state.editingAnamnesisTemplateRecordId = null;
+          if (el.anamTplModalTitle) el.anamTplModalTitle.textContent = 'Duplicar modelo de anamnese';
+          if (el.anamTplSave) el.anamTplSave.textContent = 'Criar modelo';
+          if (el.anamTplTitle) el.anamTplTitle.value = (tpl.title || 'Modelo') + ' (Cópia)';
+          if (el.anamTplFields) {
+            el.anamTplFields.value = (tpl.fields || []).map(function (f) { return f.label || ''; }).filter(Boolean).join('\n');
+          }
+        } else {
+          state.editingAnamnesisTemplateRecordId = null;
+          if (el.anamTplModalTitle) el.anamTplModalTitle.textContent = 'Novo modelo de anamnese';
+          if (el.anamTplSave) el.anamTplSave.textContent = 'Criar modelo';
           if (el.anamTplTitle) el.anamTplTitle.value = '';
           if (el.anamTplFields) el.anamTplFields.value = '';
-          if (el.anamTplModal) openOverlay(el.anamTplModal);
+        }
+        if (el.anamTplModal) openOverlay(el.anamTplModal);
+        if (el.anamTplTitle) el.anamTplTitle.focus();
+      }
+
+      function renderSettingsAnamnesisTemplatesList() {
+        if (!el.cfgAnamTplList) return;
+        el.cfgAnamTplList.textContent = '';
+        var list = state.anamnesisTemplates || [];
+        if (list.length === 0) {
+          el.cfgAnamTplList.appendChild(
+            createEmptyState(
+              'Nenhum modelo de anamnese cadastrado.',
+              'Crie um roteiro próprio ou duplique um modelo padrão para agilizar o primeiro atendimento.',
+              null,
+              null,
+              'file'
+            )
+          );
+          return;
+        }
+        list.forEach(function (tpl) {
+          var card = document.createElement('div');
+          card.className = 'item-card';
+
+          var main = document.createElement('div');
+          main.className = 'item-main';
+          var title = document.createElement('div');
+          title.className = 'item-title';
+          var tText = document.createElement('span');
+          tText.textContent = tpl.title;
+          title.appendChild(tText);
+
+          var badge = document.createElement('span');
+          badge.className = tpl.isSystem ? 'badge' : 'badge badge-info';
+          badge.textContent = tpl.isSystem ? 'Padrão' : 'Personalizado';
+          title.appendChild(badge);
+
+          var fieldCount = Array.isArray(tpl.fields) ? tpl.fields.length : 0;
+          var meta = document.createElement('div');
+          meta.className = 'item-meta';
+          meta.textContent = fieldCount + (fieldCount === 1 ? ' campo' : ' campos') +
+            (fieldCount > 0 ? ' • ' + tpl.fields.slice(0, 3).map(function (f) { return f.label; }).join(', ') : '');
+
+          main.appendChild(title);
+          main.appendChild(meta);
+
+          var actions = document.createElement('div');
+          actions.className = 'item-actions';
+
+          if (!tpl.isSystem) {
+            var editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'btn btn-secondary btn-sm';
+            editBtn.textContent = 'Editar';
+            editBtn.addEventListener('click', function () {
+              openAnamnesisTemplateModal(tpl, false);
+            });
+            actions.appendChild(editBtn);
+          }
+
+          var dupBtn = document.createElement('button');
+          dupBtn.type = 'button';
+          dupBtn.className = 'btn btn-secondary btn-sm';
+          dupBtn.textContent = 'Duplicar';
+          dupBtn.addEventListener('click', function () {
+            openAnamnesisTemplateModal(tpl, true);
+          });
+          actions.appendChild(dupBtn);
+
+          if (!tpl.isSystem) {
+            var delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'btn btn-danger btn-sm';
+            delBtn.textContent = 'Excluir';
+            delBtn.addEventListener('click', function () {
+              openConfirmModal({
+                title: 'Excluir modelo de anamnese?',
+                patientName: tpl.title,
+                dateTimeLabel: fieldCount + (fieldCount === 1 ? ' campo' : ' campos'),
+                description: 'As fichas de anamnese já preenchidas para pacientes permanecerão preservadas no prontuário.',
+                confirmText: 'Excluir modelo',
+                confirmBtnClass: 'btn-danger-solid',
+                showReason: false,
+                onConfirm: async function () {
+                  await apiFetch('/api/panel/anamnesis-templates/' + encodeURIComponent(tpl.id), {
+                    method: 'DELETE'
+                  });
+                  showAlert('Modelo de anamnese excluído.', 'ok');
+                  await loadSettingsAnamnesisTemplates(true);
+                }
+              });
+            });
+            actions.appendChild(delBtn);
+          }
+
+          card.appendChild(main);
+          card.appendChild(actions);
+          el.cfgAnamTplList.appendChild(card);
+        });
+      }
+
+      async function loadSettingsAnamnesisTemplates(forceReload) {
+        if (!el.cfgAnamTplList) return;
+        await swrFetch(
+          '/api/anamnesis-templates',
+          function (res) {
+            state.anamnesisTemplates = (res && res.templates) || [];
+            renderSettingsAnamnesisTemplatesList();
+            renderAnamnesisTemplateSelect();
+          },
+          {
+            force: Boolean(forceReload),
+            onLoading: function () {
+              renderCardListSkeleton(el.cfgAnamTplList, 3);
+            }
+          }
+        );
+      }
+
+      if (el.anamTplNewBtn) {
+        el.anamTplNewBtn.addEventListener('click', function () {
+          openAnamnesisTemplateModal(null, false);
+        });
+      }
+      if (el.cfgAnamTplNewBtn) {
+        el.cfgAnamTplNewBtn.addEventListener('click', function () {
+          openAnamnesisTemplateModal(null, false);
         });
       }
       if (el.anamTplClose) el.anamTplClose.addEventListener('click', function () { closeOverlay(el.anamTplModal); });
@@ -26016,16 +26849,33 @@
             return;
           }
           try {
-            var created = await apiFetch('/api/anamnesis-templates', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ title: title, category: 'custom', fields: fields })
-            });
-            closeOverlay(el.anamTplModal);
-            showAlert('Modelo de anamnese criado.', 'ok');
-            await loadAnamnesisPaneData();
-            if (created && created.template && el.anamTplSelect) {
-              el.anamTplSelect.value = created.template.id;
+            var editingId = state.editingAnamnesisTemplateRecordId;
+            if (editingId) {
+              await apiFetch('/api/panel/anamnesis-templates/' + encodeURIComponent(editingId), {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title: title, fields: fields })
+              });
+              state.editingAnamnesisTemplateRecordId = null;
+              closeOverlay(el.anamTplModal);
+              showAlert('Modelo de anamnese atualizado.', 'ok');
+            } else {
+              var created = await apiFetch('/api/anamnesis-templates', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title: title, category: 'custom', fields: fields })
+              });
+              closeOverlay(el.anamTplModal);
+              showAlert('Modelo de anamnese criado.', 'ok');
+              if (created && created.template && el.anamTplSelect) {
+                el.anamTplSelect.value = created.template.id;
+              }
+            }
+            if (el.cfgAnamTplList) {
+              await loadSettingsAnamnesisTemplates(true);
+            }
+            if (state.currentPatientId && el.anamTplSelect) {
+              await loadAnamnesisPaneData();
             }
           } catch (err) {
             showBoxError(el.anamTplError, err.message);

@@ -32,8 +32,13 @@ import { PanelService } from './modules/panel/panel.service';
 import { registerProfileRoutes } from './modules/profile/profile.routes';
 import { registerPublicBookingRoutes } from './modules/public-booking/public-booking.routes';
 import { PublicBookingService } from './modules/public-booking/public-booking.service';
-import { ReminderScheduler } from './modules/reminders/reminder.scheduler';
+import {
+  ReminderScheduler,
+  shouldStartReminderScheduler,
+} from './modules/reminders/reminder.scheduler';
 import { ReminderService } from './modules/reminders/reminder.service';
+import { registerSelfServiceRoutes } from './modules/self-service/self-service.routes';
+import { SelfServiceService } from './modules/self-service/self-service.service';
 import { registerScheduleAdminRoutes } from './modules/schedule-admin/schedule-admin.routes';
 import { ScheduleAdminService } from './modules/schedule-admin/schedule-admin.service';
 import { SchedulingService } from './modules/scheduling/scheduling.service';
@@ -131,6 +136,9 @@ function isSensitiveNoStorePath(url: string): boolean {
     pathOnly.startsWith('/api/insights/') ||
     pathOnly.startsWith('/anamnese/') ||
     pathOnly.startsWith('/api/public/intake/') ||
+    pathOnly === '/consulta' ||
+    pathOnly.startsWith('/consulta/') ||
+    pathOnly.startsWith('/api/public/appointments/action/') ||
     pathOnly === '/auth' ||
     pathOnly.startsWith('/auth/') ||
     pathOnly === '/admin' ||
@@ -194,12 +202,17 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     const reqPathOnly = (request.url.split('?')[0] ?? '');
     const isBriefingPath =
       reqPathOnly === '/briefing' || reqPathOnly.startsWith('/briefing/');
+    const isConsultaPath =
+      reqPathOnly === '/consulta' ||
+      reqPathOnly.startsWith('/consulta/') ||
+      reqPathOnly.startsWith('/api/public/appointments/action/');
+    const isStrictSelfAssetPath = isBriefingPath || isConsultaPath;
 
     reply.header('x-content-type-options', 'nosniff');
     reply.header('x-frame-options', 'DENY');
     reply.header(
       'referrer-policy',
-      isBriefingPath ? 'no-referrer' : 'strict-origin-when-cross-origin',
+      isStrictSelfAssetPath ? 'no-referrer' : 'strict-origin-when-cross-origin',
     );
     reply.header('permissions-policy', 'camera=(), microphone=(), geolocation=()');
     if (deps.env.NODE_ENV === 'production') {
@@ -217,7 +230,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
       reply.header('access-control-allow-credentials', 'true');
     }
 
-    if (isBriefingPath) {
+    if (isStrictSelfAssetPath) {
       reply.header('x-robots-tag', 'noindex, nofollow, noarchive, nosnippet');
       reply.header('cache-control', 'no-store, no-cache, must-revalidate');
       reply.header('pragma', 'no-cache');
@@ -233,7 +246,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     const contentType = String(reply.getHeader('content-type') ?? '').toLowerCase();
     if (contentType.includes('text/html')) {
       reply.header('content-language', 'pt-BR');
-      if (isBriefingPath) {
+      if (isStrictSelfAssetPath) {
         reply.header(
           'content-security-policy',
           [
@@ -322,6 +335,10 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     app.log,
     deps.env.APP_BASE_URL,
     outboxService,
+    {
+      prisma: deps.prisma,
+      useDynamicInitialConfirmationOutbox: true,
+    },
   );
   const holidaysService =
     deps.holidaysService ??
@@ -340,7 +357,25 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
       outbox: outboxService,
     },
   );
+  const reminderService = new ReminderService(deps.prisma, whatsappProvider, {
+    hoursBefore: deps.env.REMINDER_HOURS_BEFORE,
+    logger: app.log,
+    outbox: outboxService,
+    emailProvider,
+    appBaseUrl: deps.env.APP_BASE_URL,
+    enableEmail: deps.env.EMAIL_PROVIDER !== 'disabled',
+    enableWhatsapp: deps.env.WHATSAPP_PROVIDER !== 'disabled',
+  });
+
   outboxService.registerHandler('EMAIL_SEND', async (job) => {
+    if (job.action === 'APPOINTMENT_REMINDER_EMAIL') {
+      await reminderService.processReminderEmailOutboxJob(job);
+      return;
+    }
+    if (job.action === 'APPOINTMENT_INITIAL_CONFIRMATION_EMAIL') {
+      await confirmationEmailService.processInitialConfirmationOutboxJob(deps.prisma, job);
+      return;
+    }
     const payload = job.payload as {
       to?: string;
       replyTo?: string;
@@ -427,21 +462,21 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     holidaysService,
     fetchImpl: deps.insightsFetch,
   });
-  const reminderService = new ReminderService(deps.prisma, whatsappProvider, {
-    hoursBefore: deps.env.REMINDER_HOURS_BEFORE,
-    logger: app.log,
-  });
+  const reminderScheduler = shouldStartReminderScheduler(deps.env)
+    ? new ReminderScheduler(reminderService, {
+        cronExpression: deps.env.REMINDER_CRON_EXPRESSION,
+        timezone: deps.env.TZ || DEFAULT_TIMEZONE,
+        logger: app.log,
+      })
+    : null;
 
-  const reminderScheduler =
-    deps.env.REMINDER_ENABLED &&
-    deps.env.NODE_ENV !== 'test' &&
-    deps.env.WHATSAPP_PROVIDER !== 'disabled'
-      ? new ReminderScheduler(reminderService, {
-          cronExpression: deps.env.REMINDER_CRON_EXPRESSION,
-          timezone: deps.env.TZ || DEFAULT_TIMEZONE,
-          logger: app.log,
-        })
-      : null;
+  const selfService = new SelfServiceService(
+    deps.prisma,
+    schedulingService,
+    confirmationEmailService,
+    clinicService,
+    deps.env.APP_BASE_URL,
+  );
 
   const publicBookingService = new PublicBookingService(
     deps.prisma,
@@ -522,6 +557,10 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     publicBookingService,
     prisma: deps.prisma,
     env: deps.env,
+  });
+  await registerSelfServiceRoutes(app, {
+    selfService,
+    allowedOrigins,
   });
   await registerIntakeRoutes(app, {
     env: deps.env,

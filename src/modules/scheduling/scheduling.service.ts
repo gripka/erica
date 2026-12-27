@@ -102,6 +102,7 @@ export class SchedulingService {
     },
     options?: {
       preserveExisting?: boolean;
+      needsReview?: boolean;
     },
   ): Promise<Patient> {
     const phone = normalizePhone(params.phone);
@@ -163,6 +164,7 @@ export class SchedulingService {
           phone,
           name: trimmedName,
           email: trimmedEmail ?? null,
+          ...(options.needsReview !== undefined ? { needsReview: options.needsReview } : {}),
         },
       });
     }
@@ -243,9 +245,13 @@ export class SchedulingService {
 
   async bookAppointment(params: {
     professional: Professional;
-    patientId: string;
+    patientId: string | null;
     patientName: string;
     patientEmail?: string | null;
+    requesterName?: string | null;
+    requesterPhone?: string | null;
+    requesterEmail?: string | null;
+    requesterNotes?: string | null;
     startsAt: Date;
     endsAt: Date;
     modality?: AppointmentModality;
@@ -264,6 +270,10 @@ export class SchedulingService {
       patientId: params.patientId,
       patientName: params.patientName,
       patientEmail: params.patientEmail,
+      requesterName: params.requesterName,
+      requesterPhone: params.requesterPhone,
+      requesterEmail: params.requesterEmail,
+      requesterNotes: params.requesterNotes,
       startsAt: params.startsAt,
       endsAt: params.endsAt,
       modality: params.modality,
@@ -316,7 +326,7 @@ export class SchedulingService {
   async enqueueGoogleSyncForAppointment(params: {
     professional: Professional;
     appointmentId: string;
-    action: 'google_create' | 'google_update';
+    action: 'google_create' | 'google_update' | 'google_delete';
     googleEventId?: string | null;
   }): Promise<boolean> {
     const provider = this.getCalendarProvider(params.professional);

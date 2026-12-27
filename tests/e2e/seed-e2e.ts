@@ -1,5 +1,6 @@
 import { AppointmentModality, AppointmentStatus, PrismaClient } from '@prisma/client';
 import { DateTime } from 'luxon';
+import { hashAppointmentActionToken } from '../../src/modules/self-service/appointment-action-token';
 import { hashPasswordScrypt } from '../../src/modules/invites/access-codes.service';
 
 const E2E_SLUG = 'e2e-smoke-psi';
@@ -154,6 +155,43 @@ async function main() {
           endsAt: end2.toUTC().toJSDate(),
           modality: AppointmentModality.ONLINE,
           status: AppointmentStatus.CONFIRMED,
+        },
+      ],
+    });
+
+    const confirmApptStart = DateTime.now().setZone(TIMEZONE).startOf('day').plus({ days: 4 }).set({ hour: 11, minute: 0 });
+    const cancelApptStart = confirmApptStart.plus({ days: 1 });
+    const e2eConfirmAppt = await prisma.appointment.create({
+      data: {
+        professionalId: prof.id,
+        patientId: regularPatient.id,
+        startsAt: confirmApptStart.toUTC().toJSDate(),
+        endsAt: confirmApptStart.plus({ minutes: 50 }).toUTC().toJSDate(),
+        modality: AppointmentModality.ONLINE,
+        status: AppointmentStatus.CONFIRMED,
+      },
+    });
+    const e2eCancelAppt = await prisma.appointment.create({
+      data: {
+        professionalId: prof.id,
+        patientId: regularPatient.id,
+        startsAt: cancelApptStart.toUTC().toJSDate(),
+        endsAt: cancelApptStart.plus({ minutes: 50 }).toUTC().toJSDate(),
+        modality: AppointmentModality.ONLINE,
+        status: AppointmentStatus.CONFIRMED,
+      },
+    });
+    await prisma.appointmentActionToken.createMany({
+      data: [
+        {
+          appointmentId: e2eConfirmAppt.id,
+          tokenHash: hashAppointmentActionToken('e2e-self-service-confirm-token-2026'),
+          expiresAt: confirmApptStart.plus({ minutes: 50 }).toUTC().toJSDate(),
+        },
+        {
+          appointmentId: e2eCancelAppt.id,
+          tokenHash: hashAppointmentActionToken('e2e-self-service-cancel-token-2026'),
+          expiresAt: cancelApptStart.plus({ minutes: 50 }).toUTC().toJSDate(),
         },
       ],
     });

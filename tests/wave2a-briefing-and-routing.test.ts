@@ -320,7 +320,7 @@ const CLINICAL_CRYPTO = {
       expect(okRes.headers['cache-control']).toBe('no-store');
       expect(okRes.headers['x-robots-tag']).toBe('noindex, nofollow');
       expect(okRes.body).toContain('id="tab-patient-form"');
-      expect(okRes.body).toContain('src="/panel-app.js?v=44"');
+      expect(okRes.body).toContain('src="/panel-app.js?v=47"');
 
       const badRes = await app.inject({
         method: 'GET',

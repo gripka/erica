@@ -1,10 +1,15 @@
-import { AppointmentModality } from '@prisma/client';
+import { AppointmentModality, PrismaClient } from '@prisma/client';
 import { DEFAULT_TIMEZONE } from '../../config/constants';
 import { resolvePublicSiteConfig } from '../../config/public-url';
 import { formatFullDatePtBr, formatTimePtBr } from '../../lib/date';
 import { maskEmail } from '../../lib/phone';
 import { formatBrlCents } from '../../modules/finance/pix';
-import type { IntegrationOutboxService } from '../../lib/integration-outbox';
+import {
+  buildPatientSelfServiceUrl,
+  issueAppointmentActionToken,
+} from '../../modules/self-service/appointment-action-token';
+import type { IntegrationOutboxService, OutboxJobRow } from '../../lib/integration-outbox';
+import { PermanentOutboxError } from '../../lib/integration-outbox';
 import { EmailLogger, EmailProvider, SendEmailInput, SendEmailResult } from './email.provider';
 
 export interface InitialConfirmationEmailInput {
@@ -22,6 +27,60 @@ export interface InitialConfirmationEmailInput {
   timezone?: string | null;
   modality: AppointmentModality;
   meetingUrl?: string | null;
+  manageUrl?: string | null;
+  appBaseUrl?: string;
+}
+
+export interface AppointmentReminderEmailInput {
+  professionalId: string;
+  appointmentId: string;
+  professionalName: string;
+  professionalCrp?: string | null;
+  professionalEmail?: string | null;
+  clinicAddress?: string | null;
+  patientName: string;
+  patientEmail: string;
+  startsAt: Date;
+  endsAt: Date;
+  timezone?: string | null;
+  modality: AppointmentModality;
+  meetingUrl?: string | null;
+  windowKey: '24H' | '2H';
+  manageUrl: string;
+  appBaseUrl?: string;
+}
+
+export interface PatientSelfCancelledProfessionalEmailInput {
+  professionalId: string;
+  appointmentId: string;
+  professionalName: string;
+  professionalEmail?: string | null;
+  patientName: string;
+  startsAt: Date;
+  endsAt: Date;
+  timezone?: string | null;
+  modality: AppointmentModality;
+  waitingListMatchCount: number;
+  appBaseUrl?: string;
+}
+
+export interface PatientSelfRescheduledEmailInput {
+  professionalId: string;
+  appointmentId: string;
+  professionalName: string;
+  professionalCrp?: string | null;
+  professionalEmail?: string | null;
+  patientName: string;
+  patientEmail?: string | null;
+  previousStartsAt: Date;
+  previousEndsAt: Date;
+  startsAt: Date;
+  endsAt: Date;
+  timezone?: string | null;
+  modality: AppointmentModality;
+  clinicAddress?: string | null;
+  meetingUrl?: string | null;
+  manageUrl?: string | null;
   appBaseUrl?: string;
 }
 
@@ -258,6 +317,20 @@ export function buildInitialConfirmationEmailContent(
   const noticeText =
     'Observação: esta é uma confirmação inicial enviada por e-mail enquanto o canal de atendimento pelo WhatsApp não está ativo no sistema.';
 
+  const manageUrl = input.manageUrl?.trim() || null;
+  const manageTextLines = manageUrl
+    ? [
+        '',
+        'Confirmar presença ou gerenciar horário:',
+        manageUrl,
+      ]
+    : [];
+  const manageHtml = manageUrl
+    ? `<div style="margin:18px 0 0;">
+        <a href="${escapeHtml(manageUrl)}" style="display:inline-block;padding:11px 18px;background:#134a31;color:#f8f7f3;text-decoration:none;border-radius:10px;font-size:14px;font-weight:600;line-height:1.3;">Confirmar presença ou gerenciar horário</a>
+      </div>`
+    : '';
+
   const site = resolvePublicSiteConfig(input.appBaseUrl);
   const subject = `Confirmação inicial da sua consulta — ${input.professionalName}`;
   const text = [
@@ -265,6 +338,7 @@ export function buildInitialConfirmationEmailContent(
     '',
     'Sua consulta foi confirmada com os seguintes detalhes:',
     ...detailLines,
+    ...manageTextLines,
     '',
     noticeText,
     '',
@@ -279,6 +353,7 @@ export function buildInitialConfirmationEmailContent(
     `<h1 style="margin:0 0 12px;font-size:20px;line-height:1.3;color:#134a31;">Confirmação inicial da consulta</h1>
     <p style="margin:0 0 16px;font-size:15px;line-height:1.5;overflow-wrap:anywhere;word-break:break-word;">Olá, <strong>${escapeHtml(patientName)}</strong>! Sua consulta foi confirmada.</p>
     ${renderEmailDetailRows(detailRows)}
+    ${manageHtml}
     <p style="margin:16px 0 0;padding:12px 14px;width:100%;max-width:100%;box-sizing:border-box;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;font-size:13px;line-height:1.5;color:#92400e;overflow-wrap:anywhere;word-break:break-word;">
       ${escapeHtml(noticeText)}
     </p>
@@ -290,6 +365,240 @@ export function buildInitialConfirmationEmailContent(
     site.supportEmail,
   );
 
+  return { subject, text, html };
+}
+
+export function buildAppointmentReminderEmailContent(
+  input: AppointmentReminderEmailInput,
+): { subject: string; text: string; html: string } {
+  const tz = input.timezone || DEFAULT_TIMEZONE;
+  const fullDate = formatFullDatePtBr(input.startsAt, tz);
+  const startTime = formatTimePtBr(input.startsAt, tz);
+  const endTime = formatTimePtBr(input.endsAt, tz);
+  const tzLabel = tz === 'America/Sao_Paulo' ? 'Horário de Brasília' : tz;
+  const firstName = (input.patientName.trim().split(/\s+/)[0] || 'Paciente');
+  const profLine = input.professionalCrp
+    ? `${input.professionalName} (CRP ${input.professionalCrp})`
+    : input.professionalName;
+  const modalityLabel =
+    input.modality === AppointmentModality.IN_PERSON ? 'Presencial' : 'Online';
+  const leadLabel =
+    input.windowKey === '2H'
+      ? 'Seu atendimento começa em breve.'
+      : 'Lembrete do seu próximo atendimento.';
+
+  const detailLines: string[] = [
+    `Profissional: ${profLine}`,
+    `Data e horário: ${fullDate}, das ${startTime} às ${endTime} (${tzLabel})`,
+    `Modalidade: ${modalityLabel}`,
+  ];
+  const detailRows: EmailDetailRow[] = [
+    { label: 'Profissional', valueHtml: escapeHtml(profLine) },
+    {
+      label: 'Data e horário',
+      valueHtml: `${escapeHtml(fullDate)}, das ${escapeHtml(startTime)} às ${escapeHtml(endTime)} (${escapeHtml(tzLabel)})`,
+    },
+    { label: 'Modalidade', valueHtml: escapeHtml(modalityLabel) },
+  ];
+
+  if (input.modality === AppointmentModality.IN_PERSON && input.clinicAddress) {
+    detailLines.push(`Endereço: ${input.clinicAddress}`);
+    detailRows.push({ label: 'Endereço', valueHtml: escapeHtml(input.clinicAddress) });
+  } else if (input.modality === AppointmentModality.ONLINE && input.meetingUrl) {
+    detailLines.push(`Link de acesso: ${input.meetingUrl}`);
+    detailRows.push({
+      label: 'Acesso online',
+      valueHtml: `<a href="${escapeHtml(input.meetingUrl)}" style="color:#134a31;font-weight:600;word-break:break-all;">${escapeHtml(input.meetingUrl)}</a>`,
+    });
+  }
+
+  const site = resolvePublicSiteConfig(input.appBaseUrl);
+  // Subject is intentionally discreet for mobile lock screens (no clinical terms).
+  const subject = `Lembrete de atendimento — ${input.professionalName}`;
+  const text = [
+    `Olá, ${firstName}!`,
+    '',
+    leadLabel,
+    ...detailLines,
+    '',
+    'Confirmar presença ou gerenciar horário:',
+    input.manageUrl,
+    '',
+    'Atenciosamente,',
+    profLine,
+    '',
+    `VernaPsi — ${site.host}`,
+  ].join('\n');
+
+  const html = renderEmailShell(
+    subject,
+    `<h1 style="margin:0 0 10px;font-size:20px;line-height:1.3;color:#134a31;">Lembrete de atendimento</h1>
+    <p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Olá, <strong>${escapeHtml(firstName)}</strong>. ${escapeHtml(leadLabel)}</p>
+    ${renderEmailDetailRows(detailRows)}
+    <div style="margin:20px 0 0;">
+      <a href="${escapeHtml(input.manageUrl)}" style="display:inline-block;padding:11px 18px;background:#134a31;color:#f8f7f3;text-decoration:none;border-radius:10px;font-size:14px;font-weight:600;line-height:1.3;">Confirmar presença ou gerenciar horário</a>
+    </div>
+    <p style="margin:18px 0 4px;padding:0;font-size:13px;line-height:1.5;color:#52635d;">
+      Atenciosamente,<br>
+      <strong style="color:#18241d;">${escapeHtml(profLine)}</strong>
+    </p>`,
+    site.host,
+    site.supportEmail,
+  );
+
+  return { subject, text, html };
+}
+
+export function buildPatientSelfCancelledProfessionalEmailContent(
+  input: PatientSelfCancelledProfessionalEmailInput,
+): { subject: string; text: string; html: string } {
+  const tz = input.timezone || DEFAULT_TIMEZONE;
+  const fullDate = formatFullDatePtBr(input.startsAt, tz);
+  const startTime = formatTimePtBr(input.startsAt, tz);
+  const endTime = formatTimePtBr(input.endsAt, tz);
+  const modalityLabel =
+    input.modality === AppointmentModality.IN_PERSON ? 'Presencial' : 'Online';
+  const site = resolvePublicSiteConfig(input.appBaseUrl);
+  const panelUrl = `${site.baseUrl}/painel/agenda`;
+  const wlCount = Math.max(0, Math.floor(input.waitingListMatchCount || 0));
+  const wlNotice =
+    wlCount > 0
+      ? wlCount === 1
+        ? 'Há 1 pessoa na lista de espera compatível com este horário — acesse o painel para encaixar.'
+        : `Há ${wlCount} pessoas na lista de espera compatíveis com este horário — acesse o painel para encaixar.`
+      : null;
+
+  const subject = `Horário cancelado pelo paciente — ${fullDate} às ${startTime}`;
+  const detailRows: EmailDetailRow[] = [
+    { label: 'Paciente', valueHtml: escapeHtml(input.patientName || 'Paciente') },
+    {
+      label: 'Horário liberado',
+      valueHtml: `${escapeHtml(fullDate)}, das ${escapeHtml(startTime)} às ${escapeHtml(endTime)}`,
+    },
+    { label: 'Modalidade', valueHtml: escapeHtml(modalityLabel) },
+  ];
+
+  const text = [
+    `Olá, ${input.professionalName}.`,
+    '',
+    'Um horário foi cancelado pelo próprio paciente através do link de gerenciamento:',
+    `Paciente: ${input.patientName || 'Paciente'}`,
+    `Horário liberado: ${fullDate}, das ${startTime} às ${endTime}`,
+    `Modalidade: ${modalityLabel}`,
+    ...(wlNotice ? ['', wlNotice] : []),
+    '',
+    `Abrir agenda: ${panelUrl}`,
+    '',
+    `VernaPsi — ${site.host}`,
+  ].join('\n');
+
+  const html = renderEmailShell(
+    subject,
+    `<h1 style="margin:0 0 10px;font-size:19px;line-height:1.3;color:#134a31;">Horário cancelado pelo paciente</h1>
+    <p style="margin:0 0 16px;font-size:14px;line-height:1.5;">O horário abaixo foi liberado na sua agenda pelo link de autoatendimento.</p>
+    ${renderEmailDetailRows(detailRows)}
+    ${wlNotice ? `<p style="margin:16px 0 0;padding:12px 14px;background:#f3f7f4;border:1px solid #d7e3dc;border-radius:10px;font-size:13px;line-height:1.5;color:#18241d;">${escapeHtml(wlNotice)}</p>` : ''}
+    <div style="margin:18px 0 0;">
+      <a href="${escapeHtml(panelUrl)}" style="display:inline-block;padding:10px 16px;background:#134a31;color:#f8f7f3;text-decoration:none;border-radius:10px;font-size:13px;font-weight:600;">Abrir Agenda</a>
+    </div>`,
+    site.host,
+    site.supportEmail,
+  );
+
+  return { subject, text, html };
+}
+
+export function buildPatientSelfRescheduledPatientEmailContent(
+  input: PatientSelfRescheduledEmailInput,
+): { subject: string; text: string; html: string } {
+  const tz = input.timezone || DEFAULT_TIMEZONE;
+  const oldDate = formatFullDatePtBr(input.previousStartsAt, tz);
+  const oldTime = formatTimePtBr(input.previousStartsAt, tz);
+  const newDate = formatFullDatePtBr(input.startsAt, tz);
+  const newStart = formatTimePtBr(input.startsAt, tz);
+  const newEnd = formatTimePtBr(input.endsAt, tz);
+  const firstName = input.patientName.trim().split(/\s+/)[0] || 'Paciente';
+  const profLine = input.professionalCrp
+    ? `${input.professionalName} (CRP ${input.professionalCrp})`
+    : input.professionalName;
+  const modalityLabel =
+    input.modality === AppointmentModality.IN_PERSON ? 'Presencial' : 'Online';
+  const site = resolvePublicSiteConfig(input.appBaseUrl);
+
+  const detailRows: EmailDetailRow[] = [
+    { label: 'Profissional', valueHtml: escapeHtml(profLine) },
+    { label: 'Novo horário', valueHtml: `${escapeHtml(newDate)}, das ${escapeHtml(newStart)} às ${escapeHtml(newEnd)}` },
+    { label: 'Horário anterior', valueHtml: `${escapeHtml(oldDate)} às ${escapeHtml(oldTime)}` },
+    { label: 'Modalidade', valueHtml: escapeHtml(modalityLabel) },
+  ];
+  if (input.modality === AppointmentModality.IN_PERSON && input.clinicAddress) {
+    detailRows.push({ label: 'Endereço', valueHtml: escapeHtml(input.clinicAddress) });
+  }
+  const subject = `Horário atualizado — ${input.professionalName}`;
+  const text = [
+    `Olá, ${firstName}!`,
+    '',
+    'Seu atendimento foi remarcado com sucesso.',
+    `Profissional: ${profLine}`,
+    `Novo horário: ${newDate}, das ${newStart} às ${newEnd}`,
+    `Horário anterior: ${oldDate} às ${oldTime}`,
+    `Modalidade: ${modalityLabel}`,
+    ...(input.manageUrl ? ['', 'Gerenciar horário:', input.manageUrl] : []),
+    '',
+    `VernaPsi — ${site.host}`,
+  ].join('\n');
+
+  const html = renderEmailShell(
+    subject,
+    `<h1 style="margin:0 0 10px;font-size:19px;line-height:1.3;color:#134a31;">Horário atualizado</h1>
+    <p style="margin:0 0 16px;font-size:14px;line-height:1.5;">Olá, <strong>${escapeHtml(firstName)}</strong>. Seu atendimento foi remarcado.</p>
+    ${renderEmailDetailRows(detailRows)}
+    ${input.manageUrl ? `<div style="margin:18px 0 0;"><a href="${escapeHtml(input.manageUrl)}" style="display:inline-block;padding:10px 16px;background:#134a31;color:#f8f7f3;text-decoration:none;border-radius:10px;font-size:13px;font-weight:600;">Confirmar presença ou gerenciar horário</a></div>` : ''}`,
+    site.host,
+    site.supportEmail,
+  );
+  return { subject, text, html };
+}
+
+export function buildPatientSelfRescheduledProfessionalEmailContent(
+  input: PatientSelfRescheduledEmailInput,
+): { subject: string; text: string; html: string } {
+  const tz = input.timezone || DEFAULT_TIMEZONE;
+  const oldDate = formatFullDatePtBr(input.previousStartsAt, tz);
+  const oldTime = formatTimePtBr(input.previousStartsAt, tz);
+  const newDate = formatFullDatePtBr(input.startsAt, tz);
+  const newStart = formatTimePtBr(input.startsAt, tz);
+  const newEnd = formatTimePtBr(input.endsAt, tz);
+  const site = resolvePublicSiteConfig(input.appBaseUrl);
+  const panelUrl = `${site.baseUrl}/painel/agenda`;
+  const subject = `Consulta remarcada pelo paciente — ${newDate} às ${newStart}`;
+
+  const detailRows: EmailDetailRow[] = [
+    { label: 'Paciente', valueHtml: escapeHtml(input.patientName || 'Paciente') },
+    { label: 'Horário anterior', valueHtml: `${escapeHtml(oldDate)} às ${escapeHtml(oldTime)}` },
+    { label: 'Novo horário', valueHtml: `${escapeHtml(newDate)}, das ${escapeHtml(newStart)} às ${escapeHtml(newEnd)}` },
+  ];
+
+  const text = [
+    `Olá, ${input.professionalName}.`,
+    '',
+    'Um atendimento foi remarcado pelo próprio paciente:',
+    `Paciente: ${input.patientName || 'Paciente'}`,
+    `Horário anterior: ${oldDate} às ${oldTime}`,
+    `Novo horário: ${newDate}, das ${newStart} às ${newEnd}`,
+    '',
+    `Abrir agenda: ${panelUrl}`,
+  ].join('\n');
+
+  const html = renderEmailShell(
+    subject,
+    `<h1 style="margin:0 0 10px;font-size:19px;line-height:1.3;color:#134a31;">Consulta remarcada pelo paciente</h1>
+    <p style="margin:0 0 16px;font-size:14px;line-height:1.5;">O paciente alterou o horário pelo link de autoatendimento.</p>
+    ${renderEmailDetailRows(detailRows)}
+    <div style="margin:18px 0 0;"><a href="${escapeHtml(panelUrl)}" style="display:inline-block;padding:10px 16px;background:#134a31;color:#f8f7f3;text-decoration:none;border-radius:10px;font-size:13px;font-weight:600;">Abrir Agenda</a></div>`,
+    site.host,
+    site.supportEmail,
+  );
   return { subject, text, html };
 }
 
@@ -709,6 +1018,10 @@ export class AppointmentConfirmationEmailService {
     private readonly logger?: EmailLogger,
     private readonly appBaseUrl?: string,
     private readonly outbox?: IntegrationOutboxService,
+    private readonly options?: {
+      prisma?: PrismaClient;
+      useDynamicInitialConfirmationOutbox?: boolean;
+    },
   ) {}
 
   private async deliverViaOutboxOrDirect(meta: {
@@ -839,11 +1152,36 @@ export class AppointmentConfirmationEmailService {
     }
 
     const effectiveBaseUrl = input.appBaseUrl ?? this.appBaseUrl;
+    const recipientHint = maskEmail(recipient);
+
+    if (
+      this.options?.useDynamicInitialConfirmationOutbox &&
+      this.outbox &&
+      this.outbox.isAvailable() &&
+      input.appointmentId
+    ) {
+      const res = await this.outbox.enqueueAndAttemptOnce({
+        kind: 'EMAIL_SEND',
+        action: 'APPOINTMENT_INITIAL_CONFIRMATION_EMAIL',
+        professionalId: input.professionalId,
+        appointmentId: input.appointmentId,
+        dedupeKey: `email:initial_confirmation:${input.appointmentId}`,
+        payload: {
+          appointmentId: input.appointmentId,
+          professionalId: input.professionalId,
+        },
+      });
+      if (res.queued) {
+        return res.succeeded
+          ? { sent: true, messageId: res.jobId ? `outbox:${res.jobId}` : 'outbox' }
+          : { sent: false, skippedReason: 'queued_for_retry' };
+      }
+    }
+
     const { subject, text, html } = buildInitialConfirmationEmailContent({
       ...input,
       appBaseUrl: effectiveBaseUrl,
     });
-    const recipientHint = maskEmail(recipient);
 
     try {
       const result = await this.deliverViaOutboxOrDirect({
@@ -1255,6 +1593,139 @@ export class AppointmentConfirmationEmailService {
         sent: false,
         skippedReason: 'send_error',
       };
+    }
+  }
+
+  async processInitialConfirmationOutboxJob(
+    prisma: PrismaClient,
+    job: OutboxJobRow,
+  ): Promise<void> {
+    const appointmentId = String(job.appointmentId ?? job.payload.appointmentId ?? '');
+    if (!appointmentId) {
+      throw new PermanentOutboxError('missing_appointment_id');
+    }
+    const appt = await prisma.appointment.findFirst({
+      where: { id: appointmentId },
+      include: { professional: true, patient: true },
+    });
+    if (!appt || !appt.patient?.email?.trim()) {
+      return;
+    }
+    if (appt.status !== 'CONFIRMED') {
+      return;
+    }
+    const effectiveBaseUrl = this.appBaseUrl ?? 'https://vernapsi.com.br';
+    let manageUrl: string | null = null;
+    const issued = await issueAppointmentActionToken(prisma, appt.id, appt.endsAt);
+    if (issued) {
+      manageUrl = buildPatientSelfServiceUrl(effectiveBaseUrl, issued.rawToken);
+    }
+    const { subject, text, html } = buildInitialConfirmationEmailContent({
+      professionalId: appt.professionalId,
+      appointmentId: appt.id,
+      professionalName: appt.professional.displayName || appt.professional.name,
+      professionalCrp: appt.professional.crp,
+      professionalEmail: appt.professional.publicEmail ?? null,
+      clinicAddress: appt.professional.clinicAddress ?? null,
+      patientName: appt.patient.name ?? 'Paciente',
+      patientEmail: appt.patient.email,
+      startsAt: appt.startsAt,
+      endsAt: appt.endsAt,
+      timezone: appt.professional.timezone,
+      modality: appt.modality,
+      meetingUrl: appt.meetingUrl,
+      manageUrl,
+      appBaseUrl: effectiveBaseUrl,
+    });
+    const result = await this.emailProvider.sendEmail({
+      to: appt.patient.email.trim(),
+      replyTo: this.resolvePatientReplyTo(appt.professional.publicEmail, effectiveBaseUrl),
+      fromName: (appt.professional.displayName || appt.professional.name)?.trim() || undefined,
+      subject,
+      text,
+      html,
+    });
+    if (!result.sent && this.emailProvider.name !== 'disabled' && result.skippedReason !== 'disabled') {
+      throw new Error(result.skippedReason || 'email_provider_not_sent');
+    }
+  }
+
+  async sendPatientSelfCancelledAlertToProfessional(
+    input: PatientSelfCancelledProfessionalEmailInput,
+  ): Promise<SendEmailResult> {
+    const recipient = input.professionalEmail?.trim();
+    if (!recipient) {
+      return { sent: false, skippedReason: 'professional_without_email' };
+    }
+    const effectiveBaseUrl = input.appBaseUrl ?? this.appBaseUrl;
+    const { subject, text, html } = buildPatientSelfCancelledProfessionalEmailContent({
+      ...input,
+      appBaseUrl: effectiveBaseUrl,
+    });
+    try {
+      return await this.deliverViaOutboxOrDirect({
+        action: 'patient_self_cancelled_professional_alert',
+        professionalId: input.professionalId,
+        appointmentId: input.appointmentId,
+        dedupeKey: `email:self_cancel:${input.appointmentId}:${Math.floor(Date.now() / 1000)}`,
+        email: {
+          to: recipient,
+          replyTo: this.resolveSystemReplyTo(effectiveBaseUrl),
+          subject,
+          text,
+          html,
+        },
+      });
+    } catch {
+      return { sent: false, skippedReason: 'send_error' };
+    }
+  }
+
+  async sendPatientSelfRescheduledAlerts(
+    input: PatientSelfRescheduledEmailInput,
+  ): Promise<void> {
+    const effectiveBaseUrl = input.appBaseUrl ?? this.appBaseUrl;
+    const patientEmail = input.patientEmail?.trim();
+    if (patientEmail) {
+      const pContent = buildPatientSelfRescheduledPatientEmailContent({
+        ...input,
+        appBaseUrl: effectiveBaseUrl,
+      });
+      await this.deliverViaOutboxOrDirect({
+        action: 'patient_self_rescheduled_patient',
+        professionalId: input.professionalId,
+        appointmentId: input.appointmentId,
+        dedupeKey: `email:self_resched_pat:${input.appointmentId}:${Math.floor(Date.now() / 1000)}`,
+        email: {
+          to: patientEmail,
+          replyTo: this.resolvePatientReplyTo(input.professionalEmail, effectiveBaseUrl),
+          fromName: input.professionalName?.trim() || undefined,
+          subject: pContent.subject,
+          text: pContent.text,
+          html: pContent.html,
+        },
+      }).catch(() => undefined);
+    }
+
+    const profEmail = input.professionalEmail?.trim();
+    if (profEmail) {
+      const prContent = buildPatientSelfRescheduledProfessionalEmailContent({
+        ...input,
+        appBaseUrl: effectiveBaseUrl,
+      });
+      await this.deliverViaOutboxOrDirect({
+        action: 'patient_self_rescheduled_professional',
+        professionalId: input.professionalId,
+        appointmentId: input.appointmentId,
+        dedupeKey: `email:self_resched_prof:${input.appointmentId}:${Math.floor(Date.now() / 1000)}`,
+        email: {
+          to: profEmail,
+          replyTo: this.resolveSystemReplyTo(effectiveBaseUrl),
+          subject: prContent.subject,
+          text: prContent.text,
+          html: prContent.html,
+        },
+      }).catch(() => undefined);
     }
   }
 }

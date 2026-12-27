@@ -116,9 +116,13 @@ export interface AvailableDay {
 
 export interface CreateCalendarEventInput {
   professionalId: string;
-  patientId: string;
+  patientId: string | null;
   patientName: string;
   patientEmail?: string | null;
+  requesterName?: string | null;
+  requesterPhone?: string | null;
+  requesterEmail?: string | null;
+  requesterNotes?: string | null;
   startsAt: Date;
   endsAt: Date;
   modality?: AppointmentModality;
@@ -251,7 +255,7 @@ export interface CalendarProvider {
   enqueueGoogleSync?(params: {
     professional: Professional;
     appointmentId: string;
-    action: 'google_create' | 'google_update';
+    action: 'google_create' | 'google_update' | 'google_delete';
     googleEventId?: string | null;
   }): Promise<boolean>;
 

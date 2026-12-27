@@ -507,4 +507,244 @@ test.describe('Onda 1C — Smoke E2E Playwright (5 fluxos críticos)', () => {
     expect(check3.appointment.priceCents).toBe(25000);
     expect(check3.appointment.modality).toBe('ONLINE');
   });
+
+  test('9) Onda 3A: /consulta/:token confirma presença (refletida no /painel) e cancela outro horário sem erros CSP', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    const cspViolations: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' && !msg.text().includes('favicon.ico')) {
+        consoleErrors.push(msg.text());
+      }
+    });
+    await page.addInitScript(() => {
+      (window as unknown as { __csp3a: string[] }).__csp3a = [];
+      document.addEventListener('securitypolicyviolation', (ev) => {
+        (window as unknown as { __csp3a: string[] }).__csp3a.push(ev.violatedDirective);
+      });
+    });
+
+    // 1. Open self-service link and confirm presence
+    await page.goto('/consulta/e2e-self-service-confirm-token-2026', {
+      waitUntil: 'networkidle',
+    });
+    await expect(page.locator('#ss-confirm-btn')).toBeVisible();
+    await page.locator('#ss-confirm-btn').click();
+    await expect(page.locator('#ss-status-text')).toContainText('Presença confirmada');
+
+    // 2. Verify presence badge inside /painel -> patient sessions / detail modal
+    await loginWithPassword(page);
+    const patientsRes = await page.request.get('/api/panel/patients');
+    expect(patientsRes.ok()).toBeTruthy();
+    const patientsData = await patientsRes.json();
+    const targetPatient = (patientsData.patients || patientsData.items || []).find(
+      (p: { name: string }) => p.name.includes('Mariana Paciente E2E'),
+    );
+    expect(targetPatient).toBeTruthy();
+
+    await page.goto(`/painel/pacientes/${targetPatient.id}?aba=sessoes`, {
+      waitUntil: 'networkidle',
+    });
+    await expect(page.locator('#pf-sessions-list .presence-confirmed-badge').first()).toBeVisible();
+
+    // 3. Cancel second appointment via /consulta/:token
+    await page.goto('/consulta/e2e-self-service-cancel-token-2026', {
+      waitUntil: 'networkidle',
+    });
+    await expect(page.locator('#ss-cancel-toggle-btn')).toBeVisible();
+    await page.locator('#ss-cancel-toggle-btn').click();
+    await expect(page.locator('#ss-cancel-confirm-btn')).toBeVisible();
+    await page.locator('#ss-cancel-confirm-btn').click();
+    await expect(page.locator('#ss-status-text')).toContainText('Cancelado');
+
+    const recordedCsp = await page.evaluate(
+      () => (window as unknown as { __csp3a: string[] }).__csp3a || [],
+    );
+    cspViolations.push(...recordedCsp);
+    expect(consoleErrors).toEqual([]);
+    expect(cspViolations).toEqual([]);
+  });
+
+  test('10) Onda 3B: CRUD de modelo de anamnese em Configurações, consolidado anual Receita Saúde e emissão PARECER_PSICOLOGICO', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    const cspViolations: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' && !msg.text().includes('favicon.ico')) {
+        consoleErrors.push(msg.text());
+      }
+    });
+    await page.addInitScript(() => {
+      (window as unknown as { __csp3b: string[] }).__csp3b = [];
+      document.addEventListener('securitypolicyviolation', (ev) => {
+        (window as unknown as { __csp3b: string[] }).__csp3b.push(ev.violatedDirective);
+      });
+    });
+
+    await loginWithPassword(page);
+
+    // 1. Settings -> Modelos de anamnese (Create, Edit, Delete custom template)
+    await page.goto('/painel/configuracoes', { waitUntil: 'networkidle' });
+    await page.locator('#cfg-nav-anamnesis').click();
+    await expect(page.locator('#cfg-pane-anamnesis')).toBeVisible();
+    await page.locator('#cfg-anam-tpl-new-btn').click();
+    await expect(page.locator('#anam-tpl-modal')).toBeVisible();
+    await page.locator('#anam-tpl-title').fill('Triagem E2E 3B');
+    await page.locator('#anam-tpl-fields').fill('Queixa inicial\nRede de apoio');
+    await page.locator('#anam-tpl-save').click();
+    await expect(page.locator('#cfg-anam-tpl-list')).toContainText('Triagem E2E 3B');
+
+    const tplCard = page.locator('#cfg-anam-tpl-list .item-card', { hasText: 'Triagem E2E 3B' }).first();
+    await tplCard.locator('button', { hasText: 'Editar' }).click();
+    await expect(page.locator('#anam-tpl-modal-title')).toContainText('Editar modelo');
+    await page.locator('#anam-tpl-title').fill('Triagem E2E 3B Editada');
+    await page.locator('#anam-tpl-save').click();
+    await expect(page.locator('#cfg-anam-tpl-list')).toContainText('Triagem E2E 3B Editada');
+
+    const editedCard = page.locator('#cfg-anam-tpl-list .item-card', { hasText: 'Triagem E2E 3B Editada' }).first();
+    await editedCard.locator('button', { hasText: 'Excluir' }).click();
+    await expect(page.locator('#cm-confirm-btn')).toBeVisible();
+    await page.locator('#cm-confirm-btn').click();
+    await expect(page.locator('#cfg-anam-tpl-list')).not.toContainText('Triagem E2E 3B Editada');
+
+    // 2. Finance -> Consolidado anual IRPF / Receita Saúde
+    await page.goto('/painel/financeiro', { waitUntil: 'networkidle' });
+    await expect(page.locator('#fin-annual-section')).toBeVisible();
+    await page.locator('#fin-rs-annual-load-btn').click();
+    await expect(page.locator('#fin-rs-annual-summary')).toBeVisible();
+    await expect(page.locator('#fin-rs-annual-summary .fin-annual-month-cell')).toHaveCount(12);
+
+    // 3. Patient -> Documents -> emit PARECER_PSICOLOGICO
+    const patientsRes = await page.request.get('/api/panel/patients');
+    expect(patientsRes.ok()).toBeTruthy();
+    const patientsData = await patientsRes.json();
+    const targetPatient = (patientsData.patients || patientsData.items || []).find(
+      (p: { name: string }) => p.name.includes('Mariana Paciente E2E'),
+    );
+    expect(targetPatient).toBeTruthy();
+
+    await page.goto(`/painel/pacientes/${targetPatient.id}?aba=documentos`, {
+      waitUntil: 'networkidle',
+    });
+    await expect(page.locator('#pdoc-category')).toBeVisible();
+    await page.locator('#pdoc-category').selectOption('PARECER_PSICOLOGICO');
+    await page.locator('#pdoc-title').fill('Parecer Psicológico E2E');
+    const pdocEditable = page.locator('[data-ve-for="pdoc-content"]');
+    if ((await pdocEditable.count()) > 0 && (await pdocEditable.isVisible())) {
+      await pdocEditable.click();
+      await pdocEditable.fill('Parecer de verificação E2E Onda 3B.');
+    } else {
+      await page.locator('#pdoc-content').fill('Parecer de verificação E2E Onda 3B.');
+    }
+    const [emitResp] = await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().includes(`/api/panel/patients/${targetPatient.id}/documents`) &&
+          r.request().method() === 'POST',
+      ),
+      page.locator('#pdoc-issue-btn').click(),
+    ]);
+    expect(emitResp.status()).toBe(201);
+    await expect(page.locator('#pdoc-list')).toContainText('Parecer Psicológico E2E');
+
+    const recordedCsp = await page.evaluate(
+      () => (window as unknown as { __csp3b: string[] }).__csp3b || [],
+    );
+    cspViolations.push(...recordedCsp);
+    expect(consoleErrors).toEqual([]);
+    expect(cspViolations).toEqual([]);
+  });
+
+  test('11) Agendamento público PENDING não cria paciente até aprovação revisada no modal', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    const cspViolations: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' && !msg.text().includes('favicon.ico')) {
+        consoleErrors.push(msg.text());
+      }
+    });
+    await page.addInitScript(() => {
+      (window as unknown as { __cspRev: string[] }).__cspRev = [];
+      document.addEventListener('securitypolicyviolation', (ev) => {
+        (window as unknown as { __cspRev: string[] }).__cspRev.push(ev.violatedDirective);
+      });
+    });
+
+    await loginWithPassword(page);
+    const origin = new URL(page.url()).origin;
+
+    // Enable manual approval temporarily
+    const enableRes = await page.request.patch('/api/panel/me', {
+      headers: { origin },
+      data: { requireBookingApproval: true },
+    });
+    expect(enableRes.ok()).toBeTruthy();
+
+    try {
+      // 1. Submit public booking as PENDING
+      await page.goto(`/agendar/${E2E_SLUG}`, { waitUntil: 'networkidle' });
+      await expect(page.locator('#cal-grid')).toBeVisible();
+      const dayBtn = page.locator('.cal-day:not(:disabled)').nth(1);
+      await dayBtn.click();
+      const slotBtn = page.locator('.slot-btn:not(:disabled)').first();
+      await slotBtn.click();
+      await page.fill('#patient-name', 'Solicitante Publico E2E');
+      await page.fill('#patient-phone', '11993334444');
+      await page.fill('#patient-email', 'solicitante-e2e@example.com');
+      await page.check('#lgpd-consent');
+      await page.click('#submit-btn');
+      await expect(page.locator('#step-success')).toBeVisible({ timeout: 15_000 });
+
+      // 2. Confirm NOT in Pacientes while PENDING
+      await page.goto('/painel/pacientes', { waitUntil: 'networkidle' });
+      await expect(page.locator('#patients-tbody')).not.toContainText('Solicitante Publico E2E');
+
+      // 3. Open Pedidos, click Aprovar, edit name inside #approve-request-modal, confirm
+      await page.goto('/painel/pedidos', { waitUntil: 'networkidle' });
+      const reqRow = page.locator('#requests-list .appt-row', {
+        hasText: 'Solicitante Publico E2E',
+      }).first();
+      await expect(reqRow).toBeVisible();
+      await reqRow.locator('button', { hasText: 'Aprovar' }).click();
+
+      await expect(page.locator('#approve-request-modal')).toBeVisible();
+      await expect(page.locator('#arm-name')).toHaveValue('Solicitante Publico E2E');
+      await page.locator('#arm-name').fill('Solicitante Corrigido E2E');
+
+      const [approveResp] = await Promise.all([
+        page.waitForResponse(
+          (r) => r.url().includes('/approve') && r.request().method() === 'POST',
+        ),
+        page.locator('#arm-confirm-btn').click(),
+      ]);
+      expect(approveResp.status()).toBe(200);
+      const approveJson = await approveResp.json();
+      const createdPatientId = approveJson.appointment.patient.id as string;
+      expect(createdPatientId).toBeTruthy();
+
+      // 4. Verify patient now appears in Pacientes with edited name and editable profile
+      await page.goto('/painel/pacientes', { waitUntil: 'networkidle' });
+      await expect(page.locator('#patients-tbody')).toContainText('Solicitante Corrigido E2E');
+      await expect(page.locator('#patients-tbody')).not.toContainText('Solicitante Publico E2E');
+
+      await page.goto(`/painel/pacientes/${createdPatientId}`, { waitUntil: 'networkidle' });
+      await expect(page.locator('#pf-name')).toHaveValue('Solicitante Corrigido E2E');
+    } finally {
+      await page.request.patch('/api/panel/me', {
+        headers: { origin },
+        data: { requireBookingApproval: false },
+      });
+    }
+
+    const recordedCsp = await page.evaluate(
+      () => (window as unknown as { __cspRev: string[] }).__cspRev || [],
+    );
+    cspViolations.push(...recordedCsp);
+    expect(consoleErrors).toEqual([]);
+    expect(cspViolations).toEqual([]);
+  });
 });

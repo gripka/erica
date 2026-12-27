@@ -559,6 +559,7 @@ const patientsQuerySchema = z.object({
   status: patientStatusSchema.optional().or(z.literal('')),
   group: patientGroupSchema.optional().or(z.literal('')),
   waitingList: z.enum(['true', 'false']).optional(),
+  needsReview: z.enum(['true', 'false']).optional(),
   page: z.coerce.number().int().min(1).max(10000).optional(),
   pageSize: z.coerce.number().int().min(1).max(100).optional(),
 });
@@ -629,6 +630,7 @@ const updatePatientSchema = z.object({
   birthDate: dateIsoSchema.nullable().optional().or(z.literal('')),
   notes: z.string().trim().max(2000).nullable().optional(),
   preferredModality: z.nativeEnum(AppointmentModality).nullable().optional(),
+  needsReview: z.boolean().optional(),
   ...expandedPatientFieldsShape,
 });
 
@@ -677,6 +679,7 @@ const documentParamsSchema = z.object({
 
 const createPatientDocumentSchema = z.object({
   templateId: z.string().uuid().nullable().optional(),
+  appointmentId: z.string().uuid().nullable().optional(),
   title: z.string().trim().min(2).max(160).optional(),
   category: documentCategorySchema.optional(),
   content: z.string().trim().max(45000).optional(),
@@ -2542,12 +2545,37 @@ export async function registerPanelRoutes(
         const approveBodySchema = z.object({
           roomId: z.string().uuid().nullable().optional(),
           useSharedRoom: z.boolean().optional(),
+          mode: z.enum(['create_patient', 'link_existing']).optional(),
+          patientName: z.string().trim().min(2, 'Informe o nome do paciente.').max(120).optional(),
+          patientPhone: z.string().trim().min(8, 'Informe um telefone válido.').max(25).optional(),
+          patientEmail: optionalEmailField,
+          notes: z.string().trim().max(2000).nullable().optional(),
+          sendReminders: z.boolean().optional(),
+          markReviewed: z.boolean().optional(),
+          existingPatientId: z.string().uuid('Paciente selecionado inválido.').optional(),
+          updateExistingContact: z.boolean().optional(),
         });
         const approveBody = approveBodySchema.safeParse(request.body ?? {});
+        if (!approveBody.success) {
+          const firstIssue = approveBody.error.issues[0]?.message;
+          return reply.status(400).send({
+            error: firstIssue ?? 'Dados inválidos para aprovação do pedido.',
+          });
+        }
+        const approveData = {
+          ...approveBody.data,
+          patientEmail:
+            approveBody.data.patientEmail === ''
+              ? null
+              : approveBody.data.patientEmail,
+          ...(ctx.clinicRole === 'receptionist' || ctx.isActingOnBehalf
+            ? { notes: undefined }
+            : {}),
+        };
         const result = await deps.panelService.approveAppointment(
           ctx.actingProfessionalId,
           params.data.id,
-          approveBody.success ? approveBody.data : undefined,
+          approveData,
         );
         await writeAudit(ctx, 'booking_request', params.data.id, 'request_approved', {
           status: 'CONFIRMED',
@@ -2632,6 +2660,12 @@ export async function registerPanelRoutes(
             query.data.waitingList === 'true'
               ? true
               : query.data.waitingList === 'false'
+                ? false
+                : undefined,
+          needsReview:
+            query.data.needsReview === 'true'
+              ? true
+              : query.data.needsReview === 'false'
                 ? false
                 : undefined,
           page: query.data.page,
@@ -3357,6 +3391,40 @@ export async function registerPanelRoutes(
     panelApp.delete('/api/panel/packages/:packageId', handleDeletePatientPackage);
     panelApp.delete('/api/packages/:packageId', handleDeletePatientPackage);
 
+    const renewPackageBodySchema = z.object({
+      name: z.string().trim().min(2).max(120).optional(),
+      totalSessions: z.number().int().min(1).max(50).optional(),
+      totalPriceCents: z.number().int().min(0).max(10_000_000).optional(),
+      validUntil: dateIsoSchema.nullable().optional(),
+      paymentStatus: z.enum(['PENDING', 'PAID']).optional(),
+      paymentMethod: z.enum(['PIX', 'CARD', 'CASH', 'TRANSFER']).nullable().optional(),
+      relinkFutureAppointments: z.boolean().optional(),
+    });
+
+    const handleRenewPatientPackage = async (request: any, reply: any) => {
+      const ctx = await resolveOpCtx(request);
+      assertFinanceAccess(ctx);
+      if (entitlementsService) {
+        await entitlementsService.assertOperationalAccessForProfessional(
+          ctx.actingProfessionalId,
+        );
+      }
+      const params = packageParamsSchema.safeParse(request.params);
+      const body = renewPackageBodySchema.safeParse(request.body ?? {});
+      if (!params.success || !body.success) {
+        return reply.status(400).send({ error: 'Dados inválidos para renovação do pacote.' });
+      }
+      const result = await deps.panelService.renewPatientPackage(
+        ctx.actingProfessionalId,
+        params.data.packageId,
+        body.data,
+      );
+      return reply.status(201).send(result);
+    };
+
+    panelApp.post('/api/panel/packages/:packageId/renew', handleRenewPatientPackage);
+    panelApp.post('/api/packages/:packageId/renew', handleRenewPatientPackage);
+
     /* ---------- Stage 24: Rotina Clínica Segura (Firewall CFP/LGPD) ---------- */
 
     const requireRoutineService = () => {
@@ -3697,6 +3765,69 @@ export async function registerPanelRoutes(
       }
 
       return reply.status(200).send(report);
+    });
+
+    const annualReceitaSaudeQuerySchema = z.object({
+      year: z.coerce.number().int().min(2000).max(2100).optional(),
+      format: z.enum(['json', 'csv', 'pdf']).default('json'),
+    });
+
+    panelApp.get('/api/panel/finance/receita-saude/annual', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
+      assertFinanceAccess(ctx);
+      const query = annualReceitaSaudeQuerySchema.safeParse(request.query ?? {});
+      if (!query.success) {
+        return reply.status(400).send({ error: 'Parâmetros inválidos para relatório anual.' });
+      }
+      const report = await deps.panelService.getReceitaSaudeAnnualReport(
+        ctx.actingProfessionalId,
+        query.data.year,
+      );
+      if (query.data.format === 'csv') {
+        const csv = deps.panelService.formatReceitaSaudeAnnualCsv(report);
+        return reply
+          .status(200)
+          .header('content-type', 'text/csv; charset=utf-8')
+          .header('content-disposition', `attachment; filename="receita-saude-${report.year}.csv"`)
+          .send(csv);
+      }
+      if (query.data.format === 'pdf') {
+        const pdf = deps.panelService.buildAnnualReceitaSaudePdfExport(report);
+        return reply
+          .status(200)
+          .header('content-type', 'application/pdf')
+          .header('content-disposition', `attachment; filename="receita-saude-${report.year}.pdf"`)
+          .send(pdf);
+      }
+      return reply.status(200).send(report);
+    });
+
+    const annualStatementQuerySchema = z.object({
+      patientId: z.string().uuid('Paciente inválido.'),
+      year: z.coerce.number().int().min(2000).max(2100).optional(),
+      format: z.enum(['json', 'pdf']).default('json'),
+    });
+
+    panelApp.get('/api/panel/finance/annual-statement', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
+      assertFinanceAccess(ctx);
+      const query = annualStatementQuerySchema.safeParse(request.query ?? {});
+      if (!query.success) {
+        return reply.status(400).send({ error: 'Parâmetros inválidos para extrato anual IRPF.' });
+      }
+      const statement = await deps.panelService.getAnnualIrpfStatement(
+        ctx.actingProfessionalId,
+        { year: query.data.year, patientId: query.data.patientId },
+      );
+      if (query.data.format === 'pdf') {
+        const pdf = deps.panelService.buildAnnualIrpfStatementPdfExport(statement);
+        return reply
+          .status(200)
+          .header('content-type', 'application/pdf')
+          .header('content-disposition', `attachment; filename="extrato-irpf-${statement.year}.pdf"`)
+          .send(pdf);
+      }
+      return reply.status(200).send(statement);
     });
 
     const consolidatedReceiptQuerySchema = z.object({

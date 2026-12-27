@@ -256,6 +256,12 @@ export class ClinicalRoutineService {
       }
 
       const zone = appt.professional?.timezone || 'America/Sao_Paulo';
+      if (!appt.patientId) {
+        throw new ClinicalRoutineError(
+          'Aprove o pedido e vincule um paciente antes de registrar evolução.',
+          400,
+        );
+      }
       const sessionDateIso = DateTime.fromJSDate(appt.startsAt, { zone }).toISODate()!;
       const evoTitle = options.title?.trim() || 'Evolução da sessão';
       const nextFocusClean = options.nextSessionFocus?.trim() || '';

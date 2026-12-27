@@ -13,6 +13,8 @@ import {
   SESSION_COOKIE_NAME,
 } from '../../src/modules/auth/auth.service';
 import { ROOM_CONFLICT_MESSAGE } from '../../src/lib/db-conflicts';
+import { hashAppointmentActionToken } from '../../src/modules/self-service/appointment-action-token';
+import { ReminderService } from '../../src/modules/reminders/reminder.service';
 import { IntegrationOutboxService } from '../../src/lib/integration-outbox';
 
 const rawTestDbUrl = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL || '';
@@ -1182,5 +1184,482 @@ describe('Onda 1A — Integração real PostgreSQL: concorrência, rollback e id
     } finally {
       await gcalApp.close();
     }
+  });
+
+  it('11) Onda 3A: duas execuções concorrentes de ReminderService.runOnce geram apenas 1 log 24H e 1 job na outbox sem token puro', async () => {
+    const { prof } = await createAuthenticatedProfessional({
+      name: 'Psi Lembrete 3A',
+      slugPrefix: 'int-rem-3a',
+    });
+    const pat = await prisma.patient.create({
+      data: {
+        professionalId: prof.id,
+        name: 'Paciente Lembrete 3A',
+        phone: `55119${String(Math.floor(10000000 + Math.random() * 89999999))}`,
+        email: `rem3a-${randomUUID()}@vernapsi-test.local`,
+        sendReminders: true,
+      },
+    });
+    const now = new Date();
+    const startsAt = new Date(now.getTime() + 12 * 3600_000);
+    const endsAt = new Date(startsAt.getTime() + 50 * 60_000);
+    const appt = await prisma.appointment.create({
+      data: {
+        professionalId: prof.id,
+        patientId: pat.id,
+        startsAt,
+        endsAt,
+        modality: AppointmentModality.ONLINE,
+        status: AppointmentStatus.CONFIRMED,
+      },
+    });
+
+    const outbox = new IntegrationOutboxService(prisma);
+    const sentEmails: string[] = [];
+    const mockEmailProvider: any = {
+      name: 'resend',
+      sendEmail: async (mail: { to: string }) => {
+        sentEmails.push(mail.to);
+        return { sent: true, messageId: 'int-resend-3a' };
+      },
+    };
+    const service = new ReminderService(
+      prisma,
+      { sendText: async () => undefined } as any,
+      {
+        outbox,
+        emailProvider: mockEmailProvider,
+        appBaseUrl: TEST_ORIGIN,
+        enableEmail: true,
+        enableWhatsapp: false,
+      },
+    );
+    outbox.registerHandler('EMAIL_SEND', async (job) => {
+      if (job.action === 'APPOINTMENT_REMINDER_EMAIL') {
+        await service.processReminderEmailOutboxJob(job);
+      }
+    });
+
+    await Promise.all([service.runOnce({ now }), service.runOnce({ now })]);
+
+    const logs = await prisma.appointmentReminderLog.findMany({
+      where: { appointmentId: appt.id, channel: 'EMAIL', windowKey: '24H' },
+    });
+    expect(logs).toHaveLength(1);
+    expect(logs[0]?.status).toBe('SENT');
+
+    const jobs = await prisma.integrationOutbox.findMany({
+      where: { appointmentId: appt.id, action: 'APPOINTMENT_REMINDER_EMAIL' },
+    });
+    expect(jobs).toHaveLength(1);
+    const payload = jobs[0]?.payload as Record<string, unknown>;
+    expect(payload.rawToken).toBeUndefined();
+    expect(payload.actionToken).toBeUndefined();
+    expect(sentEmails).toHaveLength(1);
+  });
+
+  it('12) Onda 3A: remarcação via /consulta/:token colidindo com outro agendamento retorna 409 sem corromper o horário original', async () => {
+    const { prof } = await createAuthenticatedProfessional({
+      name: 'Psi SelfService 3A',
+      slugPrefix: 'int-ss-3a',
+    });
+    const pat = await createPatient(prof.id, 'Paciente SelfService 3A');
+    const baseDt = DateTime.fromISO(nextBusinessMondayIso(9), { zone: TIMEZONE }).set({ hour: 10, minute: 0 });
+    const origStart = baseDt.toUTC().toJSDate();
+    const origEnd = baseDt.plus({ minutes: 50 }).toUTC().toJSDate();
+
+    const apptA = await prisma.appointment.create({
+      data: {
+        professionalId: prof.id,
+        patientId: pat.id,
+        startsAt: origStart,
+        endsAt: origEnd,
+        modality: AppointmentModality.ONLINE,
+        status: AppointmentStatus.CONFIRMED,
+      },
+    });
+    // Existing conflict at 14:00
+    await prisma.appointment.create({
+      data: {
+        professionalId: prof.id,
+        patientId: pat.id,
+        startsAt: baseDt.set({ hour: 14, minute: 0 }).toUTC().toJSDate(),
+        endsAt: baseDt.set({ hour: 14, minute: 50 }).toUTC().toJSDate(),
+        modality: AppointmentModality.ONLINE,
+        status: AppointmentStatus.CONFIRMED,
+      },
+    });
+
+    const rawToken = `int-ss-${randomBytes(16).toString('hex')}`;
+    await prisma.appointmentActionToken.create({
+      data: {
+        appointmentId: apptA.id,
+        tokenHash: hashAppointmentActionToken(rawToken),
+        expiresAt: origEnd,
+      },
+    });
+
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/public/appointments/action/${rawToken}/reschedule`,
+      headers: { origin: TEST_ORIGIN },
+      payload: {
+        date: baseDt.toISODate()!,
+        time: '14:00',
+      },
+    });
+    expect(res.statusCode).toBe(409);
+
+    const unchanged = await prisma.appointment.findUnique({ where: { id: apptA.id } });
+    expect(unchanged?.startsAt.getTime()).toBe(origStart.getTime());
+    expect(unchanged?.endsAt.getTime()).toBe(origEnd.getTime());
+  });
+
+  it('13) Onda 3B: dois COMPLETED simultâneos disputando o último crédito de pacote usam FOR UPDATE sem lost update nem saldo negativo', async () => {
+    const { prof, token } = await createAuthenticatedProfessional({
+      name: 'Psi Pacote Concorrente 3B',
+      slugPrefix: 'int-pkg-conc-3b',
+    });
+    const pat = await createPatient(prof.id, 'Paciente Pacote Concorrente');
+    const pkg = await prisma.patientPackage.create({
+      data: {
+        professionalId: prof.id,
+        patientId: pat.id,
+        name: 'Pacote Último Crédito',
+        totalSessions: 4,
+        usedSessions: 3,
+        replacementCredits: 0,
+        totalPriceCents: 60000,
+        paymentStatus: 'PAID',
+        paymentMethod: 'PIX',
+        status: 'ACTIVE',
+      },
+    });
+
+    const baseDt = DateTime.fromISO(nextBusinessMondayIso(10), { zone: TIMEZONE }).set({ hour: 10, minute: 0 });
+    const appt1 = await prisma.appointment.create({
+      data: {
+        professionalId: prof.id,
+        patientId: pat.id,
+        patientPackageId: pkg.id,
+        startsAt: baseDt.toUTC().toJSDate(),
+        endsAt: baseDt.plus({ minutes: 50 }).toUTC().toJSDate(),
+        modality: AppointmentModality.ONLINE,
+        status: AppointmentStatus.CONFIRMED,
+      },
+    });
+    const appt2 = await prisma.appointment.create({
+      data: {
+        professionalId: prof.id,
+        patientId: pat.id,
+        patientPackageId: pkg.id,
+        startsAt: baseDt.plus({ hours: 2 }).toUTC().toJSDate(),
+        endsAt: baseDt.plus({ hours: 2, minutes: 50 }).toUTC().toJSDate(),
+        modality: AppointmentModality.ONLINE,
+        status: AppointmentStatus.CONFIRMED,
+      },
+    });
+
+    const [r1, r2] = await Promise.all([
+      app.inject({
+        method: 'PATCH',
+        url: `/api/panel/appointments/${appt1.id}/status`,
+        headers: buildHeaders(token),
+        payload: { status: AppointmentStatus.COMPLETED },
+      }),
+      app.inject({
+        method: 'PATCH',
+        url: `/api/panel/appointments/${appt2.id}/status`,
+        headers: buildHeaders(token),
+        payload: { status: AppointmentStatus.COMPLETED },
+      }),
+    ]);
+
+    expect(r1.statusCode).toBe(200);
+    expect(r2.statusCode).toBe(200);
+
+    const updatedPkg = await prisma.patientPackage.findUnique({ where: { id: pkg.id } });
+    expect(updatedPkg?.usedSessions).toBe(4);
+    expect(updatedPkg?.usedSessions).toBeLessThanOrEqual(updatedPkg?.totalSessions ?? 0);
+    expect(updatedPkg?.status).toBe('COMPLETED');
+
+    const consumeEvents = await prisma.patientPackageEvent.count({
+      where: { packageId: pkg.id, eventType: 'consume' },
+    });
+    expect(consumeEvents).toBe(1);
+  });
+
+  it('14) Onda 3B: COMPLETED -> CONFIRMED estorna crédito/reabre pacote e NO_SHOW isenta -> COMPLETED revoga reposição e consome sessão', async () => {
+    const { prof, token } = await createAuthenticatedProfessional({
+      name: 'Psi Pacote Estorno 3B',
+      slugPrefix: 'int-pkg-rev-3b',
+    });
+    const pat = await createPatient(prof.id, 'Paciente Pacote Estorno');
+    const futureValidUntil = DateTime.now().setZone(TIMEZONE).plus({ days: 30 }).startOf('day').toUTC().toJSDate();
+    const pkg = await prisma.patientPackage.create({
+      data: {
+        professionalId: prof.id,
+        patientId: pat.id,
+        name: 'Pacote Estorno 4x',
+        totalSessions: 4,
+        usedSessions: 3,
+        replacementCredits: 0,
+        totalPriceCents: 60000,
+        paymentStatus: 'PAID',
+        paymentMethod: 'PIX',
+        status: 'ACTIVE',
+        validUntil: futureValidUntil,
+      },
+    });
+
+    const baseDt = DateTime.fromISO(nextBusinessMondayIso(11), { zone: TIMEZONE }).set({ hour: 11, minute: 0 });
+    const appt = await prisma.appointment.create({
+      data: {
+        professionalId: prof.id,
+        patientId: pat.id,
+        patientPackageId: pkg.id,
+        startsAt: baseDt.toUTC().toJSDate(),
+        endsAt: baseDt.plus({ minutes: 50 }).toUTC().toJSDate(),
+        modality: AppointmentModality.ONLINE,
+        status: AppointmentStatus.CONFIRMED,
+      },
+    });
+
+    // 1. Complete -> 4/4 COMPLETED
+    const doneRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/panel/appointments/${appt.id}/status`,
+      headers: buildHeaders(token),
+      payload: { status: AppointmentStatus.COMPLETED },
+    });
+    expect(doneRes.statusCode).toBe(200);
+    let pkgRow = await prisma.patientPackage.findUnique({ where: { id: pkg.id } });
+    expect(pkgRow?.usedSessions).toBe(4);
+    expect(pkgRow?.status).toBe('COMPLETED');
+
+    // 2. Revert COMPLETED -> CONFIRMED -> refunds to 3/4 ACTIVE
+    const backRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/panel/appointments/${appt.id}/status`,
+      headers: buildHeaders(token),
+      payload: { status: AppointmentStatus.CONFIRMED },
+    });
+    expect(backRes.statusCode, `backRes body: ${backRes.body}`).toBe(200);
+    pkgRow = await prisma.patientPackage.findUnique({ where: { id: pkg.id } });
+    expect(pkgRow?.usedSessions).toBe(3);
+    expect(pkgRow?.status).toBe('ACTIVE');
+
+    // 3. Excused NO_SHOW -> grants 1 replacement credit
+    const nsRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/panel/appointments/${appt.id}/status`,
+      headers: buildHeaders(token),
+      payload: { status: AppointmentStatus.NO_SHOW, chargeNoShow: false },
+    });
+    expect(nsRes.statusCode).toBe(200);
+    pkgRow = await prisma.patientPackage.findUnique({ where: { id: pkg.id } });
+    expect(pkgRow?.replacementCredits).toBe(1);
+    expect(pkgRow?.usedSessions).toBe(3);
+
+    // 4. Transition NO_SHOW (excused) -> COMPLETED -> revokes replacement credit & consumes session (4/4)
+    const done2Res = await app.inject({
+      method: 'PATCH',
+      url: `/api/panel/appointments/${appt.id}/status`,
+      headers: buildHeaders(token),
+      payload: { status: AppointmentStatus.COMPLETED },
+    });
+    expect(done2Res.statusCode).toBe(200);
+    pkgRow = await prisma.patientPackage.findUnique({ where: { id: pkg.id } });
+    expect(pkgRow?.replacementCredits).toBe(0);
+    expect(pkgRow?.usedSessions).toBe(4);
+    expect(pkgRow?.status).toBe('COMPLETED');
+
+    const revokeCount = await prisma.patientPackageEvent.count({
+      where: { packageId: pkg.id, appointmentId: appt.id, eventType: 'credit_revoke' },
+    });
+    expect(revokeCount).toBe(1);
+  });
+
+  it('15) agendamento público PENDING não cria Patient, aprovação revisada cria com needsReview=false, link_existing preserva contato e auto-confirm marca needsReview=true', async () => {
+    const { prof, token } = await createAuthenticatedProfessional({
+      name: 'Psi Review Público',
+      slugPrefix: 'int-pub-rev',
+      requireBookingApproval: true,
+    });
+    const dateIso = nextBusinessMondayIso(2);
+    const weekday = DateTime.fromISO(dateIso, { zone: TIMEZONE }).weekday;
+    await prisma.availabilityRule.create({
+      data: {
+        professionalId: prof.id,
+        dayOfWeek: weekday,
+        startTime: '08:00',
+        endTime: '18:00',
+        isActive: true,
+      },
+    });
+
+    const existing = await prisma.patient.create({
+      data: {
+        professionalId: prof.id,
+        name: 'Paciente Existente Original',
+        phone: '5511987654321',
+        email: 'original@vernapsi-test.local',
+      },
+    });
+
+    // Fetch real generated slots (50min duration, 0 buffer)
+    const slotsRes = await app.inject({
+      method: 'GET',
+      url: `/api/public/professionals/${prof.slug}/slots?date=${dateIso}`,
+    });
+    expect(slotsRes.statusCode).toBe(200);
+    const availableSlots = slotsRes.json().slots as Array<{ time: string }>;
+    expect(availableSlots.length).toBeGreaterThanOrEqual(4);
+    const [slot0, slot1, slot2, slot3] = availableSlots;
+
+    // 1. Public PENDING matching existing phone -> patientId is NULL, existing patient untouched
+    const pendMatchRes = await app.inject({
+      method: 'POST',
+      url: `/api/public/professionals/${prof.slug}/appointments`,
+      payload: {
+        date: dateIso,
+        time: slot0!.time,
+        name: 'Nome Alterado Publico',
+        phone: '11987654321',
+        email: 'novo@vernapsi-test.local',
+        modality: 'ONLINE',
+        lgpdConsent: true,
+      },
+    });
+    expect(pendMatchRes.statusCode).toBe(201);
+    const pendMatchId = pendMatchRes.json().appointment.id as string;
+
+    const rawPendMatch = await prisma.appointment.findUnique({ where: { id: pendMatchId } });
+    expect(rawPendMatch?.patientId).toBeNull();
+    expect(rawPendMatch?.requesterName).toBe('Nome Alterado Publico');
+
+    const existingAfterPend = await prisma.patient.findUnique({ where: { id: existing.id } });
+    expect(existingAfterPend?.name).toBe('Paciente Existente Original');
+    expect(existingAfterPend?.email).toBe('original@vernapsi-test.local');
+
+    // Check possiblePatientMatches returned by GET /api/panel/booking-requests
+    const reqListRes = await app.inject({
+      method: 'GET',
+      url: '/api/panel/booking-requests',
+      headers: buildHeaders(token),
+    });
+    expect(reqListRes.statusCode).toBe(200);
+    const reqRow = reqListRes.json().requests.find((r: any) => r.id === pendMatchId);
+    expect(reqRow?.possiblePatientMatches).toHaveLength(1);
+    expect(reqRow?.possiblePatientMatches[0]?.id).toBe(existing.id);
+
+    // 2. Approve link_existing without overwriting contact
+    const linkRes = await app.inject({
+      method: 'POST',
+      url: `/api/panel/appointments/${pendMatchId}/approve`,
+      headers: buildHeaders(token),
+      payload: {
+        mode: 'link_existing',
+        existingPatientId: existing.id,
+        updateExistingContact: false,
+      },
+    });
+    expect(linkRes.statusCode).toBe(200);
+    expect(linkRes.json().appointment.patient.id).toBe(existing.id);
+    const existingAfterLink = await prisma.patient.findUnique({ where: { id: existing.id } });
+    expect(existingAfterLink?.email).toBe('original@vernapsi-test.local');
+
+    // 3. Reject unlinked PENDING leaves patients count intact
+    const pendRejectRes = await app.inject({
+      method: 'POST',
+      url: `/api/public/professionals/${prof.slug}/appointments`,
+      payload: {
+        date: dateIso,
+        time: slot1!.time,
+        name: 'Solicitante Recusado',
+        phone: '11912340000',
+        modality: 'ONLINE',
+        lgpdConsent: true,
+      },
+    });
+    expect(pendRejectRes.statusCode).toBe(201);
+    const countBeforeReject = await prisma.patient.count({ where: { professionalId: prof.id } });
+    const rejRes = await app.inject({
+      method: 'POST',
+      url: `/api/panel/appointments/${pendRejectRes.json().appointment.id}/reject`,
+      headers: buildHeaders(token),
+      payload: { reason: 'Indisponível' },
+    });
+    expect(rejRes.statusCode).toBe(200);
+    expect(await prisma.patient.count({ where: { professionalId: prof.id } })).toBe(countBeforeReject);
+
+    // 4. Approve create_patient with edited name -> needsReview=false
+    const pendCreateRes = await app.inject({
+      method: 'POST',
+      url: `/api/public/professionals/${prof.slug}/appointments`,
+      payload: {
+        date: dateIso,
+        time: slot2!.time,
+        name: 'maria errada',
+        phone: '11911119999',
+        email: 'maria@vernapsi-test.local',
+        modality: 'ONLINE',
+        lgpdConsent: true,
+      },
+    });
+    expect(pendCreateRes.statusCode).toBe(201);
+    const approveCreateRes = await app.inject({
+      method: 'POST',
+      url: `/api/panel/appointments/${pendCreateRes.json().appointment.id}/approve`,
+      headers: buildHeaders(token),
+      payload: {
+        mode: 'create_patient',
+        patientName: 'Maria Revisada',
+        patientPhone: '11911119999',
+        patientEmail: 'maria.revisada@vernapsi-test.local',
+        markReviewed: true,
+      },
+    });
+    expect(approveCreateRes.statusCode).toBe(200);
+    const newPatId = approveCreateRes.json().appointment.patient.id as string;
+    const newPat = await prisma.patient.findUnique({ where: { id: newPatId } });
+    expect(newPat?.name).toBe('Maria Revisada');
+    expect(newPat?.needsReview).toBe(false);
+
+    // 5. Auto-confirm booking creates patient with needsReview=true and filter finds it, PATCH clears it
+    await prisma.professional.update({
+      where: { id: prof.id },
+      data: { requireBookingApproval: false },
+    });
+    const autoRes = await app.inject({
+      method: 'POST',
+      url: `/api/public/professionals/${prof.slug}/appointments`,
+      payload: {
+        date: dateIso,
+        time: slot3!.time,
+        name: 'Auto Confirmada',
+        phone: '11922228888',
+        modality: 'ONLINE',
+        lgpdConsent: true,
+      },
+    });
+    expect(autoRes.statusCode).toBe(201);
+    const reviewListRes = await app.inject({
+      method: 'GET',
+      url: '/api/panel/patients?needsReview=true',
+      headers: buildHeaders(token),
+    });
+    expect(reviewListRes.statusCode).toBe(200);
+    const autoPat = reviewListRes.json().patients.find((p: any) => p.name === 'Auto Confirmada');
+    expect(autoPat?.needsReview).toBe(true);
+
+    const markOkRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/panel/patients/${autoPat.id}`,
+      headers: buildHeaders(token),
+      payload: { needsReview: false },
+    });
+    expect(markOkRes.statusCode).toBe(200);
+    expect(markOkRes.json().patient.needsReview).toBe(false);
   });
 });

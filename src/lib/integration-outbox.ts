@@ -19,6 +19,8 @@ const FORBIDDEN_PAYLOAD_KEYS = new Set([
   'authorization',
   'cookie',
   'password',
+  'rawToken',
+  'actionToken',
 ]);
 
 export interface OutboxJobRow {

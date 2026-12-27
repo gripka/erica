@@ -574,20 +574,103 @@ export class PublicBookingService {
     }
 
     const trimmedName = input.name.trim();
-    const patient = await this.schedulingService.upsertPatientContact(
-      professional.id,
-      {
-        phone: normalizedPhone,
-        name: trimmedName,
-        email: input.email ?? null,
-      },
-      { preserveExisting: true },
-    );
-
+    const trimmedEmail =
+      input.email && input.email.trim().length > 0
+        ? input.email.trim().toLowerCase()
+        : null;
     const requiresApproval = professional.requireBookingApproval;
     const initialStatus = requiresApproval
       ? AppointmentStatus.PENDING
       : AppointmentStatus.CONFIRMED;
+
+    let linkedPatientId: string | null = null;
+    let resolvedEmailForAppt: string | null = trimmedEmail;
+    let resolvedPriceCents: number | null =
+      professional.defaultSessionPriceCents ?? null;
+
+    if (!requiresApproval) {
+      // Auto-confirmed mode: never overwrite existing patient fields from public route.
+      // Lookup existing patient read-only by normalized phone or case-insensitive email.
+      let existingPatient: any = null;
+      if (typeof this.prisma.patient?.findUnique === 'function') {
+        existingPatient = await this.prisma.patient.findUnique({
+          where: {
+            professionalId_phone: {
+              professionalId: professional.id,
+              phone: normalizedPhone,
+            },
+          },
+        });
+      } else if (typeof this.prisma.patient?.findFirst === 'function') {
+        existingPatient = await this.prisma.patient.findFirst({
+          where: {
+            professionalId: professional.id,
+            phone: normalizedPhone,
+          },
+        });
+      }
+
+      if (
+        !existingPatient &&
+        trimmedEmail &&
+        typeof this.prisma.patient?.findFirst === 'function'
+      ) {
+        existingPatient = await this.prisma.patient.findFirst({
+          where: {
+            professionalId: professional.id,
+            email: { equals: trimmedEmail, mode: 'insensitive' },
+          },
+        });
+      }
+
+      if (existingPatient) {
+        const existingNameNorm = (existingPatient.name ?? '').trim().toLowerCase();
+        const submittedNameNorm = trimmedName.toLowerCase();
+        if (
+          existingNameNorm &&
+          submittedNameNorm &&
+          existingNameNorm !== submittedNameNorm &&
+          !existingPatient.needsReview &&
+          typeof this.prisma.patient?.update === 'function'
+        ) {
+          await this.prisma.patient.update({
+            where: { id: existingPatient.id },
+            data: { needsReview: true },
+          });
+        }
+        linkedPatientId = existingPatient.id;
+        resolvedEmailForAppt = existingPatient.email ?? trimmedEmail ?? null;
+        resolvedPriceCents =
+          existingPatient.sessionFeeCents ??
+          existingPatient.customSessionPriceCents ??
+          professional.defaultSessionPriceCents ??
+          null;
+      } else {
+        const createdPatient = await this.prisma.patient.upsert({
+          where: {
+            professionalId_phone: {
+              professionalId: professional.id,
+              phone: normalizedPhone,
+            },
+          },
+          update: {},
+          create: {
+            professionalId: professional.id,
+            phone: normalizedPhone,
+            name: trimmedName,
+            email: trimmedEmail,
+            needsReview: true,
+          },
+        });
+        linkedPatientId = createdPatient.id;
+        resolvedEmailForAppt = createdPatient.email ?? trimmedEmail ?? null;
+        resolvedPriceCents =
+          createdPatient.sessionFeeCents ??
+          createdPatient.customSessionPriceCents ??
+          professional.defaultSessionPriceCents ??
+          null;
+      }
+    }
 
     const resolvedRoom =
       modality === AppointmentModality.IN_PERSON && this.clinicService
@@ -606,15 +689,16 @@ export class PublicBookingService {
         : { clinicId: null, roomId: null };
 
     const lgpdConsentAt = new Date();
-    const resolvedPriceCents =
-      patient.customSessionPriceCents ?? professional.defaultSessionPriceCents ?? null;
     let created;
     try {
       created = await this.schedulingService.bookAppointment({
         professional,
-        patientId: patient.id,
+        patientId: linkedPatientId,
         patientName: trimmedName,
-        patientEmail: patient.email ?? null,
+        patientEmail: resolvedEmailForAppt,
+        requesterName: trimmedName,
+        requesterPhone: normalizedPhone,
+        requesterEmail: trimmedEmail,
         startsAt: matchingSlot.startsAt,
         endsAt: matchingSlot.endsAt,
         modality,
@@ -663,7 +747,7 @@ export class PublicBookingService {
           professionalEmail: professionalPatientReplyTo,
           clinicAddress,
           patientName: trimmedName,
-          patientEmail: patient.email ?? null,
+          patientEmail: resolvedEmailForAppt,
           startsAt: created.startsAt,
           endsAt: created.endsAt,
           timezone: professional.timezone,
@@ -677,7 +761,7 @@ export class PublicBookingService {
           professionalEmail: professionalNotificationEmail,
           patientName: trimmedName,
           patientPhone: normalizedPhone,
-          patientEmail: patient.email ?? null,
+          patientEmail: resolvedEmailForAppt,
           startsAt: created.startsAt,
           endsAt: created.endsAt,
           timezone: professional.timezone,
@@ -695,7 +779,7 @@ export class PublicBookingService {
           professionalEmail: professionalNotificationEmail,
           patientName: trimmedName,
           patientPhone: normalizedPhone,
-          patientEmail: patient.email ?? null,
+          patientEmail: trimmedEmail,
           startsAt: created.startsAt,
           endsAt: created.endsAt,
           timezone: professional.timezone,
@@ -710,7 +794,7 @@ export class PublicBookingService {
           professionalEmail: professionalPatientReplyTo,
           clinicAddress,
           patientName: trimmedName,
-          patientEmail: patient.email ?? null,
+          patientEmail: trimmedEmail,
           startsAt: created.startsAt,
           endsAt: created.endsAt,
           timezone: professional.timezone,

@@ -1,5 +1,16 @@
 import cron, { ScheduledTask } from 'node-cron';
+import { AppEnv } from '../../config/env';
 import { ReminderLogger, ReminderService } from './reminder.service';
+
+export function shouldStartReminderScheduler(
+  env: Pick<AppEnv, 'REMINDER_ENABLED' | 'NODE_ENV' | 'EMAIL_PROVIDER' | 'WHATSAPP_PROVIDER'>,
+): boolean {
+  return Boolean(
+    env.REMINDER_ENABLED &&
+      env.NODE_ENV !== 'test' &&
+      (env.EMAIL_PROVIDER !== 'disabled' || env.WHATSAPP_PROVIDER !== 'disabled'),
+  );
+}
 
 export class ReminderScheduler {
   private task: ScheduledTask | null = null;

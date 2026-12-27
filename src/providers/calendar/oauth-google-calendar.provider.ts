@@ -1119,11 +1119,14 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
   }
 
   private async resolvePatientEmail(
-    patientId: string,
+    patientId: string | null,
     providedEmail?: string | null,
   ): Promise<string | null> {
     if (providedEmail !== undefined) {
       return providedEmail;
+    }
+    if (!patientId) {
+      return null;
     }
     const patient = await this.prisma.patient
       ?.findUnique?.({
@@ -2138,26 +2141,36 @@ export class OAuthGoogleCalendarProvider implements CalendarProvider {
   async enqueueGoogleSync(params: {
     professional: Professional;
     appointmentId: string;
-    action: 'google_create' | 'google_update';
+    action: 'google_create' | 'google_update' | 'google_delete';
     googleEventId?: string | null;
   }): Promise<boolean> {
     if (!params.professional.googleCalendarConnected) {
       return false;
     }
     if (this.needsReconnect(params.professional)) {
-      await this.updateAppointmentSyncState(params.appointmentId, 'FAILED', 'invalid_grant');
+      if (params.action !== 'google_delete') {
+        await this.updateAppointmentSyncState(params.appointmentId, 'FAILED', 'invalid_grant');
+      }
       return false;
     }
     if (!this.outbox?.isAvailable()) {
       return false;
     }
-    await this.updateAppointmentSyncState(params.appointmentId, 'PENDING', null);
+    if (params.action !== 'google_delete') {
+      await this.updateAppointmentSyncState(params.appointmentId, 'PENDING', null);
+    }
+    const shortAction =
+      params.action === 'google_create'
+        ? 'create'
+        : params.action === 'google_delete'
+          ? 'delete'
+          : 'update';
     await this.outbox.enqueue({
       kind: 'GOOGLE_SYNC',
       action: params.action,
       professionalId: params.professional.id,
       appointmentId: params.appointmentId,
-      dedupeKey: `gcal:${params.action === 'google_create' ? 'create' : 'update'}:${params.appointmentId}:${Math.floor(Date.now() / 1000)}`,
+      dedupeKey: `gcal:${shortAction}:${params.appointmentId}:${Math.floor(Date.now() / 1000)}`,
       payload: {
         appointmentId: params.appointmentId,
         calendarId: this.getCalendarId(params.professional),

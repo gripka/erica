@@ -410,7 +410,11 @@ export class LocalCalendarProvider implements CalendarProvider {
         const created = await tx.appointment.create({
           data: {
             professionalId: input.professionalId,
-            patientId: input.patientId,
+            patientId: input.patientId ?? null,
+            ...(input.requesterName !== undefined ? { requesterName: input.requesterName } : {}),
+            ...(input.requesterPhone !== undefined ? { requesterPhone: input.requesterPhone } : {}),
+            ...(input.requesterEmail !== undefined ? { requesterEmail: input.requesterEmail } : {}),
+            ...(input.requesterNotes !== undefined ? { requesterNotes: input.requesterNotes } : {}),
             startsAt: input.startsAt,
             endsAt: input.endsAt,
             status: input.initialStatus ?? AppointmentStatus.CONFIRMED,

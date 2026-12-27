@@ -472,6 +472,18 @@ describe('Initial Confirmation Email Provider & Service', () => {
         findMany: vi.fn().mockResolvedValue([]),
       },
       patient: {
+        findUnique: vi.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+          const patient = {
+            id: `55555555-5555-4555-8555-55555555555${patientsStore.length + 1}`,
+            ...data,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          };
+          patientsStore.push(patient);
+          return patient;
+        }),
         upsert: vi.fn().mockImplementation(async ({ create, update }: { create: Record<string, unknown>; update: Record<string, unknown> }) => {
           const patient = {
             id: `55555555-5555-4555-8555-55555555555${patientsStore.length + 1}`,

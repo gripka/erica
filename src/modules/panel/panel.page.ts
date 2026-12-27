@@ -297,7 +297,7 @@ export function renderPanelPage(options?: {
   const patientsNavLabel = isReceptionist ? 'Pacientes (Cadastro)' : 'Pacientes';
   const clinicalSettingsNavMarkup = isReceptionist
     ? ''
-    : `\n            <div class="settings-nav-group">Agenda</div>\n            <button id="cfg-nav-schedule" class="settings-nav-btn" data-cfg-pane="schedule" type="button">Atendimento e horários</button>\n            <button id="cfg-nav-gcal" class="settings-nav-btn" data-cfg-pane="gcal" type="button">Google Calendar</button>\n            <div class="settings-nav-group">Financeiro</div>\n            <button id="cfg-nav-finance" class="settings-nav-btn" data-cfg-pane="finance" type="button">Valores e Pix</button>\n            <div class="settings-nav-group">Prontuário e documentos</div>\n            <button id="cfg-nav-evo-templates" class="settings-nav-btn" data-cfg-pane="evo-templates" type="button">Modelos de evolução</button>\n            <button id="cfg-nav-documents" class="settings-nav-btn" data-cfg-pane="documents" type="button">Modelos de documento</button>\n            <button id="cfg-nav-letterhead" class="settings-nav-btn" data-cfg-pane="letterhead" type="button">Papel timbrado</button>`;
+    : `\n            <div class="settings-nav-group">Agenda</div>\n            <button id="cfg-nav-schedule" class="settings-nav-btn" data-cfg-pane="schedule" type="button">Atendimento e horários</button>\n            <button id="cfg-nav-gcal" class="settings-nav-btn" data-cfg-pane="gcal" type="button">Google Calendar</button>\n            <div class="settings-nav-group">Financeiro</div>\n            <button id="cfg-nav-finance" class="settings-nav-btn" data-cfg-pane="finance" type="button">Valores e Pix</button>\n            <div class="settings-nav-group">Prontuário e documentos</div>\n            <button id="cfg-nav-evo-templates" class="settings-nav-btn" data-cfg-pane="evo-templates" type="button">Modelos de evolução</button>\n            <button id="cfg-nav-anamnesis" class="settings-nav-btn" data-cfg-pane="anamnesis" type="button">Modelos de anamnese</button>\n            <button id="cfg-nav-documents" class="settings-nav-btn" data-cfg-pane="documents" type="button">Modelos de documento</button>\n            <button id="cfg-nav-letterhead" class="settings-nav-btn" data-cfg-pane="letterhead" type="button">Papel timbrado</button>`;
   const adminShortcutMarkup =
     initialView === 'app' && options?.isAdmin === true
       ? `\n        <a class="nav-ext-link" href="/admin">\n          <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>\n          <span class="nav-label">Administração</span>\n        </a>`
@@ -614,7 +614,7 @@ export function renderPanelPage(options?: {
   <meta name="robots" content="noindex, nofollow" />
   <title>${initialTitle}</title>${loginMetaTags}
   ${VERNAPSI_APP_HEAD_ASSETS}
-  <link rel="stylesheet" href="/panel-base.css?v=44" />
+  <link rel="stylesheet" href="/panel-base.css?v=47" />
   <link rel="stylesheet" href="/panel-motion.css?v=35" />
   <link rel="stylesheet" href="/panel-editor.css?v=1" />
   <script>
@@ -1618,6 +1618,10 @@ export function renderPanelPage(options?: {
             <option value="COUPLE">Casal</option>
             <option value="ELDERLY">Idoso</option>
           </select>
+          <select id="patient-filter-review" aria-label="Filtrar cadastros para revisão">
+            <option value="">Todos os cadastros</option>
+            <option value="true">Revisar cadastro</option>
+          </select>
           <div class="cols-wrap">
             <button id="patient-cols-btn" class="btn btn-secondary btn-sm" type="button">Colunas <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
             <div id="patient-cols-popover" class="cols-popover hidden">
@@ -1765,6 +1769,23 @@ export function renderPanelPage(options?: {
           <div class="empty-state-title">Nenhuma cobrança encontrada neste mês para o filtro selecionado.</div>
           <div class="empty-state-sub">Altere o filtro acima ou navegue para outro mês para consultar registros anteriores.</div>
         </div>
+        <div id="fin-annual-section" class="fin-annual-card">
+          <div class="fin-annual-head">
+            <div>
+              <h3 class="fin-annual-title">Consolidado anual (IRPF / Receita Saúde)</h3>
+              <p class="item-meta fin-annual-sub">Resumo de Janeiro a Dezembro com conferência de CPF de pacientes e responsáveis financeiros.</p>
+            </div>
+            <div class="fin-annual-controls">
+              <label class="sr-only" for="fin-rs-year">Ano do consolidado</label>
+              <select id="fin-rs-year" class="fin-annual-year-select tabular-nums"></select>
+              <button id="fin-rs-annual-load-btn" class="btn btn-secondary btn-sm" type="button">Anual (IRPF)</button>
+              <button id="fin-rs-annual-csv-btn" class="btn btn-secondary btn-sm" type="button">Exportar CSV Anual</button>
+              <button id="fin-rs-annual-pdf-btn" class="btn btn-secondary btn-sm" type="button">PDF Anual</button>
+            </div>
+          </div>
+          <div id="fin-rs-annual-summary" class="fin-annual-body hidden"></div>
+          <div id="fin-rs-missing-cpf" class="fin-missing-cpf-box hidden"></div>
+        </div>
         </div>
         ${clinicFinancePaneMarkup}
       </section>
@@ -1776,8 +1797,10 @@ export function renderPanelPage(options?: {
             <button id="pf-back-btn" class="btn btn-secondary btn-sm" type="button">&larr; Voltar para Pacientes</button>
             <h2 id="pf-title" class="section-title">Novo paciente</h2>
             <span id="pf-status-badge" class="badge">Ativo</span>
+            <span id="pf-needs-review-badge" class="badge badge-review-needed hidden">Revisar cadastro</span>
           </div>
           <div class="pf-header-actions">
+            <button id="pf-mark-reviewed-btn" class="btn btn-secondary btn-sm hidden" type="button">Marcar como revisado</button>
             <button id="pf-header-new-appt-btn" class="btn btn-secondary btn-sm hidden" type="button">+ Nova consulta</button>
             <button id="pf-intake-link-btn" class="btn btn-secondary btn-sm hidden" type="button">Link de anamnese</button>
             <button id="pf-export-btn" class="btn btn-secondary btn-sm hidden" type="button">Exportar dados</button>
@@ -2075,7 +2098,12 @@ export function renderPanelPage(options?: {
                     <h3 class="form-block-title" style="margin:0;">Pacotes de sessões</h3>
                     <p class="item-meta" style="margin:2px 0 0;">Controle créditos de sessões pagos antecipadamente e fechamento mensal.</p>
                   </div>
-                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <div class="pf-pkg-head-actions">
+                    <div class="pf-irpf-inline">
+                      <label class="sr-only" for="pf-irpf-year">Ano do extrato IRPF</label>
+                      <select id="pf-irpf-year" class="pf-irpf-year-select tabular-nums"></select>
+                      <button id="pf-irpf-btn" class="btn btn-secondary btn-sm" type="button">Extrato Anual IRPF (PDF)</button>
+                    </div>
                     <button id="pf-consolidated-receipt-btn" class="btn btn-secondary btn-sm" type="button">Recibo mensal (convênio)</button>
                     <button id="pf-closing-btn" class="btn btn-secondary btn-sm" type="button">Fechamento mensal (Pix)</button>
                   </div>
@@ -2255,14 +2283,23 @@ export function renderPanelPage(options?: {
                       <option value="DECLARACAO_ACOMPANHAMENTO">Declaração de acompanhamento</option>
                       <option value="DECLARACAO_COMPARECIMENTO">Declaração de comparecimento</option>
                       <option value="LAUDO">Laudo psicológico</option>
+                      <option value="PARECER_PSICOLOGICO">Parecer psicológico</option>
                       <option value="RELATORIO">Relatório multiprofissional</option>
                       <option value="OUTRO">Outro documento</option>
                     </select>
                   </div>
                 </div>
-                <div class="field" style="margin-bottom:10px;">
-                  <label for="pdoc-title">Título do documento *</label>
-                  <input id="pdoc-title" type="text" maxlength="160" lang="pt-BR" spellcheck="true" placeholder="Ex.: Declaração de comparecimento" />
+                <div class="grid-2" style="margin-bottom:10px;">
+                  <div class="field">
+                    <label for="pdoc-title">Título do documento *</label>
+                    <input id="pdoc-title" type="text" maxlength="160" lang="pt-BR" spellcheck="true" placeholder="Ex.: Declaração de comparecimento" />
+                  </div>
+                  <div class="field">
+                    <label for="pdoc-appointment">Sessão de referência (opcional)</label>
+                    <select id="pdoc-appointment">
+                      <option value="">Nenhuma sessão específica</option>
+                    </select>
+                  </div>
                 </div>
                 <div class="field" style="margin-bottom:12px;">
                   <label for="pdoc-content">Texto final do documento *</label>
@@ -2272,8 +2309,12 @@ export function renderPanelPage(options?: {
                     <button class="doc-var-btn" type="button" data-pdoc-var="{{paciente_nome}}">Nome do paciente</button>
                     <button class="doc-var-btn" type="button" data-pdoc-var="{{paciente_cpf}}">CPF</button>
                     <button class="doc-var-btn" type="button" data-pdoc-var="{{paciente_idade}}">Idade</button>
+                    <button class="doc-var-btn" type="button" data-pdoc-var="{{paciente_data_nascimento}}">Nascimento</button>
+                    <button class="doc-var-btn" type="button" data-pdoc-var="{{sessao_data}}">Data da sessão</button>
+                    <button class="doc-var-btn" type="button" data-pdoc-var="{{sessao_horario}}">Horário da sessão</button>
                     <button class="doc-var-btn" type="button" data-pdoc-var="{{profissional_nome}}">Profissional</button>
                     <button class="doc-var-btn" type="button" data-pdoc-var="{{profissional_crp}}">CRP</button>
+                    <button class="doc-var-btn" type="button" data-pdoc-var="{{profissional_endereco}}">Endereço</button>
                     <button class="doc-var-btn" type="button" data-pdoc-var="{{data_hoje}}">Data de hoje</button>
                   </div>
                 </div>
@@ -2828,6 +2869,17 @@ export function renderPanelPage(options?: {
               <div id="doc-tpl-list" class="list"></div>
             </div>
 
+            <div id="cfg-pane-anamnesis" class="form-block cfg-is-last-block hidden">
+              <div class="section-header cfg-pane-head-tight">
+                <div>
+                  <h3 class="form-block-title cfg-pane-title-reset">Modelos de anamnese</h3>
+                  <p class="item-meta cfg-pane-sub-reset">Gerencie seus roteiros personalizados de anamnese. Os modelos padrão do sistema ficam disponíveis para consulta e duplicação.</p>
+                </div>
+                <button id="cfg-anam-tpl-new-btn" class="btn btn-primary btn-sm" type="button">+ Novo modelo</button>
+              </div>
+              <div id="cfg-anam-tpl-list" class="list"></div>
+            </div>
+
             <div id="cfg-pane-letterhead" class="form-block cfg-is-wide-pane hidden" style="margin-bottom:0;">
               <div class="section-header" style="margin-bottom:14px;">
                 <div>
@@ -3188,6 +3240,75 @@ export function renderPanelPage(options?: {
     </div>
   </div>
 
+  <!-- MODAL: REVISAR E APROVAR PEDIDO DE AGENDAMENTO -->
+  <div id="approve-request-modal" class="modal-backdrop confirm-layer hidden" role="dialog" aria-modal="true" aria-labelledby="arm-title">
+    <div class="modal-card compact arm-modal-card">
+      <div class="section-header arm-modal-head">
+        <h2 id="arm-title" class="section-title">Revisar e aprovar pedido</h2>
+        <button id="arm-close" class="btn btn-secondary btn-sm" type="button" aria-label="Fechar">&times;</button>
+      </div>
+      <div id="arm-error" class="alert alert-error"></div>
+      <div id="arm-summary" class="confirm-summary-box"></div>
+
+      <div id="arm-match-banner" class="arm-match-banner hidden" role="status">
+        <span id="arm-match-banner-text">Encontramos possível paciente já cadastrado com o mesmo telefone ou e-mail.</span>
+        <button id="arm-switch-link-btn" class="btn btn-secondary btn-sm" type="button">Ver correspondência</button>
+      </div>
+
+      <div id="arm-mode-bar" class="vm-segmented arm-mode-bar" role="group" aria-label="Como vincular o paciente">
+        <button id="arm-mode-create" class="arm-mode-btn active" type="button" aria-pressed="true">Criar novo paciente</button>
+        <button id="arm-mode-link" class="arm-mode-btn" type="button" aria-pressed="false">Vincular a paciente existente</button>
+      </div>
+
+      <div id="arm-pane-create" class="arm-pane">
+        <div class="arm-fields-grid">
+          <div class="field arm-field-full">
+            <label for="arm-name">Nome completo *</label>
+            <input id="arm-name" type="text" maxlength="120" lang="pt-BR" spellcheck="true" placeholder="Nome completo do paciente" />
+          </div>
+          <div class="field">
+            <label for="arm-phone">WhatsApp *</label>
+            <input id="arm-phone" type="tel" inputmode="numeric" spellcheck="false" placeholder="(11) 99999-8888" />
+          </div>
+          <div class="field">
+            <label for="arm-email">E-mail (opcional)</label>
+            <input id="arm-email" type="email" spellcheck="false" placeholder="paciente@exemplo.com" />
+          </div>
+          <div class="field arm-field-full">
+            <label for="arm-notes">Observações iniciais (opcional)</label>
+            <textarea id="arm-notes" rows="2" maxlength="2000" lang="pt-BR" spellcheck="true" placeholder="Notas administrativas ou do pedido..."></textarea>
+          </div>
+        </div>
+        <label class="check-row arm-check-row" for="arm-send-reminders">
+          <input id="arm-send-reminders" type="checkbox" checked />
+          <span>Ativar lembretes automáticos para este paciente</span>
+        </label>
+      </div>
+
+      <div id="arm-pane-link" class="arm-pane hidden">
+        <div id="arm-matches-wrap" class="arm-matches-wrap hidden">
+          <div class="arm-matches-label">Correspondências sugeridas</div>
+          <div id="arm-matches-list" class="arm-match-list"></div>
+        </div>
+        <div class="field">
+          <label for="arm-existing-patient">Selecionar paciente já cadastrado</label>
+          <select id="arm-existing-patient">
+            <option value="">Selecione um paciente...</option>
+          </select>
+        </div>
+        <label class="check-row arm-check-row" for="arm-update-contact">
+          <input id="arm-update-contact" type="checkbox" />
+          <span>Atualizar telefone e e-mail do paciente com os dados enviados no pedido</span>
+        </label>
+      </div>
+
+      <div class="modal-actions arm-modal-actions">
+        <button id="arm-cancel-btn" class="btn btn-secondary" type="button">Cancelar</button>
+        <button id="arm-confirm-btn" class="btn btn-primary" type="button">Confirmar e aprovar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: COBRANÇA VIA PIX -->
   <div id="pix-charge-modal" class="modal-backdrop hidden">
     <div class="modal-card compact">
@@ -3301,6 +3422,7 @@ export function renderPanelPage(options?: {
             <option value="DECLARACAO_ACOMPANHAMENTO">Declaração de acompanhamento</option>
             <option value="DECLARACAO_COMPARECIMENTO">Declaração de comparecimento</option>
             <option value="LAUDO">Laudo psicológico</option>
+            <option value="PARECER_PSICOLOGICO">Parecer psicológico</option>
             <option value="RELATORIO">Relatório multiprofissional</option>
             <option value="OUTRO">Outro documento</option>
           </select>
@@ -3314,8 +3436,12 @@ export function renderPanelPage(options?: {
           <button class="doc-var-btn" type="button" data-insert-var="{{paciente_nome}}">Nome do paciente</button>
           <button class="doc-var-btn" type="button" data-insert-var="{{paciente_cpf}}">CPF</button>
           <button class="doc-var-btn" type="button" data-insert-var="{{paciente_idade}}">Idade</button>
+          <button class="doc-var-btn" type="button" data-insert-var="{{paciente_data_nascimento}}">Nascimento</button>
+          <button class="doc-var-btn" type="button" data-insert-var="{{sessao_data}}">Data da sessão</button>
+          <button class="doc-var-btn" type="button" data-insert-var="{{sessao_horario}}">Horário da sessão</button>
           <button class="doc-var-btn" type="button" data-insert-var="{{profissional_nome}}">Profissional</button>
           <button class="doc-var-btn" type="button" data-insert-var="{{profissional_crp}}">CRP</button>
+          <button class="doc-var-btn" type="button" data-insert-var="{{profissional_endereco}}">Endereço</button>
           <button class="doc-var-btn" type="button" data-insert-var="{{data_hoje}}">Data de hoje</button>
         </div>
       </div>
@@ -4043,7 +4169,7 @@ export function renderPanelPage(options?: {
   <div id="anam-tpl-modal" class="modal-backdrop hidden">
     <div class="modal-card compact">
       <div class="section-header" style="margin-bottom:10px;">
-        <h2 class="section-title">Novo modelo de anamnese</h2>
+        <h2 id="anam-tpl-modal-title" class="section-title">Novo modelo de anamnese</h2>
         <button id="anam-tpl-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
       </div>
       <div id="anam-tpl-error" class="alert alert-error"></div>
@@ -4150,7 +4276,7 @@ export function renderPanelPage(options?: {
   <script src="/panel-motion.js?v=15"></script>
   <script src="/panel-editor.js?v=1"></script>
   ${panelBootTag.trimStart()}
-  <script src="/panel-app.js?v=44"></script>
+  <script src="/panel-app.js?v=47"></script>
 </body>
 </html>`;
 }

@@ -83,14 +83,15 @@ function makeProfessional(overrides: Partial<Professional> = {}): Professional {
 }
 
 describe('Clinical Records (Anamnesis & Evolutions) and CFP 06/2019 Documents', () => {
-  it('provides 5 CFP 06/2019 templates and interpolates patient/professional/date variables', () => {
-    expect(DEFAULT_CFP_DOCUMENT_TEMPLATES).toHaveLength(5);
+  it('provides 6 CFP 06/2019 templates and interpolates patient/professional/date variables', () => {
+    expect(DEFAULT_CFP_DOCUMENT_TEMPLATES).toHaveLength(6);
     expect(DEFAULT_CFP_DOCUMENT_TEMPLATES.map((t) => t.category)).toEqual([
       'ATESTADO',
       'DECLARACAO_ACOMPANHAMENTO',
       'DECLARACAO_COMPARECIMENTO',
       'LAUDO',
       'RELATORIO',
+      'PARECER_PSICOLOGICO',
     ]);
 
     const rendered = renderDocumentVariables(
@@ -486,14 +487,14 @@ describe('Clinical Records (Anamnesis & Evolutions) and CFP 06/2019 Documents', 
       headers: { cookie: cookieA },
     });
     expect(tplList1.statusCode).toBe(200);
-    expect(tplList1.json().templates).toHaveLength(5);
+    expect(tplList1.json().templates).toHaveLength(6);
 
     const tplList2 = await app.inject({
       method: 'GET',
       url: '/api/panel/document-templates',
       headers: { cookie: cookieA },
     });
-    expect(tplList2.json().templates).toHaveLength(5);
+    expect(tplList2.json().templates).toHaveLength(6);
 
     const tplCreateRes = await app.inject({
       method: 'POST',

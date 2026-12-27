@@ -6,6 +6,7 @@ export const DOCUMENT_CATEGORIES = [
   'DECLARACAO_COMPARECIMENTO',
   'LAUDO',
   'RELATORIO',
+  'PARECER_PSICOLOGICO',
   'OUTRO',
 ] as const;
 
@@ -17,6 +18,7 @@ export const DOCUMENT_CATEGORY_LABELS: Record<DocumentCategory, string> = {
   DECLARACAO_COMPARECIMENTO: 'Declaração de comparecimento',
   LAUDO: 'Laudo psicológico',
   RELATORIO: 'Relatório multiprofissional',
+  PARECER_PSICOLOGICO: 'Parecer psicológico',
   OUTRO: 'Outro documento',
 };
 
@@ -49,7 +51,7 @@ export const DEFAULT_CFP_DOCUMENT_TEMPLATES: DefaultDocumentTemplateDef[] = [
     title: 'Declaração de comparecimento',
     category: 'DECLARACAO_COMPARECIMENTO',
     body: [
-      'Declaro, para fins de justificativa de ausência, conforme a Resolução CFP nº 06/2019, que {{paciente_nome}}, CPF nº {{paciente_cpf}}, compareceu a atendimento psicológico na data de {{data_hoje}}, no horário das [hh:mm] às [hh:mm].',
+      'Declaro, para fins de justificativa de ausência, conforme a Resolução CFP nº 06/2019, que {{paciente_nome}}, CPF nº {{paciente_cpf}}, compareceu a atendimento psicológico na data de {{sessao_data}}, às {{sessao_horario}}.',
     ].join('\n'),
   },
   {
@@ -98,6 +100,30 @@ export const DEFAULT_CFP_DOCUMENT_TEMPLATES: DefaultDocumentTemplateDef[] = [
       '[Apresentar considerações finais e orientações compartilhadas com a equipe.]',
     ].join('\n'),
   },
+  {
+    title: 'Parecer psicológico',
+    category: 'PARECER_PSICOLOGICO',
+    body: [
+      '1. IDENTIFICAÇÃO',
+      'Interessado(a) / Solicitante: [informar pessoa, órgão ou instituição solicitante]',
+      'Paciente / Pessoa avaliada: {{paciente_nome}} (CPF: {{paciente_cpf}}, nasc.: {{paciente_data_nascimento}})',
+      'Autor(a): {{profissional_nome}} — CRP {{profissional_crp}}',
+      'Endereço profissional: {{profissional_endereco}}',
+      'Finalidade: [informar finalidade do parecer conforme Resolução CFP nº 06/2019]',
+      '',
+      '2. DESCRIÇÃO DA DEMANDA',
+      '[Contextualizar a questão-problema ou o pedido de parecer psicológico.]',
+      '',
+      '3. ANÁLISE',
+      '[Desenvolver a análise técnica fundamentada na ciência psicológica e na documentação examinada.]',
+      '',
+      '4. CONCLUSÃO',
+      '[Apresentar posicionamento técnico objetivo em resposta à demanda apresentada.]',
+      '',
+      '5. REFERÊNCIAS',
+      '[Listar as referências bibliográficas, normativas e técnicas utilizadas.]',
+    ].join('\n'),
+  },
 ];
 
 export interface DocumentRenderContext {
@@ -106,6 +132,8 @@ export interface DocumentRenderContext {
   patientBirthDate?: Date | string | null;
   professionalName: string;
   professionalCrp?: string | null;
+  professionalAddress?: string | null;
+  sessionStartsAt?: Date | string | null;
   timezone?: string | null;
   now?: Date;
 }
@@ -114,6 +142,17 @@ function formatCpfDisplay(raw?: string | null): string {
   const digits = (raw ?? '').replace(/\D/g, '');
   if (digits.length !== 11) return 'não informado';
   return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
+}
+
+function formatBirthDateBr(birthDate?: Date | string | null): string {
+  if (!birthDate) return 'não informada';
+  const iso =
+    birthDate instanceof Date
+      ? birthDate.toISOString().slice(0, 10)
+      : String(birthDate).slice(0, 10);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return 'não informada';
+  return `${match[3]}/${match[2]}/${match[1]}`;
 }
 
 function computeAgeLabel(
@@ -137,7 +176,7 @@ function computeAgeLabel(
 }
 
 /**
- * Replaces CFP 06/2019 template variables with formatted patient, professional, and date values.
+ * Replaces CFP 06/2019 template variables with formatted patient, session, professional, and date values.
  */
 export function renderDocumentVariables(
   body: string,
@@ -147,13 +186,30 @@ export function renderDocumentVariables(
   const now = ctx.now ?? new Date();
   const todayBr = DateTime.fromJSDate(now, { zone }).toFormat('dd/MM/yyyy');
 
+  let sessionDateBr = todayBr;
+  let sessionTimeBr = '[hh:mm]';
+  if (ctx.sessionStartsAt) {
+    const dt =
+      ctx.sessionStartsAt instanceof Date
+        ? DateTime.fromJSDate(ctx.sessionStartsAt, { zone })
+        : DateTime.fromISO(String(ctx.sessionStartsAt), { zone });
+    if (dt.isValid) {
+      sessionDateBr = dt.toFormat('dd/MM/yyyy');
+      sessionTimeBr = dt.toFormat('HH:mm');
+    }
+  }
+
   const cleanCrp = ctx.professionalCrp?.trim() || '';
   const vars: Record<string, string> = {
     paciente_nome: ctx.patientName.trim() || 'Paciente',
     paciente_cpf: formatCpfDisplay(ctx.patientCpf),
     paciente_idade: computeAgeLabel(ctx.patientBirthDate, zone, now),
+    paciente_data_nascimento: formatBirthDateBr(ctx.patientBirthDate),
+    sessao_data: sessionDateBr,
+    sessao_horario: sessionTimeBr,
     profissional_nome: ctx.professionalName.trim() || 'Profissional',
     profissional_crp: cleanCrp,
+    profissional_endereco: ctx.professionalAddress?.trim() || 'não informado',
     data_hoje: todayBr,
   };
 

@@ -744,7 +744,13 @@ export class InsightsService {
     ).length;
 
     // First consultations today (unique patients with zero prior non-cancelled appointments)
-    const todayPatientIds = Array.from(new Set(activeToday.map((a) => a.patientId)));
+    const todayPatientIds = Array.from(
+      new Set(
+        activeToday
+          .map((a) => a.patientId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
     let firstConsultationCount = 0;
     if (todayPatientIds.length > 0) {
       const priorRows = await this.prisma.appointment.findMany({
@@ -766,20 +772,28 @@ export class InsightsService {
     if (completedLast7d.length > 0) {
       const completedIds = completedLast7d.map((a) => a.id);
       const completedPatientIds = Array.from(
-        new Set(completedLast7d.map((a) => a.patientId)),
+        new Set(
+          completedLast7d
+            .map((a) => a.patientId)
+            .filter((id): id is string => Boolean(id)),
+        ),
       );
       const evos = await this.prisma.clinicalEvolution.findMany({
         where: {
           professionalId: professional.id,
           OR: [
             { appointmentId: { in: completedIds } },
-            {
-              patientId: { in: completedPatientIds },
-              sessionDate: {
-                gte: dateOnlyIsoToUtcDate(sevenDaysAgoDt.toISODate()!),
-                lte: dateOnlyIsoToUtcDate(todayIso),
-              },
-            },
+            ...(completedPatientIds.length > 0
+              ? [
+                  {
+                    patientId: { in: completedPatientIds },
+                    sessionDate: {
+                      gte: dateOnlyIsoToUtcDate(sevenDaysAgoDt.toISODate()!),
+                      lte: dateOnlyIsoToUtcDate(todayIso),
+                    },
+                  },
+                ]
+              : []),
           ],
         },
         select: { appointmentId: true, patientId: true, sessionDate: true },
