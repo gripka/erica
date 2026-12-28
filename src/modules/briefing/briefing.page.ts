@@ -2,12 +2,14 @@ import {
   AUDIT_FINDINGS,
   BRIEFING_COUNTS,
   BRIEFING_META,
+  BRIEFING_TEST_SUMMARY,
   COURSE_APPLICATIONS,
   DEFENSE_LAYERS,
   DEFERRED_DECISIONS,
   FRONT_COUNTS,
   RULE_BREAK_SCENARIOS,
   BriefingPriority,
+  BriefingTestLayerKey,
 } from './briefing.data';
 
 export interface BriefingTelemetrySnapshot {
@@ -42,6 +44,23 @@ function priorityLabel(p: BriefingPriority): string {
   if (p === 'high') return 'Alta';
   if (p === 'medium') return 'Média';
   return 'Baixa';
+}
+
+function testLayerLabel(layer: BriefingTestLayerKey): string {
+  if (layer === 'integrationPg') return 'PostgreSQL real';
+  if (layer === 'e2e') return 'Navegador (E2E)';
+  return 'Unitários';
+}
+
+function formatGeneratedDatePtBr(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'America/Sao_Paulo',
+  }).format(d);
 }
 
 function renderStackedFrontChart(): string {
@@ -127,7 +146,6 @@ export function renderBriefingGateHtml(): string {
         <button id="bf-gate-submit" type="submit" class="bf-gate-btn">Continuar</button>
       </form>
     </section>
-    <p class="bf-gate-foot">Acesso temporário · Fora de buscadores</p>
   </main>
 </body>
 </html>`;
@@ -145,8 +163,34 @@ export function renderBriefingHtml(params: {
       : 'N/D';
   const daysText =
     telemetry.daysRemaining === 1 ? '1 dia' : `${telemetry.daysRemaining} dias`;
-  const tempBadgeText = `Link temporário · até ${expiresLabel} (${daysText})`;
+  const tempBadgeText = `Acesso temporário · até ${expiresLabel} (${daysText})`;
   const flagsText = `${telemetry.clinicalKeyLoaded ? 'AES-256-GCM ativa' : 'AES-256-GCM pendente'} · ${telemetry.devAndLegacyRoutesDisabled ? 'Rotas legadas desligadas' : 'Rotas legadas ativas'} · ${telemetry.originAuthMode}`;
+
+  const ts = BRIEFING_TEST_SUMMARY;
+  const pctPassed =
+    ts.totals.total > 0 && ts.totals.passed === ts.totals.total
+      ? '100% aprovados'
+      : `${ts.totals.passed} aprovados`;
+  const testsSubtext = `${pctPassed} em ${ts.totals.suites} suítes: ${ts.layers.unit.total} unitários, ${ts.layers.integrationPg.total} em PostgreSQL real e ${ts.layers.e2e.total} fluxos E2E no navegador.`;
+  const generatedDateLabel = formatGeneratedDatePtBr(ts.generatedAt);
+
+  const coverageDomainRows = ts.domains
+    .map(
+      (d) => `<div class="bf-cov-row">
+  <div class="bf-cov-main">
+    <div class="bf-cov-title-row">
+      <span class="bf-cov-name">${esc(d.label)}</span>
+      <span class="bf-pill bf-pill-front">${esc(testLayerLabel(d.layer))}</span>
+    </div>
+    <p class="bf-cov-desc">${esc(d.summary)}</p>
+  </div>
+  <div class="bf-cov-nums tabular-nums">
+    <strong>${d.passed} / ${d.total}</strong>
+    <span>${d.suites} ${d.suites === 1 ? 'suíte' : 'suítes'}</span>
+  </div>
+</div>`,
+    )
+    .join('\n');
 
   const segButtons = AUDIT_FINDINGS.map((f) => {
     const statusText = f.status === 'resolved' ? 'Resolvido' : 'Mantido assim';
@@ -281,8 +325,9 @@ export function renderBriefingHtml(params: {
 
       <div class="bf-kpi-cell">
         <span class="bf-kpi-label">Testes automatizados</span>
-        <div class="bf-kpi-value tabular-nums">${BRIEFING_META.testsPassed} <span>/ ${BRIEFING_META.testsTotal}</span></div>
-        <div class="bf-kpi-note tabular-nums">100% aprovados em ${BRIEFING_META.testSuites} suítes cobrindo autenticação, permissões, sigilo clínico e ${BRIEFING_META.ruleScenariosCount} cenários tentando burlar regras.</div>
+        <div class="bf-kpi-value tabular-nums">${ts.totals.passed} <span>/ ${ts.totals.total}</span></div>
+        <div class="bf-kpi-note tabular-nums">${esc(testsSubtext)}</div>
+        <button type="button" id="bf-btn-coverage" class="bf-coverage-trigger no-print" aria-haspopup="dialog" aria-controls="bf-coverage-modal" aria-expanded="false">Ver cobertura por área</button>
       </div>
 
       <div id="bf-kpi-tele" class="bf-kpi-cell">
@@ -489,10 +534,44 @@ export function renderBriefingHtml(params: {
     </section>
 
     <footer class="bf-footer no-print">
-      <span>VernaPsi · Resumo técnico temporário</span>
-      <span>Fora de buscadores · Sem cache · Válido até ${esc(expiresLabel)}</span>
+      <span>VernaPsi · Resumo técnico</span>
+      <span>Válido até ${esc(expiresLabel)}</span>
     </footer>
   </main>
+
+  <div id="bf-coverage-modal" class="bf-modal-backdrop no-print" role="dialog" aria-modal="true" aria-labelledby="bf-cov-title" hidden>
+    <div class="bf-modal-card">
+      <div class="bf-modal-head">
+        <div>
+          <h2 id="bf-cov-title" class="bf-modal-title">Cobertura automatizada por área</h2>
+          <p class="bf-modal-sub tabular-nums">${ts.totals.passed} de ${ts.totals.total} verificações aprovadas em ${ts.totals.suites} suítes${generatedDateLabel ? ` · última sincronização em ${esc(generatedDateLabel)}` : ''}.</p>
+        </div>
+        <button type="button" id="bf-cov-close" class="bf-modal-close" aria-label="Fechar detalhamento">&times;</button>
+      </div>
+
+      <div class="bf-cov-layers tabular-nums">
+        <div class="bf-cov-layer-box">
+          <span class="bf-cov-layer-k">Unitários</span>
+          <strong class="bf-cov-layer-v">${ts.layers.unit.passed} / ${ts.layers.unit.total}</strong>
+          <span class="bf-cov-layer-s">${ts.layers.unit.suites} ${ts.layers.unit.suites === 1 ? 'suíte' : 'suítes'}</span>
+        </div>
+        <div class="bf-cov-layer-box">
+          <span class="bf-cov-layer-k">PostgreSQL real</span>
+          <strong class="bf-cov-layer-v">${ts.layers.integrationPg.passed} / ${ts.layers.integrationPg.total}</strong>
+          <span class="bf-cov-layer-s">${ts.layers.integrationPg.suites} ${ts.layers.integrationPg.suites === 1 ? 'suíte' : 'suítes'}</span>
+        </div>
+        <div class="bf-cov-layer-box">
+          <span class="bf-cov-layer-k">Fluxos E2E</span>
+          <strong class="bf-cov-layer-v">${ts.layers.e2e.passed} / ${ts.layers.e2e.total}</strong>
+          <span class="bf-cov-layer-s">${ts.layers.e2e.suites} ${ts.layers.e2e.suites === 1 ? 'suíte' : 'suítes'}</span>
+        </div>
+      </div>
+
+      <div class="bf-cov-list">
+        ${coverageDomainRows}
+      </div>
+    </div>
+  </div>
 </body>
 </html>`;
 }

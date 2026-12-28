@@ -1,6 +1,39 @@
+import testSummaryRaw from './test-summary.generated.json';
+
 export type BriefingPriority = 'high' | 'medium' | 'low';
 export type BriefingFront = 'edge' | 'auth' | 'appsec' | 'infra';
 export type BriefingFindingStatus = 'resolved' | 'kept_as_is';
+export type BriefingTestLayerKey = 'unit' | 'integrationPg' | 'e2e';
+
+export interface BriefingLayerStats {
+  passed: number;
+  total: number;
+  suites: number;
+}
+
+export interface BriefingTestDomain {
+  id: string;
+  label: string;
+  summary: string;
+  layer: BriefingTestLayerKey;
+  passed: number;
+  total: number;
+  suites: number;
+}
+
+export interface BriefingTestSummary {
+  generatedAt: string;
+  totals: BriefingLayerStats;
+  layers: {
+    unit: BriefingLayerStats;
+    integrationPg: BriefingLayerStats;
+    e2e: BriefingLayerStats;
+  };
+  domains: BriefingTestDomain[];
+}
+
+export const BRIEFING_TEST_SUMMARY: BriefingTestSummary =
+  testSummaryRaw as BriefingTestSummary;
 
 export interface BriefingLayer {
   id: string;
@@ -54,9 +87,9 @@ export const BRIEFING_META = {
   brand: 'VernaPsi',
   title: 'Resumo técnico de segurança',
   author: 'Gabriel Ripka',
-  testsPassed: 217,
-  testsTotal: 217,
-  testSuites: 35,
+  testsPassed: BRIEFING_TEST_SUMMARY.totals.passed,
+  testsTotal: BRIEFING_TEST_SUMMARY.totals.total,
+  testSuites: BRIEFING_TEST_SUMMARY.totals.suites,
   runtimeAuditIssues: 0,
   ruleScenariosCount: 6,
 };
@@ -268,7 +301,7 @@ export const AUDIT_FINDINGS: BriefingFinding[] = [
     shortSummary: 'Atualização de sharp, zod, googleapis e node-cron',
     openIssue: 'Avisos de segurança em pacotes usados em runtime.',
     actionTaken: 'Pacotes atualizados e testes ajustados para checagem rígida de UUID.',
-    validation: 'npm audit zerado em runtime e 35/35 suítes passando.',
+    validation: `npm audit zerado em runtime e ${BRIEFING_TEST_SUMMARY.totals.suites}/${BRIEFING_TEST_SUMMARY.totals.suites} suítes passando.`,
     status: 'resolved',
   },
   {

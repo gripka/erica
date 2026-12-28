@@ -1,0 +1,99 @@
+{
+  "generatedAt": "2026-12-27T17:58:16.838Z",
+  "totals": {
+    "passed": 273,
+    "total": 273,
+    "suites": 44
+  },
+  "layers": {
+    "unit": {
+      "passed": 247,
+      "total": 247,
+      "suites": 42
+    },
+    "integrationPg": {
+      "passed": 15,
+      "total": 15,
+      "suites": 1
+    },
+    "e2e": {
+      "passed": 11,
+      "total": 11,
+      "suites": 1
+    }
+  },
+  "domains": [
+    {
+      "id": "security-auth",
+      "label": "Autenticação, sessões e proteções de borda",
+      "summary": "Login, cookies de sessão, CSRF, CSP, rate limit, convites de acesso, cabeçalhos de segurança e painel temporário.",
+      "layer": "unit",
+      "passed": 62,
+      "total": 62,
+      "suites": 7
+    },
+    {
+      "id": "entitlements-clinic",
+      "label": "Licenças, clínicas, salas e isolamento por papel",
+      "summary": "Separação por papel no servidor (dono, gestor, psicólogo e recepção), salas compartilhadas, limites de plano e console administrativo.",
+      "layer": "unit",
+      "passed": 37,
+      "total": 37,
+      "suites": 7
+    },
+    {
+      "id": "clinical-privacy",
+      "label": "Sigilo clínico, prontuário e documentos CFP",
+      "summary": "Criptografia de prontuários, evoluções, anamnese estruturada, modelos CFP 06/2019, papel timbrado e texto rico.",
+      "layer": "unit",
+      "passed": 27,
+      "total": 27,
+      "suites": 6
+    },
+    {
+      "id": "scheduling-public",
+      "label": "Agenda, feriados, agendamento público e revisões",
+      "summary": "Cálculo de horários, bloqueios, feriados, agendamento público, revisão de cadastro, prévia de compartilhamento, lembretes e autoatendimento.",
+      "layer": "unit",
+      "passed": 75,
+      "total": 75,
+      "suites": 13
+    },
+    {
+      "id": "finance-packages",
+      "label": "Financeiro, pacotes de sessões e relatórios fiscais",
+      "summary": "Cobranças, Pix, pacotes com validade e estorno, extrato anual IRPF, Receita Saúde e análises agregadas sem dados sensíveis.",
+      "layer": "unit",
+      "passed": 23,
+      "total": 23,
+      "suites": 5
+    },
+    {
+      "id": "integrations-resilience",
+      "label": "Integrações externas, e-mail e fila de entrega",
+      "summary": "Google Calendar, timeouts, envio de e-mails transacionais, validação de telefone e fila persistente de reenvio.",
+      "layer": "unit",
+      "passed": 23,
+      "total": 23,
+      "suites": 4
+    },
+    {
+      "id": "pg-integration",
+      "label": "Concorrência, transações e travas no PostgreSQL real",
+      "summary": "Sobreposição de horários, trava de sala, idempotência, fila transacional, estorno de pacotes e revisão de cadastro direto no banco.",
+      "layer": "integrationPg",
+      "passed": 15,
+      "total": 15,
+      "suites": 1
+    },
+    {
+      "id": "browser-e2e",
+      "label": "Fluxos completos no navegador (E2E)",
+      "summary": "Agendamento público, login, agenda, prontuário, modo privacidade, financeiro anual, autoatendimento e checagem CSP em navegador real.",
+      "layer": "e2e",
+      "passed": 11,
+      "total": 11,
+      "suites": 1
+    }
+  ]
+}

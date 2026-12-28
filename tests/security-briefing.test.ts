@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app';
 import { loadEnv } from '../src/config/env';
+import { BRIEFING_TEST_SUMMARY } from '../src/modules/briefing/briefing.data';
 
 const APP_ORIGIN = 'https://vernapsi.com.br';
 const VALID_TOKEN = randomBytes(32).toString('hex');
@@ -129,7 +130,7 @@ describe('Painel temporário de segurança (/briefing com cookie HttpOnly, sem s
       expect(gateHtml).toContain('Cole a chave aqui');
       expect(gateHtml).toContain('Mostrar');
       expect(gateHtml).toContain('Continuar');
-      expect(gateHtml).toContain('Acesso temporário · Fora de buscadores');
+      expect(gateHtml).not.toContain('Fora de buscadores');
       expect(gateHtml).toContain('type="password"');
       expect(gateHtml).toContain('autocomplete="off"');
       expect(gateHtml).toContain('src="/briefing/assets/gate.js"');
@@ -249,7 +250,17 @@ describe('Painel temporário de segurança (/briefing com cookie HttpOnly, sem s
       expect(html).toContain('Achados de segurança');
       expect(html).toContain('6/6 alta · 16 corrigidos');
       expect(html).toContain('2 decisões aceitas');
-      expect(html).toContain('100% aprovados em 35 suítes cobrindo autenticação, permissões, sigilo clínico e 6 cenários tentando burlar regras.');
+      expect(html).toContain('Acesso temporário · até');
+      expect(html).not.toContain('Link temporário');
+      expect(html).not.toContain('Fora de buscadores');
+      expect(html).toContain('VernaPsi · Resumo técnico');
+      expect(html).toContain(`${BRIEFING_TEST_SUMMARY.totals.passed} <span>/ ${BRIEFING_TEST_SUMMARY.totals.total}</span>`);
+      expect(html).toContain(`em ${BRIEFING_TEST_SUMMARY.totals.suites} suítes:`);
+      expect(html).toContain('id="bf-btn-coverage"');
+      expect(html).toContain('id="bf-coverage-modal"');
+      expect(html).toContain('Ver cobertura por área');
+      expect(html).not.toMatch(/\.(test|spec)\.(ts|js)/i);
+      expect(html).not.toMatch(/\b(tests|src)\//i);
       expect(html).toContain('Do acesso do usuário ao banco de dados');
       expect(html).toContain('Trajeto de cada acesso (paciente ou psicólogo) até o PostgreSQL. Selecione uma camada para ver os controles e como foram testados.');
       expect(html).toContain('SEC-CF-01');
