@@ -962,6 +962,7 @@ export async function registerPanelRoutes(
       greeting,
       todayDateLabel,
       todayDateIso,
+      timezone: professional.timezone || 'America/Sao_Paulo',
       currentMonthIso,
       currentMonthLabel,
       pendingRequestsCount,
@@ -2030,6 +2031,7 @@ export async function registerPanelRoutes(
       p: Record<string, unknown>,
       professionalId: string,
       professionalName?: string | null,
+      canManageFinance = false,
     ) => ({
       id: p.id,
       name: p.name ?? 'Paciente',
@@ -2037,9 +2039,24 @@ export async function registerPanelRoutes(
       email: p.email ?? null,
       cpf: p.cpf ?? null,
       status: p.status ?? 'ACTIVE',
+      needsReview: Boolean(p.needsReview),
+      sessionsCount: typeof p.sessionsCount === 'number' ? p.sessionsCount : 0,
       professionalId,
       professionalName: professionalName ?? null,
       nextAppointment: p.nextAppointment ?? null,
+      nextAppointmentAt: p.nextAppointmentAt ?? null,
+      nextAppointmentLabel: p.nextAppointmentLabel ?? null,
+      nextAppointmentStatus: p.nextAppointmentStatus ?? null,
+      ...(canManageFinance
+        ? {
+            financeSummary: p.financeSummary ?? null,
+            activePackage: p.activePackage ?? null,
+            billingPlan: p.billingPlan ?? 'PER_SESSION',
+          }
+        : {
+            financeSummary: null,
+            activePackage: null,
+          }),
     });
 
     const sanitizePatientDetailForNonOwner = (
@@ -2082,8 +2099,16 @@ export async function registerPanelRoutes(
 
     panelApp.get('/api/panel/booking-requests', async (request, reply) => {
       const ctx = await resolveOpCtx(request);
+      const rawView = String(
+        ((request.query as Record<string, unknown> | undefined)?.view ?? ''),
+      )
+        .trim()
+        .toLowerCase();
+      const view: 'pending' | 'history' =
+        rawView === 'history' ? 'history' : 'pending';
       const result = await deps.panelService.listBookingRequests(
         ctx.actingProfessionalId,
+        view,
       );
       return reply.status(200).send(result);
     });
@@ -2554,6 +2579,7 @@ export async function registerPanelRoutes(
           markReviewed: z.boolean().optional(),
           existingPatientId: z.string().uuid('Paciente selecionado inválido.').optional(),
           updateExistingContact: z.boolean().optional(),
+          priceCents: z.number().int().min(0).max(10_000_000).nullable().optional(),
         });
         const approveBody = approveBodySchema.safeParse(request.body ?? {});
         if (!approveBody.success) {
@@ -2668,6 +2694,7 @@ export async function registerPanelRoutes(
               : query.data.needsReview === 'false'
                 ? false
                 : undefined,
+          includeFinance: ctx.canManageFinance,
           page: query.data.page,
           pageSize: query.data.pageSize,
         },
@@ -2689,6 +2716,7 @@ export async function registerPanelRoutes(
               p as unknown as Record<string, unknown>,
               ctx.actingProfessionalId,
               profName,
+              ctx.canManageFinance,
             ),
           ),
         });
@@ -2906,6 +2934,63 @@ export async function registerPanelRoutes(
       });
       return reply.status(200).send(result);
     });
+
+    const updateAppointmentPriceSchema = z.object({
+      priceCents: z
+        .number()
+        .int('Informe um valor inteiro em centavos.')
+        .min(1, 'Informe um valor maior que zero.')
+        .max(10_000_000, 'Valor acima do limite permitido.'),
+    });
+
+    panelApp.patch(
+      '/api/panel/appointments/:id/price',
+      async (request, reply) => {
+        const params = appointmentParamsSchema.safeParse(request.params);
+        const body = updateAppointmentPriceSchema.safeParse(request.body ?? {});
+        if (!params.success || !body.success) {
+          const firstIssue = body.success
+            ? undefined
+            : body.error.issues[0]?.message;
+          return reply.status(400).send({
+            error: firstIssue ?? 'Informe um valor válido maior que zero.',
+          });
+        }
+        const ctx = await resolveOpCtxForAppointment(request, params.data.id);
+        assertFinanceAccess(ctx);
+        if (entitlementsService) {
+          await entitlementsService.assertOperationalAccessForProfessional(
+            ctx.actingProfessionalId,
+          );
+        }
+        const result = await deps.panelService.updateAppointmentPrice(
+          ctx.actingProfessionalId,
+          params.data.id,
+          body.data.priceCents,
+        );
+        await writeAudit(ctx, 'payment', params.data.id, 'payment_price_updated', {
+          priceCents: body.data.priceCents,
+        });
+        return reply.status(200).send(result);
+      },
+    );
+
+    panelApp.get(
+      '/api/panel/appointments/:id/receipt',
+      async (request, reply) => {
+        const params = appointmentParamsSchema.safeParse(request.params);
+        if (!params.success) {
+          return reply.status(400).send({ error: 'ID inválido.' });
+        }
+        const ctx = await resolveOpCtxForAppointment(request, params.data.id);
+        assertFinanceAccess(ctx);
+        const result = await deps.panelService.getAppointmentReceipt(
+          ctx.actingProfessionalId,
+          params.data.id,
+        );
+        return reply.status(200).send(result);
+      },
+    );
 
     panelApp.post(
       '/api/panel/appointments/:id/exempt',

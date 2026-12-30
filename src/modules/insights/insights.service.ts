@@ -54,6 +54,9 @@ export interface InsightOccupancySummary {
   occupancyPct: number;
   configuredHours: number;
   bookedHours: number;
+  configuredMinutes?: number;
+  bookedMinutes?: number;
+  freeMinutes?: number;
   freeSlotsNext7d: number;
   busiestWeekday: string | null;
   busiestWeekdayPct: number | null;
@@ -142,12 +145,18 @@ function formatBrlFromCents(cents: number): string {
   return safe < 0 ? `-R$ ${absFormatted}` : `R$ ${absFormatted}`;
 }
 
-function formatHoursPt(hours: number): string {
-  const rounded = Math.round(hours * 10) / 10;
-  if (Number.isInteger(rounded)) {
-    return `${rounded}h`;
+function formatMinutesPt(totalMinutes: number): string {
+  const safeMin = Math.max(0, Math.round(Number.isFinite(totalMinutes) ? totalMinutes : 0));
+  const h = Math.floor(safeMin / 60);
+  const m = safeMin % 60;
+  if (m === 0) {
+    return `${h}h`;
   }
-  return `${String(rounded).replace('.', ',')}h`;
+  return `${h}h${String(m).padStart(2, '0')}`;
+}
+
+function formatHoursPt(hours: number): string {
+  return formatMinutesPt(hours * 60);
 }
 
 function capitalize(text: string): string {
@@ -1052,7 +1061,7 @@ export class InsightsService {
           m.proximas_sessoes_7d === 1
             ? '1 prevista nos próximos 7 dias'
             : `${m.proximas_sessoes_7d} previstas nos próximos 7 dias`;
-        headline = `Hoje está livre para organização clínica — sua próxima sessão é ${m.proximo_atendimento_dia_semana} às ${m.proximo_atendimento_hora} (${weekWord}).`;
+        headline = `Hoje está livre para organização clínica. Sua próxima sessão é ${m.proximo_atendimento_dia_semana} às ${m.proximo_atendimento_hora} (${weekWord}).`;
       } else if (m.pendingBookingRequestsCount > 0) {
         headline = `Dia sem sessões marcadas, com ${m.pendingBookingRequestsCount} ${m.pendingBookingRequestsCount === 1 ? 'pedido aguardando aprovação' : 'pedidos aguardando aprovação'}.`;
       } else if (m.pendingEvolutionsLast7DaysCount > 0) {
@@ -1807,10 +1816,8 @@ export class InsightsService {
       }
     });
 
-    const horas_livres_7d = Math.max(
-      0,
-      Math.round((configuredHours - bookedHours) * 10) / 10,
-    );
+    const totalFreeMinutes = Math.max(0, totalConfiguredMinutes - totalBookedMinutes);
+    const horas_livres_7d = Math.round((totalFreeMinutes / 60) * 100) / 100;
 
     const rawMetrics = {
       periodKey,
@@ -1818,6 +1825,9 @@ export class InsightsService {
       configuredDaysCount,
       configuredHours,
       bookedHours,
+      configuredMinutes: totalConfiguredMinutes,
+      bookedMinutes: totalBookedMinutes,
+      freeMinutes: totalFreeMinutes,
       horas_livres_7d,
       occupancyPct,
       freeSlotsNext7d,
@@ -1847,6 +1857,9 @@ export class InsightsService {
       occupancyPct,
       configuredHours,
       bookedHours,
+      configuredMinutes: totalConfiguredMinutes,
+      bookedMinutes: totalBookedMinutes,
+      freeMinutes: totalFreeMinutes,
       freeSlotsNext7d,
       busiestWeekday,
       busiestWeekdayPct,
@@ -1904,6 +1917,9 @@ export class InsightsService {
     configuredDaysCount: number;
     configuredHours: number;
     bookedHours: number;
+    configuredMinutes?: number;
+    bookedMinutes?: number;
+    freeMinutes?: number;
     horas_livres_7d: number;
     occupancyPct: number;
     freeSlotsNext7d: number;
@@ -1929,41 +1945,33 @@ export class InsightsService {
       };
     }
 
+    const freeLabel =
+      typeof m.freeMinutes === 'number'
+        ? formatMinutesPt(m.freeMinutes)
+        : formatHoursPt(m.horas_livres_7d);
+    const cfgLabel =
+      typeof m.configuredMinutes === 'number'
+        ? formatMinutesPt(m.configuredMinutes)
+        : formatHoursPt(m.configuredHours);
+    const bookedLabel =
+      typeof m.bookedMinutes === 'number'
+        ? formatMinutesPt(m.bookedMinutes)
+        : formatHoursPt(m.bookedHours);
+
     const headline =
       m.occupancyPct < 35
-        ? `Grade com ampla folga nos próximos 7 dias: ${formatHoursPt(m.horas_livres_7d)} livres de ${formatHoursPt(m.configuredHours)} configuradas.`
+        ? `Grade com ampla folga nos próximos 7 dias: ${freeLabel} livres de ${cfgLabel} configuradas.`
         : m.occupancyPct >= 80
           ? `Semana próxima da capacidade máxima, com ${m.freeSlotsNext7d} ${m.freeSlotsNext7d === 1 ? 'horário livre' : 'horários livres'} para encaixes.`
-          : `Agenda equilibrada nos próximos 7 dias, com ${formatHoursPt(m.horas_livres_7d)} ainda abertas para novos atendimentos.`;
+          : `Agenda equilibrada nos próximos 7 dias, com ${freeLabel} ainda abertas para novos atendimentos.`;
 
     const highlights: string[] = [];
     if (m.horas_livres_7d > 0) {
       highlights.push(
-        `Capacidade aberta: ${formatHoursPt(m.configuredHours)} abertas com ${formatHoursPt(m.bookedHours)} agendadas (${m.freeSlotsNext7d} ${m.freeSlotsNext7d === 1 ? 'horário livre' : 'horários livres'}).`,
+        `Capacidade aberta: ${cfgLabel} abertas com ${bookedLabel} agendadas (${m.freeSlotsNext7d} ${m.freeSlotsNext7d === 1 ? 'horário livre' : 'horários livres'}).`,
       );
     } else {
-      highlights.push('Todos os horários da semana estão preenchidos — considere aberturas pontuais se precisar de encaixes.');
-    }
-
-    if (m.sessoes_30d_total > 0) {
-      if (m.ausencias_30d_qtd > 0 && m.worstAbsenceShift) {
-        const shiftSample =
-          m.worstAbsenceShift === 'manha'
-            ? `${m.manha_ausencias_qtd} de ${m.manha_total_30d}`
-            : m.worstAbsenceShift === 'tarde'
-              ? `${m.tarde_ausencias_qtd} de ${m.tarde_total_30d}`
-              : `${m.noite_ausencias_qtd} de ${m.noite_total_30d}`;
-        const absenceVerb = m.ausencias_30d_qtd === 1 ? 'teve' : 'tiveram';
-        highlights.push(
-          `Nos últimos 30 dias, ${m.ausencias_30d_qtd} de ${m.sessoes_30d_total} sessões (${m.overallAbsencePct}%) ${absenceVerb} falta ou cancelamento; maior peso à ${SHIFT_LABELS_PT[m.worstAbsenceShift]} (${shiftSample}).`,
-        );
-      } else {
-        highlights.push(
-          `Nenhuma falta ou cancelamento registrado nas ${m.sessoes_30d_total} ${m.sessoes_30d_total === 1 ? 'sessão' : 'sessões'} dos últimos 30 dias.`,
-        );
-      }
-    } else {
-      highlights.push('Ainda sem histórico dos últimos 30 dias para analisar faltas por turno.');
+      highlights.push('Todos os horários da semana estão preenchidos. Considere aberturas pontuais se precisar de encaixes.');
     }
 
     return { headline, highlights: highlights.slice(0, 2) };
@@ -1986,7 +1994,7 @@ export class InsightsService {
             ].join(' ')
           : [
               'Escopo: Ocupação da grade dos próximos 7 dias e faltas/cancelamentos dos últimos 30 dias por turno.',
-              'Regras específicas: ao citar taxas de falta/cancelamento, SEMPRE traga a amostra absoluta (ex.: "3 de 4 sessões") junto do percentual e respeite concordância verbal estrita com o numerador (ex.: "1 de 2 sessões teve falta", "2 de 4 sessões tiveram falta"). Destaque blocos grandes de horas ociosas (configuredHours vs bookedHours / horas_livres_7d). Se já houver ampla folga (horas_livres_7d >= 8 ou occupancyPct < 60), é PROIBIDO sugerir "abrir novos horários" — sugira divulgar horários já disponíveis ou revisar turnos ociosos. NUNCA repita o dia mais cheio ou o dia mais ocioso nos highlights, pois isso já aparece na barra de ocupação acima.',
+              'Regras específicas: foque estritamente em ocupação e horas livres da grade (configuredHours vs bookedHours / horas_livres_7d), formatando horas como "XhYY" (ex.: "28h40") e NUNCA cite taxas de faltas ou cancelamentos. Se já houver ampla folga (horas_livres_7d >= 8 ou occupancyPct < 60), é PROIBIDO sugerir "abrir novos horários" — sugira divulgar horários já disponíveis ou revisar turnos ociosos. NUNCA repita o dia mais cheio ou o dia mais ocioso nos highlights, pois isso já aparece na barra de ocupação acima.',
             ].join(' ');
 
     return [

@@ -16,6 +16,7 @@ export interface PanelSsrShellData {
   greeting: string;
   todayDateLabel: string;
   todayDateIso: string;
+  timezone?: string;
   currentMonthIso: string;
   currentMonthLabel: string;
   pendingRequestsCount: number;
@@ -71,25 +72,29 @@ function renderAiBriefCardMarkup(params: {
   emptyHeadline: string;
   initialInsight?: OperationalInsightResult | null;
   showOccupancyBar?: boolean;
+  hideRefreshButton?: boolean;
 }): string {
   const ins = params.initialInsight ?? null;
   const headlineHtml = ins
     ? escapeHtmlWithCurrencyPrivacyBlur(ins.headline)
     : escapeHtml(params.emptyHeadline);
   const timeText = ins ? `Atualizado às ${escapeHtml(ins.generatedTimeLabel)}` : 'Leitura operacional';
-  const highlightsHtml = ins && ins.highlights.length > 0
-    ? ins.highlights
-        .map(
-          (item) =>
-            `<li class="ai-brief-highlight-item"><span>${escapeHtmlWithCurrencyPrivacyBlur(item)}</span></li>`,
-        )
-        .join('')
-    : '';
+  const isCompactToday =
+    params.scope === 'today' && Boolean(ins && ins.actions.length > 0);
+  const highlightsHtml =
+    !isCompactToday && ins && ins.highlights.length > 0
+      ? ins.highlights
+          .map(
+            (item) =>
+              `<li class="ai-brief-highlight-item"><span>${escapeHtmlWithCurrencyPrivacyBlur(item)}</span></li>`,
+          )
+          .join('')
+      : '';
   const actionsHtml = ins && ins.actions.length > 0
     ? ins.actions
         .map((chip) => {
           const attrs = [
-            `class="ai-brief-chip"`,
+            `class="${params.scope === 'today' ? 'ai-brief-today-alert-btn' : 'ai-brief-chip'}"`,
             `type="button"`,
             `data-ai-action="${escapeHtml(chip.action)}"`,
             chip.target ? `data-ai-target="${escapeHtml(chip.target)}"` : '',
@@ -102,6 +107,12 @@ function renderAiBriefCardMarkup(params: {
         })
         .join('')
     : '';
+  const refreshBtnHtml = params.hideRefreshButton
+    ? ''
+    : `<button class="ai-brief-ctrl-btn" type="button" data-ai-refresh="${params.scope}" aria-label="Atualizar ${escapeHtml(params.title)}" title="Atualizar leitura">
+                <svg class="ai-brief-refresh-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                <span>Atualizar</span>
+              </button>`;
 
   const occBarHtml = params.showOccupancyBar
     ? `\n            <div class="ai-brief-occupancy-bar hidden" data-ai-occ-bar>
@@ -125,10 +136,7 @@ function renderAiBriefCardMarkup(params: {
               <span class="ai-brief-meta" data-ai-meta><span class="ai-brief-status-dot" aria-hidden="true"></span><span data-ai-time>${timeText}</span></span>
             </div>
             <div class="ai-brief-controls">
-              <button class="ai-brief-ctrl-btn" type="button" data-ai-refresh="${params.scope}" aria-label="Atualizar ${escapeHtml(params.title)}" title="Atualizar leitura">
-                <svg class="ai-brief-refresh-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
-                <span>Atualizar</span>
-              </button>
+              ${refreshBtnHtml}
               <button class="ai-brief-ctrl-btn ai-brief-collapse-btn" type="button" data-ai-collapse="${params.scope}" aria-expanded="true" aria-label="Recolher ou expandir ${escapeHtml(params.title)}" title="Recolher leitura">
                 <svg class="ai-brief-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
               </button>
@@ -139,7 +147,7 @@ function renderAiBriefCardMarkup(params: {
             <div class="ai-brief-collapsible">
               <div class="ai-brief-collapsible-inner">${occBarHtml}${skeletonStripHtml}
                 <ul class="ai-brief-highlights${highlightsHtml ? '' : ' hidden'}" data-ai-highlights>${highlightsHtml}</ul>
-                <div class="ai-brief-actions${actionsHtml ? '' : ' hidden'}" data-ai-actions>${actionsHtml}</div>
+                <div class="${params.scope === 'today' ? 'ai-brief-today-alerts' : 'ai-brief-actions'}${actionsHtml ? '' : ' hidden'}" data-ai-actions>${actionsHtml}</div>
               </div>
             </div>
           </div>
@@ -266,7 +274,7 @@ export function renderPanelPage(options?: {
     ? `\n            <div id="cfg-pane-clinic" class="form-block hidden" style="margin-bottom:0;">\n              <div id="cfg-clinic-shortcut-card" class="cfg-clinic-shortcut-card">\n                <h3 class="form-block-title" style="margin:0 0 6px;">${escapeHtml(clinicNavLabel)}</h3>\n                <p class="item-meta" style="margin:0 0 14px;">A gestão de ${isClinicHub ? 'salas, equipe, recepção, vitrine e timbre da clínica' : 'sala compartilhada, colegas e convites'} fica na tela dedicada no menu lateral, deixando suas Configurações focadas nas suas preferências pessoais.</p>\n                <button id="cfg-clinic-shortcut-btn" class="btn btn-primary btn-sm" type="button" data-open-tab="${clinicHubTabName}">Abrir ${escapeHtml(clinicNavLabel)}</button>\n              </div>\n            </div>`
     : '';
   const clinicAgendaLayerMarkup = canShareRoomsCap
-    ? `\n              <label id="layer-shared-rooms-wrap" class="agenda-layer-item"><input id="layer-shared-rooms" type="checkbox" checked /> <span>${canUseRoomView ? 'Ocupação das salas' : 'Sala compartilhada'}</span></label>`
+    ? `\n                  <label id="layer-shared-rooms-wrap" class="check-row agenda-layer-item"><input id="layer-shared-rooms" type="checkbox" checked /> <span>${canUseRoomView ? 'Ocupação das salas' : 'Sala compartilhada'}</span></label>`
     : '';
   const viewRoomsBtnMarkup = canUseRoomView
     ? `\n              <button id="view-rooms-btn" type="button">Salas</button>`
@@ -480,6 +488,7 @@ export function renderPanelPage(options?: {
             greeting: ssrShell.greeting,
             todayDateLabel: ssrShell.todayDateLabel,
             todayDateIso: ssrShell.todayDateIso,
+            timezone: ssrShell.timezone || 'America/Sao_Paulo',
             currentMonthIso: ssrShell.currentMonthIso,
             currentMonthLabel: ssrShell.currentMonthLabel,
             pendingRequestsCount: pendingRequestsCount,
@@ -614,7 +623,7 @@ export function renderPanelPage(options?: {
   <meta name="robots" content="noindex, nofollow" />
   <title>${initialTitle}</title>${loginMetaTags}
   ${VERNAPSI_APP_HEAD_ASSETS}
-  <link rel="stylesheet" href="/panel-base.css?v=47" />
+  <link rel="stylesheet" href="/panel-base.css?v=50" />
   <link rel="stylesheet" href="/panel-motion.css?v=35" />
   <link rel="stylesheet" href="/panel-editor.css?v=1" />
   <script>
@@ -703,10 +712,6 @@ export function renderPanelPage(options?: {
           <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
           <span class="nav-label">${overviewNavLabel}</span>
         </a>
-        <a class="${navCls('new-appointment')}" data-tab="new-appointment" href="/painel/nova-consulta">
-          <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-          <span class="nav-label">Nova consulta</span>
-        </a>
         <a class="${navCls('agenda')}" data-tab="agenda" href="/painel/agenda">
           <svg class="nav-item-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           <span class="nav-label">Agenda</span>
@@ -734,14 +739,20 @@ export function renderPanelPage(options?: {
         <button id="mobile-logout-btn" class="btn btn-secondary btn-sm" style="width:100%;" type="button">Sair</button>
       </div>
       <div class="sidebar-footer">
-        <button id="sb-profile-card" class="sb-profile-card" type="button" title="${escapeHtml(ssrDisplayName)}" aria-label="Abrir perfil profissional">
-          <img id="sb-avatar" src="${ssrAvatarUrl ? escapeHtml(ssrAvatarUrl) : '/vernapsiicon.png?v=2'}" class="sb-avatar${ssrAvatarUrl ? '' : ' hidden'}" width="34" height="34" decoding="async" alt="" referrerpolicy="no-referrer" />
-          <span id="sb-avatar-initials" class="sb-avatar-initials${ssrAvatarUrl ? ' hidden' : ''}" aria-hidden="true">${escapeHtml(ssrInitials)}</span>
-          <span class="sb-profile-meta">
-            <span id="sb-profile-name" class="sb-profile-name">${escapeHtml(ssrDisplayName)}</span>
-            <span id="sb-profile-sub" class="sb-profile-sub">${escapeHtml(ssrProfileSubtitle)}</span>${sbContextPillMarkup}
-          </span>
-        </button>
+        <div class="sb-profile-row">
+          <button id="sb-profile-card" class="sb-profile-card" type="button" title="${escapeHtml(ssrDisplayName)}" aria-label="Abrir perfil profissional">
+            <img id="sb-avatar" src="${ssrAvatarUrl ? escapeHtml(ssrAvatarUrl) : '/vernapsiicon.png?v=2'}" class="sb-avatar${ssrAvatarUrl ? '' : ' hidden'}" width="34" height="34" decoding="async" alt="" referrerpolicy="no-referrer" />
+            <span id="sb-avatar-initials" class="sb-avatar-initials${ssrAvatarUrl ? ' hidden' : ''}" aria-hidden="true">${escapeHtml(ssrInitials)}</span>
+            <span class="sb-profile-meta">
+              <span id="sb-profile-name" class="sb-profile-name">${escapeHtml(ssrDisplayName)}</span>
+              <span id="sb-profile-sub" class="sb-profile-sub">${escapeHtml(ssrProfileSubtitle)}</span>${sbContextPillMarkup}
+            </span>
+          </button>
+          <button id="logout-btn" class="sb-logout-btn" type="button" title="Sair da conta" aria-label="Sair">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <span class="sb-logout-label">Sair</span>
+          </button>
+        </div>
 
         <div id="sb-trial-widget" class="sb-trial-widget is-${ssrTrialTone}${ssrShowTrialWidget ? '' : ' hidden'}" data-trial-tone="${ssrTrialTone}" title="${escapeHtml(ssrTrialTooltip)}">
           <div class="sb-trial-top">
@@ -758,17 +769,27 @@ export function renderPanelPage(options?: {
         <div id="sb-link-card" class="sb-link-card">${sbLinkSwitchMarkup}
           <div id="sb-personal-link-row" class="sb-link-row${defaultClinicLinkActive ? ' hidden' : ''}">
             <a id="public-link" class="sb-link-anchor" href="${ssrPublicBookingUrl ? escapeHtml(ssrPublicBookingUrl) : '#'}" title="${escapeHtml(ssrPublicBookingUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(ssrShortSlugLabel)}</a>
-            <button id="copy-link-btn" class="sb-copy-btn" type="button" title="Copiar link público" aria-label="Copiar link público">
-              <span class="copy-btn-icon" aria-hidden="true"><svg class="sb-copy-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span>
-              <span class="sb-copy-label copy-btn-label">Copiar</span>
-            </button>
+            <div class="sb-link-actions">
+              <button id="copy-link-btn" class="sb-copy-btn" type="button" title="Copiar link público" aria-label="Copiar link público">
+                <span class="copy-btn-icon" aria-hidden="true"><svg class="sb-copy-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span>
+                <span class="sb-copy-label copy-btn-label">Copiar</span>
+              </button>
+              <a id="open-public-link-btn" class="sb-ext-btn" href="${ssrPublicBookingUrl ? escapeHtml(ssrPublicBookingUrl) : '#'}" target="_blank" rel="noopener noreferrer" aria-label="Abrir página de agendamento" title="Abrir página de agendamento">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              </a>
+            </div>
           </div>
           <div id="sb-clinic-link-row" class="sb-link-row sb-link-row-clinic${defaultClinicLinkActive ? '' : ' hidden'}">
             <a id="sb-clinic-link" class="sb-link-anchor" href="${ssrClinicPublicUrl ? escapeHtml(ssrClinicPublicUrl) : '#'}" title="${escapeHtml(ssrClinicPublicUrl)}" target="_blank" rel="noopener noreferrer">${ssrClinicPublicSlug ? `/clinica/${escapeHtml(ssrClinicPublicSlug)}` : ''}</a>
-            <button id="sb-copy-clinic-link-btn" class="sb-copy-btn" type="button" title="Copiar link da clínica" aria-label="Copiar link da clínica">
-              <span class="copy-btn-icon" aria-hidden="true"><svg class="sb-copy-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span>
-              <span class="sb-copy-label copy-btn-label">Clínica</span>
-            </button>
+            <div class="sb-link-actions">
+              <button id="sb-copy-clinic-link-btn" class="sb-copy-btn" type="button" title="Copiar link da clínica" aria-label="Copiar link da clínica">
+                <span class="copy-btn-icon" aria-hidden="true"><svg class="sb-copy-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span>
+                <span class="sb-copy-label copy-btn-label">Clínica</span>
+              </button>
+              <a id="sb-open-clinic-link-btn" class="sb-ext-btn" href="${ssrClinicPublicUrl ? escapeHtml(ssrClinicPublicUrl) : '#'}" target="_blank" rel="noopener noreferrer" aria-label="Abrir página da clínica" title="Abrir página da clínica">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              </a>
+            </div>
           </div>
         </div>
       </div>
@@ -798,13 +819,10 @@ export function renderPanelPage(options?: {
             <svg id="privacy-icon-closed" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
             <span id="privacy-toggle-label">Privacidade</span>
           </button>
-          <span id="gcal-badge" class="${hasSsrProfile && !ssrGcalConnected ? 'badge badge-warn' : 'gcal-status-quiet'} topbar-secondary" title="${hasSsrProfile && ssrGcalConnected ? 'Google Calendar conectado' : ''}">${hasSsrProfile ? (ssrGcalConnected ? 'Google Calendar' : 'Google Calendar: Desconectado') : 'Google Calendar'}</span>
-          <a id="topbar-gcal-reconnect-btn" class="btn btn-secondary btn-sm topbar-secondary${hasSsrProfile && ssrGcalConnected ? ' hidden' : ''}" href="/auth/google">Reconectar</a>
           <button id="new-appt-open-btn" class="btn btn-primary btn-sm${activeTab === 'new-appointment' ? ' hidden' : ''}" type="button">+ Nova consulta</button>
           <button id="mobile-quick-add-btn" class="mobile-quick-add-btn${activeTab === 'new-appointment' ? ' hidden' : ''}" type="button" aria-label="Nova consulta" title="Nova consulta">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           </button>
-          <button id="logout-btn" class="btn btn-secondary btn-sm topbar-secondary" type="button">Sair</button>
         </div>
       </header>
       <div id="vm-top-progress" class="vm-top-progress" aria-hidden="true"></div>
@@ -837,10 +855,6 @@ export function renderPanelPage(options?: {
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
               <span>Modo Foco</span>
             </button>
-            <button id="ovw-refresh-btn" class="btn btn-secondary btn-sm ovw-action-chip" type="button">
-              <svg class="vm-refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
-              <span>Atualizar</span>
-            </button>
           </div>
         </div>${overviewWorkspaceCardMarkup}${isReceptionist ? `\n        <div id="ovw-reception-board" class="ovw-reception-board" aria-label="Dia da Clínica"></div>` : ''}
 
@@ -850,13 +864,10 @@ export function renderPanelPage(options?: {
             <div id="ovw-today-count" class="metric-value">0</div>
             <div class="metric-sub">Confirmadas e realizadas</div>
           </div>
-          <div id="ovw-pending-card" class="metric-card${pendingRequestsCount > 0 ? ' metric-card-alert' : ''}">
+          <div id="ovw-pending-card" class="metric-card metric-card-interactive${pendingRequestsCount > 0 ? ' metric-card-alert' : ''}" role="button" tabindex="0" aria-label="Abrir pedidos de agendamento pendentes">
             <div class="metric-label">Pedidos pendentes</div>
             <div id="ovw-pending-count" class="metric-value">${pendingRequestsCount}</div>
             <div id="ovw-pending-sub" class="metric-sub">${pendingRequestsCount > 0 ? (pendingRequestsCount === 1 ? '1 pedido aguardando resposta' : `${pendingRequestsCount} pedidos aguardando resposta`) : 'Tudo em dia'}</div>
-            <div id="ovw-pending-action-wrap" class="metric-card-action${pendingRequestsCount > 0 ? '' : ' hidden'}">
-              <button id="ovw-pending-action-btn" class="btn btn-secondary btn-sm${pendingRequestsCount > 0 ? '' : ' hidden'}" type="button">Aprovar pedidos</button>
-            </div>
           </div>
           <div class="metric-card">
             <div class="metric-label">Recebido no mês</div>
@@ -876,6 +887,7 @@ export function renderPanelPage(options?: {
           title: 'Resumo do dia',
           emptyHeadline: 'Resumo operacional do seu dia pronto para leitura.',
           initialInsight: ssrShell?.initialTodayInsight ?? null,
+          hideRefreshButton: true,
         })}
 
         <div class="ovw-unified-grid">
@@ -898,10 +910,18 @@ export function renderPanelPage(options?: {
                 <div class="skeleton-line is-tall" style="height:178px;"></div>
               </div>
 
-              <div id="myday-focus-empty" class="empty-state hidden" style="padding:28px 14px;">
-                <div class="empty-state-title">Nenhum atendimento programado para hoje</div>
-                <div class="empty-state-sub">Quando houver sessões confirmadas hoje, a fila do dia e o foco clínico aparecerão aqui.</div>
-                <button id="ovw-focus-empty-new-btn" class="btn btn-secondary btn-sm" type="button" style="margin-top:12px;">+ Nova consulta</button>
+              <div id="myday-focus-empty" class="myday-empty-box hidden">
+                <div class="myday-empty-head">
+                  <div>
+                    <div class="empty-state-title">Nenhum atendimento programado para hoje</div>
+                    <div class="empty-state-sub">Quando houver sessões confirmadas hoje, a fila do dia e o foco clínico aparecerão aqui.</div>
+                  </div>
+                  <button id="ovw-focus-empty-new-btn" class="btn btn-secondary btn-sm" type="button">+ Nova consulta</button>
+                </div>
+                <div id="myday-upcoming-week-wrap" class="myday-upcoming-wrap hidden">
+                  <div class="myday-upcoming-title">Próximas sessões da semana</div>
+                  <div id="myday-upcoming-week-list" class="myday-upcoming-list"></div>
+                </div>
               </div>
 
               <div id="myday-active-wrap" class="hidden">
@@ -1051,7 +1071,7 @@ export function renderPanelPage(options?: {
 
             <div class="form-block">
               <h3 class="form-block-title">2. Quando</h3>
-              <div class="nc-when-row">
+              <div class="nc-when-row nc-when-row-compact">
                 <div class="field">
                   <label for="nc-date">Data *</label>
                   <div class="date-field-wrap">
@@ -1059,26 +1079,14 @@ export function renderPanelPage(options?: {
                     <button class="date-cal-btn" type="button" data-date-btn="nc-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
                   </div>
                 </div>
-                <div class="nc-time-pair">
-                  <div class="field">
-                    <label for="nc-start">Início *</label>
-                    <div class="time-control">
-                      <input id="nc-start" type="text" class="time-input" inputmode="numeric" maxlength="5" spellcheck="false" placeholder="09:00" autocomplete="off" required />
-                      <select id="nc-start-ampm" class="time-ampm-select hidden" aria-label="Período do horário inicial">
-                        <option value="AM">AM</option>
-                        <option value="PM">PM</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div class="field">
-                    <label for="nc-end">Término *</label>
-                    <div class="time-control">
-                      <input id="nc-end" type="text" class="time-input" inputmode="numeric" maxlength="5" spellcheck="false" placeholder="09:50" autocomplete="off" required />
-                      <select id="nc-end-ampm" class="time-ampm-select hidden" aria-label="Período do horário final">
-                        <option value="AM">AM</option>
-                        <option value="PM">PM</option>
-                      </select>
-                    </div>
+                <div class="field">
+                  <label for="nc-start">Início *</label>
+                  <div class="time-control">
+                    <input id="nc-start" type="text" class="time-input" inputmode="numeric" maxlength="5" spellcheck="false" placeholder="09:00" autocomplete="off" required />
+                    <select id="nc-start-ampm" class="time-ampm-select hidden" aria-label="Período do horário inicial">
+                      <option value="AM">AM</option>
+                      <option value="PM">PM</option>
+                    </select>
                   </div>
                 </div>
                 <div class="field nc-dur-field">
@@ -1091,7 +1099,16 @@ export function renderPanelPage(options?: {
                   </div>
                 </div>
               </div>
-              <div id="nc-slots-zone" class="nc-slots-zone">
+              <div class="nc-end-readout-row">
+                <span class="nc-end-readout-label">Término previsto:</span>
+                <strong id="nc-end-preview" class="nc-end-readout-val tabular-nums">09:50</strong>
+                <input id="nc-end" type="hidden" value="09:50" />
+                <select id="nc-end-ampm" class="hidden" aria-hidden="true" tabindex="-1">
+                  <option value="AM">AM</option>
+                  <option value="PM">PM</option>
+                </select>
+              </div>
+              <div id="nc-slots-zone" class="nc-slots-zone nc-slots-zone-mobile">
                 <span class="item-meta">Horários livres neste dia:</span>
                 <div id="nc-free-slots" class="free-chips"></div>
               </div>
@@ -1208,7 +1225,7 @@ export function renderPanelPage(options?: {
             </div>
           </form>
 
-          <aside id="nc-visual-planner" class="nc-side-panel nc-planner-card desktop-only-planner" aria-label="Calendário e agenda do dia selecionado">
+          <aside id="nc-visual-planner" class="nc-side-panel nc-planner-card desktop-only-planner" aria-label="Calendário e contexto do agendamento">
             <div id="nc-mini-cal" class="nc-mini-cal">
               <div class="agenda-mini-head">
                 <span id="nc-mini-month-label" class="agenda-mini-month-label"></span>
@@ -1226,13 +1243,23 @@ export function renderPanelPage(options?: {
               </div>
               <div id="nc-mini-grid" class="agenda-mini-grid nc-mini-grid" aria-busy="true">${'<span class="nc-mini-sk-cell skeleton-shimmer" aria-hidden="true"></span>'.repeat(35)}</div>
             </div>
-            <div id="nc-day-timeline-box" class="nc-day-timeline-box">
-              <div class="nc-day-timeline-head">
-                <div id="nc-day-title" class="nc-day-title">Selecione uma data</div>
-                <button id="nc-day-hours-toggle" class="btn btn-secondary btn-sm nc-day-hours-btn" type="button" aria-pressed="false">24h</button>
+            <div id="nc-quick-slots-box" class="nc-side-block">
+              <div class="nc-side-block-head">
+                <h3 id="nc-day-title" class="nc-side-block-title">Horários livres do dia</h3>
               </div>
-              <div id="nc-day-timeline" class="nc-day-timeline" role="region" aria-label="Linha do tempo do dia selecionado" aria-busy="true">${'<div class="nc-tl-sk-row skeleton-shimmer" aria-hidden="true"></div>'.repeat(8)}</div>
-              <div id="nc-day-legend" class="nc-day-legend">Clique em um horário livre para preencher</div>
+              <div id="nc-quick-slots-list" class="free-chips nc-quick-slots-list" aria-busy="true">${'<span class="skeleton-pill skeleton-shimmer" aria-hidden="true"></span>'.repeat(6)}</div>
+              <div id="nc-day-legend" class="nc-day-legend">Clique em um horário livre para preencher o início</div>
+            </div>
+            <div id="nc-context-box" class="nc-side-block">
+              <div class="nc-side-block-head">
+                <h3 id="nc-context-title" class="nc-side-block-title">Resumo do dia</h3>
+              </div>
+              <div id="nc-context-body" class="nc-context-body">
+                <div class="nc-context-sk-lines" aria-hidden="true">
+                  <span class="skeleton-cell-bar skeleton-shimmer w-lg"></span>
+                  <span class="skeleton-cell-bar skeleton-shimmer w-md"></span>
+                </div>
+              </div>
             </div>
           </aside>
         </div>
@@ -1319,46 +1346,25 @@ export function renderPanelPage(options?: {
                   <input id="af-show-24h" type="checkbox" />
                   <span>Mostrar grade 24h</span>
                 </label>
-                <div style="display:flex;gap:8px;justify-content:flex-end;">
+                <div class="af-layers-divider">
+                  <div class="af-layers-title">Camadas da agenda</div>
+                  <label class="check-row agenda-layer-item"><input id="layer-sessions" type="checkbox" checked /> <span>Consultas</span></label>
+                  <label class="check-row agenda-layer-item"><input id="layer-pending" type="checkbox" checked /> <span>Pedidos pendentes</span></label>
+                  <label class="check-row agenda-layer-item"><input id="layer-tasks" type="checkbox" checked /> <span>Tarefas</span></label>
+                  <label class="check-row agenda-layer-item"><input id="layer-blocks" type="checkbox" checked /> <span>Bloqueios e feriados</span></label>
+                  <label class="check-row agenda-layer-item"><input id="layer-gcal" type="checkbox" checked /> <span>Eventos do Google Calendar</span></label>${clinicAgendaLayerMarkup}
+                </div>
+                <div class="af-actions-row">
                   <button id="af-clear-btn" class="btn btn-secondary btn-sm" type="button">Limpar</button>
                   <button id="af-apply-btn" class="btn btn-primary btn-sm" type="button">Aplicar</button>
                 </div>
               </div>
             </div>
 
-            <div class="new-menu-wrap">
-              <button id="agenda-new-btn" class="btn btn-secondary btn-sm" type="button" aria-expanded="false" aria-controls="agenda-new-menu">
-                <span>+ Novo</span>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-              </button>
-              <div id="agenda-new-menu" class="agenda-new-menu hidden" role="menu">
-                <button id="agenda-new-session-btn" type="button" role="menuitem">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                  <span>Nova Sessão</span>
-                </button>
-                <button id="agenda-new-task-btn" type="button" role="menuitem">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-                  <span>Nova Tarefa / Compromisso</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="agenda-subbar">
-          <div class="agenda-subbar-group">
-            <button id="agenda-requests-btn" class="subbar-chip${pendingRequestsCount > 0 ? ' has-pending' : ''}" type="button">
-              <span>Pedidos de agendamento</span>
-              <span id="agenda-requests-badge" class="badge badge-danger${pendingRequestsCount > 0 ? '' : ' hidden'}">${pendingRequestsCount}</span>
-            </button>
-            <button id="agenda-waitlist-btn" class="subbar-chip" type="button">
-              <span>Lista de espera</span>
-              <span id="agenda-waitlist-badge" class="badge">0</span>
-            </button>
             <div class="agenda-day-opts-wrap hidden">
               <button id="agenda-day-opts-btn" class="btn btn-secondary btn-sm agenda-day-opts-btn" type="button" aria-expanded="false" aria-controls="agenda-day-opts-popover" aria-label="Opções de dias e escala" title="Quantidade de dias e escala de horário">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-                <span id="agenda-day-opts-label">1 dia · 30 min</span>
+                <span id="agenda-day-opts-label">1 dia · 30m</span>
               </button>
               <div id="agenda-day-opts-popover" class="agenda-day-opts-popover hidden" role="dialog" aria-label="Opções de dias e escala">
                 <div>
@@ -1384,21 +1390,40 @@ export function renderPanelPage(options?: {
                 </div>
               </div>
             </div>
-          </div>
-          <div class="agenda-subbar-group">
-            <button id="agenda-copy-free-btn" class="btn btn-secondary btn-sm" type="button" title="Copiar horários livres para enviar ao paciente">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-              <span>Copiar livres</span>
-            </button>
+
+            <span id="agenda-gcal-status-pill" class="${hasSsrProfile && !ssrGcalConnected ? 'badge badge-warn' : 'agenda-gcal-status-quiet'}${hasSsrProfile ? '' : ' hidden'}" title="${hasSsrProfile && ssrGcalConnected ? 'Google Calendar conectado' : 'Google Calendar desconectado'}">${hasSsrProfile ? (ssrGcalConnected ? 'Google conectado' : 'Google desconectado') : ''}</span>
+            <a id="agenda-gcal-reconnect-btn" class="btn btn-secondary btn-sm${hasSsrProfile && ssrGcalConnected ? ' hidden' : ''}" href="/auth/google">Reconectar Google</a>
+
             <button id="agenda-gcal-sync-btn" class="btn btn-secondary btn-sm hidden" type="button" title="Verificar alterações feitas no Google Calendar">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
               <span>Sincronizar Google</span>
             </button>
-            <button id="agenda-block-range-btn" class="btn btn-secondary btn-sm" type="button">Bloquear período</button>
-            <button id="refresh-appts-btn" class="btn btn-secondary btn-sm" type="button">
-              <svg class="vm-refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
-              <span>Atualizar</span>
-            </button>
+
+            <div class="agenda-utils-wrap">
+              <button id="agenda-utils-btn" class="btn btn-secondary btn-sm" type="button" aria-expanded="false" aria-haspopup="menu" aria-controls="agenda-utils-menu">
+                <span>Ações</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div id="agenda-utils-menu" class="agenda-new-menu agenda-utils-menu hidden" role="menu" aria-label="Ações da agenda">
+                <button id="agenda-new-task-btn" type="button" role="menuitem">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                  <span>Nova tarefa</span>
+                </button>
+                <button id="agenda-block-range-btn" type="button" role="menuitem">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+                  <span>Bloquear período</span>
+                </button>
+                <button id="agenda-copy-free-btn" type="button" role="menuitem" title="Copiar horários livres para enviar ao paciente">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <span>Copiar livres</span>
+                </button>
+                <button id="agenda-waitlist-btn" type="button" role="menuitem">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                  <span>Lista de espera</span>
+                  <span id="agenda-waitlist-badge" class="badge">0</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1437,29 +1462,26 @@ export function renderPanelPage(options?: {
               <div id="agenda-mini-grid" class="agenda-mini-grid"></div>
             </div>
 
-            <div class="agenda-side-section">
-              <h3 class="agenda-side-title">Camadas da agenda</h3>
-              <label class="agenda-layer-item"><input id="layer-sessions" type="checkbox" checked /> <span>Consultas</span></label>
-              <label class="agenda-layer-item"><input id="layer-pending" type="checkbox" checked /> <span>Pedidos pendentes</span></label>
-              <label class="agenda-layer-item"><input id="layer-tasks" type="checkbox" checked /> <span>Tarefas</span></label>
-              <label class="agenda-layer-item"><input id="layer-blocks" type="checkbox" checked /> <span>Bloqueios e feriados</span></label>
-              <label class="agenda-layer-item"><input id="layer-gcal" type="checkbox" checked /> <span>Eventos do Google Calendar</span></label>${clinicAgendaLayerMarkup}
+            <div class="agenda-side-section agenda-side-day-section">
+              <div class="agenda-side-day-head">
+                <h3 id="agenda-side-summary-date" class="agenda-side-title">Hoje</h3>
+                <span class="agenda-side-day-counts tabular-nums"><span id="agenda-side-summary-sessions">0</span> sessões · <span id="agenda-side-summary-free">0</span> livres</span>
+              </div>
+              <div id="agenda-side-day-list" class="agenda-side-day-list"></div>
+              <div id="agenda-side-day-empty" class="agenda-side-day-empty hidden">
+                <p id="agenda-side-day-empty-text" class="agenda-side-empty-copy">Dia livre.</p>
+                <button id="agenda-side-day-add-btn" class="btn btn-secondary btn-sm agenda-side-add-btn" type="button">+ Agendar neste dia</button>
+                <div id="agenda-side-upcoming-wrap" class="agenda-side-upcoming-wrap hidden">
+                  <div class="agenda-side-subhead">Próximos atendimentos</div>
+                  <div id="agenda-side-upcoming-list" class="agenda-side-day-list"></div>
+                </div>
+              </div>
             </div>
 
-            <div class="agenda-side-section">
-              <h3 class="agenda-side-title">Resumo do dia</h3>
-              <div class="agenda-day-summary-box">
-                <div id="agenda-side-summary-date" class="agenda-side-summary-date">Hoje</div>
-                <div class="agenda-side-summary-stats">
-                  <div class="agenda-side-stat">
-                    <strong id="agenda-side-summary-sessions">0</strong>
-                    <span>sessões</span>
-                  </div>
-                  <div class="agenda-side-stat">
-                    <strong id="agenda-side-summary-free">0</strong>
-                    <span>horários livres</span>
-                  </div>
-                </div>
+            <div class="agenda-side-section agenda-side-radar-section">
+              <h3 class="agenda-side-title">Radar clínico</h3>
+              <div id="agenda-side-radar-list" class="agenda-side-radar-list">
+                <div class="agenda-side-radar-ok">Tudo em dia</div>
               </div>
             </div>
             </div>
@@ -1564,38 +1586,39 @@ export function renderPanelPage(options?: {
 
       <!-- TAB: PEDIDOS DE AGENDAMENTO -->
       <section id="tab-requests"${secCls('requests', 'panel-card')}>
-        <div class="section-header">
-          <div>
+        <div class="section-header req-section-header">
+          <div class="req-header-left">
             <h2 class="section-title">Pedidos de agendamento</h2>
+            <div id="req-view-tabs" class="req-view-tabs vm-segmented" role="tablist" aria-label="Filtro de pedidos de agendamento">
+              <button id="req-tab-pending" class="req-view-tab-btn active" type="button" role="tab" aria-selected="true" data-req-view="pending">Pendentes</button>
+              <button id="req-tab-history" class="req-view-tab-btn" type="button" role="tab" aria-selected="false" data-req-view="history">Histórico</button>
+            </div>
           </div>
-          <button id="refresh-requests-btn" class="btn btn-secondary btn-sm" type="button">
-            <svg class="vm-refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
-            <span>Atualizar</span>
-          </button>
         </div>
         <div id="requests-wa-banner" class="alert alert-ok">
-          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+          <div class="req-wa-banner-row">
             <span id="requests-wa-text">Ação concluída.</span>
             <a id="requests-wa-link" class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener noreferrer">Enviar aviso no WhatsApp</a>
           </div>
         </div>
-        <div id="requests-list" class="list"></div>
+        <div id="req-split-grid" class="req-split-grid">
+          <div id="requests-list" class="list req-list-col"></div>
+          <aside id="req-context-panel" class="req-context-panel" aria-label="Contexto do pedido selecionado">
+            <div class="req-context-empty">Selecione um pedido para ver os atendimentos do dia e possíveis correspondências de cadastro.</div>
+          </aside>
+        </div>
       </section>
 
       <!-- TAB: PACIENTES (LISTA DETALHADA) -->
       <section id="tab-patients"${secCls('patients', 'panel-card')}>
         <div class="section-header">
           <div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div class="patients-title-row">
               <h2 class="section-title">Pacientes</h2>
               <span id="patients-total-badge" class="badge">0 pacientes</span>
             </div>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <button id="refresh-patients-btn" class="btn btn-secondary btn-sm" type="button">
-              <svg class="vm-refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
-              <span>Atualizar</span>
-            </button>
+          <div class="patients-header-actions">
             <button id="new-patient-open-btn" class="btn btn-primary btn-sm" type="button">+ Novo paciente</button>
           </div>
         </div>
@@ -1625,14 +1648,16 @@ export function renderPanelPage(options?: {
           <div class="cols-wrap">
             <button id="patient-cols-btn" class="btn btn-secondary btn-sm" type="button">Colunas <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
             <div id="patient-cols-popover" class="cols-popover hidden">
-              <label><input type="checkbox" data-col-key="status" checked /> Situação</label>
-              <label><input type="checkbox" data-col-key="age" checked /> Idade</label>
-              <label><input type="checkbox" data-col-key="email" checked /> E-mail</label>
-              <label><input type="checkbox" data-col-key="phone" checked /> Telefone</label>
-              <label><input type="checkbox" data-col-key="group" checked /> Grupo</label>
-              <label><input type="checkbox" data-col-key="tags" checked /> Etiquetas</label>
+              <label><input type="checkbox" data-col-key="contact" checked /> Contato</label>
+              <label><input type="checkbox" data-col-key="nextSession" checked /> Próxima sessão</label>
               <label><input type="checkbox" data-col-key="sessions" checked /> Sessões</label>
-              <label><input type="checkbox" data-col-key="plan" checked /> Plano</label>
+              <label><input type="checkbox" data-col-key="finance" checked /> Financeiro / Plano</label>
+              <label><input type="checkbox" data-col-key="status" checked /> Situação</label>
+              <div class="cols-popover-divider" aria-hidden="true"></div>
+              <label><input type="checkbox" data-col-key="age" /> Idade</label>
+              <label><input type="checkbox" data-col-key="group" /> Grupo</label>
+              <label><input type="checkbox" data-col-key="tags" /> Etiquetas</label>
+              <label><input type="checkbox" data-col-key="email" /> E-mail separado</label>
             </div>
           </div>
         </div>
@@ -1673,15 +1698,19 @@ export function renderPanelPage(options?: {
             </div>
             <div class="fin-actions-group">
               <div class="fin-primary-row">
-                <button id="fin-closing-btn" class="btn btn-primary btn-sm" type="button">Fechamento mensal</button>
-                <button id="refresh-finance-btn" class="btn btn-secondary btn-sm fin-refresh-icon-btn" type="button" aria-label="Atualizar financeiro" title="Atualizar">
-                  <svg class="vm-refresh-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
-                </button>
-              </div>
-              <div class="fin-export-row">
-                <button id="fin-consolidated-receipt-btn" class="btn btn-secondary btn-sm" type="button">Recibo mensal (convênio)</button>
-                <button id="fin-receita-csv-btn" class="btn btn-secondary btn-sm" type="button">Receita Saúde CSV</button>
-                <button id="fin-receita-pdf-btn" class="btn btn-secondary btn-sm" type="button">Receita Saúde PDF</button>
+                <button id="fin-closing-btn" class="btn btn-secondary btn-sm" type="button">Fechamento mensal</button>
+                <div class="fin-export-wrap">
+                  <button id="fin-export-btn" class="btn btn-secondary btn-sm" type="button" aria-expanded="false" aria-haspopup="menu" aria-controls="fin-export-menu">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span>Exportar</span>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                  </button>
+                  <div id="fin-export-menu" class="agenda-new-menu fin-export-menu hidden" role="menu" aria-label="Exportações do financeiro">
+                    <button id="fin-consolidated-receipt-btn" type="button" role="menuitem">Recibo mensal (convênio)</button>
+                    <button id="fin-receita-csv-btn" type="button" role="menuitem">Receita Saúde CSV</button>
+                    <button id="fin-receita-pdf-btn" type="button" role="menuitem">Receita Saúde PDF</button>
+                  </div>
+                </div>
               </div>
               <div id="fin-mobile-actions-wrap" class="fin-mobile-actions-wrap">
                 <button id="fin-mobile-actions-btn" class="btn btn-secondary btn-sm fin-mobile-actions-btn" type="button" aria-expanded="false" aria-haspopup="menu" aria-controls="fin-mobile-actions-menu">
@@ -1724,7 +1753,6 @@ export function renderPanelPage(options?: {
           title: 'Análise do caixa',
           emptyHeadline: 'Leitura comparativa de recebimentos e projeção do mês.',
         })}
-        <p class="fin-fiscal-note">Relatório auxiliar para conferência e lançamento. Não substitui a emissão oficial do recibo no aplicativo Receita Saúde ou Carnê-Leão Web (e-CAC).</p>
 
         <div class="filters">
           <div class="field">
@@ -1786,6 +1814,7 @@ export function renderPanelPage(options?: {
           <div id="fin-rs-annual-summary" class="fin-annual-body hidden"></div>
           <div id="fin-rs-missing-cpf" class="fin-missing-cpf-box hidden"></div>
         </div>
+        <p class="fin-fiscal-note">Relatório auxiliar para conferência e lançamento. Não substitui a emissão oficial do recibo no aplicativo Receita Saúde ou Carnê-Leão Web (e-CAC).</p>
         </div>
         ${clinicFinancePaneMarkup}
       </section>
@@ -2337,14 +2366,10 @@ export function renderPanelPage(options?: {
       <section id="tab-availability"${secCls('availability', 'panel-card')}>
         <div class="availability-page-head">
           <h1 class="availability-page-title">Horários e Bloqueios</h1>
+          <aside id="occ-ai-brief" class="avail-occ-line" data-ai-scope="occupancy" data-loading="false" aria-label="Ocupação da grade">
+            <span id="avail-occ-line-text" class="avail-occ-line-text tabular-nums" data-ai-headline>Carregando resumo semanal da grade...</span>
+          </aside>
         </div>
-        ${renderAiBriefCardMarkup({
-          id: 'occ-ai-brief',
-          scope: 'occupancy',
-          title: 'Ocupação da grade',
-          emptyHeadline: 'Leitura de ocupação dos próximos 7 dias e ritmo por turno.',
-          showOccupancyBar: true,
-        })}
         <div id="availability-subtabs" class="availability-subtabs vm-segmented" role="tablist" aria-label="Seções de horários e bloqueios">
           <button id="avail-tab-weekly" class="avail-subtab-btn active" type="button" role="tab" aria-selected="true" aria-controls="avail-pane-weekly" data-avail-pane="weekly">Grade semanal</button>
           <button id="avail-tab-overrides" class="avail-subtab-btn" type="button" role="tab" aria-selected="false" aria-controls="avail-pane-overrides" data-avail-pane="overrides">Bloqueios e aberturas</button>
@@ -2352,16 +2377,38 @@ export function renderPanelPage(options?: {
         </div>
 
         <div id="avail-pane-weekly" class="avail-pane" role="tabpanel" aria-labelledby="avail-tab-weekly">
-          <div class="section-header">
-            <h2 class="section-title">Grade semanal de atendimento</h2>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span id="rules-dirty-badge" class="badge badge-warn hidden">Alterações não salvas</span>
-              <button id="save-availability-btn" class="btn btn-primary" type="button">Salvar grade semanal</button>
+          <div class="avail-weekly-split">
+            <div class="avail-weekly-main">
+              <div class="section-header">
+                <h2 class="section-title">Grade semanal de atendimento</h2>
+                <div class="avail-weekly-actions">
+                  <span id="rules-dirty-badge" class="badge badge-warn hidden">Alterações não salvas</span>
+                  <button id="copy-monday-weekdays-btn" class="btn btn-secondary btn-sm" type="button">Copiar segunda para seg–sex</button>
+                  <button id="save-availability-btn" class="btn btn-primary" type="button">Salvar grade semanal</button>
+                </div>
+              </div>
+              <div id="weekly-editor"></div>
             </div>
-          </div>
-          <div id="weekly-editor"></div>
-          <div style="display:flex;justify-content:flex-end;margin-top:12px;">
-            <button id="save-availability-btn-bottom" class="btn btn-secondary" type="button">Salvar grade semanal</button>
+            <aside id="avail-side-summary" class="avail-side-summary" aria-label="Resumo da grade e próximos bloqueios">
+              <div class="avail-side-card">
+                <h3 class="avail-side-title">Resumo da semana</h3>
+                <div id="avail-side-hours-body" class="avail-side-hours-body tabular-nums"></div>
+              </div>
+              <div class="avail-side-card">
+                <div class="avail-side-card-head">
+                  <h3 class="avail-side-title">Próximos bloqueios</h3>
+                  <button id="avail-side-go-overrides" class="btn btn-ghost btn-sm" type="button">Gerenciar</button>
+                </div>
+                <div id="avail-side-overrides-list" class="avail-side-list"></div>
+              </div>
+              <div class="avail-side-card">
+                <div class="avail-side-card-head">
+                  <h3 class="avail-side-title">Próximos feriados</h3>
+                  <button id="avail-side-go-holidays" class="btn btn-ghost btn-sm" type="button">Ver todos</button>
+                </div>
+                <div id="avail-side-holidays-list" class="avail-side-list"></div>
+              </div>
+            </aside>
           </div>
         </div>
 
@@ -3302,6 +3349,12 @@ export function renderPanelPage(options?: {
         </label>
       </div>
 
+      <div class="field arm-price-field">
+        <label for="arm-price">Valor da sessão (R$)</label>
+        <input id="arm-price" class="privacy-blur tabular-nums" type="text" inputmode="numeric" spellcheck="false" placeholder="0,00" autocomplete="off" />
+        <div id="arm-price-hint" class="price-hint"></div>
+      </div>
+
       <div class="modal-actions arm-modal-actions">
         <button id="arm-cancel-btn" class="btn btn-secondary" type="button">Cancelar</button>
         <button id="arm-confirm-btn" class="btn btn-primary" type="button">Confirmar e aprovar</button>
@@ -3358,6 +3411,28 @@ export function renderPanelPage(options?: {
         <button id="pay-cancel-btn" class="btn btn-secondary" type="button">Cancelar</button>
         <button id="pay-confirm-btn" class="btn btn-primary" type="button">Confirmar pagamento</button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DEFINIR / EDITAR VALOR DA SESSÃO -->
+  <div id="quick-price-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qp-title">
+    <div class="modal-card compact">
+      <div class="section-header" style="margin-bottom:10px;">
+        <h2 id="qp-title" class="section-title">Definir valor da sessão</h2>
+        <button id="qp-close" class="btn btn-secondary btn-sm" type="button" aria-label="Fechar">&times;</button>
+      </div>
+      <div id="qp-error" class="alert alert-error"></div>
+      <div id="qp-summary" class="confirm-summary-box"></div>
+      <form id="qp-form" class="list" novalidate>
+        <div class="field">
+          <label for="qp-price">Valor da sessão (R$) *</label>
+          <input id="qp-price" class="privacy-blur tabular-nums" type="text" inputmode="numeric" spellcheck="false" placeholder="Ex.: 180,00" autocomplete="off" required />
+        </div>
+        <div class="modal-actions">
+          <button id="qp-cancel-btn" class="btn btn-secondary" type="button">Cancelar</button>
+          <button id="qp-save-btn" class="btn btn-primary" type="submit">Salvar valor</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -4276,7 +4351,7 @@ export function renderPanelPage(options?: {
   <script src="/panel-motion.js?v=15"></script>
   <script src="/panel-editor.js?v=1"></script>
   ${panelBootTag.trimStart()}
-  <script src="/panel-app.js?v=47"></script>
+  <script src="/panel-app.js?v=50"></script>
 </body>
 </html>`;
 }

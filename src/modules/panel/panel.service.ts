@@ -2906,12 +2906,14 @@ export class PanelService {
     const nowDt = DateTime.fromJSDate(now, { zone });
     const todayStart = nowDt.startOf('day').toJSDate();
     const todayEnd = nowDt.plus({ days: 1 }).startOf('day').toJSDate();
+    const upcomingWeekEnd = nowDt.plus({ days: 8 }).startOf('day').toJSDate();
     const currentMonth = nowDt.toFormat('yyyy-MM');
 
     const [
       todayAppointmentsRaw,
       pendingApprovalsCount,
       pendingAppointmentsRaw,
+      upcomingWeekRaw,
       financeData,
     ] = await Promise.all([
       this.prisma.appointment.findMany({
@@ -2942,6 +2944,20 @@ export class PanelService {
         orderBy: { startsAt: 'asc' },
         take: 5,
       }),
+      this.prisma.appointment
+        .findMany({
+          where: {
+            professionalId,
+            status: AppointmentStatus.CONFIRMED,
+            startsAt: { gte: todayEnd, lt: upcomingWeekEnd },
+          },
+          include: {
+            patient: true,
+          },
+          orderBy: { startsAt: 'asc' },
+          take: 5,
+        })
+        .catch(() => []),
       this.getFinance(
         professionalId,
         { month: currentMonth, paymentStatus: 'ALL' },
@@ -2987,6 +3003,9 @@ export class PanelService {
       queue: focusBundle.queue,
       todayTasks: focusBundle.todayTasks,
       pendingEvolutionsCount: focusBundle.pendingEvolutionsCount,
+      upcomingWeekAppointments: (Array.isArray(upcomingWeekRaw) ? upcomingWeekRaw : []).map(
+        (appt) => this.serializeAppointment(appt, professional),
+      ),
       pendingAppointments: pendingAppointmentsRaw.map((appt) =>
         this.serializeAppointment(appt, professional, {
           hasEvolution: evolutionSet.has(appt.id),
@@ -2996,8 +3015,71 @@ export class PanelService {
     };
   }
 
-  async listBookingRequests(professionalId: string) {
+  async listBookingRequests(
+    professionalId: string,
+    view: 'pending' | 'history' = 'pending',
+  ) {
     const professional = await this.findProfessionalOrThrow(professionalId);
+    if (view === 'history') {
+      const [historyRows, pendingCount] = await Promise.all([
+        this.prisma.appointment.findMany({
+          where: {
+            professionalId,
+            status: {
+              in: [
+                AppointmentStatus.CONFIRMED,
+                AppointmentStatus.COMPLETED,
+                AppointmentStatus.NO_SHOW,
+                AppointmentStatus.CANCELLED,
+              ],
+            },
+            OR: [
+              { requesterName: { not: null } },
+              { rejectionReason: { not: null } },
+            ],
+          },
+          include: {
+            patient: true,
+          },
+          orderBy: { updatedAt: 'desc' },
+          take: 60,
+        }),
+        typeof this.prisma.appointment.count === 'function'
+          ? this.prisma.appointment
+              .count({
+                where: {
+                  professionalId,
+                  status: AppointmentStatus.PENDING,
+                },
+              })
+              .catch(() => 0)
+          : Promise.resolve(0),
+      ]);
+
+      return {
+        timezone: professional.timezone,
+        view: 'history' as const,
+        pendingCount,
+        requests: historyRows.map((appt) => {
+          const serialized = this.serializeAppointment(appt, professional);
+          const processedAtIso =
+            appt.updatedAt instanceof Date
+              ? appt.updatedAt.toISOString()
+              : appt.cancelledAt instanceof Date
+                ? appt.cancelledAt.toISOString()
+                : appt.startsAt.toISOString();
+          return {
+            ...serialized,
+            decision:
+              appt.status === AppointmentStatus.CANCELLED
+                ? ('REJECTED' as const)
+                : ('APPROVED' as const),
+            processedAt: processedAtIso,
+          };
+        }),
+      };
+    }
+
     const requests = await this.prisma.appointment.findMany({
       where: {
         professionalId,
@@ -3010,23 +3092,95 @@ export class PanelService {
       take: 200,
     });
 
-    const [evolutionSet, matchesMap] = await Promise.all([
+    const zone = professional.timezone || 'America/Sao_Paulo';
+    let minDayStart: Date | null = null;
+    let maxDayEnd: Date | null = null;
+    for (const req of requests) {
+      const dt = DateTime.fromJSDate(req.startsAt, { zone });
+      const dStart = dt.startOf('day').toJSDate();
+      const dEnd = dt.plus({ days: 1 }).startOf('day').toJSDate();
+      if (!minDayStart || dStart < minDayStart) minDayStart = dStart;
+      if (!maxDayEnd || dEnd > maxDayEnd) maxDayEnd = dEnd;
+    }
+
+    const [evolutionSet, matchesMap, dayContextRaw] = await Promise.all([
       this.resolveAppointmentsWithEvolutionSet(
         professionalId,
         requests,
-        professional.timezone,
+        zone,
       ),
       this.findPossiblePatientMatchesBatch(professionalId, requests),
+      requests.length > 0 && minDayStart && maxDayEnd
+        ? this.prisma.appointment
+            .findMany({
+              where: {
+                professionalId,
+                status: {
+                  in: [
+                    AppointmentStatus.CONFIRMED,
+                    AppointmentStatus.COMPLETED,
+                    AppointmentStatus.NO_SHOW,
+                    AppointmentStatus.PENDING,
+                  ],
+                },
+                startsAt: { lt: maxDayEnd },
+                endsAt: { gt: minDayStart },
+              },
+              include: { patient: true },
+              orderBy: { startsAt: 'asc' },
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
     ]);
+
+    const dayContextList = Array.isArray(dayContextRaw) ? dayContextRaw : [];
+    const byDayIso = new Map<string, typeof dayContextList>();
+    for (const appt of dayContextList) {
+      const dateIso = DateTime.fromJSDate(appt.startsAt, { zone }).toISODate();
+      if (!dateIso) continue;
+      const bucket = byDayIso.get(dateIso);
+      if (bucket) bucket.push(appt);
+      else byDayIso.set(dateIso, [appt]);
+    }
 
     return {
       timezone: professional.timezone,
-      requests: requests.map((appt) =>
-        this.serializeAppointment(appt, professional, {
-          hasEvolution: evolutionSet.has(appt.id),
-          possiblePatientMatches: matchesMap.get(appt.id) ?? [],
-        }),
-      ),
+      view: 'pending' as const,
+      pendingCount: requests.length,
+      requests: requests.map((appt) => {
+        const reqDateIso = DateTime.fromJSDate(appt.startsAt, { zone }).toISODate() || '';
+        const sameDayRaw = (byDayIso.get(reqDateIso) ?? []).filter(
+          (other) => other.id !== appt.id,
+        );
+        const hasConflict = sameDayRaw.some(
+          (other) =>
+            other.status === AppointmentStatus.CONFIRMED &&
+            other.startsAt.getTime() < appt.endsAt.getTime() &&
+            other.endsAt.getTime() > appt.startsAt.getTime(),
+        );
+        const sameDayAppointments = sameDayRaw.map((other) => ({
+          id: other.id,
+          time: DateTime.fromJSDate(other.startsAt, { zone }).toFormat('HH:mm'),
+          endTime: DateTime.fromJSDate(other.endsAt, { zone }).toFormat('HH:mm'),
+          patientName:
+            other.patient?.name ||
+            other.requesterName ||
+            'Paciente',
+          modality: other.modality,
+          status: other.status,
+          overlapsRequest:
+            other.startsAt.getTime() < appt.endsAt.getTime() &&
+            other.endsAt.getTime() > appt.startsAt.getTime(),
+        }));
+        return {
+          ...this.serializeAppointment(appt, professional, {
+            hasEvolution: evolutionSet.has(appt.id),
+            possiblePatientMatches: matchesMap.get(appt.id) ?? [],
+          }),
+          slotAvailability: hasConflict ? ('conflict' as const) : ('free' as const),
+          sameDayAppointments,
+        };
+      }),
     };
   }
 
@@ -3089,6 +3243,7 @@ export class PanelService {
       markReviewed?: boolean;
       existingPatientId?: string;
       updateExistingContact?: boolean;
+      priceCents?: number | null;
     },
   ) {
     const appointment = await this.prisma.appointment.findFirst({
@@ -3345,6 +3500,11 @@ export class PanelService {
           }
         }
 
+        const finalApprovePriceCents =
+          options?.priceCents !== undefined
+            ? options.priceCents
+            : inheritedPriceCents;
+
         const updated = await tx.appointment.updateMany({
           where: {
             id: appointment.id,
@@ -3356,8 +3516,8 @@ export class PanelService {
             cancelledAt: null,
             rejectionReason: null,
             ...(resolvedPatientId ? { patientId: resolvedPatientId } : {}),
-            ...(inheritedPriceCents !== undefined
-              ? { priceCents: inheritedPriceCents }
+            ...(finalApprovePriceCents !== undefined
+              ? { priceCents: finalApprovePriceCents }
               : {}),
             ...(resolvedRoom.roomId !== existingRoomId || resolvedRoom.clinicId !== null
               ? {
@@ -6898,6 +7058,7 @@ export class PanelService {
           group?: string;
           waitingList?: boolean;
           needsReview?: boolean;
+          includeFinance?: boolean;
           page?: number;
           pageSize?: number;
         },
@@ -6905,6 +7066,7 @@ export class PanelService {
     const professional = await this.findProfessionalOrThrow(professionalId);
     const normalizedFilters =
       typeof filters === 'string' ? { q: filters } : (filters ?? {});
+    const includeFinance = normalizedFilters.includeFinance !== false;
     const trimmed = normalizedFilters.q?.trim();
     const digitsOnly = trimmed ? trimmed.replace(/\D/g, '') : '';
     const pageSize = Math.max(
@@ -6941,7 +7103,11 @@ export class PanelService {
         select: {
           id: true,
           startsAt: true,
+          endsAt: true,
           status: true,
+          paymentStatus: true,
+          priceCents: true,
+          patientPackageId: true,
         },
       },
     };
@@ -7035,12 +7201,62 @@ export class PanelService {
       }
     }
 
+    const nowMs = Date.now();
     return {
       patients: patients.map((patient) => {
         const latest = patient.appointments[0];
         const sessionsCount = patient.appointments.filter(
           (a) => a.status !== AppointmentStatus.CANCELLED,
         ).length;
+        const completedSessionsCount = patient.appointments.filter(
+          (a) => a.status === AppointmentStatus.COMPLETED,
+        ).length;
+        let nextConfirmed: (typeof patient.appointments)[number] | null = null;
+        let nextPending: (typeof patient.appointments)[number] | null = null;
+        for (const appt of patient.appointments) {
+          const ts = appt.startsAt instanceof Date ? appt.startsAt.getTime() : 0;
+          if (ts < nowMs) continue;
+          if (appt.status === AppointmentStatus.CONFIRMED) {
+            if (!nextConfirmed || ts < nextConfirmed.startsAt.getTime()) {
+              nextConfirmed = appt;
+            }
+          } else if (appt.status === AppointmentStatus.PENDING) {
+            if (!nextPending || ts < nextPending.startsAt.getTime()) {
+              nextPending = appt;
+            }
+          }
+        }
+        const nextAppt = nextConfirmed ?? nextPending;
+        const activePkg = activePackagesMap.get(patient.id) ?? null;
+        const effectiveFeeCents =
+          patient.sessionFeeCents ??
+          patient.customSessionPriceCents ??
+          professional.defaultSessionPriceCents ??
+          null;
+        let pendingFinanceCount = 0;
+        let pendingFinanceCents = 0;
+        if (includeFinance) {
+          for (const appt of patient.appointments) {
+            if (
+              appt.status !== AppointmentStatus.CANCELLED &&
+              appt.status !== AppointmentStatus.PENDING &&
+              appt.paymentStatus === 'PENDING' &&
+              !appt.patientPackageId
+            ) {
+              pendingFinanceCount += 1;
+              pendingFinanceCents += Number(appt.priceCents ?? 0);
+            }
+          }
+        }
+        const financeSummary = includeFinance
+          ? {
+              effectiveFeeCents,
+              billingPlan: patient.billingPlan ?? 'PER_SESSION',
+              pendingCount: pendingFinanceCount,
+              pendingCents: pendingFinanceCents,
+              activePackage: activePkg,
+            }
+          : null;
         return {
           id: patient.id,
           name: patient.name ?? 'Sem nome',
@@ -7073,28 +7289,37 @@ export class PanelService {
           birthDate: patient.birthDate ? toDateOnlyIso(patient.birthDate) : null,
           tags: Array.isArray(patient.tags) ? patient.tags : [],
           billingPlan: patient.billingPlan ?? 'PER_SESSION',
-          customSessionPriceCents:
-            patient.sessionFeeCents ?? patient.customSessionPriceCents ?? null,
-          sessionFeeCents:
-            patient.sessionFeeCents ?? patient.customSessionPriceCents ?? null,
+          customSessionPriceCents: includeFinance
+            ? (patient.sessionFeeCents ?? patient.customSessionPriceCents ?? null)
+            : null,
+          sessionFeeCents: includeFinance
+            ? (patient.sessionFeeCents ?? patient.customSessionPriceCents ?? null)
+            : null,
           feeUpdatedAt: patient.feeUpdatedAt
             ? patient.feeUpdatedAt.toISOString()
             : null,
-          scheduledFeeCents: patient.scheduledFeeCents ?? null,
+          scheduledFeeCents: includeFinance ? (patient.scheduledFeeCents ?? null) : null,
           scheduledFeeEffectiveDate: patient.scheduledFeeEffectiveDate
             ? toDateOnlyIso(patient.scheduledFeeEffectiveDate)
             : null,
-          feeAdjustmentDue: isFeeAdjustmentDue(patient),
+          feeAdjustmentDue: includeFinance ? isFeeAdjustmentDue(patient) : false,
           sendReminders: patient.sendReminders ?? true,
           notes: this.decryptClinicalNullable(patient.notes, professionalId),
           preferredModality: patient.preferredModality,
           waitingList: patient.waitingList ?? false,
           waitingListPreference: patient.waitingListPreference ?? null,
           needsReview: Boolean(patient.needsReview),
-          activePackage: activePackagesMap.get(patient.id) ?? null,
+          activePackage: includeFinance ? activePkg : null,
+          financeSummary,
           whatsappUrl: buildDirectWhatsAppUrl(patient.phone),
           sessionsCount,
+          completedSessionsCount,
           appointmentsCount: patient.appointments.length,
+          nextAppointmentAt: nextAppt ? nextAppt.startsAt.toISOString() : null,
+          nextAppointmentLabel: nextAppt
+            ? formatDateTimePtBr(nextAppt.startsAt, professional.timezone)
+            : null,
+          nextAppointmentStatus: nextAppt?.status ?? null,
           lastAppointmentAt: latest ? latest.startsAt.toISOString() : null,
           lastAppointmentLabel: latest
             ? formatDateTimePtBr(latest.startsAt, professional.timezone)
@@ -7825,7 +8050,9 @@ export class PanelService {
     const appointments = await this.prisma.appointment.findMany({
       where: {
         professionalId,
-        status: { not: AppointmentStatus.CANCELLED },
+        status: {
+          notIn: [AppointmentStatus.CANCELLED, AppointmentStatus.PENDING],
+        },
         startsAt: {
           gte: monthStart,
           lt: monthEnd,
@@ -7897,8 +8124,10 @@ export class PanelService {
         : isCoveredByPackage && appt.paymentStatus === 'PENDING'
           ? 'PAID'
           : appt.paymentStatus || 'PENDING';
+      const hasDefinedPrice = effectivePrice > 0;
       const isOverdue =
         !isCoveredByPackage &&
+        hasDefinedPrice &&
         paymentStatus === 'PENDING' &&
         (appt.status === AppointmentStatus.COMPLETED ||
           appt.endsAt.getTime() < now.getTime());
@@ -7969,6 +8198,9 @@ export class PanelService {
     if (appointment.status === AppointmentStatus.CANCELLED) {
       throw new PanelError('Não é possível gerar cobrança para uma consulta cancelada.', 400);
     }
+    if (appointment.status === AppointmentStatus.PENDING) {
+      throw new PanelError('Aprove o pedido antes de gerar cobrança via Pix.', 400);
+    }
     if (!appointment.patient) {
       throw new PanelError('Aprove o pedido e vincule um paciente antes de gerar cobrança.', 400);
     }
@@ -7984,6 +8216,7 @@ export class PanelService {
 
     const amountCents =
       appointment.priceCents ??
+      patient.sessionFeeCents ??
       patient.customSessionPriceCents ??
       professional.defaultSessionPriceCents ??
       0;
@@ -8133,6 +8366,9 @@ export class PanelService {
     if (appointment.status === AppointmentStatus.CANCELLED) {
       throw new PanelError('Não é possível registrar pagamento para consulta cancelada.', 400);
     }
+    if (appointment.status === AppointmentStatus.PENDING) {
+      throw new PanelError('Aprove o pedido antes de registrar o pagamento.', 400);
+    }
 
     let paidAtDate = new Date();
     if (input.paidAt && input.paidAt.trim().length > 0) {
@@ -8147,6 +8383,7 @@ export class PanelService {
 
     const effectivePrice =
       appointment.priceCents ??
+      appointment.patient?.sessionFeeCents ??
       appointment.patient?.customSessionPriceCents ??
       appointment.professional.defaultSessionPriceCents ??
       null;
@@ -8208,6 +8445,124 @@ export class PanelService {
 
     return {
       appointment: this.serializeAppointment(updated, appointment.professional),
+    };
+  }
+
+  async updateAppointmentPrice(
+    professionalId: string,
+    appointmentId: string,
+    priceCents: number,
+  ) {
+    if (!Number.isInteger(priceCents) || priceCents <= 0 || priceCents > 10_000_000) {
+      throw new PanelError('Informe um valor válido maior que zero.', 400);
+    }
+
+    const appointment = await this.prisma.appointment.findFirst({
+      where: {
+        id: appointmentId,
+        professionalId,
+      },
+      include: {
+        professional: true,
+        patient: true,
+      },
+    });
+
+    if (!appointment) {
+      throw new PanelError('Consulta não encontrada.', 404);
+    }
+    if (appointment.status === AppointmentStatus.CANCELLED) {
+      throw new PanelError(
+        'Não é possível definir valor para uma consulta cancelada.',
+        400,
+      );
+    }
+    if (appointment.status === AppointmentStatus.PENDING) {
+      throw new PanelError(
+        'Aprove o pedido antes de definir o valor no financeiro.',
+        400,
+      );
+    }
+    if (
+      appointment.patientPackageId ||
+      appointment.paymentMethod === 'PACKAGE'
+    ) {
+      throw new PanelError(
+        'Sessões vinculadas a pacote utilizam o valor do pacote e não podem ter o valor alterado individualmente.',
+        409,
+      );
+    }
+
+    const updated = await this.prisma.appointment.update({
+      where: { id: appointment.id, professionalId },
+      data: {
+        priceCents,
+      },
+      include: {
+        patient: true,
+      },
+    });
+
+    return {
+      appointment: this.serializeAppointment(updated, appointment.professional),
+    };
+  }
+
+  async getAppointmentReceipt(professionalId: string, appointmentId: string) {
+    const appointment = await this.prisma.appointment.findFirst({
+      where: {
+        id: appointmentId,
+        professionalId,
+      },
+      include: {
+        professional: true,
+        patient: true,
+      },
+    });
+
+    if (!appointment) {
+      throw new PanelError('Consulta não encontrada.', 404);
+    }
+    if (
+      appointment.status === AppointmentStatus.CANCELLED ||
+      appointment.status === AppointmentStatus.PENDING
+    ) {
+      throw new PanelError(
+        'Não é possível emitir recibo para esta consulta.',
+        400,
+      );
+    }
+    if (
+      appointment.patientPackageId ||
+      appointment.paymentMethod === 'PACKAGE'
+    ) {
+      throw new PanelError(
+        'Sessões vinculadas a pacote devem usar o recibo do pacote.',
+        409,
+      );
+    }
+    if (appointment.paymentStatus !== 'PAID') {
+      throw new PanelError(
+        'Registre o pagamento antes de emitir o recibo.',
+        409,
+      );
+    }
+    const amountCents = appointment.priceCents ?? 0;
+    if (!amountCents || amountCents <= 0) {
+      throw new PanelError(
+        'Defina um valor maior que zero para esta consulta antes de emitir o recibo.',
+        400,
+      );
+    }
+
+    return {
+      appointment: this.serializeAppointment(
+        appointment,
+        appointment.professional,
+      ),
+      amountCents,
+      amountFormatted: formatBrlCents(amountCents),
+      issuedAt: new Date().toISOString(),
     };
   }
 

@@ -1,24 +1,24 @@
 {
-  "generatedAt": "2026-12-27T17:58:16.838Z",
+  "generatedAt": "2026-12-30T15:31:39.563Z",
   "totals": {
-    "passed": 273,
-    "total": 273,
-    "suites": 44
+    "passed": 284,
+    "total": 284,
+    "suites": 45
   },
   "layers": {
     "unit": {
-      "passed": 247,
-      "total": 247,
-      "suites": 42
+      "passed": 255,
+      "total": 255,
+      "suites": 43
     },
     "integrationPg": {
-      "passed": 15,
-      "total": 15,
+      "passed": 16,
+      "total": 16,
       "suites": 1
     },
     "e2e": {
-      "passed": 11,
-      "total": 11,
+      "passed": 13,
+      "total": 13,
       "suites": 1
     }
   },
@@ -78,12 +78,21 @@
       "suites": 4
     },
     {
+      "id": "other-system-tests",
+      "label": "Outros testes de sistema",
+      "summary": "Demais verificações automatizadas adicionadas ao sistema.",
+      "layer": "unit",
+      "passed": 8,
+      "total": 8,
+      "suites": 1
+    },
+    {
       "id": "pg-integration",
       "label": "Concorrência, transações e travas no PostgreSQL real",
       "summary": "Sobreposição de horários, trava de sala, idempotência, fila transacional, estorno de pacotes e revisão de cadastro direto no banco.",
       "layer": "integrationPg",
-      "passed": 15,
-      "total": 15,
+      "passed": 16,
+      "total": 16,
       "suites": 1
     },
     {
@@ -91,8 +100,8 @@
       "label": "Fluxos completos no navegador (E2E)",
       "summary": "Agendamento público, login, agenda, prontuário, modo privacidade, financeiro anual, autoatendimento e checagem CSP em navegador real.",
       "layer": "e2e",
-      "passed": 11,
-      "total": 11,
+      "passed": 13,
+      "total": 13,
       "suites": 1
     }
   ]

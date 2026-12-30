@@ -1662,4 +1662,187 @@ describe('Onda 1A — Integração real PostgreSQL: concorrência, rollback e id
     expect(markOkRes.statusCode).toBe(200);
     expect(markOkRes.json().patient.needsReview).toBe(false);
   });
+
+  it('Scenario 16 (Real PG): Finance excludes PENDING, blocks Sem valor Pix/receipt, quick price updates & blocks PACKAGE, and Pedidos history works', async () => {
+    const { prof: professional, token } = await createAuthenticatedProfessional({
+      name: 'Dra UX Fin PG',
+      slugPrefix: 'ux-fin-pg',
+    });
+
+    await prisma.professional.update({
+      where: { id: professional.id },
+      data: {
+        requireBookingApproval: true,
+        defaultSessionPriceCents: null,
+        pixKey: 'ux-fin@vernapsi.com.br',
+        pixKeyType: 'EMAIL',
+        pixRecipientName: 'Dra UX Fin',
+        pixRecipientCity: 'SAO PAULO',
+      },
+    });
+
+    const pat = await prisma.patient.create({
+      data: {
+        professionalId: professional.id,
+        name: 'Paciente Fin PG',
+        phone: '11911112222',
+        email: 'pat-fin-pg@example.com',
+      },
+    });
+
+    const nowDt = DateTime.now().setZone(professional.timezone);
+    const monthIso = nowDt.toFormat('yyyy-MM');
+    const slotBase = nowDt.startOf('hour').minus({ hours: 2 });
+
+    // 1. Completed Sem valor session (priceCents: null)
+    const noPriceAppt = await prisma.appointment.create({
+      data: {
+        professionalId: professional.id,
+        patientId: pat.id,
+        startsAt: slotBase.toJSDate(),
+        endsAt: slotBase.plus({ minutes: 50 }).toJSDate(),
+        status: AppointmentStatus.COMPLETED,
+        modality: AppointmentModality.ONLINE,
+        priceCents: null,
+        paymentStatus: 'PENDING',
+      },
+    });
+
+    // 2. PENDING public booking request in same month
+    const pendingReq = await prisma.appointment.create({
+      data: {
+        professionalId: professional.id,
+        patientId: null,
+        requesterName: 'Pedido Pendente PG',
+        requesterPhone: '11933334444',
+        requesterEmail: 'pedido-pg@example.com',
+        requesterNotes: 'Prefiro online',
+        startsAt: nowDt.plus({ days: 2 }).set({ hour: 10, minute: 0, second: 0, millisecond: 0 }).toJSDate(),
+        endsAt: nowDt.plus({ days: 2 }).set({ hour: 10, minute: 50, second: 0, millisecond: 0 }).toJSDate(),
+        status: AppointmentStatus.PENDING,
+        modality: AppointmentModality.ONLINE,
+        priceCents: null,
+        paymentStatus: 'PENDING',
+      },
+    });
+
+    // 3. Package-covered session
+    const pkg = await prisma.patientPackage.create({
+      data: {
+        professionalId: professional.id,
+        patientId: pat.id,
+        name: 'Pacote PG 4x',
+        totalSessions: 4,
+        usedSessions: 1,
+        totalPriceCents: 60000,
+        paymentStatus: 'PAID',
+        paidAt: nowDt.toJSDate(),
+      },
+    });
+    const pkgAppt = await prisma.appointment.create({
+      data: {
+        professionalId: professional.id,
+        patientId: pat.id,
+        patientPackageId: pkg.id,
+        startsAt: slotBase.minus({ hours: 2 }).toJSDate(),
+        endsAt: slotBase.minus({ hours: 1, minutes: 10 }).toJSDate(),
+        status: AppointmentStatus.COMPLETED,
+        modality: AppointmentModality.ONLINE,
+        priceCents: 0,
+        paymentStatus: 'PAID',
+        paymentMethod: 'PACKAGE',
+        paidAt: nowDt.toJSDate(),
+      },
+    });
+
+    // Finance must exclude PENDING and not mark Sem valor as overdue
+    const finRes = await app.inject({
+      method: 'GET',
+      url: `/api/panel/finance?month=${monthIso}&paymentStatus=ALL`,
+      headers: buildHeaders(token),
+    });
+    expect(finRes.statusCode).toBe(200);
+    const finItems = finRes.json().items as Array<any>;
+    expect(finItems.some((i) => i.id === pendingReq.id)).toBe(false);
+    const noPriceRow = finItems.find((i) => i.id === noPriceAppt.id);
+    expect(noPriceRow).toBeDefined();
+    expect(noPriceRow.isOverdue).toBe(false);
+
+    // Pix blocked for Sem valor
+    const pixFail = await app.inject({
+      method: 'POST',
+      url: `/api/panel/appointments/${noPriceAppt.id}/pix`,
+      headers: buildHeaders(token),
+    });
+    expect(pixFail.statusCode).toBe(400);
+
+    // Quick price edit blocked on PACKAGE session (409)
+    const pkgPriceFail = await app.inject({
+      method: 'PATCH',
+      url: `/api/panel/appointments/${pkgAppt.id}/price`,
+      headers: buildHeaders(token),
+      payload: { priceCents: 15000 },
+    });
+    expect(pkgPriceFail.statusCode).toBe(409);
+
+    // Quick price edit succeeds on Sem valor session and unlocks Pix + Paid + Receipt
+    const setPriceRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/panel/appointments/${noPriceAppt.id}/price`,
+      headers: buildHeaders(token),
+      payload: { priceCents: 18500 },
+    });
+    expect(setPriceRes.statusCode).toBe(200);
+    expect(setPriceRes.json().appointment.priceCents).toBe(18500);
+
+    const pixOk = await app.inject({
+      method: 'POST',
+      url: `/api/panel/appointments/${noPriceAppt.id}/pix`,
+      headers: buildHeaders(token),
+    });
+    expect(pixOk.statusCode).toBe(200);
+
+    const payOk = await app.inject({
+      method: 'POST',
+      url: `/api/panel/appointments/${noPriceAppt.id}/pay`,
+      headers: buildHeaders(token),
+      payload: { paymentMethod: 'PIX' },
+    });
+    expect(payOk.statusCode).toBe(200);
+
+    const receiptOk = await app.inject({
+      method: 'GET',
+      url: `/api/panel/appointments/${noPriceAppt.id}/receipt`,
+      headers: buildHeaders(token),
+    });
+    expect(receiptOk.statusCode).toBe(200);
+    expect(receiptOk.json().amountCents).toBe(18500);
+
+    // Approve pending request with explicit priceCents and verify Pedidos history
+    const approveRes = await app.inject({
+      method: 'POST',
+      url: `/api/panel/appointments/${pendingReq.id}/approve`,
+      headers: buildHeaders(token),
+      payload: {
+        mode: 'create_patient',
+        patientName: 'Pedido Aprovado PG',
+        patientPhone: '11933334444',
+        patientEmail: 'pedido-pg@example.com',
+        priceCents: 22000,
+      },
+    });
+    expect(approveRes.statusCode).toBe(200);
+    expect(approveRes.json().appointment.priceCents).toBe(22000);
+
+    const historyRes = await app.inject({
+      method: 'GET',
+      url: '/api/panel/booking-requests?view=history',
+      headers: buildHeaders(token),
+    });
+    expect(historyRes.statusCode).toBe(200);
+    const histItem = historyRes.json().requests.find((r: any) => r.id === pendingReq.id);
+    expect(histItem).toBeDefined();
+    expect(histItem.decision).toBe('APPROVED');
+    expect(histItem.requester.email).toBe('pedido-pg@example.com');
+  });
 });

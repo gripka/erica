@@ -4,7 +4,17 @@ const E2E_SLUG = 'e2e-smoke-psi';
 const E2E_EMAIL = 'e2e-smoke@vernapsi-test.local';
 const E2E_PASSWORD = process.env.E2E_PASSWORD || 'VernaPsiE2E!2026';
 
+let cachedAuthCookies: Awaited<ReturnType<ReturnType<Page['context']>['cookies']>> | null = null;
+
 async function loginWithPassword(page: Page) {
+  if (cachedAuthCookies && cachedAuthCookies.length > 0) {
+    await page.context().addCookies(cachedAuthCookies);
+    await page.goto('/painel', { waitUntil: 'networkidle' });
+    if (await page.locator('#app-view').isVisible().catch(() => false)) {
+      return;
+    }
+    cachedAuthCookies = null;
+  }
   await page.goto('/login', { waitUntil: 'networkidle' });
   await page.click('#login-pwd-toggle');
   await page.fill('#login-pwd-email', E2E_EMAIL);
@@ -14,6 +24,7 @@ async function loginWithPassword(page: Page) {
     page.click('#login-pwd-submit'),
   ]);
   await page.waitForSelector('#app-view', { state: 'visible' });
+  cachedAuthCookies = await page.context().cookies();
 }
 
 test.describe('Onda 1C — Smoke E2E Playwright (5 fluxos críticos)', () => {
@@ -742,6 +753,204 @@ test.describe('Onda 1C — Smoke E2E Playwright (5 fluxos críticos)', () => {
 
     const recordedCsp = await page.evaluate(
       () => (window as unknown as { __cspRev: string[] }).__cspRev || [],
+    );
+    cspViolations.push(...recordedCsp);
+    expect(consoleErrors).toEqual([]);
+    expect(cspViolations).toEqual([]);
+  });
+
+  test('12) Agenda abre na data de hoje exata (1 dia padrão), Pacientes mantém toolbar em 1 linha e Financeiro define valor rápido', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    const cspViolations: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' && !msg.text().includes('favicon.ico')) {
+        consoleErrors.push(msg.text());
+      }
+    });
+    await page.addInitScript(() => {
+      (window as unknown as { __cspUx: string[] }).__cspUx = [];
+      document.addEventListener('securitypolicyviolation', (ev) => {
+        (window as unknown as { __cspUx: string[] }).__cspUx.push(ev.violatedDirective);
+      });
+    });
+
+    await page.setViewportSize({ width: 1280, height: 820 });
+    await loginWithPassword(page);
+    const origin = new URL(page.url()).origin;
+
+    // 1. Agenda opens on today's exact date in America/Sao_Paulo (no -1 day shift) and Dia opens in 1 dia default
+    const expectedTodayIso = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Sao_Paulo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+    const expectedDayMonth = `${expectedTodayIso.slice(8, 10)}/${expectedTodayIso.slice(5, 7)}`;
+
+    await page.goto('/painel/agenda', { waitUntil: 'networkidle' });
+    await expect(page.locator('#agenda-side-summary-date')).toContainText(expectedDayMonth, {
+      timeout: 15_000,
+    });
+    await page.click('#view-day-btn');
+    await expect(page.locator('#agenda-day-opts-label')).toContainText('1 dia');
+    await expect(page.locator('#day-appts-list .day-col-head-cell')).toHaveCount(1);
+    await expect(page.locator('#agenda-side-summary-date')).toContainText(expectedDayMonth);
+
+    // 2. Patients toolbar fits cleanly on a single desktop row (no select wrapping anomalously)
+    await page.goto('/painel/pacientes', { waitUntil: 'networkidle' });
+    await expect(page.locator('#patient-filter-review')).toBeVisible();
+    const toolbarBoxCheck = await page.evaluate(() => {
+      const ids = [
+        'patient-search',
+        'patient-filter-status',
+        'patient-filter-group',
+        'patient-filter-review',
+        'patient-cols-btn',
+      ];
+      const rects = ids.map((id) => {
+        const node = document.getElementById(id);
+        const r = node ? node.getBoundingClientRect() : null;
+        return r ? { id, top: Math.round(r.top), width: Math.round(r.width) } : null;
+      });
+      return rects;
+    });
+    const tops = toolbarBoxCheck.filter(Boolean).map((r) => r!.top);
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(8);
+
+    // 3. Finance: Sem valor session shows Definir valor (no Cobrar via Pix), quick edit unlocks Marcar como pago
+    const profRes = await page.request.patch('/api/panel/me', {
+      headers: { origin },
+      data: { defaultSessionPriceCents: null },
+    });
+    expect(profRes.ok()).toBeTruthy();
+
+    const patList = (await (await page.request.get('/api/panel/patients?pageSize=10')).json())
+      .patients as Array<{ id: string }>;
+    const patId = patList[0]?.id;
+    expect(patId).toBeTruthy();
+    await page.request.patch(`/api/panel/patients/${patId}`, {
+      headers: { origin },
+      data: { customSessionPriceCents: null, sessionFeeCents: null },
+    });
+
+    const createNoPrice = await page.request.post('/api/panel/appointments', {
+      headers: { origin },
+      data: {
+        patientId: patId,
+        date: expectedTodayIso,
+        time: '19:00',
+        durationMinutes: 50,
+        modality: 'ONLINE',
+        priceCents: null,
+      },
+    });
+    expect(createNoPrice.status()).toBe(201);
+    const noPriceId = (await createNoPrice.json()).appointment.id as string;
+
+    await page.goto('/painel/financeiro', { waitUntil: 'networkidle' });
+    const targetRow = page.locator(`#fin-tbody tr[data-appt-id="${noPriceId}"]`);
+    await expect(targetRow).toBeVisible({ timeout: 15_000 });
+    await expect(targetRow).toContainText('Sem valor');
+    await expect(targetRow.locator('button', { hasText: 'Cobrar via Pix' })).toHaveCount(0);
+    await targetRow.locator('button', { hasText: 'Definir valor' }).first().click();
+
+    await expect(page.locator('#quick-price-modal')).toBeVisible();
+    await page.fill('#qp-price', '19500');
+    const [priceResp] = await Promise.all([
+      page.waitForResponse(
+        (r) => r.url().includes(`/api/panel/appointments/${noPriceId}/price`) && r.request().method() === 'PATCH',
+      ),
+      page.click('#qp-save-btn'),
+    ]);
+    expect(priceResp.status()).toBe(200);
+
+    await expect(targetRow).toContainText('195,00', { timeout: 15_000 });
+    await expect(targetRow.locator('button', { hasText: 'Marcar como pago' })).toBeVisible();
+
+    const recordedCsp = await page.evaluate(
+      () => (window as unknown as { __cspUx: string[] }).__cspUx || [],
+    );
+    cspViolations.push(...recordedCsp);
+    expect(consoleErrors).toEqual([]);
+    expect(cspViolations).toEqual([]);
+  });
+
+  test('13. V50 screen architecture: navigation de-duplication, QHD 1440px multi-column layouts and mobile 390px zero-overflow', async ({ page }) => {
+    const consoleErrors: string[] = [];
+    const cspViolations: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(String(err)));
+    await page.addInitScript(() => {
+      (window as unknown as { __cspV50?: string[] }).__cspV50 = [];
+      window.addEventListener('securitypolicyviolation', (ev) => {
+        (window as unknown as { __cspV50?: string[] }).__cspV50?.push(
+          `${ev.violatedDirective}:${ev.blockedURI}`,
+        );
+      });
+    });
+
+    await loginWithPassword(page);
+
+    // 1. Wide desktop (1440x900): navigation de-duplication + fluid Agenda/Pacientes + 2-col Horários & Nova consulta
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/painel', { waitUntil: 'networkidle' });
+
+    await expect(page.locator('#sidebar a[data-tab="new-appointment"]')).toHaveCount(0);
+    await expect(page.locator('#new-appt-open-btn')).toBeVisible();
+    await expect(page.locator('#sidebar .sidebar-footer #logout-btn')).toBeVisible();
+    await expect(page.locator('.topbar-actions #logout-btn')).toHaveCount(0);
+    await expect(page.locator('#gcal-badge')).toHaveCount(0);
+    await expect(page.locator('#ovw-refresh-btn')).toHaveCount(0);
+
+    // Zero horizontal overflow on Meu Dia at 1440px
+    let overflowX = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflowX).toBeLessThanOrEqual(2);
+
+    // Agenda: mini-calendar + day panel + clinical radar visible, no + Novo button
+    await page.goto('/painel/agenda', { waitUntil: 'networkidle' });
+    await expect(page.locator('#agenda-new-btn')).toHaveCount(0);
+    await expect(page.locator('#agenda-side-radar-list')).toBeVisible();
+    await expect(page.locator('#agenda-gcal-status-pill')).toBeVisible();
+    overflowX = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflowX).toBeLessThanOrEqual(2);
+
+    // Pacientes: new default columns visible (Contato, Próxima sessão, Sessões, Financeiro / Plano, Situação)
+    await page.goto('/painel/pacientes', { waitUntil: 'networkidle' });
+    await expect(page.locator('#patients-thead')).toContainText('Contato');
+    await expect(page.locator('#patients-thead')).toContainText('Próxima sessão');
+    await expect(page.locator('#patients-thead')).toContainText('Financeiro / Plano');
+    overflowX = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflowX).toBeLessThanOrEqual(2);
+
+    // Nova consulta: compact 2. Quando with calculated end preview + right quick slots & context panel
+    await page.goto('/painel/nova-consulta', { waitUntil: 'networkidle' });
+    await expect(page.locator('#nc-end-preview')).toBeVisible();
+    await expect(page.locator('#nc-quick-slots-list')).toBeVisible();
+    await expect(page.locator('#nc-context-body')).toBeVisible();
+    overflowX = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflowX).toBeLessThanOrEqual(2);
+
+    // Horários e Bloqueios: single-line summary + 2-column weekly grid with right summary panel
+    await page.goto('/painel/horarios', { waitUntil: 'networkidle' });
+    await expect(page.locator('#occ-ai-brief')).toBeVisible();
+    await expect(page.locator('#avail-side-summary')).toBeVisible();
+    overflowX = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflowX).toBeLessThanOrEqual(2);
+
+    // 2. Mobile 390x844: zero horizontal overflow across key routes
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const route of ['/painel', '/painel/agenda', '/painel/pacientes', '/painel/horarios', '/painel/pedidos']) {
+      await page.goto(route, { waitUntil: 'networkidle' });
+      const mobOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(mobOverflow, `Mobile overflow on ${route}`).toBeLessThanOrEqual(2);
+    }
+
+    const recordedCsp = await page.evaluate(
+      () => (window as unknown as { __cspV50?: string[] }).__cspV50 || [],
     );
     cspViolations.push(...recordedCsp);
     expect(consoleErrors).toEqual([]);

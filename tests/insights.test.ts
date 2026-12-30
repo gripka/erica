@@ -653,8 +653,9 @@ describe('Operational Insights & Zero-Flash SSR Shell', () => {
       );
       // Finance actions header right-aligned class
       expect(panelRes.body).toContain('<th class="fin-th-actions">Ações</th>');
-      // Topbar Reconnect hidden when Google Calendar is already connected
-      expect(panelRes.body).toMatch(/id="topbar-gcal-reconnect-btn"[^>]*hidden/);
+      // Agenda Reconnect hidden when Google Calendar is already connected (removed from global topbar)
+      expect(panelRes.body).not.toContain('id="topbar-gcal-reconnect-btn"');
+      expect(panelRes.body).toMatch(/id="agenda-gcal-reconnect-btn"[^>]*hidden/);
       // Pending requests badge pre-rendered as 1 without hidden class
       expect(panelRes.body).toContain('id="nav-requests-badge" class="nav-badge" data-last-count="1">1<');
       // Finance month label pre-rendered (non-empty)
@@ -819,7 +820,8 @@ describe('Operational Insights & Zero-Flash SSR Shell', () => {
     });
     const occRes = await occSvc.getInsight(PROF_ID, 'occupancy', { now: nowEmpty });
     const occText = occRes.highlights.join(' ');
-    expect(occText).toContain('1 de 2 sessões (50%) teve falta ou cancelamento');
+    expect(occText).toContain('Capacidade aberta:');
+    expect(occText).not.toContain('falta ou cancelamento');
     expect(occText).not.toMatch(/mais cheio|mais movimentad|mais ocioso/i);
     expect(occRes.actions.length).toBeGreaterThan(0);
     expect(occRes.actions.some((a) => a.action === 'focus-weekday' || a.action === 'scroll-section')).toBe(true);
