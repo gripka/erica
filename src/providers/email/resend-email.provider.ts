@@ -41,6 +41,16 @@ export class ResendEmailProvider implements EmailProvider {
             subject: input.subject,
             ...(input.html ? { html: input.html } : {}),
             text: input.text,
+            ...(Array.isArray(input.attachments) && input.attachments.length > 0
+              ? {
+                  attachments: input.attachments.map((att) => ({
+                    filename: att.filename,
+                    content: Buffer.isBuffer(att.content)
+                      ? att.content.toString('base64')
+                      : att.content,
+                  })),
+                }
+              : {}),
           }),
           signal: controller.signal,
         },

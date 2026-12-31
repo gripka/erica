@@ -31,6 +31,7 @@ export interface SerializedPatientPackage {
   paymentStatus: string;
   paymentMethod: string | null;
   paidAt: string | null;
+  receitaSaudeReportedAt: string | null;
   notes: string | null;
   status: string;
   createdAt: string;
@@ -164,6 +165,9 @@ export class PackagesService {
       paymentStatus: pkg.paymentStatus ?? 'PENDING',
       paymentMethod: pkg.paymentMethod ?? null,
       paidAt: pkg.paidAt ? new Date(pkg.paidAt).toISOString() : null,
+      receitaSaudeReportedAt: pkg.receitaSaudeReportedAt
+        ? new Date(pkg.receitaSaudeReportedAt).toISOString()
+        : null,
       notes: pkg.notes ?? null,
       status: effectiveStatus,
       createdAt:

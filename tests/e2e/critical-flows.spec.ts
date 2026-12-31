@@ -295,10 +295,11 @@ test.describe('Onda 1C — Smoke E2E Playwright (5 fluxos críticos)', () => {
     await expect(sessionRow).toBeVisible();
     await sessionRow.click();
     await expect(page.locator('#appt-detail-modal')).toBeVisible();
+    await page.locator('#ad-tab-clinical').click();
     await expect(page.locator('#ad-presession')).toBeVisible();
 
     // Verify "Registrar evolução" is available WITHOUT marking COMPLETED first
-    const regEvoBtn = page.locator('#appt-detail-modal').getByRole('button', {
+    const regEvoBtn = page.locator('#ad-pane-clinical').getByRole('button', {
       name: /Registrar evolução|Nova evolução/i,
     });
     await expect(regEvoBtn).toBeVisible();
@@ -350,6 +351,8 @@ test.describe('Onda 1C — Smoke E2E Playwright (5 fluxos críticos)', () => {
     });
     await expect(page.locator('#pf-sessions-list .appt-row').first()).toBeVisible();
     await page.locator('#pf-sessions-list .appt-row').first().click();
+    await expect(page.locator('#appt-detail-modal')).toBeVisible();
+    await page.locator('#ad-tab-clinical').click();
     await expect(page.locator('#ad-presession .briefing-focus-callout .privacy-blur')).toContainText(
       focusMarker,
     );
@@ -487,7 +490,7 @@ test.describe('Onda 1C — Smoke E2E Playwright (5 fluxos críticos)', () => {
     await expect(sessionRow).toBeVisible();
     await sessionRow.click();
     await expect(page.locator('#appt-detail-modal')).toBeVisible();
-    await page.locator('#ad-body button', { hasText: 'Reagendar' }).click();
+    await page.locator('#ad-session-footer button', { hasText: /Remarcar|Reagendar/ }).click();
     await expect(page.locator('#reschedule-modal')).toBeVisible();
 
     await page.locator('#rs-modality').selectOption('ONLINE');
@@ -696,13 +699,22 @@ test.describe('Onda 1C — Smoke E2E Playwright (5 fluxos críticos)', () => {
     expect(enableRes.ok()).toBeTruthy();
 
     try {
-      // 1. Submit public booking as PENDING
+      // 1. Submit public booking as PENDING (pick first enabled day that actually has free slots)
       await page.goto(`/agendar/${E2E_SLUG}`, { waitUntil: 'networkidle' });
       await expect(page.locator('#cal-grid')).toBeVisible();
-      const dayBtn = page.locator('.cal-day:not(:disabled)').nth(1);
-      await dayBtn.click();
-      const slotBtn = page.locator('.slot-btn:not(:disabled)').first();
-      await slotBtn.click();
+      const enabledDays = page.locator('.cal-day:not(:disabled)');
+      const enabledCount = await enabledDays.count();
+      let pickedSlot = false;
+      for (let idx = 0; idx < Math.min(enabledCount, 8); idx += 1) {
+        await enabledDays.nth(idx).click();
+        await page.waitForTimeout(350);
+        if ((await page.locator('.slot-btn:not(:disabled)').count()) > 0) {
+          await page.locator('.slot-btn:not(:disabled)').first().click();
+          pickedSlot = true;
+          break;
+        }
+      }
+      expect(pickedSlot).toBe(true);
       await page.fill('#patient-name', 'Solicitante Publico E2E');
       await page.fill('#patient-phone', '11993334444');
       await page.fill('#patient-email', 'solicitante-e2e@example.com');
@@ -951,6 +963,271 @@ test.describe('Onda 1C — Smoke E2E Playwright (5 fluxos críticos)', () => {
 
     const recordedCsp = await page.evaluate(
       () => (window as unknown as { __cspV50?: string[] }).__cspV50 || [],
+    );
+    cspViolations.push(...recordedCsp);
+    expect(consoleErrors).toEqual([]);
+    expect(cspViolations).toEqual([]);
+  });
+
+  test('14. Pricing Simulator, Regional Anchor, Portfolio Adjustment & Patient Price History', async ({ page }) => {
+    const consoleErrors: string[] = [];
+    const cspViolations: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(String(err)));
+    await page.addInitScript(() => {
+      (window as unknown as { __cspV51?: string[] }).__cspV51 = [];
+      window.addEventListener('securitypolicyviolation', (ev) => {
+        (window as unknown as { __cspV51?: string[] }).__cspV51?.push(
+          `${ev.violatedDirective}:${ev.blockedURI}`,
+        );
+      });
+    });
+
+    await loginWithPassword(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/painel/financeiro', { waitUntil: 'networkidle' });
+
+    // Switch to Precificação e Reajuste
+    await page.click('#fin-subtab-pricing');
+    await expect(page.locator('#fin-subpane-pricing')).toBeVisible();
+    await expect(page.locator('#prc-recommended-value')).toBeVisible();
+
+    const beforeRec = (await page.locator('#prc-recommended-value').textContent()) || '';
+
+    // Update fixed costs and local average salary -> instant Raio-X recalculation
+    await page.fill('#prc-fixed-costs', '2.500,00');
+    await page.fill('#prc-desired-net', '8.000,00');
+    await page.fill('#prc-local-salary', '4.500,00');
+    await page.locator('#prc-local-salary').dispatchEvent('input');
+
+    const afterRec = (await page.locator('#prc-recommended-value').textContent()) || '';
+    expect(afterRec).not.toBe(beforeRec);
+    await expect(page.locator('#prc-ruler-host svg')).toBeVisible();
+    await expect(page.locator('#prc-decomp-svg-host svg')).toBeVisible();
+
+    // Save parameters to PostgreSQL
+    const [saveResp] = await Promise.all([
+      page.waitForResponse(
+        (r) => r.url().includes('/api/panel/finance/pricing-profile') && r.request().method() === 'PUT',
+      ),
+      page.click('#prc-save-profile-btn'),
+    ]);
+    expect(saveResp.status()).toBe(200);
+
+    // Select first active patient row in portfolio table and schedule adjustment
+    const firstRow = page.locator('#prc-portfolio-tbody tr').first();
+    await expect(firstRow).toBeVisible();
+    const targetPatientId = await firstRow.getAttribute('data-prc-patient-id');
+    expect(targetPatientId).toBeTruthy();
+
+    const rowChk = firstRow.locator('input[type="checkbox"]');
+    if (!(await rowChk.isChecked())) {
+      await rowChk.check();
+    }
+    const priceInput = firstRow.locator('input.prc-price-input');
+    await priceInput.fill('240,00');
+    await priceInput.dispatchEvent('input');
+
+    await expect(page.locator('#prc-sum-churn')).toContainText('%');
+
+    const [adjResp] = await Promise.all([
+      page.waitForResponse(
+        (r) => r.url().includes('/api/panel/finance/pricing/adjustments') && r.request().method() === 'POST',
+      ),
+      page.click('#prc-apply-portfolio-btn'),
+    ]);
+    expect(adjResp.status()).toBe(201);
+
+    // Open Histórico de Reajustes and mark aviso enviado
+    await page.click('#fin-subtab-history');
+    await expect(page.locator('#fin-subpane-history')).toBeVisible();
+    const firstHistRow = page.locator('#prc-hist-tbody tr').first();
+    await expect(firstHistRow).toBeVisible();
+    const markBtn = firstHistRow.locator('button', { hasText: 'Marcar aviso enviado' });
+    await expect(markBtn).toBeVisible();
+    const [notifyResp] = await Promise.all([
+      page.waitForResponse(
+        (r) => r.url().includes('/api/panel/finance/pricing/adjustments/') && r.request().method() === 'PATCH',
+      ),
+      markBtn.click(),
+    ]);
+    expect(notifyResp.status()).toBe(200);
+    await expect(firstHistRow).toContainText('Comunicado');
+
+    // Open patient profile ?aba=financeiro and verify Evolução do valor da sessão
+    await page.goto(`/painel/pacientes/${targetPatientId}?aba=financeiro`, { waitUntil: 'networkidle' });
+    await expect(page.locator('#pf-price-history-box')).toBeVisible();
+    await expect(page.locator('#pf-ph-scheduled-bar')).toBeVisible();
+    await expect(page.locator('#pf-ph-scheduled-text')).toContainText('240,00');
+
+    // Zero horizontal overflow at 1440px and 390px
+    let overflowX = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflowX).toBeLessThanOrEqual(2);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/painel/financeiro', { waitUntil: 'networkidle' });
+    await page.click('#fin-subtab-pricing');
+    await expect(page.locator('#fin-subpane-pricing')).toBeVisible();
+    overflowX = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflowX).toBeLessThanOrEqual(2);
+
+    const recordedCsp = await page.evaluate(
+      () => (window as unknown as { __cspV51?: string[] }).__cspV51 || [],
+    );
+    cspViolations.push(...recordedCsp);
+    expect(consoleErrors).toEqual([]);
+    expect(cspViolations).toEqual([]);
+  });
+
+  test('15) Modal de consulta por abas (Sessão | Financeiro | Clínico), CPF inline, Recibos emitidos e Receita Saúde', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    const cspViolations: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' && !msg.text().includes('favicon.ico')) {
+        consoleErrors.push(msg.text());
+      }
+    });
+    await page.addInitScript(() => {
+      (window as unknown as { __cspV52: string[] }).__cspV52 = [];
+      document.addEventListener('securitypolicyviolation', (ev) => {
+        (window as unknown as { __cspV52: string[] }).__cspV52.push(
+          `${ev.violatedDirective}:${ev.blockedURI}`,
+        );
+      });
+    });
+
+    await loginWithPassword(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const baseUrl = new URL(page.url()).origin;
+
+    // Create a patient WITHOUT CPF to test inline CPF resolution in the Financeiro tab
+    const uniquePhone = `119${String(Date.now()).slice(-8)}`;
+    const createPatRes = await page.request.post('/api/panel/patients', {
+      headers: { origin: baseUrl },
+      data: {
+        name: 'Paciente Modal Recibos E2E',
+        phone: uniquePhone,
+        email: 'modal.recibos.e2e@example.com',
+        sessionFeeCents: 21000,
+      },
+    });
+    expect(createPatRes.status()).toBe(201);
+    const createdPat = (await createPatRes.json()).patient;
+    expect(createdPat.id).toBeTruthy();
+
+    // Create a CONFIRMED session in the current month with R$ 210,00
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(Math.min(28, Math.max(1, now.getDate()))).padStart(2, '0');
+    const dateIso = `${y}-${m}-${day}`;
+    const createApptRes = await page.request.post('/api/panel/appointments', {
+      headers: {
+        origin: baseUrl,
+        'idempotency-key': `e2e-v52-${Date.now()}`,
+      },
+      data: {
+        patientId: createdPat.id,
+        date: dateIso,
+        time: '19:00',
+        durationMinutes: 50,
+        modality: 'ONLINE',
+        priceCents: 21000,
+      },
+    });
+    expect(createApptRes.status()).toBe(201);
+    const createdAppt = (await createApptRes.json()).appointment;
+
+    // Navigate to Financeiro and open the appointment detail modal by clicking the row
+    await page.goto('/painel/financeiro', { waitUntil: 'networkidle' });
+    const apptRow = page.locator(`#fin-tbody tr[data-appt-id="${createdAppt.id}"]`);
+    await expect(apptRow).toBeVisible({ timeout: 10_000 });
+    await apptRow.locator('.fin-cell-patient').click();
+
+    await expect(page.locator('#appt-detail-modal')).toBeVisible();
+    // Validate 3 clean tabs: Sessão | Financeiro | Clínico
+    await expect(page.locator('#ad-tab-session')).toBeVisible();
+    await expect(page.locator('#ad-tab-finance')).toBeVisible();
+    await expect(page.locator('#ad-tab-clinical')).toBeVisible();
+    await expect(page.locator('#ad-pane-session')).toBeVisible();
+    await expect(page.locator('#ad-finance-strip')).toBeVisible();
+
+    // Switch to Financeiro tab via inline Quitar button or tab click
+    await page.locator('#ad-tab-finance').click();
+    await expect(page.locator('#ad-pane-finance')).toBeVisible();
+
+    // Inline CPF guard must be visible because patient has no CPF yet
+    const cpfGuard = page.locator('#ad-pane-finance .rc-cpf-guard');
+    await expect(cpfGuard).toBeVisible();
+    await cpfGuard.locator('input').fill('52998224725');
+    const [cpfPatchResp] = await Promise.all([
+      page.waitForResponse(
+        (r) => r.url().includes(`/api/panel/patients/${createdPat.id}`) && r.request().method() === 'PATCH',
+      ),
+      cpfGuard.getByRole('button', { name: 'Salvar CPF' }).click(),
+    ]);
+    expect(cpfPatchResp.status()).toBe(200);
+    await expect(cpfGuard).toHaveCount(0);
+
+    // Mark session as paid inside the Financeiro tab
+    const [payResp] = await Promise.all([
+      page.waitForResponse(
+        (r) => r.url().includes(`/api/panel/appointments/${createdAppt.id}/pay`) && r.request().method() === 'POST',
+      ),
+      page.locator('#ad-fin-mark-paid-btn').click(),
+    ]);
+    expect(payResp.status()).toBe(200);
+
+    // Issue numbered receipt via modal button
+    const [recResp] = await Promise.all([
+      page.waitForResponse(
+        (r) => r.url().includes(`/api/panel/appointments/${createdAppt.id}/receipt`) && r.request().method() === 'GET',
+      ),
+      page.locator('#ad-fin-receipt-btn').click(),
+    ]);
+    expect(recResp.status()).toBe(200);
+    const recJson = await recResp.json();
+    expect(recJson.receipt.receiptNumber).toMatch(/^REC-\d{4}-\d{4}$/);
+    await expect(page.locator('#receipt-modal')).toBeVisible();
+    await expect(page.locator('#rc-number')).toHaveText(recJson.receipt.receiptNumber);
+    await page.locator('#rc-close').click();
+    await page.locator('#ad-close').click();
+
+    // Verify "Recibos emitidos" block in /painel/pacientes/:id?aba=financeiro
+    await page.goto(`/painel/pacientes/${createdPat.id}?aba=financeiro`, { waitUntil: 'networkidle' });
+    await expect(page.locator('#pf-receipts-box')).toBeVisible();
+    await expect(page.locator('#pf-receipts-list')).toContainText(recJson.receipt.receiptNumber);
+
+    // Verify "Falta no Receita Saúde" filter chip + toggle in Financeiro
+    await page.goto('/painel/financeiro', { waitUntil: 'networkidle' });
+    await page.locator('#fin-rs-pending-chip').click();
+    const rsBtn = page.locator(`button[data-rs-appt-id="${createdAppt.id}"]`);
+    await expect(rsBtn).toBeVisible({ timeout: 10_000 });
+    const [rsMarkResp] = await Promise.all([
+      page.waitForResponse(
+        (r) => r.url().includes('/api/panel/finance/receita-saude/mark') && r.request().method() === 'PATCH',
+      ),
+      rsBtn.click(),
+    ]);
+    expect(rsMarkResp.status()).toBe(200);
+    // After marking as reported, it disappears from the "Falta no Receita Saúde" pending filter
+    await expect(page.locator(`#fin-tbody tr[data-appt-id="${createdAppt.id}"]`)).toHaveCount(0);
+
+    // Zero horizontal overflow at 1440px and 390px
+    let overflowX = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflowX).toBeLessThanOrEqual(2);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/painel/financeiro', { waitUntil: 'networkidle' });
+    overflowX = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflowX).toBeLessThanOrEqual(2);
+
+    const recordedCsp = await page.evaluate(
+      () => (window as unknown as { __cspV52?: string[] }).__cspV52 || [],
     );
     cspViolations.push(...recordedCsp);
     expect(consoleErrors).toEqual([]);

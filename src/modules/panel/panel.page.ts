@@ -623,7 +623,7 @@ export function renderPanelPage(options?: {
   <meta name="robots" content="noindex, nofollow" />
   <title>${initialTitle}</title>${loginMetaTags}
   ${VERNAPSI_APP_HEAD_ASSETS}
-  <link rel="stylesheet" href="/panel-base.css?v=50" />
+  <link rel="stylesheet" href="/panel-base.css?v=52" />
   <link rel="stylesheet" href="/panel-motion.css?v=35" />
   <link rel="stylesheet" href="/panel-editor.css?v=1" />
   <script>
@@ -1729,7 +1729,13 @@ export function renderPanelPage(options?: {
         </div>
         ${clinicFinanceScopeToggleMarkup}
         <div id="fin-personal-pane">
+        <div id="fin-subtabs" class="fin-subtabs vm-segmented" role="tablist" aria-label="Seções do financeiro">
+          <button id="fin-subtab-cashflow" class="fin-subtab-btn active" type="button" role="tab" aria-selected="true" aria-controls="fin-subpane-cashflow" data-fin-subtab="cashflow">Lançamentos e Caixa</button>
+          <button id="fin-subtab-pricing" class="fin-subtab-btn" type="button" role="tab" aria-selected="false" aria-controls="fin-subpane-pricing" data-fin-subtab="pricing">Precificação e Reajuste</button>
+          <button id="fin-subtab-history" class="fin-subtab-btn" type="button" role="tab" aria-selected="false" aria-controls="fin-subpane-history" data-fin-subtab="history">Histórico de Reajustes</button>
+        </div>
 
+        <div id="fin-subpane-cashflow" role="tabpanel" aria-labelledby="fin-subtab-cashflow">
         <div class="metrics-grid metrics-grid-3">
           <div class="metric-card">
             <div class="metric-label">Recebido no mês</div>
@@ -1754,14 +1760,17 @@ export function renderPanelPage(options?: {
           emptyHeadline: 'Leitura comparativa de recebimentos e projeção do mês.',
         })}
 
-        <div class="filters">
+        <div class="filters fin-filters-bar">
           <div class="field">
             <label for="fin-filter-status">Situação do pagamento</label>
-            <div id="fin-status-tabs" class="fin-status-tabs vm-segmented" role="group" aria-label="Filtrar situação do pagamento">
-              <button type="button" class="fin-status-tab-btn active" data-fin-status="ALL" aria-pressed="true">Todas</button>
-              <button type="button" class="fin-status-tab-btn" data-fin-status="PENDING" aria-pressed="false">Pendentes</button>
-              <button type="button" class="fin-status-tab-btn" data-fin-status="PAID" aria-pressed="false">Pagas</button>
-              <button type="button" class="fin-status-tab-btn" data-fin-status="EXEMPT" aria-pressed="false">Isentas</button>
+            <div class="fin-filter-controls-row">
+              <div id="fin-status-tabs" class="fin-status-tabs vm-segmented" role="group" aria-label="Filtrar situação do pagamento">
+                <button type="button" class="fin-status-tab-btn active" data-fin-status="ALL" aria-pressed="true">Todas</button>
+                <button type="button" class="fin-status-tab-btn" data-fin-status="PENDING" aria-pressed="false">Pendentes</button>
+                <button type="button" class="fin-status-tab-btn" data-fin-status="PAID" aria-pressed="false">Pagas</button>
+                <button type="button" class="fin-status-tab-btn" data-fin-status="EXEMPT" aria-pressed="false">Isentas</button>
+              </div>
+              <button id="fin-rs-pending-chip" type="button" class="fin-rs-filter-chip" aria-pressed="false">Falta no Receita Saúde</button>
             </div>
             <select id="fin-filter-status" class="sr-only">
               <option value="ALL">Todas as situações</option>
@@ -1776,10 +1785,23 @@ export function renderPanelPage(options?: {
           </div>
         </div>
 
+        <div id="fin-batch-bar" class="fin-batch-bar hidden" role="region" aria-label="Ações em lote do paciente selecionado">
+          <div class="fin-batch-info">
+            <strong id="fin-batch-summary" class="privacy-blur tabular-nums"></strong>
+            <span id="fin-batch-recipient" class="item-meta privacy-blur"></span>
+          </div>
+          <div class="fin-batch-actions">
+            <button id="fin-batch-pix-btn" type="button" class="btn btn-secondary btn-sm">Cobrar Pix agrupado</button>
+            <button id="fin-batch-pay-btn" type="button" class="btn btn-primary btn-sm">Quitar e emitir recibo consolidado</button>
+            <button id="fin-batch-clear-btn" type="button" class="btn btn-secondary btn-sm">Limpar seleção</button>
+          </div>
+        </div>
+
         <div id="fin-scroll-wrap" class="table-scroll-wrap">
           <table class="patients-table finance-table">
             <thead>
               <tr>
+                <th class="fin-th-select"><span class="sr-only">Selecionar</span></th>
                 <th>Paciente</th>
                 <th>Data e horário</th>
                 <th>Valor</th>
@@ -1789,6 +1811,13 @@ export function renderPanelPage(options?: {
             </thead>
             <tbody id="fin-tbody"></tbody>
           </table>
+        </div>
+        <div id="fin-month-packages-card" class="fin-month-packages-card hidden">
+          <div class="fin-month-packages-head">
+            <h3 class="fin-month-packages-title">Pacotes do mês</h3>
+            <span class="item-meta">Marque o lançamento no Receita Saúde no pagamento do pacote para evitar dupla contagem.</span>
+          </div>
+          <div id="fin-month-packages-list" class="fin-month-packages-list"></div>
         </div>
         <div id="fin-empty" class="empty-state hidden">
           <span class="empty-state-icon" aria-hidden="true">
@@ -1815,6 +1844,399 @@ export function renderPanelPage(options?: {
           <div id="fin-rs-missing-cpf" class="fin-missing-cpf-box hidden"></div>
         </div>
         <p class="fin-fiscal-note">Relatório auxiliar para conferência e lançamento. Não substitui a emissão oficial do recibo no aplicativo Receita Saúde ou Carnê-Leão Web (e-CAC).</p>
+        </div>
+
+        <div id="fin-subpane-pricing" class="prc-pane hidden" role="tabpanel" aria-labelledby="fin-subtab-pricing">
+          <div class="prc-gov-grid" aria-label="Indicadores de governança de preços">
+            <div class="metric-card">
+              <div class="metric-label">Último reajuste da tabela</div>
+              <div id="prc-gov-last-global" class="metric-value tabular-nums">—</div>
+              <div id="prc-gov-last-global-sub" class="metric-sub">Nenhum registro formal ainda</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">Pacientes elegíveis (12m+)</div>
+              <div id="prc-gov-eligible" class="metric-value tabular-nums">0</div>
+              <div id="prc-gov-eligible-sub" class="metric-sub">Sem reajuste há 12 meses ou mais</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">Reajustes agendados</div>
+              <div id="prc-gov-scheduled" class="metric-value tabular-nums">0</div>
+              <div id="prc-gov-scheduled-sub" class="metric-sub">Com vigência futura ativa</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">Ocupação real (60d)</div>
+              <div id="prc-gov-occupancy" class="metric-value tabular-nums">0%</div>
+              <div id="prc-gov-occupancy-sub" class="metric-sub">Calculada a partir da sua grade</div>
+            </div>
+          </div>
+
+          <div class="prc-sim-grid">
+            <div class="prc-params-col">
+              <div class="prc-card">
+                <div class="prc-card-head">
+                  <h3 class="prc-card-title">1. Custos e sustentabilidade</h3>
+                  <span class="prc-card-tag">Pilar A</span>
+                </div>
+                <div class="prc-fields-grid">
+                  <div class="field">
+                    <label for="prc-fixed-costs">Custos fixos mensais (R$)</label>
+                    <input id="prc-fixed-costs" class="privacy-blur tabular-nums" type="text" inputmode="numeric" spellcheck="false" placeholder="1.800,00" />
+                  </div>
+                  <div class="field">
+                    <label for="prc-desired-net">Meta de renda líquida (R$/mês)</label>
+                    <input id="prc-desired-net" class="privacy-blur tabular-nums" type="text" inputmode="numeric" spellcheck="false" placeholder="6.000,00" />
+                  </div>
+                </div>
+                <details class="prc-breakdown-details">
+                  <summary>Detalhar composição dos custos fixos</summary>
+                  <div class="prc-breakdown-grid">
+                    <div class="field">
+                      <label for="prc-bd-room">Sala / sublocação (R$)</label>
+                      <input id="prc-bd-room" class="privacy-blur tabular-nums" type="text" inputmode="numeric" spellcheck="false" placeholder="0,00" />
+                    </div>
+                    <div class="field">
+                      <label for="prc-bd-crp">Anuidade CRP mensalizada (R$)</label>
+                      <input id="prc-bd-crp" class="privacy-blur tabular-nums" type="text" inputmode="numeric" spellcheck="false" placeholder="0,00" />
+                    </div>
+                    <div class="field">
+                      <label for="prc-bd-supervision">Supervisão clínica (R$)</label>
+                      <input id="prc-bd-supervision" class="privacy-blur tabular-nums" type="text" inputmode="numeric" spellcheck="false" placeholder="0,00" />
+                    </div>
+                    <div class="field">
+                      <label for="prc-bd-therapy">Terapia pessoal (R$)</label>
+                      <input id="prc-bd-therapy" class="privacy-blur tabular-nums" type="text" inputmode="numeric" spellcheck="false" placeholder="0,00" />
+                    </div>
+                    <div class="field">
+                      <label for="prc-bd-systems">Sistemas e internet (R$)</label>
+                      <input id="prc-bd-systems" class="privacy-blur tabular-nums" type="text" inputmode="numeric" spellcheck="false" placeholder="0,00" />
+                    </div>
+                    <div class="field">
+                      <label for="prc-bd-other">Outros custos fixos (R$)</label>
+                      <input id="prc-bd-other" class="privacy-blur tabular-nums" type="text" inputmode="numeric" spellcheck="false" placeholder="0,00" />
+                    </div>
+                  </div>
+                </details>
+                <div class="prc-fields-grid prc-fields-grid-3">
+                  <div class="field">
+                    <label for="prc-tax-rate">Imposto efetivo (%)</label>
+                    <input id="prc-tax-rate" class="tabular-nums" type="text" inputmode="decimal" spellcheck="false" placeholder="15,0" />
+                  </div>
+                  <div class="field">
+                    <label for="prc-weekly-hours">Horas clínicas/sem</label>
+                    <input id="prc-weekly-hours" class="tabular-nums" type="number" min="1" max="70" value="25" />
+                  </div>
+                  <div class="field">
+                    <label for="prc-session-dur">Sessão (min)</label>
+                    <input id="prc-session-dur" class="tabular-nums" type="number" min="15" max="180" value="50" />
+                  </div>
+                  <div class="field">
+                    <label for="prc-non-clinical-mins">Prontuário/sessão (min)</label>
+                    <input id="prc-non-clinical-mins" class="tabular-nums" type="number" min="0" max="120" value="15" />
+                  </div>
+                  <div class="field">
+                    <label for="prc-working-months">Meses úteis/ano</label>
+                    <input id="prc-working-months" class="tabular-nums" type="number" min="1" max="12" value="11" />
+                  </div>
+                  <div class="field">
+                    <label for="prc-paid-months">Meses remunerados</label>
+                    <input id="prc-paid-months" class="tabular-nums" type="number" min="1" max="16" value="13" />
+                  </div>
+                </div>
+                <div class="prc-inline-toggle-row">
+                  <label class="check-row prc-compact-check" for="prc-use-real-loss">
+                    <input id="prc-use-real-loss" type="checkbox" checked />
+                    <span id="prc-real-loss-hint">Usar taxa real de faltas e cancelamentos (90d)</span>
+                  </label>
+                  <div id="prc-custom-loss-wrap" class="prc-inline-num-field hidden">
+                    <label for="prc-custom-loss">Perda (%)</label>
+                    <input id="prc-custom-loss" class="tabular-nums" type="text" inputmode="decimal" spellcheck="false" placeholder="10,0" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="prc-card">
+                <div class="prc-card-head">
+                  <h3 class="prc-card-title">2. Praça local e poder de compra</h3>
+                  <span class="prc-card-tag">Pilar B</span>
+                </div>
+                <div class="field">
+                  <label for="prc-region-select">Região de referência</label>
+                  <select id="prc-region-select"></select>
+                  <div id="prc-region-source" class="item-meta prc-source-note"></div>
+                </div>
+                <div class="prc-fields-grid">
+                  <div class="field">
+                    <label for="prc-region-label">Cidade ou praça atendida</label>
+                    <input id="prc-region-label" type="text" maxlength="120" lang="pt-BR" placeholder="Ex.: Interior SP" />
+                  </div>
+                  <div class="field">
+                    <label for="prc-local-salary">Média salarial local (R$)</label>
+                    <input id="prc-local-salary" class="tabular-nums" type="text" inputmode="numeric" spellcheck="false" placeholder="3.225,00" />
+                  </div>
+                </div>
+                <div class="prc-fields-grid prc-fields-grid-3">
+                  <div class="field">
+                    <label for="prc-audience-mult">Renda do público</label>
+                    <select id="prc-audience-mult">
+                      <option value="10000">1,0x média local</option>
+                      <option value="12500">1,25x média local</option>
+                      <option value="15000" selected>1,5x média local</option>
+                      <option value="20000">2,0x média local</option>
+                      <option value="25000">2,5x média local</option>
+                      <option value="30000">3,0x média local</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="prc-therapy-share">Comprometimento (%)</label>
+                    <input id="prc-therapy-share" class="tabular-nums" type="text" inputmode="decimal" spellcheck="false" placeholder="10,0" />
+                  </div>
+                  <div class="field">
+                    <label for="prc-social-slots">Vagas sociais</label>
+                    <input id="prc-social-slots" class="tabular-nums" type="number" min="0" max="40" value="2" />
+                  </div>
+                </div>
+                <div class="prc-inline-toggle-row">
+                  <label class="check-row prc-compact-check" for="prc-use-real-online">
+                    <input id="prc-use-real-online" type="checkbox" checked />
+                    <span id="prc-real-online-hint">Usar proporção real Online x Presencial (90d)</span>
+                  </label>
+                  <div id="prc-manual-online-wrap" class="prc-inline-num-field hidden">
+                    <label for="prc-manual-online-pct">Online (%)</label>
+                    <input id="prc-manual-online-pct" class="tabular-nums" type="number" min="0" max="100" value="50" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="prc-card">
+                <div class="prc-card-head">
+                  <h3 class="prc-card-title">3. Índice de reajuste e arredondamento</h3>
+                  <span class="prc-card-tag">Pilar D</span>
+                </div>
+                <div class="prc-fields-grid prc-fields-grid-3">
+                  <div class="field">
+                    <label for="prc-inflation-index">Índice base</label>
+                    <select id="prc-inflation-index">
+                      <option value="IPCA_12M">IPCA 12m (4,80%)</option>
+                      <option value="INPC_12M">INPC 12m (4,70%)</option>
+                      <option value="CUSTOM">Personalizado</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="prc-custom-inflation">Taxa anual (%)</label>
+                    <input id="prc-custom-inflation" class="tabular-nums" type="text" inputmode="decimal" spellcheck="false" placeholder="4,8" />
+                  </div>
+                  <div class="field">
+                    <label for="prc-rounding-step">Arredondar em</label>
+                    <select id="prc-rounding-step">
+                      <option value="100">R$ 1</option>
+                      <option value="500" selected>R$ 5</option>
+                      <option value="1000">R$ 10</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="prc-params-footer">
+                  <span id="prc-profile-status" class="item-meta" role="status" aria-live="polite"></span>
+                  <button id="prc-save-profile-btn" class="btn btn-secondary btn-sm" type="button">Salvar parâmetros</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="prc-xray-col">
+              <div class="prc-card prc-hero-card">
+                <div class="prc-hero-top">
+                  <div>
+                    <div class="prc-hero-kicker">Valor recomendado por sessão</div>
+                    <div class="prc-hero-price-row">
+                      <strong id="prc-recommended-value" class="prc-hero-price privacy-blur tabular-nums">R$ 0,00</strong>
+                      <span id="prc-primary-driver-badge" class="badge">Referência local</span>
+                    </div>
+                  </div>
+                  <button id="prc-apply-global-btn" class="btn btn-primary btn-sm" type="button">Aplicar como novo valor padrão</button>
+                </div>
+
+                <div class="prc-tiers-grid">
+                  <div class="prc-tier-box">
+                    <span class="prc-tier-label">Cota social</span>
+                    <strong id="prc-tier-social" class="prc-tier-val privacy-blur tabular-nums">R$ 0,00</strong>
+                    <span class="prc-tier-sub">Referência acessível</span>
+                  </div>
+                  <div class="prc-tier-box is-highlight">
+                    <span class="prc-tier-label">Particular praça</span>
+                    <strong id="prc-tier-local" class="prc-tier-val privacy-blur tabular-nums">R$ 0,00</strong>
+                    <span class="prc-tier-sub">Aderente ao público</span>
+                  </div>
+                  <div class="prc-tier-box">
+                    <span class="prc-tier-label">Especialista</span>
+                    <strong id="prc-tier-specialist" class="prc-tier-val privacy-blur tabular-nums">R$ 0,00</strong>
+                    <span class="prc-tier-sub">Alta demanda / nicho</span>
+                  </div>
+                </div>
+
+                <div class="prc-ruler-block">
+                  <div class="prc-subhead">Régua comparativa</div>
+                  <div id="prc-ruler-host" class="prc-ruler-host" aria-label="Comparativo entre piso, ticket atual, praça e recomendado"></div>
+                </div>
+              </div>
+
+              <div class="prc-card">
+                <div class="prc-card-head">
+                  <h3 class="prc-card-title">Decomposição de cada sessão</h3>
+                  <span id="prc-demand-pill" class="badge">Demanda equilibrada</span>
+                </div>
+                <div id="prc-decomp-svg-host" class="prc-decomp-svg-host" aria-hidden="true"></div>
+                <div class="prc-decomp-grid">
+                  <div class="prc-decomp-item">
+                    <span class="prc-decomp-label"><span class="prc-dot is-fixed" aria-hidden="true"></span>Custos fixos</span>
+                    <strong id="prc-decomp-fixed" class="prc-decomp-val privacy-blur tabular-nums">R$ 0,00</strong>
+                  </div>
+                  <div class="prc-decomp-item">
+                    <span class="prc-decomp-label"><span class="prc-dot is-tax" aria-hidden="true"></span>Impostos</span>
+                    <strong id="prc-decomp-tax" class="prc-decomp-val privacy-blur tabular-nums">R$ 0,00</strong>
+                  </div>
+                  <div class="prc-decomp-item">
+                    <span class="prc-decomp-label"><span class="prc-dot is-prov" aria-hidden="true"></span>Férias e 13º</span>
+                    <strong id="prc-decomp-provision" class="prc-decomp-val privacy-blur tabular-nums">R$ 0,00</strong>
+                  </div>
+                  <div class="prc-decomp-item">
+                    <span class="prc-decomp-label"><span class="prc-dot is-net" aria-hidden="true"></span>Líquido por sessão</span>
+                    <strong id="prc-decomp-net" class="prc-decomp-val privacy-blur tabular-nums">R$ 0,00</strong>
+                  </div>
+                </div>
+                <div class="prc-decomp-foot">
+                  <div class="prc-decomp-foot-stat">
+                    <span>Ganho líquido real por hora total trabalhada</span>
+                    <strong id="prc-decomp-hourly" class="privacy-blur tabular-nums">R$ 0,00/h</strong>
+                  </div>
+                  <div class="prc-decomp-foot-stat">
+                    <span>Capacidade sustentável de vagas sociais</span>
+                    <strong id="prc-decomp-social-cap" class="tabular-nums">0 vagas</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="prc-card">
+                <div class="prc-card-head">
+                  <h3 class="prc-card-title">Diagnóstico objetivo</h3>
+                </div>
+                <div id="prc-diagnostics-list" class="prc-diagnostics-list"></div>
+                <p class="prc-ethics-note">Este simulador é uma ferramenta de apoio à sua decisão financeira e autonomia profissional. Não substitui seu critério ético nem representa tabela obrigatória.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="prc-card prc-portfolio-card">
+            <div class="prc-portfolio-head">
+              <div>
+                <h3 class="prc-card-title">Simulação de reajuste da carteira ativa</h3>
+                <p class="item-meta prc-portfolio-sub">Pacientes com reajuste há menos de 12 meses vêm desmarcados por padrão para evitar sobrecarga.</p>
+              </div>
+              <div class="prc-portfolio-controls">
+                <div class="field prc-ctrl-inline">
+                  <label for="prc-eff-date">Data de vigência</label>
+                  <div class="date-field-wrap">
+                    <input id="prc-eff-date" type="text" inputmode="numeric" maxlength="10" spellcheck="false" placeholder="dd/mm/aaaa" autocomplete="off" />
+                    <button class="date-cal-btn" type="button" data-date-btn="prc-eff-date" aria-label="Abrir calendário"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
+                  </div>
+                </div>
+                <div class="field prc-ctrl-inline">
+                  <label for="prc-basis-select">Base do reajuste</label>
+                  <select id="prc-basis-select">
+                    <option value="INFLATION">Reposição inflacionária</option>
+                    <option value="COST_FLOOR">Sustentabilidade de custos</option>
+                    <option value="LOCAL_BENCHMARK">Referência da praça</option>
+                    <option value="SOCIAL_AGREEMENT">Acordo social</option>
+                    <option value="MANUAL">Ajuste manual</option>
+                  </select>
+                </div>
+                <label class="check-row prc-compact-check" for="prc-update-future-chk">
+                  <input id="prc-update-future-chk" type="checkbox" checked />
+                  <span>Atualizar sessões futuras não pagas a partir da vigência</span>
+                </label>
+              </div>
+            </div>
+
+            <div id="prc-portfolio-scroll" class="table-scroll-wrap">
+              <table class="patients-table prc-portfolio-table">
+                <thead>
+                  <tr>
+                    <th class="prc-th-chk"><input id="prc-select-all-chk" type="checkbox" aria-label="Selecionar todos os pacientes" /></th>
+                    <th>Paciente</th>
+                    <th>Valor atual</th>
+                    <th>Tempo no valor</th>
+                    <th>Novo valor (R$)</th>
+                    <th>Variação</th>
+                    <th>Observação</th>
+                  </tr>
+                </thead>
+                <tbody id="prc-portfolio-tbody"></tbody>
+              </table>
+            </div>
+            <div id="prc-portfolio-empty" class="empty-state hidden">
+              <div class="empty-state-title">Nenhum paciente ativo encontrado para simulação.</div>
+              <div class="empty-state-sub">Cadastre pacientes ativos para simular reajustes e evasão tolerável.</div>
+            </div>
+
+            <div class="prc-summary-bar">
+              <div class="prc-summary-stats">
+                <div class="prc-summary-stat">
+                  <span class="prc-summary-label">Aumento projetado no mês</span>
+                  <strong id="prc-sum-gain" class="prc-summary-val privacy-blur tabular-nums">R$ 0,00</strong>
+                </div>
+                <div class="prc-summary-stat">
+                  <span class="prc-summary-label">Evasão tolerável</span>
+                  <strong id="prc-sum-churn" class="prc-summary-val tabular-nums">0% (até 0 pacientes)</strong>
+                </div>
+              </div>
+              <div class="prc-summary-actions">
+                <button id="prc-open-notice-btn" class="btn btn-secondary btn-sm" type="button">Gerar aviso (30 dias)</button>
+                <button id="prc-apply-portfolio-btn" class="btn btn-primary btn-sm" type="button">Aplicar / Agendar reajuste</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="fin-subpane-history" class="prc-pane hidden" role="tabpanel" aria-labelledby="fin-subtab-history">
+          <div class="prc-hist-toolbar">
+            <div class="field">
+              <label for="prc-hist-year">Ano</label>
+              <select id="prc-hist-year" class="tabular-nums"></select>
+            </div>
+            <div class="field">
+              <label for="prc-hist-scope">Escopo</label>
+              <select id="prc-hist-scope">
+                <option value="ALL">Todos</option>
+                <option value="GLOBAL">Tabela padrão</option>
+                <option value="PATIENT">Por paciente</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="prc-hist-patient">Paciente</label>
+              <select id="prc-hist-patient" class="privacy-blur">
+                <option value="">Todos os pacientes</option>
+              </select>
+            </div>
+          </div>
+          <div id="prc-hist-scroll" class="table-scroll-wrap">
+            <table class="patients-table prc-hist-table">
+              <thead>
+                <tr>
+                  <th>Decisão</th>
+                  <th>Escopo / Paciente</th>
+                  <th>Valor</th>
+                  <th>Base</th>
+                  <th>Vigência</th>
+                  <th>Situação</th>
+                  <th class="fin-th-actions">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="prc-hist-tbody"></tbody>
+            </table>
+          </div>
+          <div id="prc-hist-empty" class="empty-state hidden">
+            <div class="empty-state-title">Nenhum reajuste registrado para este filtro.</div>
+            <div class="empty-state-sub">Alterações no valor padrão e reajustes agendados ou aplicados aparecerão aqui.</div>
+          </div>
+        </div>
         </div>
         ${clinicFinancePaneMarkup}
       </section>
@@ -2030,6 +2452,10 @@ export function renderPanelPage(options?: {
                       <label for="pf-fin-guardian-rel">Grau de parentesco</label>
                       <input id="pf-fin-guardian-rel" type="text" maxlength="60" lang="pt-BR" spellcheck="true" placeholder="Ex.: Mãe, Pai, Cônjuge, Responsável legal" />
                     </div>
+                    <div class="field pf-fin-guardian-email-field">
+                      <label for="pf-fin-guardian-email">E-mail do pagador (opcional)</label>
+                      <input id="pf-fin-guardian-email" type="email" maxlength="160" spellcheck="false" placeholder="Usado para cobranças Pix e recibos em PDF" />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -2121,6 +2547,44 @@ export function renderPanelPage(options?: {
             </form>
 
             <div id="pf-pane-sessions" class="form-block hidden" style="margin-bottom:0;">
+              <div id="pf-price-history-box" class="pf-price-history-box hidden">
+                <div class="section-header pf-ph-head">
+                  <div>
+                    <h3 class="form-block-title pf-ph-title">Evolução do valor da sessão</h3>
+                    <p class="item-meta pf-ph-sub">Controle de vigência e histórico formal de reajustes deste paciente.</p>
+                  </div>
+                </div>
+                <div class="pf-ph-metrics">
+                  <div class="pf-ph-metric">
+                    <span class="pf-ph-label">Valor vigente</span>
+                    <strong id="pf-ph-current" class="pf-ph-val privacy-blur tabular-nums">—</strong>
+                  </div>
+                  <div class="pf-ph-metric">
+                    <span class="pf-ph-label">Último reajuste</span>
+                    <strong id="pf-ph-last" class="pf-ph-val tabular-nums">—</strong>
+                  </div>
+                  <div class="pf-ph-metric">
+                    <span class="pf-ph-label">Próxima janela (12m)</span>
+                    <strong id="pf-ph-next" class="pf-ph-val tabular-nums">—</strong>
+                  </div>
+                </div>
+                <div id="pf-ph-scheduled-bar" class="pf-ph-scheduled-bar hidden">
+                  <span id="pf-ph-scheduled-text" class="privacy-blur"></span>
+                  <button id="pf-ph-mark-notified-btn" class="btn btn-secondary btn-sm" type="button">Marcar aviso enviado</button>
+                </div>
+                <div id="pf-ph-list" class="pf-ph-list"></div>
+              </div>
+
+              <div id="pf-receipts-box" class="pf-receipts-box hidden">
+                <div class="section-header pf-rc-head">
+                  <div>
+                    <h3 class="form-block-title pf-rc-title">Recibos emitidos</h3>
+                    <p class="item-meta pf-rc-sub">Histórico numerado de recibos avulsos, mensais consolidados e de pacotes.</p>
+                  </div>
+                </div>
+                <div id="pf-receipts-list" class="pf-receipts-list"></div>
+              </div>
+
               <div id="pf-packages-box" style="padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--border);">
                 <div class="section-header" style="margin-bottom:10px;">
                   <div>
@@ -3227,38 +3691,68 @@ export function renderPanelPage(options?: {
     </nav>
   </div>
 
-  <!-- MODAL: DETALHE DA CONSULTA -->
-  <div id="appt-detail-modal" class="modal-backdrop hidden">
-    <div class="modal-card">
-      <div class="section-header" style="margin-bottom:10px;">
-        <h2 class="section-title">Detalhes da consulta</h2>
-        <button id="ad-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
+  <!-- MODAL: DETALHE DA CONSULTA (v52 redesign por abas) -->
+  <div id="appt-detail-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ad-modal-title">
+    <div class="modal-card ad-modal-card">
+      <div class="ad-modal-topbar">
+        <div class="ad-modal-head-main">
+          <h2 id="ad-modal-title" class="sr-only">Detalhes da consulta</h2>
+          <div id="ad-summary" class="ad-summary-compact"></div>
+        </div>
+        <div class="ad-modal-head-actions">
+          <a id="ad-head-meet-btn" class="btn btn-primary btn-sm hidden" href="#" target="_blank" rel="noopener noreferrer">Abrir Meet</a>
+          <button id="ad-close" class="btn btn-secondary btn-sm modal-close-btn" type="button" aria-label="Fechar detalhes da consulta">&times;</button>
+        </div>
       </div>
+
       <div id="ad-error" class="alert alert-error"></div>
-      <div id="ad-summary" class="ad-summary"></div>
-      <div id="ad-presession" class="presession-box hidden"></div>
-      <div id="ad-body" class="ad-sections"></div>
-      <div class="ad-section">
-        <button id="ad-transcript-toggle" class="ad-transcript-toggle" type="button" aria-expanded="false">
-          <span>Transcrição / Conteúdo da sessão</span>
-          <span style="display:inline-flex;align-items:center;gap:6px;">
-            <span id="ad-transcript-badge" class="badge">Vazia</span>
-            <svg class="ad-transcript-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-          </span>
-        </button>
-        <div id="ad-transcript-panel" class="ad-transcript-panel">
-          <div class="ad-transcript-inner">
-            <div class="ad-transcript-tools">
-              <span class="item-meta" style="font-size:0.78rem;">Conteúdo salvo de forma criptografada nesta consulta.</span>
-              <button id="ad-transcript-upload-btn" class="btn btn-secondary btn-sm" type="button">Carregar .txt / .vtt</button>
-              <input id="ad-transcript-file" class="hidden" type="file" accept=".txt,.vtt,text/plain,text/vtt" />
-            </div>
-            <label for="ad-transcript-input" class="ad-transcript-label">Transcrição ou notas da sessão</label>
-            <textarea id="ad-transcript-input" class="ad-transcript-textarea privacy-blur" rows="6" maxlength="120000" lang="pt-BR" spellcheck="true" placeholder="Cole aqui a transcrição ou notas brutas desta sessão..."></textarea>
-            <div id="ad-transcript-msg" class="alert" style="margin-bottom:0;"></div>
-            <div class="ad-actions-row">
-              <button id="ad-transcript-save-btn" class="btn btn-primary btn-sm" type="button">Salvar transcrição</button>
-              <button id="ad-transcript-to-evo-btn" class="btn btn-secondary btn-sm" type="button">Enviar para evolução clínica</button>
+      <div id="ad-gcal-conflict" class="ad-gcal-conflict-slot hidden"></div>
+
+      <div id="ad-tabs" class="ad-tabs vm-segmented" role="tablist" aria-label="Seções da consulta">
+        <button id="ad-tab-session" class="ad-tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="ad-pane-session" data-ad-tab="session">Sessão</button>
+        <button id="ad-tab-finance" class="ad-tab-btn" type="button" role="tab" aria-selected="false" aria-controls="ad-pane-finance" data-ad-tab="finance">Financeiro</button>
+        <button id="ad-tab-clinical" class="ad-tab-btn" type="button" role="tab" aria-selected="false" aria-controls="ad-pane-clinical" data-ad-tab="clinical">Clínico</button>
+      </div>
+
+      <div id="ad-body" class="ad-tab-body">
+        <div id="ad-pane-session" class="ad-pane" role="tabpanel" aria-labelledby="ad-tab-session">
+          <div id="ad-session-notes" class="ad-info-line hidden"></div>
+          <div id="ad-session-contact" class="ad-info-line hidden"></div>
+          <div id="ad-reminder-row" class="ad-reminder-strip hidden"></div>
+          <div id="ad-finance-strip" class="ad-finance-strip hidden"></div>
+          <div id="ad-session-footer" class="ad-session-footer"></div>
+        </div>
+
+        <div id="ad-pane-finance" class="ad-pane hidden" role="tabpanel" aria-labelledby="ad-tab-finance">
+          <div id="ad-fin-content" class="ad-fin-content"></div>
+        </div>
+
+        <div id="ad-pane-clinical" class="ad-pane hidden" role="tabpanel" aria-labelledby="ad-tab-clinical">
+          <div id="ad-presession" class="presession-box hidden"></div>
+          <div id="ad-clinical-shortcuts" class="ad-actions-row ad-clinical-shortcuts"></div>
+          <div class="ad-section ad-transcript-block">
+            <button id="ad-transcript-toggle" class="ad-transcript-toggle" type="button" aria-expanded="false">
+              <span>Transcrição / Conteúdo da sessão</span>
+              <span class="ad-transcript-toggle-meta">
+                <span id="ad-transcript-badge" class="badge">Vazia</span>
+                <svg class="ad-transcript-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </span>
+            </button>
+            <div id="ad-transcript-panel" class="ad-transcript-panel">
+              <div class="ad-transcript-inner">
+                <div class="ad-transcript-tools">
+                  <span class="item-meta">Conteúdo salvo de forma criptografada nesta consulta.</span>
+                  <button id="ad-transcript-upload-btn" class="btn btn-secondary btn-sm" type="button">Carregar .txt / .vtt</button>
+                  <input id="ad-transcript-file" class="hidden" type="file" accept=".txt,.vtt,text/plain,text/vtt" />
+                </div>
+                <label for="ad-transcript-input" class="ad-transcript-label">Transcrição ou notas da sessão</label>
+                <textarea id="ad-transcript-input" class="ad-transcript-textarea privacy-blur" rows="5" maxlength="120000" lang="pt-BR" spellcheck="true" placeholder="Cole aqui a transcrição ou notas brutas desta sessão..."></textarea>
+                <div id="ad-transcript-msg" class="alert"></div>
+                <div class="ad-actions-row">
+                  <button id="ad-transcript-save-btn" class="btn btn-primary btn-sm" type="button">Salvar transcrição</button>
+                  <button id="ad-transcript-to-evo-btn" class="btn btn-secondary btn-sm" type="button">Enviar para evolução clínica</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -3366,18 +3860,20 @@ export function renderPanelPage(options?: {
   <div id="pix-charge-modal" class="modal-backdrop hidden">
     <div class="modal-card compact">
       <div class="section-header" style="margin-bottom:10px;">
-        <h2 class="section-title">Cobrança via Pix</h2>
+        <h2 id="px-modal-title" class="section-title">Cobrança via Pix</h2>
         <button id="px-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
       </div>
       <div id="px-error" class="alert alert-error"></div>
       <div id="px-success" class="alert alert-ok"></div>
       <div id="px-summary" class="confirm-summary-box"></div>
+      <div id="px-recipient-line" class="px-recipient-line hidden privacy-blur"></div>
+      <ul id="px-dates-list" class="px-dates-list hidden"></ul>
       <div class="pix-qr-box">
         <img id="px-qr-img" class="pix-qr-img" width="220" height="220" decoding="async" alt="QR Code Pix" />
-        <label for="px-brcode" style="font-size:0.82rem;font-weight:700;color:var(--muted);align-self:flex-start;">Código Pix Copia e Cola</label>
+        <label for="px-brcode" class="px-brcode-label">Código Pix Copia e Cola</label>
         <textarea id="px-brcode" class="pix-code-box" rows="3" spellcheck="false" readonly></textarea>
       </div>
-      <div style="display:flex;flex-direction:column;gap:8px;">
+      <div class="px-modal-actions">
         <button id="px-copy-btn" class="btn btn-primary" type="button">Copiar código Pix</button>
         <a id="px-wa-btn" class="btn btn-secondary" href="#" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>
         <button id="px-email-btn" class="btn btn-secondary" type="button">Enviar cobrança por e-mail</button>
@@ -3389,11 +3885,12 @@ export function renderPanelPage(options?: {
   <div id="pay-modal" class="modal-backdrop hidden">
     <div class="modal-card compact">
       <div class="section-header" style="margin-bottom:10px;">
-        <h2 class="section-title">Registrar pagamento</h2>
+        <h2 id="pay-modal-title" class="section-title">Registrar pagamento</h2>
         <button id="pay-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
       </div>
       <div id="pay-error" class="alert alert-error"></div>
       <div id="pay-summary" class="confirm-summary-box"></div>
+      <div id="pay-recipient-line" class="pay-recipient-line hidden privacy-blur"></div>
       <div class="field" style="margin-bottom:12px;">
         <label for="pay-method">Forma de pagamento</label>
         <select id="pay-method">
@@ -3403,6 +3900,14 @@ export function renderPanelPage(options?: {
           <option value="TRANSFER">Transferência</option>
         </select>
       </div>
+      <label id="pay-issue-consolidated-wrap" class="check-row pay-check-row hidden" for="pay-issue-consolidated">
+        <input id="pay-issue-consolidated" type="checkbox" checked />
+        <span>Emitir recibo mensal consolidado numerado</span>
+      </label>
+      <label class="check-row pay-check-row" for="pay-send-receipt">
+        <input id="pay-send-receipt" type="checkbox" />
+        <span id="pay-send-receipt-label">Enviar recibo em PDF por e-mail ao quitar</span>
+      </label>
       <div class="field" style="margin-bottom:14px;">
         <label for="pay-notes">Observação (opcional)</label>
         <textarea id="pay-notes" rows="2" maxlength="300" lang="pt-BR" spellcheck="true" placeholder="Ex.: Comprovante recebido pelo WhatsApp."></textarea>
@@ -3436,12 +3941,28 @@ export function renderPanelPage(options?: {
     </div>
   </div>
 
-  <!-- MODAL: RECIBO DA SESSÃO -->
-  <div id="receipt-modal" class="modal-backdrop hidden">
+  <!-- MODAL: RECIBO UNIFICADO (SESSÃO / MENSAL / PACOTE) -->
+  <div id="receipt-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rc-modal-title">
     <div class="modal-card">
-      <div class="section-header no-print" style="margin-bottom:12px;">
-        <h2 class="section-title">Recibo de atendimento</h2>
-        <button id="rc-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
+      <div class="section-header no-print rc-modal-head">
+        <div>
+          <h2 id="rc-modal-title" class="section-title">Recibo de atendimento</h2>
+          <div id="rc-modal-recipient" class="item-meta privacy-blur rc-modal-recipient hidden"></div>
+        </div>
+        <button id="rc-close" class="btn btn-secondary btn-sm modal-close-btn" type="button" aria-label="Fechar recibo">&times;</button>
+      </div>
+      <div id="rc-feedback" class="alert no-print"></div>
+      <div id="rc-cpf-guard" class="rc-cpf-guard no-print hidden" role="region" aria-label="CPF faltante para emissão do recibo">
+        <div class="rc-cpf-guard-head">
+          <strong id="rc-cpf-guard-title">CPF pendente para emissão fiscal</strong>
+          <p id="rc-cpf-guard-desc" class="item-meta"></p>
+        </div>
+        <div class="rc-cpf-guard-controls">
+          <input id="rc-cpf-inline-input" class="tabular-nums" type="text" inputmode="numeric" maxlength="14" spellcheck="false" placeholder="000.000.000-00" aria-label="Informar CPF" />
+          <button id="rc-cpf-inline-save-btn" class="btn btn-primary btn-sm" type="button">Salvar CPF</button>
+          <button id="rc-cpf-intake-btn" class="btn btn-secondary btn-sm" type="button">Enviar link de cadastro</button>
+        </div>
+        <div id="rc-cpf-guard-error" class="rc-cpf-guard-error hidden"></div>
       </div>
       <table class="lh-print-shell">
         <thead><tr><td><div class="lh-print-spacer-top" aria-hidden="true"></div></td></tr></thead>
@@ -3450,29 +3971,36 @@ export function renderPanelPage(options?: {
             <div id="rc-lh-header" class="lh-receipt-head-slot"></div>
             <div id="rc-default-header" class="receipt-header">
               <img class="receipt-brand-logo" src="/vernapsilogo2.png?v=2" width="92" height="52" decoding="async" alt="VernaPsi" />
-              <h3 style="margin:0 0 4px;color:var(--primary);font-size:1.15rem;">Recibo de Sessão de Psicologia</h3>
-              <div id="rc-prof-name" style="font-weight:700;"></div>
+              <h3 id="rc-sheet-heading" class="rc-sheet-heading">Recibo de Sessão de Psicologia</h3>
+              <div id="rc-prof-name" class="rc-prof-name"></div>
               <div id="rc-prof-crp" class="item-meta"></div>
             </div>
             <div id="rc-title-bar" class="lh-doc-title-bar hidden">
-              <h3>Recibo de Sessão de Psicologia</h3>
+              <h3 id="rc-title-bar-text">Recibo de Sessão de Psicologia</h3>
             </div>
-            <div class="receipt-row"><span id="rc-patient-label">Paciente</span><strong id="rc-patient-name"></strong></div>
-            <div class="receipt-row"><span id="rc-patient-cpf-label">CPF do paciente</span><strong id="rc-patient-cpf"></strong></div>
-            <div id="rc-payer-row" class="receipt-row hidden"><span>Pagador (Responsável financeiro)</span><strong id="rc-payer-name"></strong></div>
-            <div id="rc-payer-cpf-row" class="receipt-row hidden"><span>CPF do pagador</span><strong id="rc-payer-cpf"></strong></div>
-            <div class="receipt-row"><span>Data da sessão</span><strong id="rc-session-date"></strong></div>
-            <div class="receipt-row"><span>Valor pago</span><strong id="rc-amount" style="color:var(--primary);"></strong></div>
+            <div id="rc-number-row" class="receipt-row hidden"><span>Número do recibo</span><strong id="rc-number" class="tabular-nums"></strong></div>
+            <div class="receipt-row"><span id="rc-patient-label">Paciente</span><strong id="rc-patient-name" class="privacy-blur"></strong></div>
+            <div class="receipt-row"><span id="rc-patient-cpf-label">CPF do paciente</span><strong id="rc-patient-cpf" class="privacy-blur tabular-nums"></strong></div>
+            <div id="rc-payer-row" class="receipt-row hidden"><span>Pagador (Responsável financeiro)</span><strong id="rc-payer-name" class="privacy-blur"></strong></div>
+            <div id="rc-payer-cpf-row" class="receipt-row hidden"><span>CPF do pagador</span><strong id="rc-payer-cpf" class="privacy-blur tabular-nums"></strong></div>
+            <div id="rc-session-date-row" class="receipt-row"><span id="rc-session-date-label">Data da sessão</span><strong id="rc-session-date" class="tabular-nums"></strong></div>
+            <div class="receipt-row"><span>Valor pago</span><strong id="rc-amount" class="rc-amount-val privacy-blur tabular-nums"></strong></div>
             <div class="receipt-row"><span>Forma de pagamento</span><strong id="rc-method"></strong></div>
-            <div class="receipt-row" style="border-bottom:none;"><span>Data do pagamento</span><strong id="rc-paid-at"></strong></div>
+            <div class="receipt-row rc-row-last"><span>Data do pagamento</span><strong id="rc-paid-at" class="tabular-nums"></strong></div>
+            <div id="rc-covered-box" class="rc-covered-box hidden">
+              <div id="rc-covered-title" class="rc-covered-title"></div>
+              <ul id="rc-covered-list" class="rc-covered-list tabular-nums"></ul>
+            </div>
             <div id="rc-lh-signature" class="lh-receipt-sig-slot"></div>
             <div id="rc-lh-footer" class="receipt-footer-brand">Emitido via VernaPsi</div>
           </div>
         </td></tr></tbody>
         <tfoot><tr><td><div class="lh-print-spacer-bottom" aria-hidden="true"></div></td></tr></tfoot>
       </table>
-      <div class="no-print modal-actions" style="margin-top:14px;">
-        <button id="rc-print-btn" class="btn btn-primary" type="button">Imprimir / Salvar PDF</button>
+      <div class="no-print modal-actions rc-modal-actions">
+        <button id="rc-download-pdf-btn" class="btn btn-secondary" type="button">Baixar PDF</button>
+        <button id="rc-send-email-btn" class="btn btn-secondary" type="button">Enviar por e-mail</button>
+        <button id="rc-print-btn" class="btn btn-primary" type="button">Imprimir</button>
       </div>
     </div>
   </div>
@@ -4346,12 +4874,50 @@ export function renderPanelPage(options?: {
     </div>
   </div>
 
+  <!-- MODAL: CONFIRMAR NOVO VALOR PADRÃO GLOBAL -->
+  <div id="prc-global-confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="prc-gc-title">
+    <div class="modal-card compact prc-modal-narrow">
+      <div class="section-header prc-modal-head">
+        <h2 id="prc-gc-title" class="section-title">Atualizar valor padrão</h2>
+        <button id="prc-gc-close" class="btn btn-secondary btn-sm" type="button" aria-label="Fechar">&times;</button>
+      </div>
+      <p id="prc-gc-summary" class="item-meta prc-modal-copy"></p>
+      <div class="field">
+        <label for="prc-gc-note">Observação interna (opcional, sem dados clínicos)</label>
+        <input id="prc-gc-note" type="text" maxlength="200" lang="pt-BR" placeholder="Ex.: Revisão anual baseada em custos e praça local" />
+      </div>
+      <div class="modal-actions prc-modal-actions">
+        <button id="prc-gc-cancel" class="btn btn-secondary btn-sm" type="button">Cancelar</button>
+        <button id="prc-gc-confirm" class="btn btn-primary btn-sm" type="button">Confirmar novo valor padrão</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GERADOR DE AVISO ÉTICO (30 DIAS) -->
+  <div id="prc-notice-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="prc-notice-title">
+    <div class="modal-card compact prc-modal-wide">
+      <div class="section-header prc-modal-head">
+        <h2 id="prc-notice-title" class="section-title">Modelo de aviso de reajuste</h2>
+        <button id="prc-notice-close" class="btn btn-secondary btn-sm" type="button" aria-label="Fechar">&times;</button>
+      </div>
+      <p class="item-meta prc-modal-copy">Texto neutro e respeitoso com antecedência recomendada, livre de informações clínicas. Personalize o nome e o valor antes de enviar.</p>
+      <div class="field">
+        <label for="prc-notice-text">Mensagem pronta para copiar</label>
+        <textarea id="prc-notice-text" rows="8" lang="pt-BR" spellcheck="true"></textarea>
+      </div>
+      <div class="modal-actions prc-modal-actions">
+        <button id="prc-notice-close-btn" class="btn btn-secondary btn-sm" type="button">Fechar</button>
+        <button id="prc-notice-copy-btn" class="btn btn-primary btn-sm" type="button">Copiar mensagem</button>
+      </div>
+    </div>
+  </div>
+
   <script src="/vendor/gsap.min.js?v=1"></script>
   <script src="/vendor/gsap-flip.min.js?v=1"></script>
   <script src="/panel-motion.js?v=15"></script>
   <script src="/panel-editor.js?v=1"></script>
   ${panelBootTag.trimStart()}
-  <script src="/panel-app.js?v=50"></script>
+  <script src="/panel-app.js?v=52"></script>
 </body>
 </html>`;
 }

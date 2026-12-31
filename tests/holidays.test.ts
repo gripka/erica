@@ -649,12 +649,13 @@ describe('Brazilian National Holidays Blocking, Cache & Per-Professional Release
     // Refactored row/modal hierarchy, dynamic holiday years selector, and zero decorative emojis
     expect(baseCssRes.body).toContain('.appt-row');
     expect(appJs).toContain('buildAppointmentRow');
-    expect(appJs).toContain('buildAppointmentDetailSections');
+    expect(appJs).toContain('renderAppointmentDetailTabs');
     expect(html).toContain('id="ad-summary"');
-    expect(appJs).toContain('ad-section');
-    expect(appJs).toContain("'Atendimento'");
-    expect(appJs).toContain("'Situação da sessão'");
-    expect(appJs).toContain("'Financeiro'");
+    expect(html).toContain('id="ad-tabs"');
+    expect(html).toContain('id="ad-pane-session"');
+    expect(html).toContain('id="ad-pane-finance"');
+    expect(html).toContain('id="ad-pane-clinical"');
+    expect(html).toContain('ad-section');
     expect(appJs).toContain('syncHolidaysYearOptions');
     expect(html).not.toContain('&#128197;');
     expect(html).not.toContain('&#9776;');

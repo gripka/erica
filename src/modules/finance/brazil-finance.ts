@@ -20,11 +20,13 @@ export interface EffectiveSessionFeeDetail {
 export interface DecryptedGuardianInput {
   name?: string | null;
   cpf?: string | null;
+  email?: string | null;
   hasFinancialGuardian?: boolean | null;
   financialGuardianName?: string | null;
   financialGuardianCpf?: string | null;
   financialGuardianRelationship?: string | null;
   financialResponsibleCpf?: string | null;
+  financialResponsibleEmail?: string | null;
   guardianName?: string | null;
   guardianCpf?: string | null;
   guardianRelationship?: string | null;
@@ -37,6 +39,14 @@ export interface PayerBeneficiaryInfo {
   payerName: string;
   payerCpf: string | null;
   payerRelationship: string | null;
+}
+
+export interface BillingRecipientInfo extends PayerBeneficiaryInfo {
+  recipientName: string;
+  recipientEmail: string | null;
+  emailSource: 'financial_responsible' | 'patient_fallback' | 'patient' | 'none';
+  missingBeneficiaryCpf: boolean;
+  missingPayerCpf: boolean;
 }
 
 const FEE_ADJUSTMENT_DUE_DAYS = 365;
@@ -256,5 +266,45 @@ export function resolvePayerAndBeneficiary(
     payerName: beneficiaryName,
     payerCpf: beneficiaryCpf,
     payerRelationship: null,
+  };
+}
+
+export function formatCpfDigits(raw?: string | null): string | null {
+  if (!raw) return null;
+  const digits = String(raw).replace(/\D/g, '');
+  if (digits.length !== 11) return digits || null;
+  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
+}
+
+export function resolveBillingRecipient(
+  patient: DecryptedGuardianInput | null | undefined,
+): BillingRecipientInfo {
+  const party = resolvePayerAndBeneficiary(patient ?? {});
+  const respEmail = (patient?.financialResponsibleEmail ?? '').trim() || null;
+  const patEmail = (patient?.email ?? '').trim() || null;
+
+  let recipientEmail: string | null = null;
+  let emailSource: BillingRecipientInfo['emailSource'] = 'none';
+
+  if (party.hasFinancialGuardian) {
+    if (respEmail) {
+      recipientEmail = respEmail;
+      emailSource = 'financial_responsible';
+    } else if (patEmail) {
+      recipientEmail = patEmail;
+      emailSource = 'patient_fallback';
+    }
+  } else if (patEmail) {
+    recipientEmail = patEmail;
+    emailSource = 'patient';
+  }
+
+  return {
+    ...party,
+    recipientName: party.hasFinancialGuardian ? party.payerName : party.beneficiaryName,
+    recipientEmail,
+    emailSource,
+    missingBeneficiaryCpf: !isValidBrazilianCpf(party.beneficiaryCpf),
+    missingPayerCpf: !isValidBrazilianCpf(party.payerCpf),
   };
 }

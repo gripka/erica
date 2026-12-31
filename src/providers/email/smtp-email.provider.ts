@@ -23,6 +23,11 @@ export interface SmtpTransporterLike {
     subject: string;
     text: string;
     html?: string;
+    attachments?: Array<{
+      filename: string;
+      content: Buffer | string;
+      contentType?: string;
+    }>;
   }): Promise<{ messageId?: string }>;
 }
 
@@ -58,6 +63,9 @@ export class SmtpEmailProvider implements EmailProvider {
       subject: input.subject,
       text: input.text,
       html: input.html,
+      ...(Array.isArray(input.attachments) && input.attachments.length > 0
+        ? { attachments: input.attachments }
+        : {}),
     });
 
     return {

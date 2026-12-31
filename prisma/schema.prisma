@@ -140,6 +140,9 @@ model Professional {
   professionalHolidays  ProfessionalHoliday[]
   integrationOutbox     IntegrationOutbox[]
   reminderLogs          AppointmentReminderLog[]
+  pricingProfile        ProfessionalPricingProfile?
+  priceAdjustmentLogs   PriceAdjustmentLog[]
+  issuedReceipts        IssuedReceipt[]
 
   @@index([role, accountStatus])
   @@index([accountStatus, createdAt])
@@ -221,6 +224,7 @@ model Patient {
   financialGuardianName       String?              @map("financial_guardian_name")
   financialGuardianCpf        String?              @map("financial_guardian_cpf")
   financialGuardianRelationship String?            @map("financial_guardian_relationship")
+  financialResponsibleEmail   String?              @map("financial_responsible_email")
   anamnesisNotes          String?              @map("anamnesis_notes")
   clinicalHistory         String?              @map("clinical_history")
   waitingList             Boolean              @default(false) @map("waiting_list")
@@ -238,6 +242,8 @@ model Patient {
   packages           PatientPackage[]
   appointmentSeries  AppointmentSeries[]
   anamneses          PatientAnamnesis[]
+  priceAdjustmentLogs PriceAdjustmentLog[]
+  issuedReceipts     IssuedReceipt[]
 
   @@unique([professionalId, phone])
   @@index([professionalId])
@@ -284,6 +290,7 @@ model Appointment {
   paymentStatus       String            @default("PENDING") @map("payment_status")
   paymentMethod       String?           @map("payment_method")
   paidAt              DateTime?         @map("paid_at") @db.Timestamptz(3)
+  receitaSaudeReportedAt DateTime?      @map("receita_saude_reported_at") @db.Timestamptz(3)
   paymentNotes        String?           @map("payment_notes")
   absenceBillingMode  String?           @map("absence_billing_mode")
   reminderSentAt      DateTime?         @map("reminder_sent_at") @db.Timestamptz(3)
@@ -305,6 +312,7 @@ model Appointment {
   integrationOutbox  IntegrationOutbox[]
   reminderLogs       AppointmentReminderLog[]
   actionTokens       AppointmentActionToken[]
+  issuedReceipts     IssuedReceipt[]
 
   @@index([professionalId, startsAt, status])
   @@index([professionalId, paymentStatus, startsAt])
@@ -461,16 +469,18 @@ model PatientPackage {
   totalPriceCents    Int       @map("total_price_cents")
   paymentStatus      String    @default("PENDING") @map("payment_status")
   paymentMethod      String?   @map("payment_method")
-  paidAt             DateTime? @map("paid_at") @db.Timestamptz(3)
-  notes              String?
+  paidAt                 DateTime? @map("paid_at") @db.Timestamptz(3)
+  receitaSaudeReportedAt DateTime? @map("receita_saude_reported_at") @db.Timestamptz(3)
+  notes                  String?
   status             String    @default("ACTIVE")
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   professional Professional          @relation(fields: [professionalId], references: [id], onDelete: Cascade)
   patient      Patient               @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  appointments Appointment[]
-  events       PatientPackageEvent[]
+  appointments   Appointment[]
+  events         PatientPackageEvent[]
+  issuedReceipts IssuedReceipt[]
 
   @@index([professionalId, patientId, status])
   @@map("patient_packages")
@@ -1035,4 +1045,103 @@ model AppointmentActionToken {
   @@index([appointmentId, revokedAt])
   @@index([expiresAt])
   @@map("appointment_action_tokens")
+}
+
+model ProfessionalPricingProfile {
+  id                           String   @id @default(uuid()) @db.Uuid
+  professionalId               String   @unique @map("professional_id") @db.Uuid
+  fixedCostsCents              Int      @default(0) @map("fixed_costs_cents")
+  fixedCostsBreakdown          Json?    @map("fixed_costs_breakdown") @db.JsonB
+  desiredNetIncomeCents        Int      @default(0) @map("desired_net_income_cents")
+  taxRateBps                   Int      @default(1500) @map("tax_rate_bps")
+  weeklyClinicalHours          Int      @default(25) @map("weekly_clinical_hours")
+  sessionDurationMinutes       Int      @default(50) @map("session_duration_minutes")
+  nonClinicalMinutesPerSession Int      @default(15) @map("non_clinical_minutes_per_session")
+  workingMonthsPerYear         Int      @default(11) @map("working_months_per_year")
+  targetPaidMonthsPerYear      Int      @default(13) @map("target_paid_months_per_year")
+  customLossRateBps            Int?     @map("custom_loss_rate_bps")
+  regionCode                   String?  @map("region_code") @db.VarChar(32)
+  regionLabel                  String?  @map("region_label") @db.VarChar(120)
+  localAvgSalaryCents          Int      @default(320000) @map("local_avg_salary_cents")
+  audienceIncomeMultiplierBps  Int      @default(15000) @map("audience_income_multiplier_bps")
+  therapyIncomeShareBps        Int      @default(1000) @map("therapy_income_share_bps")
+  socialIncomeShareBps         Int      @default(500) @map("social_income_share_bps")
+  socialSlotsCount             Int      @default(2) @map("social_slots_count")
+  manualOnlineWeightBps        Int?     @map("manual_online_weight_bps")
+  inflationIndex               String   @default("IPCA_12M") @map("inflation_index") @db.VarChar(24)
+  customInflationBps           Int      @default(480) @map("custom_inflation_bps")
+  roundingStepCents            Int      @default(500) @map("rounding_step_cents")
+  defaultNoticeDays            Int      @default(30) @map("default_notice_days")
+  createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+
+  @@map("professional_pricing_profiles")
+}
+
+model PriceAdjustmentLog {
+  id                       String    @id @default(uuid()) @db.Uuid
+  professionalId           String    @map("professional_id") @db.Uuid
+  scope                    String    @db.VarChar(16)
+  patientId                String?   @map("patient_id") @db.Uuid
+  previousPriceCents       Int?      @map("previous_price_cents")
+  newPriceCents            Int       @map("new_price_cents")
+  deltaBps                 Int?      @map("delta_bps")
+  basis                    String    @db.VarChar(32)
+  basisNote                String?   @map("basis_note") @db.VarChar(240)
+  status                   String    @default("APPLIED") @db.VarChar(16)
+  effectiveFrom            String    @map("effective_from") @db.VarChar(10)
+  appliedAt                DateTime? @map("applied_at") @db.Timestamptz(3)
+  notifiedAt               DateTime? @map("notified_at") @db.Timestamptz(3)
+  updatedAppointmentsCount Int       @default(0) @map("updated_appointments_count")
+  createdAt                DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  patient      Patient?     @relation(fields: [patientId], references: [id], onDelete: SetNull)
+
+  @@index([professionalId, createdAt(sort: Desc)], map: "idx_price_adj_prof_created")
+  @@index([professionalId, patientId, effectiveFrom(sort: Desc)], map: "idx_price_adj_prof_patient_eff")
+  @@map("price_adjustment_logs")
+}
+
+model IssuedReceipt {
+  id               String    @id @default(uuid()) @db.Uuid
+  professionalId   String    @map("professional_id") @db.Uuid
+  patientId        String    @map("patient_id") @db.Uuid
+  year             Int
+  sequenceNumber   Int       @map("sequence_number")
+  receiptNumber    String    @map("receipt_number") @db.VarChar(32)
+  kind             String    @db.VarChar(32)
+  appointmentId    String?   @map("appointment_id") @db.Uuid
+  patientPackageId String?   @map("patient_package_id") @db.Uuid
+  appointmentIds   Json      @default("[]") @map("appointment_ids") @db.JsonB
+  referenceMonth   String?   @map("reference_month") @db.VarChar(7)
+  amountCents      Int       @map("amount_cents")
+  beneficiaryName  String    @map("beneficiary_name")
+  beneficiaryCpf   String?   @map("beneficiary_cpf")
+  payerName        String    @map("payer_name")
+  payerCpf         String?   @map("payer_cpf")
+  payerEmail       String?   @map("payer_email")
+  cidCode          String?   @map("cid_code")
+  status           String    @default("ISSUED") @db.VarChar(16)
+  issuedAt         DateTime  @default(now()) @map("issued_at") @db.Timestamptz(3)
+  sentToEmail      String?   @map("sent_to_email")
+  sentAt           DateTime? @map("sent_at") @db.Timestamptz(3)
+  lastErrorCode    String?   @map("last_error_code") @db.VarChar(120)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  professional   Professional    @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  patient        Patient         @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  appointment    Appointment?    @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  patientPackage PatientPackage? @relation(fields: [patientPackageId], references: [id], onDelete: SetNull)
+
+  @@unique([professionalId, year, sequenceNumber], map: "uq_issued_receipts_prof_year_seq")
+  @@unique([professionalId, receiptNumber], map: "uq_issued_receipts_prof_number")
+  @@index([professionalId, patientId, issuedAt(sort: Desc)], map: "idx_issued_receipts_prof_patient_issued")
+  @@index([professionalId, appointmentId], map: "idx_issued_receipts_prof_appt")
+  @@index([professionalId, patientPackageId], map: "idx_issued_receipts_prof_pkg")
+  @@map("issued_receipts")
 }

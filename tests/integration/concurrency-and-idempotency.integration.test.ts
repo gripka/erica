@@ -1845,4 +1845,306 @@ describe('Onda 1A — Integração real PostgreSQL: concorrência, rollback e id
     expect(histItem.decision).toBe('APPROVED');
     expect(histItem.requester.email).toBe('pedido-pg@example.com');
   });
+
+  it('17) Precificação e Reajustes (PG real): salva perfil, agenda reajuste futuro preservando sessões PAID e PACKAGE, atualiza apenas futuras em aberto, marca aviso e expõe histórico na ficha do paciente', async () => {
+    const { prof, token } = await createAuthenticatedProfessional({
+      name: 'Dra Precificacao PG',
+      slugPrefix: 'int-pricing-v51',
+    });
+    await prisma.professional.update({
+      where: { id: prof.id },
+      data: { defaultSessionPriceCents: 15000 },
+    });
+    const pat = await createPatient(prof.id, 'Paciente Reajuste PG');
+    await prisma.patient.update({
+      where: { id: pat.id },
+      data: { customSessionPriceCents: 15000, sessionFeeCents: 15000 },
+    });
+
+    // Save pricing profile via API
+    const saveProfileRes = await app.inject({
+      method: 'PUT',
+      url: '/api/panel/finance/pricing-profile',
+      headers: buildHeaders(token),
+      payload: {
+        fixedCostsCents: 210000,
+        desiredNetIncomeCents: 650000,
+        taxRateBps: 1500,
+        weeklyClinicalHours: 24,
+        sessionDurationMinutes: 50,
+        nonClinicalMinutesPerSession: 15,
+        workingMonthsPerYear: 11,
+        targetPaidMonthsPerYear: 13,
+        regionCode: 'SP_INT',
+        regionLabel: 'Catanduva / Interior SP',
+        localAvgSalaryCents: 335000,
+        roundingStepCents: 500,
+      },
+    });
+    expect(saveProfileRes.statusCode).toBe(200);
+    expect(saveProfileRes.json().profile.regionCode).toBe('SP_INT');
+    expect(saveProfileRes.json().evaluation.pillarD.recommendedPriceCents).toBeGreaterThan(0);
+
+    // Create 1 active package and 4 future sessions on/after effectiveFrom (35 days ahead)
+    const effectiveDt = DateTime.now().setZone('America/Sao_Paulo').plus({ days: 35 }).startOf('day');
+    const effectiveIso = effectiveDt.toISODate()!;
+    const pkg = await prisma.patientPackage.create({
+      data: {
+        professionalId: prof.id,
+        patientId: pat.id,
+        name: 'Pacote Mensal PG',
+        totalSessions: 4,
+        usedSessions: 0,
+        totalPriceCents: 52000,
+        paymentStatus: 'PAID',
+        status: 'ACTIVE',
+      },
+    });
+
+    const mkSlot = (dayOffset: number, hour: number) => {
+      const s = effectiveDt.plus({ days: dayOffset }).set({ hour, minute: 0 });
+      return { startsAt: s.toJSDate(), endsAt: s.plus({ minutes: 50 }).toJSDate() };
+    };
+
+    const paidAppt = await prisma.appointment.create({
+      data: {
+        professionalId: prof.id,
+        patientId: pat.id,
+        ...mkSlot(1, 9),
+        status: AppointmentStatus.CONFIRMED,
+        modality: AppointmentModality.ONLINE,
+        priceCents: 15000,
+        paymentStatus: 'PAID',
+        paidAt: new Date(),
+      },
+    });
+    const pkgAppt = await prisma.appointment.create({
+      data: {
+        professionalId: prof.id,
+        patientId: pat.id,
+        patientPackageId: pkg.id,
+        ...mkSlot(2, 10),
+        status: AppointmentStatus.CONFIRMED,
+        modality: AppointmentModality.ONLINE,
+        priceCents: 13000,
+        paymentStatus: 'PENDING',
+      },
+    });
+    const openAppt1 = await prisma.appointment.create({
+      data: {
+        professionalId: prof.id,
+        patientId: pat.id,
+        ...mkSlot(3, 11),
+        status: AppointmentStatus.CONFIRMED,
+        modality: AppointmentModality.ONLINE,
+        priceCents: 15000,
+        paymentStatus: 'PENDING',
+      },
+    });
+    const openAppt2 = await prisma.appointment.create({
+      data: {
+        professionalId: prof.id,
+        patientId: pat.id,
+        ...mkSlot(4, 14),
+        status: AppointmentStatus.CONFIRMED,
+        modality: AppointmentModality.ONLINE,
+        priceCents: 15000,
+        paymentStatus: 'PENDING',
+      },
+    });
+
+    // Schedule future adjustment with updateFutureUnpaidAppointments = true
+    const adjRes = await app.inject({
+      method: 'POST',
+      url: '/api/panel/finance/pricing/adjustments',
+      headers: buildHeaders(token),
+      payload: {
+        effectiveFrom: effectiveIso,
+        basis: 'INFLATION',
+        basisNote: 'Revisao anual 12m',
+        updateFutureUnpaidAppointments: true,
+        items: [{ patientId: pat.id, newPriceCents: 19500 }],
+      },
+    });
+    expect(adjRes.statusCode).toBe(201);
+    const adjBody = adjRes.json();
+    expect(adjBody.summary.status).toBe('SCHEDULED');
+    expect(adjBody.summary.updatedAppointmentsCount).toBe(2);
+    expect(adjBody.summary.skippedPaidCount).toBe(1);
+    expect(adjBody.summary.skippedPackageCount).toBe(1);
+    const logId = adjBody.logs[0].id as string;
+
+    // Verify PAID and PACKAGE untouched; only openAppt1 & openAppt2 updated to 19500
+    const apptsAfter = await prisma.appointment.findMany({
+      where: { id: { in: [paidAppt.id, pkgAppt.id, openAppt1.id, openAppt2.id] } },
+    });
+    const byId = new Map(apptsAfter.map((a) => [a.id, a]));
+    expect(byId.get(paidAppt.id)?.priceCents).toBe(15000);
+    expect(byId.get(pkgAppt.id)?.priceCents).toBe(13000);
+    expect(byId.get(openAppt1.id)?.priceCents).toBe(19500);
+    expect(byId.get(openAppt2.id)?.priceCents).toBe(19500);
+
+    // Patient current price stays 15000 until effectiveFrom; scheduledFeeCents synced to 19500
+    const patAfter = await prisma.patient.findUnique({ where: { id: pat.id } });
+    expect(patAfter?.customSessionPriceCents).toBe(15000);
+    expect(patAfter?.scheduledFeeCents).toBe(19500);
+
+    // Mark notified
+    const notifyRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/panel/finance/pricing/adjustments/${logId}`,
+      headers: buildHeaders(token),
+      payload: { action: 'mark_notified' },
+    });
+    expect(notifyRes.statusCode).toBe(200);
+    expect(notifyRes.json().log.status).toBe('NOTIFIED');
+    expect(notifyRes.json().log.notifiedAt).toBeTruthy();
+
+    // Patient detail exposes priceHistory with scheduled NOTIFIED log
+    const detailRes = await app.inject({
+      method: 'GET',
+      url: `/api/panel/patients/${pat.id}`,
+      headers: buildHeaders(token),
+    });
+    expect(detailRes.statusCode).toBe(200);
+    const detail = detailRes.json();
+    expect(detail.priceHistory).toBeTruthy();
+    expect(detail.priceHistory.scheduledAdjustment?.status).toBe('NOTIFIED');
+    expect(detail.priceHistory.scheduledAdjustment?.newPriceCents).toBe(19500);
+    expect(detail.priceHistory.logs.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('Cenário 18: emissão concorrente de recibos gera sequências únicas sem colisão + batch-pay consolidado + Receita Saúde persistido', async () => {
+    const { prof, token } = await createAuthenticatedProfessional({
+      name: 'Dra. Recibos Concorrentes',
+      slugPrefix: 'recibos-pg',
+    });
+    const pat = await prisma.patient.create({
+      data: {
+        professionalId: prof.id,
+        name: 'Paciente Recibos PG',
+        phone: '5511997766554',
+        email: 'pac.recibos@example.com',
+        cpf: '52998224725',
+      },
+    });
+
+    const mkSlot = (dayOffset: number, hour: number) => {
+      const d = new Date(Date.now() + dayOffset * 86_400_000);
+      const y = d.getUTCFullYear();
+      const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+      const day = String(d.getUTCDate()).padStart(2, '0');
+      const startsAt = new Date(`${y}-${m}-${day}T${String(hour).padStart(2, '0')}:00:00.000Z`);
+      return { startsAt, endsAt: new Date(startsAt.getTime() + 50 * 60_000) };
+    };
+
+    const [a1, a2, a3, a4] = await Promise.all([
+      prisma.appointment.create({
+        data: {
+          professionalId: prof.id,
+          patientId: pat.id,
+          ...mkSlot(5, 10),
+          status: AppointmentStatus.COMPLETED,
+          modality: AppointmentModality.ONLINE,
+          priceCents: 20000,
+          paymentStatus: 'PAID',
+          paymentMethod: 'PIX',
+          paidAt: new Date(),
+        },
+      }),
+      prisma.appointment.create({
+        data: {
+          professionalId: prof.id,
+          patientId: pat.id,
+          ...mkSlot(6, 10),
+          status: AppointmentStatus.COMPLETED,
+          modality: AppointmentModality.ONLINE,
+          priceCents: 20000,
+          paymentStatus: 'PAID',
+          paymentMethod: 'PIX',
+          paidAt: new Date(),
+        },
+      }),
+      prisma.appointment.create({
+        data: {
+          professionalId: prof.id,
+          patientId: pat.id,
+          ...mkSlot(7, 10),
+          status: AppointmentStatus.COMPLETED,
+          modality: AppointmentModality.ONLINE,
+          priceCents: 21000,
+          paymentStatus: 'PENDING',
+        },
+      }),
+      prisma.appointment.create({
+        data: {
+          professionalId: prof.id,
+          patientId: pat.id,
+          ...mkSlot(8, 10),
+          status: AppointmentStatus.CONFIRMED,
+          modality: AppointmentModality.ONLINE,
+          priceCents: 21000,
+          paymentStatus: 'PENDING',
+        },
+      }),
+    ]);
+
+    // 1. Concurrent receipt issuance for 2 distinct sessions -> distinct sequential numbers without unique key error
+    const [r1, r2] = await Promise.all([
+      app.inject({
+        method: 'GET',
+        url: `/api/panel/appointments/${a1.id}/receipt`,
+        headers: buildHeaders(token),
+      }),
+      app.inject({
+        method: 'GET',
+        url: `/api/panel/appointments/${a2.id}/receipt`,
+        headers: buildHeaders(token),
+      }),
+    ]);
+    expect(r1.statusCode).toBe(200);
+    expect(r2.statusCode).toBe(200);
+    const num1 = r1.json().receipt.receiptNumber as string;
+    const num2 = r2.json().receipt.receiptNumber as string;
+    expect(num1).not.toBe(num2);
+    const sortedNums = [num1, num2].sort();
+    expect(sortedNums[0]).toMatch(/^REC-\d{4}-0001$/);
+    expect(sortedNums[1]).toMatch(/^REC-\d{4}-0002$/);
+
+    // 2. batch-pay marks a3 & a4 PAID and creates 1 MONTHLY_CONSOLIDATED receipt (#0003)
+    const batchRes = await app.inject({
+      method: 'POST',
+      url: `/api/panel/finance/patients/${pat.id}/batch-pay`,
+      headers: buildHeaders(token),
+      payload: {
+        appointmentIds: [a3.id, a4.id],
+        paymentMethod: 'TRANSFER',
+        issueConsolidatedReceipt: true,
+        sendReceiptEmail: false,
+      },
+    });
+    expect(batchRes.statusCode).toBe(200);
+    const batchBody = batchRes.json();
+    expect(batchBody.paidCount).toBe(2);
+    expect(batchBody.totalCents).toBe(42000);
+    expect(batchBody.receipt.kind).toBe('MONTHLY_CONSOLIDATED');
+    expect(batchBody.receipt.receiptNumber).toMatch(/^REC-\d{4}-0003$/);
+
+    const dbAppts = await prisma.appointment.findMany({
+      where: { id: { in: [a3.id, a4.id] } },
+    });
+    expect(dbAppts.every((a) => a.paymentStatus === 'PAID' && a.paymentMethod === 'TRANSFER')).toBe(true);
+
+    // 3. Receita Saúde mark persists receita_saude_reported_at in PostgreSQL
+    const rsRes = await app.inject({
+      method: 'PATCH',
+      url: '/api/panel/finance/receita-saude/mark',
+      headers: buildHeaders(token),
+      payload: { targetType: 'appointment', targetId: a3.id, reported: true },
+    });
+    expect(rsRes.statusCode).toBe(200);
+    expect(rsRes.json().reported).toBe(true);
+    const a3Db = await prisma.appointment.findUnique({ where: { id: a3.id } });
+    expect(a3Db?.receitaSaudeReportedAt).toBeInstanceOf(Date);
+  });
 });

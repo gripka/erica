@@ -1407,6 +1407,9 @@
         pfFinGuardianName: document.getElementById('pf-fin-guardian-name'),
         pfFinGuardianCpf: document.getElementById('pf-fin-guardian-cpf'),
         pfFinGuardianRel: document.getElementById('pf-fin-guardian-rel'),
+        pfFinGuardianEmail: document.getElementById('pf-fin-guardian-email'),
+        pfReceiptsBox: document.getElementById('pf-receipts-box'),
+        pfReceiptsList: document.getElementById('pf-receipts-list'),
         pfClosingBtn: document.getElementById('pf-closing-btn'),
         pfConsolidatedReceiptBtn: document.getElementById('pf-consolidated-receipt-btn'),
         pfIrpfYear: document.getElementById('pf-irpf-year'),
@@ -1584,8 +1587,24 @@
         saveSettingsBtn: document.getElementById('save-settings-btn'),
         apptDetailModal: document.getElementById('appt-detail-modal'),
         adClose: document.getElementById('ad-close'),
+        adHeadMeetBtn: document.getElementById('ad-head-meet-btn'),
         adError: document.getElementById('ad-error'),
         adSummary: document.getElementById('ad-summary'),
+        adGcalConflict: document.getElementById('ad-gcal-conflict'),
+        adTabs: document.getElementById('ad-tabs'),
+        adTabSession: document.getElementById('ad-tab-session'),
+        adTabFinance: document.getElementById('ad-tab-finance'),
+        adTabClinical: document.getElementById('ad-tab-clinical'),
+        adPaneSession: document.getElementById('ad-pane-session'),
+        adPaneFinance: document.getElementById('ad-pane-finance'),
+        adPaneClinical: document.getElementById('ad-pane-clinical'),
+        adSessionNotes: document.getElementById('ad-session-notes'),
+        adSessionContact: document.getElementById('ad-session-contact'),
+        adReminderRow: document.getElementById('ad-reminder-row'),
+        adFinanceStrip: document.getElementById('ad-finance-strip'),
+        adSessionFooter: document.getElementById('ad-session-footer'),
+        adFinContent: document.getElementById('ad-fin-content'),
+        adClinicalShortcuts: document.getElementById('ad-clinical-shortcuts'),
         adPresession: document.getElementById('ad-presession'),
         adBody: document.getElementById('ad-body'),
         adTranscriptToggle: document.getElementById('ad-transcript-toggle'),
@@ -1716,25 +1735,48 @@
         qpCancelBtn: document.getElementById('qp-cancel-btn'),
         qpSaveBtn: document.getElementById('qp-save-btn'),
         pixChargeModal: document.getElementById('pix-charge-modal'),
+        pxModalTitle: document.getElementById('px-modal-title'),
         pxClose: document.getElementById('px-close'),
         pxError: document.getElementById('px-error'),
         pxSuccess: document.getElementById('px-success'),
         pxSummary: document.getElementById('px-summary'),
+        pxRecipientLine: document.getElementById('px-recipient-line'),
+        pxDatesList: document.getElementById('px-dates-list'),
         pxQrImg: document.getElementById('px-qr-img'),
         pxBrcode: document.getElementById('px-brcode'),
         pxCopyBtn: document.getElementById('px-copy-btn'),
         pxWaBtn: document.getElementById('px-wa-btn'),
         pxEmailBtn: document.getElementById('px-email-btn'),
         payModal: document.getElementById('pay-modal'),
+        payModalTitle: document.getElementById('pay-modal-title'),
         payClose: document.getElementById('pay-close'),
         payError: document.getElementById('pay-error'),
         paySummary: document.getElementById('pay-summary'),
+        payRecipientLine: document.getElementById('pay-recipient-line'),
         payMethod: document.getElementById('pay-method'),
+        payIssueConsolidatedWrap: document.getElementById('pay-issue-consolidated-wrap'),
+        payIssueConsolidated: document.getElementById('pay-issue-consolidated'),
+        paySendReceipt: document.getElementById('pay-send-receipt'),
+        paySendReceiptLabel: document.getElementById('pay-send-receipt-label'),
         payNotes: document.getElementById('pay-notes'),
         payCancelBtn: document.getElementById('pay-cancel-btn'),
         payConfirmBtn: document.getElementById('pay-confirm-btn'),
         receiptModal: document.getElementById('receipt-modal'),
+        rcModalTitle: document.getElementById('rc-modal-title'),
+        rcModalRecipient: document.getElementById('rc-modal-recipient'),
+        rcFeedback: document.getElementById('rc-feedback'),
+        rcCpfGuard: document.getElementById('rc-cpf-guard'),
+        rcCpfGuardTitle: document.getElementById('rc-cpf-guard-title'),
+        rcCpfGuardDesc: document.getElementById('rc-cpf-guard-desc'),
+        rcCpfInlineInput: document.getElementById('rc-cpf-inline-input'),
+        rcCpfInlineSaveBtn: document.getElementById('rc-cpf-inline-save-btn'),
+        rcCpfIntakeBtn: document.getElementById('rc-cpf-intake-btn'),
+        rcCpfGuardError: document.getElementById('rc-cpf-guard-error'),
         rcClose: document.getElementById('rc-close'),
+        rcSheetHeading: document.getElementById('rc-sheet-heading'),
+        rcTitleBarText: document.getElementById('rc-title-bar-text'),
+        rcNumberRow: document.getElementById('rc-number-row'),
+        rcNumber: document.getElementById('rc-number'),
         rcProfName: document.getElementById('rc-prof-name'),
         rcProfCrp: document.getElementById('rc-prof-crp'),
         rcPatientLabel: document.getElementById('rc-patient-label'),
@@ -1745,11 +1787,27 @@
         rcPayerName: document.getElementById('rc-payer-name'),
         rcPayerCpfRow: document.getElementById('rc-payer-cpf-row'),
         rcPayerCpf: document.getElementById('rc-payer-cpf'),
+        rcSessionDateRow: document.getElementById('rc-session-date-row'),
+        rcSessionDateLabel: document.getElementById('rc-session-date-label'),
         rcSessionDate: document.getElementById('rc-session-date'),
         rcAmount: document.getElementById('rc-amount'),
         rcMethod: document.getElementById('rc-method'),
         rcPaidAt: document.getElementById('rc-paid-at'),
+        rcCoveredBox: document.getElementById('rc-covered-box'),
+        rcCoveredTitle: document.getElementById('rc-covered-title'),
+        rcCoveredList: document.getElementById('rc-covered-list'),
+        rcDownloadPdfBtn: document.getElementById('rc-download-pdf-btn'),
+        rcSendEmailBtn: document.getElementById('rc-send-email-btn'),
         rcPrintBtn: document.getElementById('rc-print-btn'),
+        finRsPendingChip: document.getElementById('fin-rs-pending-chip'),
+        finBatchBar: document.getElementById('fin-batch-bar'),
+        finBatchSummary: document.getElementById('fin-batch-summary'),
+        finBatchRecipient: document.getElementById('fin-batch-recipient'),
+        finBatchPixBtn: document.getElementById('fin-batch-pix-btn'),
+        finBatchPayBtn: document.getElementById('fin-batch-pay-btn'),
+        finBatchClearBtn: document.getElementById('fin-batch-clear-btn'),
+        finMonthPackagesCard: document.getElementById('fin-month-packages-card'),
+        finMonthPackagesList: document.getElementById('fin-month-packages-list'),
         absModal: document.getElementById('absence-mode-modal'),
         absClose: document.getElementById('abs-close'),
         absError: document.getElementById('abs-error'),
@@ -3347,6 +3405,10 @@
         for (var i = 0; i < total; i += 1) {
           var tr = document.createElement('tr');
           tr.className = 'skeleton-table-row';
+
+          var td0 = document.createElement('td');
+          td0.className = 'fin-cell-select';
+          tr.appendChild(td0);
 
           var td1 = document.createElement('td');
           td1.className = 'fin-cell-patient';
@@ -8269,80 +8331,338 @@
         return item;
       }
 
+      function canCurrentUserManageFinance() {
+        if (!isReceptionistRole()) return true;
+        return Boolean(state.clinicSummary && state.clinicSummary.canManageFinance);
+      }
+
+      function resolveClientBillingRecipient(patient) {
+        if (!patient) {
+          return {
+            hasFinancialGuardian: false,
+            beneficiaryName: 'Paciente',
+            beneficiaryCpf: null,
+            payerName: 'Paciente',
+            payerCpf: null,
+            payerRelationship: null,
+            recipientName: 'Paciente',
+            recipientEmail: null,
+            emailSource: 'none',
+            missingBeneficiaryCpf: true,
+            missingPayerCpf: true
+          };
+        }
+        if (patient.billingRecipient) {
+          return patient.billingRecipient;
+        }
+        var hasGuardian = Boolean(patient.hasFinancialGuardian);
+        var benName = patient.name || 'Paciente';
+        var benCpf = patient.cpf ? String(patient.cpf).replace(/\D/g, '') : null;
+        var payName = hasGuardian ? (patient.financialGuardianName || 'Responsável financeiro') : benName;
+        var payCpf = hasGuardian
+          ? (patient.financialGuardianCpf ? String(patient.financialGuardianCpf).replace(/\D/g, '') : null)
+          : benCpf;
+        var respEmail = (patient.financialResponsibleEmail || '').trim() || null;
+        var patEmail = (patient.email || '').trim() || null;
+        var recEmail = hasGuardian ? (respEmail || patEmail) : patEmail;
+        return {
+          hasFinancialGuardian: hasGuardian,
+          beneficiaryName: benName,
+          beneficiaryCpf: benCpf || null,
+          payerName: payName,
+          payerCpf: payCpf || null,
+          payerRelationship: hasGuardian ? (patient.financialGuardianRelationship || null) : null,
+          recipientName: hasGuardian ? payName : benName,
+          recipientEmail: recEmail,
+          emailSource: hasGuardian
+            ? (respEmail ? 'financial_responsible' : (patEmail ? 'patient_fallback' : 'none'))
+            : (patEmail ? 'patient' : 'none'),
+          missingBeneficiaryCpf: !isValidBrazilianCpfClient(benCpf || ''),
+          missingPayerCpf: !isValidBrazilianCpfClient(payCpf || '')
+        };
+      }
+
+      function formatBillingRecipientLine(recipient) {
+        if (!recipient) return '';
+        var namePart = recipient.recipientName || recipient.payerName || 'Paciente';
+        var emailPart = recipient.recipientEmail ? ' (' + recipient.recipientEmail + ')' : ' (sem e-mail cadastrado)';
+        return 'Pagador: ' + namePart + emailPart;
+      }
+
+      async function triggerIntakeLinkForPatient(patientId) {
+        if (!patientId) return;
+        try {
+          var res = await apiFetch('/api/panel/patients/' + encodeURIComponent(patientId) + '/intake-link', {
+            method: 'POST'
+          });
+          var url = res.url || (window.location.origin + res.path);
+          if (el.intakeLinkModal && el.ilUrl) {
+            showBoxError(el.ilError, '');
+            el.ilUrl.value = url;
+            if (el.ilExpires) {
+              el.ilExpires.textContent = res.expiresAt
+                ? 'Expira em ' + formatDateBr(String(res.expiresAt).slice(0, 10)) + ' (uso único).'
+                : 'Expira em 7 dias (uso único).';
+            }
+            if (el.ilWaBtn) {
+              if (res.whatsappUrl) {
+                el.ilWaBtn.href = res.whatsappUrl;
+                el.ilWaBtn.classList.remove('hidden');
+              } else {
+                el.ilWaBtn.classList.add('hidden');
+              }
+            }
+            openOverlay(el.intakeLinkModal);
+          } else if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(url);
+            showAlert('Link de ficha cadastral copiado para enviar ao cliente.', 'ok');
+          }
+        } catch (err) {
+          showAlert((err && err.message) || 'Não foi possível gerar o link de cadastro.', 'error');
+        }
+      }
+
+      function downloadReceiptPdfByUrl(url) {
+        if (!url) return;
+        var link = document.createElement('a');
+        link.href = url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
+
+      async function sendReceiptEmailById(receiptId, recipientEmail) {
+        return apiFetch('/api/panel/receipts/' + encodeURIComponent(receiptId) + '/send-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(recipientEmail ? { recipientEmail: recipientEmail } : {})
+        });
+      }
+
+      async function toggleReceitaSaudeMark(targetType, targetId, nextReported) {
+        return apiFetch('/api/panel/finance/receita-saude/mark', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            targetType: targetType,
+            targetId: targetId,
+            reported: Boolean(nextReported)
+          })
+        });
+      }
+
+      function buildInlineCpfGuardEl(opts) {
+        var recipient = opts.recipient;
+        var patientId = opts.patientId;
+        if (!recipient || !patientId) return null;
+        var missingPayer = Boolean(recipient.hasFinancialGuardian && recipient.missingPayerCpf);
+        var missingBen = Boolean(recipient.missingBeneficiaryCpf);
+        if (!missingPayer && !missingBen) return null;
+
+        var targetField = missingPayer ? 'financialGuardianCpf' : 'cpf';
+        var box = document.createElement('div');
+        box.className = 'rc-cpf-guard';
+
+        var head = document.createElement('div');
+        head.className = 'rc-cpf-guard-head';
+        var title = document.createElement('strong');
+        title.textContent = missingPayer
+          ? 'CPF do responsável financeiro ausente ou incompleto'
+          : 'CPF do paciente ausente ou incompleto';
+        var desc = document.createElement('p');
+        desc.className = 'item-meta';
+        desc.textContent = missingPayer
+          ? 'Preencha o CPF do pagador (' + (recipient.payerName || 'Responsável') + ') agora para emitir recibo completo ou envie o link de cadastro.'
+          : 'Preencha o CPF do paciente agora para emitir recibo completo ou envie o link de cadastro.';
+        head.appendChild(title);
+        head.appendChild(desc);
+        box.appendChild(head);
+
+        var controls = document.createElement('div');
+        controls.className = 'rc-cpf-guard-controls';
+
+        var input = document.createElement('input');
+        input.type = 'text';
+        input.inputMode = 'numeric';
+        input.maxLength = 14;
+        input.spellcheck = false;
+        input.placeholder = '000.000.000-00';
+        input.className = 'tabular-nums';
+        input.setAttribute('aria-label', missingPayer ? 'CPF do responsável financeiro' : 'CPF do paciente');
+        input.addEventListener('input', function () {
+          input.value = formatCpf(input.value);
+        });
+        controls.appendChild(input);
+
+        var saveBtn = document.createElement('button');
+        saveBtn.type = 'button';
+        saveBtn.className = 'btn btn-primary btn-sm';
+        saveBtn.textContent = 'Salvar CPF';
+        controls.appendChild(saveBtn);
+
+        var intakeBtn = document.createElement('button');
+        intakeBtn.type = 'button';
+        intakeBtn.className = 'btn btn-secondary btn-sm';
+        intakeBtn.textContent = 'Enviar link de cadastro';
+        intakeBtn.addEventListener('click', function () {
+          triggerIntakeLinkForPatient(patientId);
+        });
+        controls.appendChild(intakeBtn);
+        box.appendChild(controls);
+
+        var errEl = document.createElement('div');
+        errEl.className = 'rc-cpf-guard-error hidden';
+        box.appendChild(errEl);
+
+        saveBtn.addEventListener('click', async function () {
+          errEl.textContent = '';
+          errEl.classList.add('hidden');
+          var digits = input.value.replace(/\D/g, '');
+          if (!isValidBrazilianCpfClient(digits)) {
+            errEl.textContent = 'CPF inválido. Confira os 11 dígitos.';
+            errEl.classList.remove('hidden');
+            input.focus();
+            return;
+          }
+          saveBtn.disabled = true;
+          try {
+            var patchBody = {};
+            if (targetField === 'financialGuardianCpf') {
+              patchBody.hasFinancialGuardian = true;
+              patchBody.financialGuardianName = recipient.payerName || 'Responsável financeiro';
+              patchBody.financialGuardianCpf = digits;
+            } else {
+              patchBody.cpf = digits;
+            }
+            await apiFetch('/api/panel/patients/' + encodeURIComponent(patientId), {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(patchBody)
+            });
+            showAlert('CPF atualizado com sucesso.', 'ok');
+            if (typeof opts.onSaved === 'function') {
+              await opts.onSaved(digits, targetField);
+            }
+          } catch (err) {
+            errEl.textContent = (err && err.message) || 'Não foi possível salvar o CPF.';
+            errEl.classList.remove('hidden');
+          } finally {
+            saveBtn.disabled = false;
+          }
+        });
+
+        return box;
+      }
+
+      function switchApptDetailTab(tabName) {
+        var canFin = canCurrentUserManageFinance() &&
+          state.currentDetailAppt &&
+          state.currentDetailAppt.status !== 'CANCELLED';
+        var canClin = !isReceptionistRole();
+        var next = tabName || 'session';
+        if (next === 'finance' && !canFin) next = 'session';
+        if (next === 'clinical' && !canClin) next = 'session';
+        state.apptDetailActiveTab = next;
+
+        var pairs = [
+          { name: 'session', btn: el.adTabSession, pane: el.adPaneSession },
+          { name: 'finance', btn: el.adTabFinance, pane: el.adPaneFinance },
+          { name: 'clinical', btn: el.adTabClinical, pane: el.adPaneClinical }
+        ];
+        pairs.forEach(function (p) {
+          var isAct = p.name === next;
+          if (p.btn) {
+            p.btn.classList.toggle('active', isAct);
+            p.btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+          }
+          if (p.pane) {
+            p.pane.classList.toggle('hidden', !isAct);
+          }
+        });
+      }
+
+      if (el.adTabs) {
+        el.adTabs.addEventListener('click', function (ev) {
+          var btn = ev.target && ev.target.closest ? ev.target.closest('[data-ad-tab]') : null;
+          if (!btn || btn.classList.contains('hidden')) return;
+          switchApptDetailTab(btn.getAttribute('data-ad-tab'));
+        });
+      }
+
       function renderAppointmentDetailSummary(container, appt) {
         if (!container) return;
         container.textContent = '';
 
-        var head = document.createElement('div');
-        head.className = 'ad-summary-head';
+        var titleRow = document.createElement('div');
+        titleRow.className = 'ad-summary-title-row';
 
-        var nameSpan = document.createElement('span');
-        nameSpan.className = 'ad-summary-name privacy-blur';
-        nameSpan.textContent = appt.patient.name;
-        head.appendChild(nameSpan);
+        if (appt.patient && appt.patient.id) {
+          var patLink = document.createElement('button');
+          patLink.type = 'button';
+          patLink.className = 'ad-patient-link privacy-blur';
+          patLink.textContent = appt.patient.name || 'Paciente';
+          patLink.title = 'Abrir ficha do paciente';
+          patLink.addEventListener('click', function () {
+            closeOverlay(el.apptDetailModal);
+            openPatientProfile(appt.patient.id, 'sessions').catch(function (err) {
+              showAlert((err && err.message) || 'Não foi possível abrir a ficha do paciente.', 'error');
+            });
+          });
+          titleRow.appendChild(patLink);
+        } else {
+          var nameSpan = document.createElement('span');
+          nameSpan.className = 'ad-summary-name privacy-blur';
+          nameSpan.textContent = (appt.patient && appt.patient.name) || 'Solicitante';
+          titleRow.appendChild(nameSpan);
+        }
 
         var pill = document.createElement('span');
         pill.className = 'status-pill status-' + appt.status;
         pill.textContent = STATUS_LABELS[appt.status] || appt.status;
-        head.appendChild(pill);
+        titleRow.appendChild(pill);
+
+        if (appt.presenceConfirmedAt && appt.status === 'CONFIRMED') {
+          titleRow.appendChild(createPresenceConfirmedBadge());
+        }
 
         if (appt.status === 'COMPLETED' && appt.hasEvolution === false) {
-          head.appendChild(createEvoPendingBadge());
+          titleRow.appendChild(createEvoPendingBadge());
         }
 
         var modSpan = document.createElement('span');
         modSpan.className = 'badge ' + (appt.modality === 'IN_PERSON' ? 'badge-warn' : 'badge-info');
         modSpan.textContent = appt.modality === 'IN_PERSON' ? 'Presencial' : 'Online';
-        head.appendChild(modSpan);
+        titleRow.appendChild(modSpan);
+
         if (appt.modality === 'IN_PERSON' && appt.roomName) {
           var roomBadge = document.createElement('span');
           roomBadge.className = 'clinic-room-badge';
           roomBadge.textContent = appt.roomName;
-          head.appendChild(roomBadge);
+          titleRow.appendChild(roomBadge);
         }
-        if (appt.presenceConfirmedAt && appt.status === 'CONFIRMED') {
-          head.appendChild(createPresenceConfirmedBadge());
-        }
-        container.appendChild(head);
+        container.appendChild(titleRow);
 
         var timeRange = formatTimeRangeDisplay(appt.time, appt.endTime, ' – ');
+        var durMin = appt.durationMinutes ||
+          (appt.time && appt.endTime && toMins(appt.endTime) !== null && toMins(appt.time) !== null
+            ? Math.max(0, toMins(appt.endTime) - toMins(appt.time))
+            : 0);
         var metaDate = document.createElement('div');
-        metaDate.className = 'ad-summary-meta';
-        metaDate.textContent = formatFullDatePtFromIso(appt.dateIso) + ' • ' + timeRange;
+        metaDate.className = 'ad-summary-sub';
+        metaDate.textContent = formatFullDatePtFromIso(appt.dateIso) + ' · ' + timeRange + (durMin > 0 ? ' (' + durMin + ' min)' : '');
         container.appendChild(metaDate);
 
-        var metaContact = document.createElement('div');
-        metaContact.className = 'ad-summary-meta';
-        var phoneSpan = document.createElement('span');
-        phoneSpan.className = 'privacy-blur';
-        phoneSpan.textContent = formatBrPhone(extractBrPhoneDigits(appt.patient.phone));
-        metaContact.appendChild(phoneSpan);
-        if (appt.patient.email) {
-          metaContact.appendChild(document.createTextNode(' • '));
-          var emailSpan = document.createElement('span');
-          emailSpan.className = 'privacy-blur';
-          emailSpan.textContent = appt.patient.email;
-          metaContact.appendChild(emailSpan);
-        }
-        container.appendChild(metaContact);
-
-        if (appt.modality === 'IN_PERSON' && appt.clinicAddress) {
-          var addrEl = document.createElement('div');
-          addrEl.className = 'ad-summary-meta';
-          addrEl.textContent = 'Endereço: ' + appt.clinicAddress;
-          container.appendChild(addrEl);
-        }
-
-        if (appt.notes) {
-          var noteEl = document.createElement('div');
-          noteEl.className = 'ad-summary-meta';
-          noteEl.appendChild(document.createTextNode('Obs.: '));
-          var noteVal = document.createElement('span');
-          noteVal.className = 'privacy-blur';
-          noteVal.setAttribute('data-privacy-sensitive', 'true');
-          noteVal.textContent = appt.notes;
-          noteEl.appendChild(noteVal);
-          container.appendChild(noteEl);
+        if (el.adHeadMeetBtn) {
+          var hasMeet = appt.modality === 'ONLINE' && appt.meetingUrl && appt.status === 'CONFIRMED';
+          if (hasMeet) {
+            el.adHeadMeetBtn.href = appt.meetingUrl;
+            el.adHeadMeetBtn.classList.remove('hidden');
+          } else {
+            el.adHeadMeetBtn.href = '#';
+            el.adHeadMeetBtn.classList.add('hidden');
+          }
         }
       }
 
@@ -8461,107 +8781,602 @@
         el.agendaGcalConflictsBanner.classList.remove('hidden');
       }
 
-      function buildAppointmentDetailSections(appt, onRefresh) {
-        var frag = document.createDocumentFragment();
+      function renderAppointmentDetailTabs(appt, detailData, onRefresh, reloadModal) {
+        var canFin = canCurrentUserManageFinance() && appt.status !== 'CANCELLED';
+        var canClin = !isReceptionistRole();
 
-        if (appt && appt.googleConflict && (appt.status === 'PENDING' || appt.status === 'CONFIRMED')) {
-          var gcBox = document.createElement('div');
-          gcBox.className = 'gcal-conflict-inline';
-          var gcTitle = document.createElement('strong');
-          gcTitle.textContent = 'Divergência com o Google Calendar';
-          var gcDesc = document.createElement('div');
-          gcDesc.className = 'gcal-conflict-meta';
-          gcDesc.textContent = formatGoogleConflictSummary(appt.googleConflict);
-          var gcActions = document.createElement('div');
-          gcActions.className = 'gcal-conflict-actions';
-          var gcApply = document.createElement('button');
-          gcApply.type = 'button';
-          gcApply.className = 'btn btn-primary btn-sm';
-          gcApply.textContent = 'Aplicar do Google';
-          gcApply.addEventListener('click', function () {
-            handleResolveGoogleConflict(appt, 'apply_google', gcActions);
-          });
-          var gcKeep = document.createElement('button');
-          gcKeep.type = 'button';
-          gcKeep.className = 'btn btn-secondary btn-sm';
-          gcKeep.textContent = 'Manter do VernaPsi';
-          gcKeep.addEventListener('click', function () {
-            handleResolveGoogleConflict(appt, 'keep_local', gcActions);
-          });
-          gcActions.appendChild(gcApply);
-          gcActions.appendChild(gcKeep);
-          gcBox.appendChild(gcTitle);
-          gcBox.appendChild(gcDesc);
-          gcBox.appendChild(gcActions);
-          frag.appendChild(gcBox);
+        if (el.adTabFinance) el.adTabFinance.classList.toggle('hidden', !canFin);
+        if (el.adTabClinical) el.adTabClinical.classList.toggle('hidden', !canClin);
+
+        // Google Calendar conflict banner (only when active)
+        if (el.adGcalConflict) {
+          el.adGcalConflict.textContent = '';
+          if (appt && appt.googleConflict && (appt.status === 'PENDING' || appt.status === 'CONFIRMED')) {
+            var gcBox = document.createElement('div');
+            gcBox.className = 'gcal-conflict-inline';
+            var gcTitle = document.createElement('strong');
+            gcTitle.textContent = 'Divergência com o Google Calendar';
+            var gcDesc = document.createElement('div');
+            gcDesc.className = 'gcal-conflict-meta';
+            gcDesc.textContent = formatGoogleConflictSummary(appt.googleConflict);
+            var gcActions = document.createElement('div');
+            gcActions.className = 'gcal-conflict-actions';
+            var gcApply = document.createElement('button');
+            gcApply.type = 'button';
+            gcApply.className = 'btn btn-primary btn-sm';
+            gcApply.textContent = 'Aplicar do Google';
+            gcApply.addEventListener('click', function () {
+              handleResolveGoogleConflict(appt, 'apply_google', gcActions);
+            });
+            var gcKeep = document.createElement('button');
+            gcKeep.type = 'button';
+            gcKeep.className = 'btn btn-secondary btn-sm';
+            gcKeep.textContent = 'Manter do VernaPsi';
+            gcKeep.addEventListener('click', function () {
+              handleResolveGoogleConflict(appt, 'keep_local', gcActions);
+            });
+            gcActions.appendChild(gcApply);
+            gcActions.appendChild(gcKeep);
+            gcBox.appendChild(gcTitle);
+            gcBox.appendChild(gcDesc);
+            gcBox.appendChild(gcActions);
+            el.adGcalConflict.appendChild(gcBox);
+            el.adGcalConflict.classList.remove('hidden');
+          } else {
+            el.adGcalConflict.classList.add('hidden');
+          }
         }
 
-        var hasMeet = appt.modality === 'ONLINE' && appt.meetingUrl && appt.status === 'CONFIRMED';
-        var waReminderUrl = appt.status !== 'CANCELLED' ? buildWhatsAppReminderUrl(appt) : null;
-        var hasWa = Boolean(appt.patient && appt.patient.whatsappUrl);
-        var isRec = isReceptionistRole();
-        var canWriteEvolution = !isRec && appt.patient && appt.patient.id && (appt.status === 'CONFIRMED' || appt.status === 'COMPLETED');
-        var canOpenClinical = !isRec && appt.patient && appt.patient.id;
-        if (hasMeet || waReminderUrl || hasWa || canWriteEvolution || canOpenClinical) {
-          var secCare = document.createElement('div');
-          secCare.className = 'ad-section';
-
-          var secCareTitle = document.createElement('div');
-          secCareTitle.className = 'ad-section-title';
-          secCareTitle.textContent = 'Atendimento';
-          secCare.appendChild(secCareTitle);
-
-          var careActions = document.createElement('div');
-          careActions.className = 'ad-actions-row';
-
-          if (hasMeet) {
-            var meet = document.createElement('a');
-            meet.className = 'btn btn-primary btn-sm';
-            meet.href = appt.meetingUrl;
-            meet.target = '_blank';
-            meet.rel = 'noopener noreferrer';
-            meet.textContent = 'Abrir Google Meet';
-            careActions.appendChild(meet);
+        // TAB 1: SESSÃO
+        if (el.adSessionNotes) {
+          el.adSessionNotes.textContent = '';
+          var hasNotes = Boolean(appt.notes && appt.notes.trim());
+          var hasAddr = appt.modality === 'IN_PERSON' && Boolean(appt.clinicAddress);
+          if (hasNotes || hasAddr) {
+            if (hasNotes) {
+              var noteWrap = document.createElement('div');
+              noteWrap.appendChild(document.createTextNode('Observação: '));
+              var noteSpan = document.createElement('span');
+              noteSpan.className = 'privacy-blur';
+              noteSpan.setAttribute('data-privacy-sensitive', 'true');
+              noteSpan.textContent = appt.notes;
+              noteWrap.appendChild(noteSpan);
+              el.adSessionNotes.appendChild(noteWrap);
+            }
+            if (hasAddr) {
+              var addrWrap = document.createElement('div');
+              addrWrap.className = 'item-meta';
+              addrWrap.textContent = 'Local: ' + appt.clinicAddress;
+              el.adSessionNotes.appendChild(addrWrap);
+            }
+            el.adSessionNotes.classList.remove('hidden');
+          } else {
+            el.adSessionNotes.classList.add('hidden');
           }
+        }
 
-          if (canWriteEvolution) {
-            var regEvoBtn = document.createElement('button');
-            regEvoBtn.type = 'button';
-            regEvoBtn.className = hasMeet ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm';
-            regEvoBtn.textContent = appt.hasEvolution ? 'Nova evolução' : 'Registrar evolução';
-            regEvoBtn.addEventListener('click', async function () {
-              regEvoBtn.disabled = true;
-              try {
-                closeOverlay(el.apptDetailModal);
-                await openPatientProfile(appt.patient.id, 'records');
-                openEvolutionForm(null, {
-                  sessionDate: appt.dateIso,
-                  appointmentId: appt.id,
-                  title: 'Sessão de ' + formatDateBr(appt.dateIso),
-                  content: '',
-                  nextSessionFocus: ''
-                });
-              } catch (err) {
-                showAlert((err && err.message) || 'Não foi possível abrir o prontuário.', 'error');
-              } finally {
-                regEvoBtn.disabled = false;
+        if (el.adSessionContact) {
+          el.adSessionContact.textContent = '';
+          var hasPhone = Boolean(appt.patient && appt.patient.phone);
+          var hasEmail = Boolean(appt.patient && appt.patient.email);
+          var waUrl = appt.patient && appt.patient.whatsappUrl;
+          var waRemUrl = appt.status !== 'CANCELLED' ? buildWhatsAppReminderUrl(appt) : null;
+          if (hasPhone || hasEmail || waUrl || waRemUrl) {
+            var cLeft = document.createElement('div');
+            cLeft.className = 'item-meta';
+            if (hasPhone) {
+              var phEl = document.createElement('span');
+              phEl.className = 'privacy-blur tabular-nums';
+              phEl.textContent = formatBrPhone(extractBrPhoneDigits(appt.patient.phone));
+              cLeft.appendChild(phEl);
+            }
+            if (hasEmail) {
+              if (hasPhone) cLeft.appendChild(document.createTextNode(' · '));
+              var emEl = document.createElement('span');
+              emEl.className = 'privacy-blur';
+              emEl.textContent = appt.patient.email;
+              cLeft.appendChild(emEl);
+            }
+            el.adSessionContact.appendChild(cLeft);
+
+            var cLinks = document.createElement('div');
+            cLinks.className = 'ad-info-line-links';
+            if (waRemUrl) {
+              var aRem = document.createElement('a');
+              aRem.className = 'btn btn-secondary btn-sm';
+              aRem.href = waRemUrl;
+              aRem.target = '_blank';
+              aRem.rel = 'noopener noreferrer';
+              aRem.textContent = 'Lembrete WhatsApp';
+              cLinks.appendChild(aRem);
+            }
+            if (waUrl) {
+              var aWa = document.createElement('a');
+              aWa.className = 'btn btn-secondary btn-sm';
+              aWa.href = waUrl;
+              aWa.target = '_blank';
+              aWa.rel = 'noopener noreferrer';
+              aWa.textContent = 'WhatsApp';
+              cLinks.appendChild(aWa);
+            }
+            if (cLinks.childNodes.length > 0) el.adSessionContact.appendChild(cLinks);
+            el.adSessionContact.classList.remove('hidden');
+          } else {
+            el.adSessionContact.classList.add('hidden');
+          }
+        }
+
+        // Compact Finance Strip on Sessão tab
+        var latestRec = (detailData && detailData.latestReceipt) || appt.latestReceipt || null;
+        var pkgRec = (detailData && detailData.packageReceipt) || null;
+        var pkgDet = (detailData && detailData.packageDetail) || null;
+        var isPkgSession = Boolean(appt.patientPackageId || appt.paymentMethod === 'PACKAGE' || pkgDet);
+        var payStatus = appt.paymentStatus || 'PENDING';
+        var hasPrice = appt.priceCents !== null && appt.priceCents !== undefined && Number(appt.priceCents) > 0;
+
+        if (el.adFinanceStrip) {
+          el.adFinanceStrip.textContent = '';
+          if (canFin) {
+            var fLeft = document.createElement('div');
+            fLeft.className = 'ad-finance-strip-left';
+            var fRight = document.createElement('div');
+            fRight.className = 'ad-finance-strip-actions';
+
+            if (isPkgSession) {
+              var pBadge = document.createElement('span');
+              pBadge.className = 'fin-pkg-badge';
+              pBadge.textContent = pkgDet ? ('Pacote: ' + pkgDet.name) : 'Coberto por pacote';
+              fLeft.appendChild(pBadge);
+              if (pkgRec && pkgRec.receiptNumber) {
+                var pRecNum = document.createElement('span');
+                pRecNum.className = 'fin-receipt-num-tag';
+                pRecNum.textContent = pkgRec.receiptNumber;
+                fLeft.appendChild(pRecNum);
               }
-            });
-            careActions.appendChild(regEvoBtn);
-          }
+              if (appt.patientPackageId && (!pkgDet || pkgDet.paymentStatus === 'PAID')) {
+                var pRecBtn = document.createElement('button');
+                pRecBtn.type = 'button';
+                pRecBtn.className = 'btn btn-secondary btn-sm';
+                pRecBtn.textContent = 'Recibo do pacote';
+                pRecBtn.addEventListener('click', function () {
+                  openPackageReceiptModal(appt.patientPackageId);
+                });
+                fRight.appendChild(pRecBtn);
+              }
+            } else if (payStatus === 'PAID') {
+              var paidLabel = document.createElement('strong');
+              paidLabel.className = 'privacy-blur tabular-nums';
+              paidLabel.textContent = (hasPrice ? formatBrlFromCents(appt.priceCents) + ' · ' : '') +
+                'Pago' + (appt.paymentMethod ? ' via ' + (PAYMENT_METHOD_LABELS[appt.paymentMethod] || appt.paymentMethod) : '');
+              fLeft.appendChild(paidLabel);
+              if (latestRec && latestRec.receiptNumber) {
+                var numTag = document.createElement('span');
+                numTag.className = 'fin-receipt-num-tag';
+                numTag.textContent = latestRec.receiptNumber;
+                fLeft.appendChild(numTag);
+                var dlBtn = document.createElement('button');
+                dlBtn.type = 'button';
+                dlBtn.className = 'btn btn-secondary btn-sm';
+                dlBtn.textContent = 'Baixar PDF';
+                dlBtn.addEventListener('click', function () {
+                  downloadReceiptPdfByUrl('/api/panel/receipts/' + encodeURIComponent(latestRec.id) + '/pdf');
+                });
+                fRight.appendChild(dlBtn);
+              } else if (hasPrice) {
+                var goFinBtn = document.createElement('button');
+                goFinBtn.type = 'button';
+                goFinBtn.className = 'btn btn-secondary btn-sm';
+                goFinBtn.textContent = 'Recibo';
+                goFinBtn.addEventListener('click', function () {
+                  switchApptDetailTab('finance');
+                });
+                fRight.appendChild(goFinBtn);
+              }
+            } else if (payStatus === 'EXEMPT') {
+              var exLabel = document.createElement('span');
+              exLabel.className = 'item-meta';
+              exLabel.textContent = 'Sessão isenta de cobrança';
+              fLeft.appendChild(exLabel);
+            } else {
+              var pendText = document.createElement('strong');
+              pendText.className = 'privacy-blur tabular-nums';
+              pendText.textContent = (hasPrice ? formatBrlFromCents(appt.priceCents) : 'Sem valor') + ' · Pendente';
+              fLeft.appendChild(pendText);
+              var quickSettleBtn = document.createElement('button');
+              quickSettleBtn.type = 'button';
+              quickSettleBtn.className = 'btn btn-primary btn-sm';
+              quickSettleBtn.textContent = 'Quitar';
+              quickSettleBtn.addEventListener('click', function () {
+                switchApptDetailTab('finance');
+              });
+              fRight.appendChild(quickSettleBtn);
+            }
 
-          if (canOpenClinical) {
+            el.adFinanceStrip.appendChild(fLeft);
+            if (fRight.childNodes.length > 0) el.adFinanceStrip.appendChild(fRight);
+            el.adFinanceStrip.classList.remove('hidden');
+          } else {
+            el.adFinanceStrip.classList.add('hidden');
+          }
+        }
+
+        // Session footer actions (single clean row)
+        if (el.adSessionFooter) {
+          el.adSessionFooter.textContent = '';
+          if (appt.status === 'PENDING') {
+            var btnApp = document.createElement('button');
+            btnApp.type = 'button';
+            btnApp.className = 'btn btn-primary btn-sm';
+            btnApp.textContent = 'Aprovar';
+            btnApp.addEventListener('click', function () { requestStatusChange(appt, 'CONFIRMED', onRefresh); });
+            el.adSessionFooter.appendChild(btnApp);
+
+            var btnRej = document.createElement('button');
+            btnRej.type = 'button';
+            btnRej.className = 'btn btn-danger btn-sm';
+            btnRej.textContent = 'Recusar';
+            btnRej.addEventListener('click', function () { requestRejectBooking(appt, onRefresh); });
+            el.adSessionFooter.appendChild(btnRej);
+          } else {
+            if (appt.status !== 'CONFIRMED') {
+              var btnConf = document.createElement('button');
+              btnConf.type = 'button';
+              btnConf.className = 'btn btn-secondary btn-sm';
+              btnConf.textContent = 'Confirmar';
+              btnConf.addEventListener('click', function () { requestStatusChange(appt, 'CONFIRMED', onRefresh); });
+              el.adSessionFooter.appendChild(btnConf);
+            }
+            if (appt.status === 'CONFIRMED') {
+              var btnDone = document.createElement('button');
+              btnDone.type = 'button';
+              btnDone.className = 'btn btn-primary btn-sm';
+              btnDone.textContent = 'Concluir';
+              btnDone.addEventListener('click', function () { requestStatusChange(appt, 'COMPLETED', onRefresh); });
+              el.adSessionFooter.appendChild(btnDone);
+
+              var btnNoShow = document.createElement('button');
+              btnNoShow.type = 'button';
+              btnNoShow.className = 'btn btn-secondary btn-sm';
+              btnNoShow.textContent = 'Falta';
+              btnNoShow.addEventListener('click', function () { requestStatusChange(appt, 'NO_SHOW', onRefresh); });
+              el.adSessionFooter.appendChild(btnNoShow);
+            }
+            if (appt.status === 'PENDING' || appt.status === 'CONFIRMED') {
+              var btnReschedule = document.createElement('button');
+              btnReschedule.type = 'button';
+              btnReschedule.className = 'btn btn-secondary btn-sm';
+              btnReschedule.textContent = 'Remarcar';
+              btnReschedule.addEventListener('click', function () {
+                openRescheduleModal(appt, onRefresh);
+              });
+              el.adSessionFooter.appendChild(btnReschedule);
+            }
+            if (appt.status !== 'CANCELLED') {
+              var btnCancel = document.createElement('button');
+              btnCancel.type = 'button';
+              btnCancel.className = 'btn btn-danger btn-sm';
+              btnCancel.textContent = 'Cancelar';
+              btnCancel.addEventListener('click', function () { requestStatusChange(appt, 'CANCELLED', onRefresh); });
+              el.adSessionFooter.appendChild(btnCancel);
+            }
+          }
+        }
+
+        // TAB 2: FINANCEIRO
+        if (el.adFinContent) {
+          el.adFinContent.textContent = '';
+          if (canFin) {
+            var recipient = (detailData && detailData.billingRecipient) || resolveClientBillingRecipient(appt.patient);
+            var sumCard = document.createElement('div');
+            sumCard.className = 'ad-fin-summary-card';
+            var sumLeft = document.createElement('div');
+            var amountEl = document.createElement('div');
+            amountEl.className = 'ad-fin-amount privacy-blur tabular-nums';
+            amountEl.textContent = isPkgSession
+              ? (pkgDet ? (pkgDet.name + ' (' + pkgDet.usedSessions + '/' + pkgDet.totalSessions + ')') : 'Coberto por pacote')
+              : (hasPrice ? formatBrlFromCents(appt.priceCents) : 'Valor não definido');
+            var recEl = document.createElement('div');
+            recEl.className = 'ad-fin-recipient privacy-blur';
+            recEl.textContent = formatBillingRecipientLine(recipient);
+            sumLeft.appendChild(amountEl);
+            sumLeft.appendChild(recEl);
+            sumCard.appendChild(sumLeft);
+
+            if (!isPkgSession && payStatus === 'PENDING') {
+              var editPriceBtn = document.createElement('button');
+              editPriceBtn.type = 'button';
+              editPriceBtn.className = 'btn btn-secondary btn-sm';
+              editPriceBtn.textContent = hasPrice ? 'Ajustar valor' : 'Definir valor';
+              editPriceBtn.addEventListener('click', function () {
+                openQuickPriceModal(appt);
+              });
+              sumCard.appendChild(editPriceBtn);
+            }
+            el.adFinContent.appendChild(sumCard);
+
+            // Inline CPF resolution guard when missing
+            if (appt.patient && appt.patient.id) {
+              var cpfGuard = buildInlineCpfGuardEl({
+                patientId: appt.patient.id,
+                recipient: recipient,
+                onSaved: async function () {
+                  if (typeof reloadModal === 'function') {
+                    await reloadModal();
+                  }
+                }
+              });
+              if (cpfGuard) {
+                el.adFinContent.appendChild(cpfGuard);
+              }
+            }
+
+            if (isPkgSession) {
+              var pkgActions = document.createElement('div');
+              pkgActions.className = 'ad-fin-actions-row';
+              if (appt.patientPackageId && (!pkgDet || pkgDet.paymentStatus === 'PAID')) {
+                var openPkgRecBtn = document.createElement('button');
+                openPkgRecBtn.type = 'button';
+                openPkgRecBtn.className = 'btn btn-primary btn-sm';
+                openPkgRecBtn.textContent = 'Recibo do pacote';
+                openPkgRecBtn.addEventListener('click', function () {
+                  openPackageReceiptModal(appt.patientPackageId);
+                });
+                pkgActions.appendChild(openPkgRecBtn);
+
+                var pkgRsReported = Boolean(pkgDet && pkgDet.receitaSaudeReportedAt);
+                var pkgRsBtn = document.createElement('button');
+                pkgRsBtn.type = 'button';
+                pkgRsBtn.className = 'fin-rs-toggle-btn' + (pkgRsReported ? ' is-reported' : '');
+                pkgRsBtn.textContent = pkgRsReported ? 'Receita Saúde: Lançado' : 'Marcar no Receita Saúde (pacote)';
+                pkgRsBtn.addEventListener('click', async function () {
+                  pkgRsBtn.disabled = true;
+                  try {
+                    await toggleReceitaSaudeMark('package', appt.patientPackageId, !pkgRsReported);
+                    showAlert(!pkgRsReported ? 'Pacote marcado no Receita Saúde.' : 'Marcação no Receita Saúde removida.', 'ok');
+                    if (typeof reloadModal === 'function') await reloadModal();
+                    await refreshAfterPaymentChange();
+                  } catch (err) {
+                    showAlert((err && err.message) || 'Erro ao atualizar Receita Saúde.', 'error');
+                  } finally {
+                    pkgRsBtn.disabled = false;
+                  }
+                });
+                pkgActions.appendChild(pkgRsBtn);
+              } else {
+                var pkgPendNote = document.createElement('span');
+                pkgPendNote.className = 'item-meta';
+                pkgPendNote.textContent = 'Pacote ainda pendente de pagamento. Quite na ficha do paciente para emitir o recibo do pacote.';
+                pkgActions.appendChild(pkgPendNote);
+              }
+              el.adFinContent.appendChild(pkgActions);
+            } else if (payStatus === 'PENDING') {
+              var methodRow = document.createElement('div');
+              methodRow.className = 'ad-fin-form-row';
+
+              var methodSelect = document.createElement('select');
+              methodSelect.id = 'ad-fin-method-select';
+              methodSelect.setAttribute('aria-label', 'Forma de pagamento');
+              [
+                { value: 'PIX', label: 'Pix' },
+                { value: 'CASH', label: 'Dinheiro' },
+                { value: 'CARD', label: 'Cartão' },
+                { value: 'TRANSFER', label: 'Transferência' }
+              ].forEach(function (optDef) {
+                var opt = document.createElement('option');
+                opt.value = optDef.value;
+                opt.textContent = optDef.label;
+                methodSelect.appendChild(opt);
+              });
+              methodRow.appendChild(methodSelect);
+
+              var sendRecLabel = document.createElement('label');
+              sendRecLabel.className = 'check-row';
+              var sendRecCheck = document.createElement('input');
+              sendRecCheck.type = 'checkbox';
+              sendRecCheck.id = 'ad-fin-send-receipt';
+              sendRecCheck.disabled = !recipient.recipientEmail;
+              var sendRecSpan = document.createElement('span');
+              sendRecSpan.textContent = recipient.recipientEmail
+                ? 'Enviar recibo em PDF por e-mail ao quitar'
+                : 'Sem e-mail para envio automático do recibo';
+              sendRecLabel.appendChild(sendRecCheck);
+              sendRecLabel.appendChild(sendRecSpan);
+              methodRow.appendChild(sendRecLabel);
+              el.adFinContent.appendChild(methodRow);
+
+              var actRow = document.createElement('div');
+              actRow.className = 'ad-fin-actions-row';
+
+              var pixBtn = document.createElement('button');
+              pixBtn.type = 'button';
+              pixBtn.className = 'btn btn-secondary btn-sm';
+              pixBtn.textContent = 'Cobrar via Pix';
+              pixBtn.disabled = !hasPrice || appt.status === 'PENDING';
+              pixBtn.addEventListener('click', function () {
+                openPixChargeModal(appt).catch(function (e) { showAlert(e.message, 'error'); });
+              });
+              actRow.appendChild(pixBtn);
+
+              var payNowBtn = document.createElement('button');
+              payNowBtn.type = 'button';
+              payNowBtn.className = 'btn btn-primary btn-sm';
+              payNowBtn.id = 'ad-fin-mark-paid-btn';
+              payNowBtn.textContent = 'Marcar como pago';
+              payNowBtn.disabled = !hasPrice || appt.status === 'PENDING';
+              payNowBtn.addEventListener('click', async function () {
+                payNowBtn.disabled = true;
+                try {
+                  var res = await apiFetch('/api/panel/appointments/' + encodeURIComponent(appt.id) + '/pay', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      paymentMethod: methodSelect.value,
+                      sendReceiptEmail: Boolean(sendRecCheck.checked && recipient.recipientEmail)
+                    })
+                  });
+                  var msg = res && res.receipt
+                    ? ('Pagamento registrado · Recibo ' + res.receipt.receiptNumber + (res.receiptEmail && res.receiptEmail.sent ? ' enviado por e-mail.' : ' emitido.'))
+                    : 'Pagamento registrado com sucesso.';
+                  showAlert(msg, 'ok');
+                  if (typeof reloadModal === 'function') await reloadModal();
+                  await refreshAfterPaymentChange();
+                } catch (err) {
+                  showAlert((err && err.message) || 'Não foi possível registrar o pagamento.', 'error');
+                } finally {
+                  payNowBtn.disabled = false;
+                }
+              });
+              actRow.appendChild(payNowBtn);
+
+              var exemptBtn = document.createElement('button');
+              exemptBtn.type = 'button';
+              exemptBtn.className = 'btn btn-secondary btn-sm';
+              exemptBtn.textContent = 'Isentar';
+              exemptBtn.addEventListener('click', function () {
+                closeOverlay(el.apptDetailModal);
+                requestExemptSession(appt);
+              });
+              actRow.appendChild(exemptBtn);
+              el.adFinContent.appendChild(actRow);
+            } else if (payStatus === 'PAID') {
+              var paidMeta = document.createElement('div');
+              paidMeta.className = 'ad-fin-receipt-meta';
+              var pmLeft = document.createElement('div');
+              pmLeft.className = 'ad-finance-strip-left';
+              var paidPill = document.createElement('span');
+              paidPill.className = 'status-pill status-CONFIRMED';
+              paidPill.textContent = 'Pago' + (appt.paymentMethod ? ' · ' + (PAYMENT_METHOD_LABELS[appt.paymentMethod] || appt.paymentMethod) : '');
+              pmLeft.appendChild(paidPill);
+              if (latestRec && latestRec.receiptNumber) {
+                var rTag = document.createElement('span');
+                rTag.className = 'fin-receipt-num-tag';
+                rTag.textContent = latestRec.receiptNumber;
+                pmLeft.appendChild(rTag);
+                var sentTxt = document.createElement('span');
+                sentTxt.className = 'item-meta';
+                sentTxt.textContent = latestRec.sentAt
+                  ? ('Enviado em ' + formatDateBr(String(latestRec.sentAt).slice(0, 10)))
+                  : 'Não enviado por e-mail';
+                pmLeft.appendChild(sentTxt);
+              }
+              paidMeta.appendChild(pmLeft);
+              el.adFinContent.appendChild(paidMeta);
+
+              var paidActions = document.createElement('div');
+              paidActions.className = 'ad-fin-actions-row';
+
+              var recModalBtn = document.createElement('button');
+              recModalBtn.type = 'button';
+              recModalBtn.className = 'btn btn-primary btn-sm';
+              recModalBtn.id = 'ad-fin-receipt-btn';
+              recModalBtn.textContent = latestRec ? 'Abrir recibo' : 'Emitir recibo';
+              recModalBtn.addEventListener('click', function () {
+                openReceiptModal(appt, function () {
+                  if (typeof reloadModal === 'function') reloadModal();
+                });
+              });
+              paidActions.appendChild(recModalBtn);
+
+              if (latestRec) {
+                var pdfBtn = document.createElement('button');
+                pdfBtn.type = 'button';
+                pdfBtn.className = 'btn btn-secondary btn-sm';
+                pdfBtn.textContent = 'Baixar PDF';
+                pdfBtn.addEventListener('click', function () {
+                  downloadReceiptPdfByUrl('/api/panel/receipts/' + encodeURIComponent(latestRec.id) + '/pdf');
+                });
+                paidActions.appendChild(pdfBtn);
+
+                var emailRecBtn = document.createElement('button');
+                emailRecBtn.type = 'button';
+                emailRecBtn.className = 'btn btn-secondary btn-sm';
+                emailRecBtn.textContent = latestRec.sentAt ? 'Reenviar por e-mail' : 'Enviar por e-mail';
+                emailRecBtn.disabled = !recipient.recipientEmail;
+                emailRecBtn.addEventListener('click', async function () {
+                  emailRecBtn.disabled = true;
+                  try {
+                    var sentRes = await sendReceiptEmailById(latestRec.id);
+                    showAlert('Recibo ' + latestRec.receiptNumber + ' enviado para ' + sentRes.to + '.', 'ok');
+                    if (typeof reloadModal === 'function') await reloadModal();
+                  } catch (err) {
+                    showAlert((err && err.message) || 'Não foi possível enviar o recibo.', 'error');
+                  } finally {
+                    emailRecBtn.disabled = !recipient.recipientEmail;
+                  }
+                });
+                paidActions.appendChild(emailRecBtn);
+              }
+
+              var rsReported = Boolean(appt.receitaSaudeReportedAt);
+              var rsToggle = document.createElement('button');
+              rsToggle.type = 'button';
+              rsToggle.className = 'fin-rs-toggle-btn' + (rsReported ? ' is-reported' : '');
+              rsToggle.textContent = rsReported ? 'Lançado no Receita Saúde' : 'Marcar no Receita Saúde';
+              rsToggle.addEventListener('click', async function () {
+                rsToggle.disabled = true;
+                try {
+                  await toggleReceitaSaudeMark('appointment', appt.id, !rsReported);
+                  showAlert(!rsReported ? 'Lançamento no Receita Saúde registrado.' : 'Marcação no Receita Saúde removida.', 'ok');
+                  if (typeof reloadModal === 'function') await reloadModal();
+                  await refreshAfterPaymentChange();
+                } catch (err) {
+                  showAlert((err && err.message) || 'Erro ao atualizar Receita Saúde.', 'error');
+                } finally {
+                  rsToggle.disabled = false;
+                }
+              });
+              paidActions.appendChild(rsToggle);
+              el.adFinContent.appendChild(paidActions);
+            } else {
+              var exNote = document.createElement('div');
+              exNote.className = 'item-meta';
+              exNote.textContent = 'Sessão marcada como isenta de pagamento.';
+              el.adFinContent.appendChild(exNote);
+            }
+          }
+        }
+
+        // TAB 3: CLÍNICO
+        if (el.adClinicalShortcuts) {
+          el.adClinicalShortcuts.textContent = '';
+          if (canClin && appt.patient && appt.patient.id) {
+            if (appt.status === 'CONFIRMED' || appt.status === 'COMPLETED') {
+              var regEvoBtn = document.createElement('button');
+              regEvoBtn.type = 'button';
+              regEvoBtn.className = 'btn btn-primary btn-sm';
+              regEvoBtn.textContent = appt.hasEvolution ? 'Nova evolução' : 'Registrar evolução';
+              regEvoBtn.addEventListener('click', async function () {
+                regEvoBtn.disabled = true;
+                try {
+                  closeOverlay(el.apptDetailModal);
+                  await openPatientProfile(appt.patient.id, 'records');
+                  openEvolutionForm(null, {
+                    sessionDate: appt.dateIso,
+                    appointmentId: appt.id,
+                    title: 'Sessão de ' + formatDateBr(appt.dateIso),
+                    content: '',
+                    nextSessionFocus: ''
+                  });
+                } catch (err) {
+                  showAlert((err && err.message) || 'Não foi possível abrir o prontuário.', 'error');
+                } finally {
+                  regEvoBtn.disabled = false;
+                }
+              });
+              el.adClinicalShortcuts.appendChild(regEvoBtn);
+            }
+
             var openRecBtn = document.createElement('button');
             openRecBtn.type = 'button';
             openRecBtn.className = 'btn btn-secondary btn-sm';
-            openRecBtn.textContent = 'Prontuário';
+            openRecBtn.textContent = 'Evoluções';
             openRecBtn.addEventListener('click', function () {
               closeOverlay(el.apptDetailModal);
               openPatientProfile(appt.patient.id, 'records').catch(function (err) {
-                showAlert((err && err.message) || 'Não foi possível abrir o prontuário.', 'error');
+                showAlert((err && err.message) || 'Não foi possível abrir evoluções.', 'error');
               });
             });
-            careActions.appendChild(openRecBtn);
+            el.adClinicalShortcuts.appendChild(openRecBtn);
 
             var openAnamBtn = document.createElement('button');
             openAnamBtn.type = 'button';
@@ -8573,190 +9388,21 @@
                 showAlert((err && err.message) || 'Não foi possível abrir a anamnese.', 'error');
               });
             });
-            careActions.appendChild(openAnamBtn);
-          }
+            el.adClinicalShortcuts.appendChild(openAnamBtn);
 
-          if (waReminderUrl) {
-            var waRem = document.createElement('a');
-            waRem.className = 'btn btn-secondary btn-sm';
-            waRem.href = waReminderUrl;
-            waRem.target = '_blank';
-            waRem.rel = 'noopener noreferrer';
-            waRem.textContent = 'Lembrete WhatsApp';
-            careActions.appendChild(waRem);
-          }
-
-          if (hasWa) {
-            var wa = document.createElement('a');
-            wa.className = 'btn btn-secondary btn-sm';
-            wa.href = appt.patient.whatsappUrl;
-            wa.target = '_blank';
-            wa.rel = 'noopener noreferrer';
-            wa.textContent = 'WhatsApp';
-            careActions.appendChild(wa);
-          }
-
-          secCare.appendChild(careActions);
-          frag.appendChild(secCare);
-        }
-
-        var secStatus = document.createElement('div');
-        secStatus.className = 'ad-section';
-
-        var secStatusTitle = document.createElement('div');
-        secStatusTitle.className = 'ad-section-title';
-        secStatusTitle.textContent = 'Situação da sessão';
-        secStatus.appendChild(secStatusTitle);
-
-        var statusActions = document.createElement('div');
-        statusActions.className = 'ad-actions-row';
-
-        if (appt.status === 'PENDING') {
-          var btnApp = document.createElement('button');
-          btnApp.type = 'button';
-          btnApp.className = 'btn btn-primary btn-sm';
-          btnApp.textContent = 'Aprovar';
-          btnApp.addEventListener('click', function () { requestStatusChange(appt, 'CONFIRMED', onRefresh); });
-          statusActions.appendChild(btnApp);
-
-          var btnRej = document.createElement('button');
-          btnRej.type = 'button';
-          btnRej.className = 'btn btn-danger btn-sm';
-          btnRej.textContent = 'Recusar';
-          btnRej.addEventListener('click', function () { requestRejectBooking(appt, onRefresh); });
-          statusActions.appendChild(btnRej);
-        } else {
-          if (appt.status !== 'CONFIRMED') {
-            var btnConf = document.createElement('button');
-            btnConf.type = 'button';
-            btnConf.className = 'btn btn-secondary btn-sm';
-            btnConf.textContent = 'Confirmar';
-            btnConf.addEventListener('click', function () { requestStatusChange(appt, 'CONFIRMED', onRefresh); });
-            statusActions.appendChild(btnConf);
-          }
-
-          if (appt.status === 'CONFIRMED') {
-            var btnDone = document.createElement('button');
-            btnDone.type = 'button';
-            btnDone.className = 'btn btn-secondary btn-sm';
-            btnDone.textContent = 'Realizada';
-            btnDone.addEventListener('click', function () { requestStatusChange(appt, 'COMPLETED', onRefresh); });
-            statusActions.appendChild(btnDone);
-
-            var btnNoShow = document.createElement('button');
-            btnNoShow.type = 'button';
-            btnNoShow.className = 'btn btn-secondary btn-sm';
-            btnNoShow.textContent = 'Falta';
-            btnNoShow.addEventListener('click', function () { requestStatusChange(appt, 'NO_SHOW', onRefresh); });
-            statusActions.appendChild(btnNoShow);
-          }
-
-          if (appt.status === 'PENDING' || appt.status === 'CONFIRMED') {
-            var btnReschedule = document.createElement('button');
-            btnReschedule.type = 'button';
-            btnReschedule.className = 'btn btn-secondary btn-sm';
-            btnReschedule.textContent = 'Reagendar';
-            btnReschedule.addEventListener('click', function () {
-              openRescheduleModal(appt, onRefresh);
+            var openDocsBtn = document.createElement('button');
+            openDocsBtn.type = 'button';
+            openDocsBtn.className = 'btn btn-secondary btn-sm';
+            openDocsBtn.textContent = 'Documentos CFP';
+            openDocsBtn.addEventListener('click', function () {
+              closeOverlay(el.apptDetailModal);
+              openPatientProfile(appt.patient.id, 'documents').catch(function (err) {
+                showAlert((err && err.message) || 'Não foi possível abrir documentos CFP.', 'error');
+              });
             });
-            statusActions.appendChild(btnReschedule);
-          }
-
-          if (appt.status !== 'CANCELLED') {
-            var btnCancel = document.createElement('button');
-            btnCancel.type = 'button';
-            btnCancel.className = 'btn btn-danger btn-sm';
-            btnCancel.textContent = 'Cancelar';
-            btnCancel.addEventListener('click', function () { requestStatusChange(appt, 'CANCELLED', onRefresh); });
-            statusActions.appendChild(btnCancel);
+            el.adClinicalShortcuts.appendChild(openDocsBtn);
           }
         }
-
-        secStatus.appendChild(statusActions);
-        frag.appendChild(secStatus);
-
-        if (appt.status !== 'CANCELLED') {
-          var secFin = document.createElement('div');
-          secFin.className = 'ad-section';
-
-          var secFinTitle = document.createElement('div');
-          secFinTitle.className = 'ad-section-title';
-          secFinTitle.textContent = 'Financeiro';
-          secFin.appendChild(secFinTitle);
-
-          var finSummary = document.createElement('div');
-          finSummary.className = 'ad-finance-summary';
-          var currentPayBadge = createPaymentBadge(appt);
-          if (currentPayBadge) finSummary.appendChild(currentPayBadge);
-
-          var priceTextEl = document.createElement('strong');
-          priceTextEl.className = 'privacy-blur';
-          priceTextEl.textContent = appt.priceCents !== null && appt.priceCents !== undefined
-            ? formatBrlFromCents(appt.priceCents)
-            : 'Valor não informado';
-          finSummary.appendChild(priceTextEl);
-
-          if (appt.paymentMethod) {
-            var methodTxt = document.createElement('span');
-            methodTxt.className = 'item-meta';
-            methodTxt.textContent = '• ' + (PAYMENT_METHOD_LABELS[appt.paymentMethod] || appt.paymentMethod);
-            finSummary.appendChild(methodTxt);
-          }
-          secFin.appendChild(finSummary);
-
-          var finActions = document.createElement('div');
-          finActions.className = 'ad-actions-row';
-          var currentPayStatus = appt.paymentStatus || 'PENDING';
-
-          if (currentPayStatus === 'PENDING') {
-            var payApptBtn = document.createElement('button');
-            payApptBtn.type = 'button';
-            payApptBtn.className = 'btn btn-secondary btn-sm';
-            payApptBtn.textContent = 'Marcar como pago';
-            payApptBtn.addEventListener('click', function () {
-              closeOverlay(el.apptDetailModal);
-              openPayModal(appt);
-            });
-            finActions.appendChild(payApptBtn);
-
-            var pixApptBtn = document.createElement('button');
-            pixApptBtn.type = 'button';
-            pixApptBtn.className = 'btn btn-secondary btn-sm';
-            pixApptBtn.textContent = 'Cobrar via Pix';
-            pixApptBtn.addEventListener('click', function () {
-              closeOverlay(el.apptDetailModal);
-              openPixChargeModal(appt).catch(function (e) { showAlert(e.message, 'error'); });
-            });
-            finActions.appendChild(pixApptBtn);
-
-            var exemptApptBtn = document.createElement('button');
-            exemptApptBtn.type = 'button';
-            exemptApptBtn.className = 'btn btn-secondary btn-sm';
-            exemptApptBtn.textContent = 'Isentar';
-            exemptApptBtn.addEventListener('click', function () {
-              closeOverlay(el.apptDetailModal);
-              requestExemptSession(appt);
-            });
-            finActions.appendChild(exemptApptBtn);
-          } else if (currentPayStatus === 'PAID') {
-            var receiptApptBtn = document.createElement('button');
-            receiptApptBtn.type = 'button';
-            receiptApptBtn.className = 'btn btn-secondary btn-sm';
-            receiptApptBtn.textContent = 'Recibo';
-            receiptApptBtn.addEventListener('click', function () {
-              closeOverlay(el.apptDetailModal);
-              openReceiptModal(appt);
-            });
-            finActions.appendChild(receiptApptBtn);
-          }
-
-          if (finActions.childNodes.length > 0) {
-            secFin.appendChild(finActions);
-          }
-          frag.appendChild(secFin);
-        }
-
-        return frag;
       }
 
       /* ---------- Tab: Painel Unificado (Visão Geral + Foco Clínico) ---------- */
@@ -9573,8 +10219,7 @@
 
       function renderAppointmentReminderRow(container, appt, reminderLogs, patientSendReminders) {
         if (!container) return;
-        var existing = container.querySelector('.ad-reminder-row');
-        if (existing) existing.remove();
+        container.textContent = '';
         var parts = [];
         if (patientSendReminders === false) {
           parts.push('Lembretes automáticos desativados para este paciente');
@@ -9593,11 +10238,15 @@
         if (appt && appt.presenceConfirmedAt) {
           parts.push('Presença confirmada às ' + formatClockHm(appt.presenceConfirmedAt));
         }
-        if (parts.length === 0) return;
+        if (parts.length === 0) {
+          container.classList.add('hidden');
+          return;
+        }
         var row = document.createElement('div');
         row.className = 'ad-reminder-row';
         row.textContent = 'Lembretes e confirmação: ' + parts.join(' · ');
         container.appendChild(row);
+        container.classList.remove('hidden');
       }
 
       function isReceptionistRole() {
@@ -11989,12 +12638,12 @@
         el.adTranscriptMsg.className = 'alert visible ' + (kind === 'ok' ? 'alert-ok' : 'alert-error');
       }
 
-      function openApptDetailModal(appt, onRefreshOverride) {
+      function openApptDetailModal(appt, onRefreshOverride, initialTab) {
         state.currentDetailAppt = appt;
+        state.currentDetailData = null;
         showBoxError(el.adError, '');
-        renderAppointmentDetailSummary(el.adSummary, appt);
-        el.adBody.textContent = '';
-        el.adBody.appendChild(buildAppointmentDetailSections(appt, async function (actionRes, actionKind) {
+
+        var handleActionDone = async function (actionRes, actionKind) {
           closeOverlay(el.apptDetailModal);
           if (typeof onRefreshOverride === 'function') {
             await onRefreshOverride(actionRes, actionKind);
@@ -12009,12 +12658,59 @@
           } else {
             await loadAgenda();
           }
-        }));
+        };
+
+        var reloadDetail = function () {
+          var reqId = ++state.apptDetailReqSeq;
+          return apiFetch('/api/panel/appointments/' + encodeURIComponent(appt.id))
+            .then(function (data) {
+              if (reqId !== state.apptDetailReqSeq || !isOverlayOpen(el.apptDetailModal)) return;
+              state.currentDetailData = data;
+              if (data && data.appointment) {
+                state.currentDetailAppt = data.appointment;
+                renderAppointmentDetailSummary(el.adSummary, data.appointment);
+                renderAppointmentDetailTabs(data.appointment, data, handleActionDone, reloadDetail);
+                switchApptDetailTab(state.apptDetailActiveTab || 'session');
+              }
+              renderPreSessionSummary(el.adPresession, data && data.preSessionSummary);
+              renderAppointmentReminderRow(
+                el.adReminderRow,
+                (data && data.appointment) || appt,
+                data && data.reminderLogs,
+                data ? data.patientSendReminders : undefined
+              );
+              if (el.adTranscriptInput) {
+                var loadedTranscript = (data && data.sessionTranscript) || '';
+                el.adTranscriptInput.value = loadedTranscript;
+                el.adTranscriptInput.disabled = false;
+                el.adTranscriptInput.placeholder = 'Cole aqui a transcrição ou notas brutas desta sessão...';
+                updateTranscriptBadge(Boolean(loadedTranscript.trim()));
+              }
+            })
+            .catch(function () {
+              if (reqId !== state.apptDetailReqSeq) return;
+              if (el.adPresession) {
+                el.adPresession.textContent = '';
+                el.adPresession.classList.add('hidden');
+              }
+              if (el.adTranscriptInput) {
+                el.adTranscriptInput.disabled = false;
+                el.adTranscriptInput.placeholder = 'Cole aqui a transcrição ou notas brutas desta sessão...';
+              }
+            });
+        };
+
+        renderAppointmentDetailSummary(el.adSummary, appt);
+        renderAppointmentDetailTabs(appt, null, handleActionDone, reloadDetail);
+        switchApptDetailTab(initialTab || 'session');
+        if (el.adReminderRow) {
+          el.adReminderRow.textContent = '';
+          el.adReminderRow.classList.add('hidden');
+        }
         if (el.adPresession) {
           el.adPresession.textContent = '';
           var preSk = document.createElement('div');
           preSk.className = 'skeleton-cell-bar skeleton-shimmer w-md';
-          preSk.style.height = '14px';
           preSk.setAttribute('aria-hidden', 'true');
           el.adPresession.appendChild(preSk);
           el.adPresession.classList.remove('hidden');
@@ -12031,64 +12727,7 @@
         }
         updateTranscriptBadge(Boolean(appt.hasTranscript));
         openOverlay(el.apptDetailModal);
-
-        var reqId = ++state.apptDetailReqSeq;
-        apiFetch('/api/panel/appointments/' + encodeURIComponent(appt.id))
-          .then(function (data) {
-            if (reqId !== state.apptDetailReqSeq || !isOverlayOpen(el.apptDetailModal)) return;
-            if (data && data.appointment) {
-              var prevEvo = appt.hasEvolution;
-              var prevRec = appt.recurrenceGroupId;
-              appt.hasEvolution = data.appointment.hasEvolution;
-              appt.recurrenceGroupId = data.appointment.recurrenceGroupId;
-              state.currentDetailAppt = data.appointment;
-              if (prevEvo !== data.appointment.hasEvolution || prevRec !== data.appointment.recurrenceGroupId) {
-                renderAppointmentDetailSummary(el.adSummary, data.appointment);
-                el.adBody.textContent = '';
-                el.adBody.appendChild(buildAppointmentDetailSections(data.appointment, async function (actionRes, actionKind) {
-                  closeOverlay(el.apptDetailModal);
-                  if (typeof onRefreshOverride === 'function') {
-                    await onRefreshOverride(actionRes, actionKind);
-                    return;
-                  }
-                  if (state.activeTab === 'overview') {
-                    await loadOverview();
-                  } else if (state.activeTab === 'requests') {
-                    await loadBookingRequests();
-                  } else if (state.activeTab === 'patient-form' && state.currentPatientId) {
-                    await openPatientProfile(state.currentPatientId, state.pfPane || 'sessions');
-                  } else {
-                    await loadAgenda();
-                  }
-                }));
-              }
-            }
-            renderPreSessionSummary(el.adPresession, data && data.preSessionSummary);
-            renderAppointmentReminderRow(
-              el.adSummary,
-              (data && data.appointment) || appt,
-              data && data.reminderLogs,
-              data ? data.patientSendReminders : undefined
-            );
-            if (el.adTranscriptInput) {
-              var loadedTranscript = (data && data.sessionTranscript) || '';
-              el.adTranscriptInput.value = loadedTranscript;
-              el.adTranscriptInput.disabled = false;
-              el.adTranscriptInput.placeholder = 'Cole aqui a transcrição ou notas brutas desta sessão...';
-              updateTranscriptBadge(Boolean(loadedTranscript.trim()));
-            }
-          })
-          .catch(function () {
-            if (reqId !== state.apptDetailReqSeq) return;
-            if (el.adPresession) {
-              el.adPresession.textContent = '';
-              el.adPresession.classList.add('hidden');
-            }
-            if (el.adTranscriptInput) {
-              el.adTranscriptInput.disabled = false;
-              el.adTranscriptInput.placeholder = 'Cole aqui a transcrição ou notas brutas desta sessão...';
-            }
-          });
+        reloadDetail();
       }
 
       function isDesktopMousePointer(ev) {
@@ -16965,6 +17604,9 @@
         if (el.pfFinGuardianName) el.pfFinGuardianName.value = '';
         if (el.pfFinGuardianCpf) el.pfFinGuardianCpf.value = '';
         if (el.pfFinGuardianRel) el.pfFinGuardianRel.value = '';
+        if (el.pfFinGuardianEmail) el.pfFinGuardianEmail.value = '';
+        if (el.pfReceiptsBox) el.pfReceiptsBox.classList.add('hidden');
+        if (el.pfReceiptsList) el.pfReceiptsList.textContent = '';
         if (el.pfFeeMetaHint) el.pfFeeMetaHint.textContent = '';
         if (el.pfFeeDueBanner) el.pfFeeDueBanner.classList.add('hidden');
         if (el.pfScheduleFeeFields) el.pfScheduleFeeFields.classList.add('hidden');
@@ -17062,9 +17704,12 @@
         if (el.pfFinGuardianName) el.pfFinGuardianName.value = p.financialGuardianName || '';
         if (el.pfFinGuardianCpf) el.pfFinGuardianCpf.value = formatCpf(p.financialGuardianCpf || '');
         if (el.pfFinGuardianRel) el.pfFinGuardianRel.value = p.financialGuardianRelationship || '';
+        if (el.pfFinGuardianEmail) el.pfFinGuardianEmail.value = p.financialResponsibleEmail || '';
         state.currentPatientPackages = Array.isArray(p.packages) ? p.packages : [];
         if (el.pfPkgError) showBoxError(el.pfPkgError, '');
         renderPatientPackages();
+        renderPatientPriceHistory(data);
+        renderPatientIssuedReceipts(data);
 
         el.pfMod.value = p.preferredModality || '';
         el.pfPlan.value = p.billingPlan || 'PER_SESSION';
@@ -18802,10 +19447,25 @@
                 setMetricDisplay(el.finOverdue, formatBrlFromCents(summary.overdueCents || 0));
 
                 state.financeItems = (data && data.items) || [];
+                state.financePackages = (data && Array.isArray(data.packages)) ? data.packages : [];
                 state.financeItemsById = {};
                 state.financeItems.forEach(function (fi) {
                   if (fi && fi.id) state.financeItemsById[String(fi.id)] = fi;
                 });
+                // Clear stale selected ids not present anymore
+                if (state.finSelectedIds && state.finSelectedIds.size > 0) {
+                  var nextSelected = new Set();
+                  state.finSelectedIds.forEach(function (sid) {
+                    var found = state.financeItemsById[sid];
+                    if (found && found.paymentStatus === 'PENDING' && !found.patientPackageId && found.paymentMethod !== 'PACKAGE' && found.priceCents > 0) {
+                      nextSelected.add(sid);
+                    }
+                  });
+                  state.finSelectedIds = nextSelected;
+                  if (state.finSelectedIds.size === 0) state.finSelectedPatientId = null;
+                }
+                updateFinanceBatchBar();
+                renderFinanceMonthPackages();
                 if (el.finTbody && el.finTbody.dataset.delegated !== '1') {
                   el.finTbody.dataset.delegated = '1';
                   el.finTbody.addEventListener('click', function (ev) {
@@ -18835,6 +19495,12 @@
                   : (extraFilter === 'OVERDUE'
                     ? state.financeItems.filter(function (it) { return Boolean(it.isOverdue); })
                     : state.financeItems);
+                if (state.financeRsPendingOnly) {
+                  visibleItems = visibleItems.filter(function (it) {
+                    var isPkg = Boolean(it.packageSummary || it.patientPackageId || it.paymentMethod === 'PACKAGE');
+                    return it.paymentStatus === 'PAID' && !isPkg && !it.receitaSaudeReportedAt;
+                  });
+                }
                 if (el.finScrollWrap) {
                   el.finScrollWrap.classList.remove('is-loading');
                   el.finScrollWrap.classList.toggle('hidden', visibleItems.length === 0);
@@ -18861,15 +19527,44 @@
                   if (!firstHighlightedRow) firstHighlightedRow = tr;
                 }
 
+                var isPkgSession = Boolean(item.packageSummary || item.patientPackageId || item.paymentMethod === 'PACKAGE');
+                var hasDefinedPrice = item.priceCents !== null && item.priceCents !== undefined && Number(item.priceCents) > 0;
+                var canBatchSelect = Boolean(
+                  item.id &&
+                  item.patient &&
+                  item.patient.id &&
+                  item.paymentStatus === 'PENDING' &&
+                  item.status !== 'PENDING' &&
+                  item.status !== 'CANCELLED' &&
+                  !isPkgSession &&
+                  hasDefinedPrice
+                );
+
+                var tdSel = document.createElement('td');
+                tdSel.className = 'fin-cell-select';
+                if (canBatchSelect) {
+                  var chk = document.createElement('input');
+                  chk.type = 'checkbox';
+                  chk.className = 'fin-row-check';
+                  chk.checked = Boolean(state.finSelectedIds && state.finSelectedIds.has(String(item.id)));
+                  chk.setAttribute('aria-label', 'Selecionar sessão de ' + ((item.patient && item.patient.name) || 'Paciente'));
+                  chk.addEventListener('click', function (ev) {
+                    ev.stopPropagation();
+                  });
+                  chk.addEventListener('change', function () {
+                    toggleFinanceRowSelection(item, chk.checked);
+                  });
+                  tdSel.appendChild(chk);
+                }
+                tr.appendChild(tdSel);
+
                 var tdPat = document.createElement('td');
                 tdPat.className = 'fin-cell-patient';
                 var patName = document.createElement('div');
                 patName.className = 'privacy-blur';
-                patName.style.fontWeight = '700';
                 patName.textContent = item.patient.name;
                 var patMod = document.createElement('div');
                 patMod.className = 'item-meta';
-                patMod.style.fontSize = '0.76rem';
                 patMod.textContent = (item.modality === 'IN_PERSON' ? 'Presencial' : 'Online') + ' • ' + (STATUS_LABELS[item.status] || item.status);
                 if (item.status === 'NO_SHOW') {
                   var absBadge = document.createElement('span');
@@ -18878,7 +19573,7 @@
                   absBadge.textContent = isExcusedAbs ? 'Falta isenta' : 'Falta cobrada';
                   patMod.appendChild(absBadge);
                 }
-                if (item.packageSummary || item.patientPackageId || item.paymentMethod === 'PACKAGE') {
+                if (isPkgSession) {
                   var pkgBadge = document.createElement('span');
                   pkgBadge.className = 'fin-pkg-badge';
                   var pLabel = item.packageSummary && item.packageSummary.progressLabel
@@ -18887,24 +19582,25 @@
                   pkgBadge.textContent = pLabel ? 'Pacote (' + pLabel + ')' : 'Pacote';
                   patMod.appendChild(pkgBadge);
                 }
+                if (item.latestReceipt && item.latestReceipt.receiptNumber) {
+                  var recTag = document.createElement('span');
+                  recTag.className = 'fin-receipt-num-tag';
+                  recTag.textContent = item.latestReceipt.receiptNumber;
+                  patMod.appendChild(recTag);
+                }
                 tdPat.appendChild(patName);
                 tdPat.appendChild(patMod);
                 tr.appendChild(tdPat);
 
                 var tdDate = document.createElement('td');
-                tdDate.className = 'fin-cell-date';
+                tdDate.className = 'fin-cell-date tabular-nums';
                 tdDate.textContent = formatDateBr(item.dateIso) + ' às ' + formatTimeDisplay(item.time);
-                tdDate.style.whiteSpace = 'nowrap';
                 tr.appendChild(tdDate);
 
-                var isPkgSession = Boolean(item.packageSummary || item.patientPackageId || item.paymentMethod === 'PACKAGE');
-                var hasDefinedPrice = item.priceCents !== null && item.priceCents !== undefined && Number(item.priceCents) > 0;
                 var canEditPriceInline = !isPkgSession && item.paymentStatus !== 'EXEMPT' && (item.paymentStatus === 'PENDING' || !hasDefinedPrice);
 
                 var tdVal = document.createElement('td');
-                tdVal.className = 'fin-cell-value privacy-blur';
-                tdVal.style.fontWeight = '700';
-                tdVal.style.whiteSpace = 'nowrap';
+                tdVal.className = 'fin-cell-value privacy-blur tabular-nums';
                 if (canEditPriceInline) {
                   var priceEditBtn = document.createElement('button');
                   priceEditBtn.type = 'button';
@@ -18998,6 +19694,17 @@
                     pkgTxt.className = 'item-meta';
                     pkgTxt.textContent = 'Coberto por pacote';
                     actWrap.appendChild(pkgTxt);
+                    if (item.patientPackageId) {
+                      var pkgRecBtn = document.createElement('button');
+                      pkgRecBtn.type = 'button';
+                      pkgRecBtn.className = 'btn btn-secondary btn-sm';
+                      pkgRecBtn.textContent = 'Recibo pacote';
+                      pkgRecBtn.addEventListener('click', function (ev) {
+                        ev.stopPropagation();
+                        openPackageReceiptModal(item.patientPackageId);
+                      });
+                      actWrap.appendChild(pkgRecBtn);
+                    }
                   } else if (!hasDefinedPrice) {
                     var adjustValBtn = document.createElement('button');
                     adjustValBtn.type = 'button';
@@ -19015,9 +19722,34 @@
                     recBtn.textContent = 'Recibo';
                     recBtn.addEventListener('click', function (ev) {
                       ev.stopPropagation();
-                      openReceiptModal(item);
+                      openReceiptModal(item, function () { loadFinance(true); });
                     });
                     actWrap.appendChild(recBtn);
+
+                    var rsReported = Boolean(item.receitaSaudeReportedAt);
+                    var rsBtn = document.createElement('button');
+                    rsBtn.type = 'button';
+                    rsBtn.className = 'fin-rs-toggle-btn' + (rsReported ? ' is-reported' : '');
+                    rsBtn.setAttribute('aria-pressed', rsReported ? 'true' : 'false');
+                    rsBtn.setAttribute('data-rs-appt-id', String(item.id));
+                    rsBtn.textContent = rsReported ? 'Receita Saúde: OK' : 'Receita Saúde';
+                    rsBtn.title = rsReported
+                      ? 'Lançado no Receita Saúde — clique para desmarcar'
+                      : 'Marcar como lançado no Receita Saúde';
+                    rsBtn.addEventListener('click', async function (ev) {
+                      ev.stopPropagation();
+                      rsBtn.disabled = true;
+                      try {
+                        await toggleReceitaSaudeMark('appointment', item.id, !rsReported);
+                        showAlert(!rsReported ? 'Marcado como lançado no Receita Saúde.' : 'Marcação removida do Receita Saúde.', 'ok');
+                        await loadFinance(true);
+                      } catch (err) {
+                        showAlert((err && err.message) || 'Erro ao atualizar Receita Saúde.', 'error');
+                      } finally {
+                        rsBtn.disabled = false;
+                      }
+                    });
+                    actWrap.appendChild(rsBtn);
                   }
                 } else {
                   var noneTxt = document.createElement('span');
@@ -19075,6 +19807,187 @@
         }
       }
 
+      function toggleFinanceRowSelection(item, checked) {
+        if (!state.finSelectedIds) state.finSelectedIds = new Set();
+        var patId = item && item.patient ? String(item.patient.id || '') : '';
+        var apptId = String(item.id);
+        if (checked) {
+          if (state.finSelectedPatientId && state.finSelectedPatientId !== patId && state.finSelectedIds.size > 0) {
+            state.finSelectedIds.clear();
+            if (el.finTbody) {
+              el.finTbody.querySelectorAll('.fin-row-check').forEach(function (c) {
+                var rowEl = c.closest('tr[data-appt-id]');
+                if (rowEl && rowEl.getAttribute('data-appt-id') !== apptId) {
+                  c.checked = false;
+                }
+              });
+            }
+            showAlert('Seleção trocada para ' + ((item.patient && item.patient.name) || 'este paciente') + ' (o lote agrupa sessões de um mesmo paciente).', 'ok');
+          }
+          state.finSelectedPatientId = patId;
+          state.finSelectedIds.add(apptId);
+        } else {
+          state.finSelectedIds.delete(apptId);
+          if (state.finSelectedIds.size === 0) {
+            state.finSelectedPatientId = null;
+          }
+        }
+        updateFinanceBatchBar();
+      }
+
+      function clearFinanceBatchSelection() {
+        if (state.finSelectedIds) state.finSelectedIds.clear();
+        state.finSelectedPatientId = null;
+        if (el.finTbody) {
+          el.finTbody.querySelectorAll('.fin-row-check').forEach(function (c) {
+            c.checked = false;
+          });
+        }
+        updateFinanceBatchBar();
+      }
+
+      function getSelectedFinanceItems() {
+        if (!state.finSelectedIds || state.finSelectedIds.size === 0) return [];
+        var list = [];
+        state.finSelectedIds.forEach(function (id) {
+          var it = state.financeItemsById && state.financeItemsById[id];
+          if (it) list.push(it);
+        });
+        return list;
+      }
+
+      function updateFinanceBatchBar() {
+        if (!el.finBatchBar) return;
+        var selected = getSelectedFinanceItems();
+        if (selected.length === 0) {
+          el.finBatchBar.classList.add('hidden');
+          return;
+        }
+        var totalCents = selected.reduce(function (acc, it) { return acc + Number(it.priceCents || 0); }, 0);
+        var pat = selected[0].patient || {};
+        var recipient = resolveClientBillingRecipient(pat);
+        if (el.finBatchSummary) {
+          el.finBatchSummary.textContent = selected.length +
+            (selected.length === 1 ? ' sessão de ' : ' sessões de ') +
+            (pat.name || 'Paciente') + ' · Total ' + formatBrlFromCents(totalCents);
+        }
+        if (el.finBatchRecipient) {
+          el.finBatchRecipient.textContent = formatBillingRecipientLine(recipient);
+        }
+        if (el.finBatchPixBtn) {
+          el.finBatchPixBtn.textContent = 'Cobrar Pix agrupado (' + formatBrlFromCents(totalCents) + ')';
+        }
+        el.finBatchBar.classList.remove('hidden');
+      }
+
+      function renderFinanceMonthPackages() {
+        if (!el.finMonthPackagesCard || !el.finMonthPackagesList) return;
+        var pkgs = Array.isArray(state.financePackages) ? state.financePackages : [];
+        if (state.financeRsPendingOnly) {
+          pkgs = pkgs.filter(function (p) { return p.paymentStatus === 'PAID' && !p.receitaSaudeReportedAt; });
+        }
+        if (pkgs.length === 0) {
+          el.finMonthPackagesList.textContent = '';
+          el.finMonthPackagesCard.classList.add('hidden');
+          return;
+        }
+        el.finMonthPackagesList.textContent = '';
+        pkgs.forEach(function (pkg) {
+          var row = document.createElement('div');
+          row.className = 'fin-month-pkg-row';
+
+          var info = document.createElement('div');
+          info.className = 'fin-month-pkg-info';
+          var topLine = document.createElement('div');
+          var patStrong = document.createElement('strong');
+          patStrong.className = 'privacy-blur';
+          patStrong.textContent = (pkg.patientName || 'Paciente') + ' · ' + pkg.name;
+          topLine.appendChild(patStrong);
+          if (pkg.latestReceipt && pkg.latestReceipt.receiptNumber) {
+            topLine.appendChild(document.createTextNode(' '));
+            var recTag = document.createElement('span');
+            recTag.className = 'fin-receipt-num-tag';
+            recTag.textContent = pkg.latestReceipt.receiptNumber;
+            topLine.appendChild(recTag);
+          }
+          var metaLine = document.createElement('div');
+          metaLine.className = 'item-meta privacy-blur tabular-nums';
+          metaLine.textContent = formatBrlFromCents(pkg.totalPriceCents || 0) + ' · ' +
+            (pkg.paymentStatus === 'PAID' ? 'Pago' : 'Pendente') +
+            ' · ' + pkg.usedSessions + '/' + pkg.totalSessions + ' sessões';
+          info.appendChild(topLine);
+          info.appendChild(metaLine);
+          row.appendChild(info);
+
+          var acts = document.createElement('div');
+          acts.className = 'item-actions';
+          if (pkg.paymentStatus === 'PAID') {
+            var recBtn = document.createElement('button');
+            recBtn.type = 'button';
+            recBtn.className = 'btn btn-secondary btn-sm';
+            recBtn.textContent = 'Recibo do pacote';
+            recBtn.addEventListener('click', function () {
+              openPackageReceiptModal(pkg.id, function () { loadFinance(true); });
+            });
+            acts.appendChild(recBtn);
+
+            var rsRep = Boolean(pkg.receitaSaudeReportedAt);
+            var rsBtn = document.createElement('button');
+            rsBtn.type = 'button';
+            rsBtn.className = 'fin-rs-toggle-btn' + (rsRep ? ' is-reported' : '');
+            rsBtn.setAttribute('aria-pressed', rsRep ? 'true' : 'false');
+            rsBtn.textContent = rsRep ? 'Receita Saúde: OK' : 'Receita Saúde';
+            rsBtn.addEventListener('click', async function () {
+              rsBtn.disabled = true;
+              try {
+                await toggleReceitaSaudeMark('package', pkg.id, !rsRep);
+                showAlert(!rsRep ? 'Pacote marcado no Receita Saúde.' : 'Marcação removida do Receita Saúde.', 'ok');
+                await loadFinance(true);
+              } catch (err) {
+                showAlert((err && err.message) || 'Erro ao atualizar Receita Saúde.', 'error');
+              } finally {
+                rsBtn.disabled = false;
+              }
+            });
+            acts.appendChild(rsBtn);
+          }
+          row.appendChild(acts);
+          el.finMonthPackagesList.appendChild(row);
+        });
+        el.finMonthPackagesCard.classList.remove('hidden');
+      }
+
+      if (el.finRsPendingChip) {
+        el.finRsPendingChip.addEventListener('click', function () {
+          state.financeRsPendingOnly = !state.financeRsPendingOnly;
+          el.finRsPendingChip.classList.toggle('is-active', state.financeRsPendingOnly);
+          el.finRsPendingChip.setAttribute('aria-pressed', state.financeRsPendingOnly ? 'true' : 'false');
+          loadFinance(false, false);
+        });
+      }
+
+      if (el.finBatchClearBtn) {
+        el.finBatchClearBtn.addEventListener('click', clearFinanceBatchSelection);
+      }
+
+      if (el.finBatchPixBtn) {
+        el.finBatchPixBtn.addEventListener('click', function () {
+          var selected = getSelectedFinanceItems();
+          if (selected.length === 0) return;
+          openBatchPixChargeModal(selected).catch(function (e) {
+            showAlert((e && e.message) || 'Não foi possível gerar o Pix agrupado.', 'error');
+          });
+        });
+      }
+
+      if (el.finBatchPayBtn) {
+        el.finBatchPayBtn.addEventListener('click', function () {
+          var selected = getSelectedFinanceItems();
+          if (selected.length === 0) return;
+          openBatchPayModal(selected);
+        });
+      }
+
       async function openPixChargeModal(item) {
         showBoxError(el.pxError, '');
         el.pxSuccess.className = 'alert alert-ok';
@@ -19082,8 +19995,19 @@
         var data = await apiFetch('/api/panel/appointments/' + encodeURIComponent(item.id) + '/pix', {
           method: 'POST'
         });
+        state.pixMode = 'single';
         state.pixCurrentApptId = item.id;
+        state.pixBatchContext = null;
+        if (el.pxModalTitle) el.pxModalTitle.textContent = 'Cobrança via Pix';
         el.pxSummary.textContent = item.patient.name + ' • ' + formatDateBr(item.dateIso) + ' às ' + formatTimeDisplay(item.time) + ' • ' + data.amountFormatted;
+        if (el.pxRecipientLine) {
+          el.pxRecipientLine.textContent = formatBillingRecipientLine(data.billingRecipient || resolveClientBillingRecipient(item.patient));
+          el.pxRecipientLine.classList.remove('hidden');
+        }
+        if (el.pxDatesList) {
+          el.pxDatesList.textContent = '';
+          el.pxDatesList.classList.add('hidden');
+        }
         el.pxQrImg.src = data.qrCodeDataUrl;
         el.pxBrcode.value = data.brCode;
         el.pxCopyBtn.textContent = 'Copiar código Pix';
@@ -19095,19 +20019,121 @@
           el.pxWaBtn.classList.add('hidden');
         }
 
-        el.pxEmailBtn.disabled = !data.patientEmail;
-        el.pxEmailBtn.textContent = data.patientEmail
+        var targetEmail = data.recipientEmail || data.patientEmail || null;
+        el.pxEmailBtn.disabled = !targetEmail;
+        el.pxEmailBtn.textContent = targetEmail
           ? 'Enviar cobrança por e-mail'
-          : 'Paciente sem e-mail cadastrado';
+          : 'Sem e-mail cadastrado para cobrança';
 
+        openOverlay(el.pixChargeModal);
+      }
+
+      async function openBatchPixChargeModal(items) {
+        if (!Array.isArray(items) || items.length === 0) return;
+        var pat = items[0].patient || {};
+        var patId = pat.id;
+        if (!patId) return;
+        showBoxError(el.pxError, '');
+        el.pxSuccess.className = 'alert alert-ok';
+        el.pxSuccess.textContent = '';
+        var apptIds = items.map(function (it) { return it.id; });
+        var data = await apiFetch('/api/panel/finance/patients/' + encodeURIComponent(patId) + '/batch-pix', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ appointmentIds: apptIds, sendEmail: false })
+        });
+        state.pixMode = 'batch';
+        state.pixCurrentApptId = null;
+        state.pixBatchContext = { patientId: patId, appointmentIds: apptIds };
+        if (el.pxModalTitle) el.pxModalTitle.textContent = 'Cobrança Pix agrupada';
+        el.pxSummary.textContent = (pat.name || 'Paciente') + ' • ' + data.sessionCount + ' sessão(ões) • ' + data.amountFormatted;
+        if (el.pxRecipientLine) {
+          el.pxRecipientLine.textContent = formatBillingRecipientLine(data.billingRecipient);
+          el.pxRecipientLine.classList.remove('hidden');
+        }
+        if (el.pxDatesList) {
+          el.pxDatesList.textContent = '';
+          (data.sessionDateLabels || []).forEach(function (lbl) {
+            var li = document.createElement('li');
+            li.textContent = lbl;
+            el.pxDatesList.appendChild(li);
+          });
+          el.pxDatesList.classList.toggle('hidden', !(data.sessionDateLabels && data.sessionDateLabels.length > 0));
+        }
+        el.pxQrImg.src = data.qrCodeDataUrl;
+        el.pxBrcode.value = data.brCode;
+        el.pxCopyBtn.textContent = 'Copiar código Pix';
+        if (data.whatsappUrl) {
+          el.pxWaBtn.href = data.whatsappUrl;
+          el.pxWaBtn.classList.remove('hidden');
+        } else {
+          el.pxWaBtn.classList.add('hidden');
+        }
+        var targetEmail = data.billingRecipient && data.billingRecipient.recipientEmail;
+        el.pxEmailBtn.disabled = !targetEmail;
+        el.pxEmailBtn.textContent = targetEmail
+          ? 'Enviar cobrança por e-mail'
+          : 'Sem e-mail cadastrado para cobrança';
         openOverlay(el.pixChargeModal);
       }
 
       function openPayModal(item) {
         showBoxError(el.payError, '');
+        state.payMode = 'single';
         state.payCurrentApptId = item.id;
+        state.payBatchContext = null;
+        var recipient = resolveClientBillingRecipient(item.patient);
         var priceText = item.priceCents ? formatBrlFromCents(item.priceCents) : 'Sem valor definido';
+        if (el.payModalTitle) el.payModalTitle.textContent = 'Registrar pagamento';
         el.paySummary.textContent = item.patient.name + ' • ' + formatDateBr(item.dateIso) + ' às ' + formatTimeDisplay(item.time) + ' (' + priceText + ')';
+        if (el.payRecipientLine) {
+          el.payRecipientLine.textContent = formatBillingRecipientLine(recipient);
+          el.payRecipientLine.classList.remove('hidden');
+        }
+        if (el.payIssueConsolidatedWrap) el.payIssueConsolidatedWrap.classList.add('hidden');
+        if (el.paySendReceipt) {
+          el.paySendReceipt.checked = false;
+          el.paySendReceipt.disabled = !recipient.recipientEmail;
+        }
+        if (el.paySendReceiptLabel) {
+          el.paySendReceiptLabel.textContent = recipient.recipientEmail
+            ? 'Enviar recibo em PDF por e-mail ao quitar'
+            : 'Sem e-mail cadastrado para envio automático do recibo';
+        }
+        el.payMethod.value = 'PIX';
+        el.payNotes.value = '';
+        openOverlay(el.payModal);
+      }
+
+      function openBatchPayModal(items) {
+        if (!Array.isArray(items) || items.length === 0) return;
+        showBoxError(el.payError, '');
+        var pat = items[0].patient || {};
+        var totalCents = items.reduce(function (acc, it) { return acc + Number(it.priceCents || 0); }, 0);
+        var recipient = resolveClientBillingRecipient(pat);
+        state.payMode = 'batch';
+        state.payCurrentApptId = null;
+        state.payBatchContext = {
+          patientId: pat.id,
+          appointmentIds: items.map(function (it) { return it.id; })
+        };
+        if (el.payModalTitle) el.payModalTitle.textContent = 'Quitar sessões em lote';
+        el.paySummary.textContent = (pat.name || 'Paciente') + ' • ' + items.length + ' sessão(ões) • Total ' + formatBrlFromCents(totalCents);
+        if (el.payRecipientLine) {
+          el.payRecipientLine.textContent = formatBillingRecipientLine(recipient);
+          el.payRecipientLine.classList.remove('hidden');
+        }
+        if (el.payIssueConsolidatedWrap) el.payIssueConsolidatedWrap.classList.remove('hidden');
+        if (el.payIssueConsolidated) el.payIssueConsolidated.checked = true;
+        if (el.paySendReceipt) {
+          el.paySendReceipt.checked = false;
+          el.paySendReceipt.disabled = !recipient.recipientEmail;
+        }
+        if (el.paySendReceiptLabel) {
+          el.paySendReceiptLabel.textContent = recipient.recipientEmail
+            ? 'Enviar recibo consolidado em PDF por e-mail ao quitar'
+            : 'Sem e-mail cadastrado para envio automático do recibo';
+        }
         el.payMethod.value = 'PIX';
         el.payNotes.value = '';
         openOverlay(el.payModal);
@@ -19273,22 +20299,454 @@
         });
       }
 
-      function openReceiptModal(item) {
+      function showReceiptFeedback(msg, kind) {
+        if (!el.rcFeedback) return;
+        el.rcFeedback.className = 'alert no-print' + (msg ? (' visible ' + (kind === 'error' ? 'alert-error' : 'alert-ok')) : '');
+        el.rcFeedback.textContent = msg || '';
+      }
+
+      function updateReceiptCpfGuard(patientId, recipient) {
+        if (!el.rcCpfGuard) return;
+        if (!patientId || !recipient) {
+          el.rcCpfGuard.classList.add('hidden');
+          state.rcCpfGuardCtx = null;
+          return;
+        }
+        var missingPayer = Boolean(recipient.hasFinancialGuardian && recipient.missingPayerCpf);
+        var missingBen = Boolean(recipient.missingBeneficiaryCpf);
+        if (!missingPayer && !missingBen) {
+          el.rcCpfGuard.classList.add('hidden');
+          state.rcCpfGuardCtx = null;
+          return;
+        }
+        state.rcCpfGuardCtx = {
+          patientId: patientId,
+          targetField: missingPayer ? 'financialGuardianCpf' : 'cpf',
+          payerName: recipient.payerName || 'Responsável financeiro'
+        };
+        if (el.rcCpfGuardTitle) {
+          el.rcCpfGuardTitle.textContent = missingPayer
+            ? 'CPF do responsável financeiro ausente ou incompleto'
+            : 'CPF do paciente ausente ou incompleto';
+        }
+        if (el.rcCpfGuardDesc) {
+          el.rcCpfGuardDesc.textContent = missingPayer
+            ? 'Preencha o CPF de ' + (recipient.payerName || 'Responsável') + ' agora ou envie o link de ficha cadastral.'
+            : 'Preencha o CPF do paciente agora ou envie o link de ficha cadastral para preencher online.';
+        }
+        if (el.rcCpfInlineInput) el.rcCpfInlineInput.value = '';
+        if (el.rcCpfGuardError) {
+          el.rcCpfGuardError.textContent = '';
+          el.rcCpfGuardError.classList.add('hidden');
+        }
+        el.rcCpfGuard.classList.remove('hidden');
+      }
+
+      function hydrateUnifiedReceiptSheet(view) {
+        var prof = state.profile || {};
+        var cfg = getEffectiveLetterheadConfig(false);
+        var useLetterhead = Boolean(cfg.applyToReceipts);
+
+        if (el.rcLhHeader && el.rcDefaultHeader && el.rcTitleBar) {
+          if (useLetterhead) {
+            el.rcLhHeader.textContent = '';
+            el.rcLhHeader.appendChild(buildLetterheadHeaderEl(cfg));
+            el.rcLhHeader.classList.remove('hidden');
+            el.rcDefaultHeader.classList.add('hidden');
+            el.rcTitleBar.classList.remove('hidden');
+          } else {
+            el.rcLhHeader.textContent = '';
+            el.rcLhHeader.classList.add('hidden');
+            el.rcDefaultHeader.classList.remove('hidden');
+            el.rcTitleBar.classList.add('hidden');
+          }
+        }
+
+        var heading = view.heading || 'Recibo de Sessão de Psicologia';
+        if (el.rcModalTitle) el.rcModalTitle.textContent = view.modalTitle || 'Recibo de atendimento';
+        if (el.rcSheetHeading) el.rcSheetHeading.textContent = heading;
+        if (el.rcTitleBarText) el.rcTitleBarText.textContent = heading;
+        if (el.rcModalRecipient) {
+          if (view.billingRecipient) {
+            el.rcModalRecipient.textContent = formatBillingRecipientLine(view.billingRecipient);
+            el.rcModalRecipient.classList.remove('hidden');
+          } else {
+            el.rcModalRecipient.textContent = '';
+            el.rcModalRecipient.classList.add('hidden');
+          }
+        }
+
+        if (el.rcNumberRow && el.rcNumber) {
+          if (view.receiptNumber) {
+            el.rcNumber.textContent = view.receiptNumber;
+            el.rcNumberRow.classList.remove('hidden');
+          } else {
+            el.rcNumber.textContent = '';
+            el.rcNumberRow.classList.add('hidden');
+          }
+        }
+
+        el.rcProfName.textContent = cfg.headerName || prof.displayName || prof.name || 'Profissional';
+        el.rcProfCrp.textContent = (cfg.headerCrp || prof.crp) ? 'CRP: ' + (cfg.headerCrp || prof.crp) : '';
+
+        var hasGuardian = Boolean(view.hasFinancialGuardian);
+        if (el.rcPatientLabel) el.rcPatientLabel.textContent = hasGuardian ? 'Beneficiário (Paciente)' : 'Paciente';
+        if (el.rcPatientCpfLabel) el.rcPatientCpfLabel.textContent = hasGuardian ? 'CPF do beneficiário' : 'CPF do paciente';
+        el.rcPatientName.textContent = view.beneficiaryName || 'Paciente';
+        el.rcPatientCpf.textContent = view.beneficiaryCpfFormatted || 'Não informado';
+        if (el.rcPayerRow) el.rcPayerRow.classList.toggle('hidden', !hasGuardian);
+        if (el.rcPayerCpfRow) el.rcPayerCpfRow.classList.toggle('hidden', !hasGuardian);
+        if (hasGuardian) {
+          if (el.rcPayerName) el.rcPayerName.textContent = view.payerName || 'Responsável financeiro';
+          if (el.rcPayerCpf) el.rcPayerCpf.textContent = view.payerCpfFormatted || 'Não informado';
+        }
+
+        if (el.rcSessionDateRow && el.rcSessionDateLabel) {
+          if (view.dateRowValue) {
+            el.rcSessionDateLabel.textContent = view.dateRowLabel || 'Data da sessão';
+            el.rcSessionDate.textContent = view.dateRowValue;
+            el.rcSessionDateRow.classList.remove('hidden');
+          } else {
+            el.rcSessionDateRow.classList.add('hidden');
+          }
+        }
+
+        el.rcAmount.textContent = view.amountFormatted || 'R$ 0,00';
+        el.rcMethod.textContent = view.paymentMethodLabel || 'Confirmado';
+        el.rcPaidAt.textContent = view.paidAtLabel || formatDateBr(getLocalTodayIso());
+
+        if (el.rcCoveredBox && el.rcCoveredTitle && el.rcCoveredList) {
+          el.rcCoveredList.textContent = '';
+          if (Array.isArray(view.coveredLines) && view.coveredLines.length > 0) {
+            el.rcCoveredTitle.textContent = view.coveredTitle || 'Sessões cobertas por este recibo';
+            view.coveredLines.forEach(function (line) {
+              var li = document.createElement('li');
+              li.textContent = line;
+              el.rcCoveredList.appendChild(li);
+            });
+            el.rcCoveredBox.classList.remove('hidden');
+          } else {
+            el.rcCoveredBox.classList.add('hidden');
+          }
+        }
+
+        if (el.rcLhSignature) {
+          el.rcLhSignature.textContent = '';
+          if (useLetterhead && cfg.showSignature && cfg.hasSignature && cfg.signatureUrl) {
+            el.rcLhSignature.appendChild(buildLetterheadSignatureEl(cfg));
+          }
+        }
+        if (el.rcLhFooter) {
+          el.rcLhFooter.textContent = (useLetterhead && cfg.footerText) ? cfg.footerText : 'Emitido via VernaPsi';
+        }
+
+        if (el.rcDownloadPdfBtn) {
+          el.rcDownloadPdfBtn.classList.toggle('hidden', !view.pdfUrl);
+        }
+        if (el.rcSendEmailBtn) {
+          var canSend = Boolean(view.receiptId && view.billingRecipient && view.billingRecipient.recipientEmail);
+          el.rcSendEmailBtn.disabled = !canSend;
+          el.rcSendEmailBtn.textContent = view.sentAt
+            ? 'Reenviar por e-mail'
+            : (canSend ? 'Enviar por e-mail' : 'Sem e-mail cadastrado');
+        }
+        updateReceiptCpfGuard(view.patientId, view.billingRecipient);
+      }
+
+      async function openReceiptModal(item, onUpdated) {
         if (!item || !item.priceCents || Number(item.priceCents) <= 0) {
           showAlert('Defina um valor maior que zero antes de emitir o recibo desta sessão.', 'error');
           return;
         }
+        showReceiptFeedback('');
         var rcIso = (item && item.dateIso ? String(item.dateIso).slice(0, 10) : '') || getLocalTodayIso();
         state.rcSuggestedTitle = 'Recibo-' + rcIso;
-        applyReceiptLetterheadDom(item);
+        state.rcCurrentContext = { kind: 'appointment', appointmentId: item.id, onUpdated: onUpdated };
+
+        // Instant optimistic paint before server numbering completes
+        var optRecipient = resolveClientBillingRecipient(item.patient);
+        hydrateUnifiedReceiptSheet({
+          modalTitle: 'Recibo de atendimento',
+          heading: 'Recibo de Sessão de Psicologia',
+          receiptNumber: item.latestReceipt ? item.latestReceipt.receiptNumber : null,
+          receiptId: item.latestReceipt ? item.latestReceipt.id : null,
+          pdfUrl: '/api/panel/appointments/' + encodeURIComponent(item.id) + '/receipt?format=pdf',
+          patientId: item.patient && item.patient.id,
+          billingRecipient: optRecipient,
+          hasFinancialGuardian: optRecipient.hasFinancialGuardian,
+          beneficiaryName: optRecipient.beneficiaryName,
+          beneficiaryCpfFormatted: optRecipient.beneficiaryCpf ? formatCpf(optRecipient.beneficiaryCpf) : null,
+          payerName: optRecipient.payerName,
+          payerCpfFormatted: optRecipient.payerCpf ? formatCpf(optRecipient.payerCpf) : null,
+          dateRowLabel: 'Data da sessão',
+          dateRowValue: formatDateBr(item.dateIso) + ' às ' + formatTimeDisplay(item.time),
+          amountFormatted: formatBrlFromCents(item.priceCents),
+          paymentMethodLabel: item.paymentMethod ? (PAYMENT_METHOD_LABELS[item.paymentMethod] || item.paymentMethod) : 'Confirmado',
+          paidAtLabel: item.paidAt ? formatDateBr(String(item.paidAt).slice(0, 10)) : formatDateBr(getLocalTodayIso()),
+          sentAt: item.latestReceipt ? item.latestReceipt.sentAt : null
+        });
         openOverlay(el.receiptModal);
-        if (!state.letterhead) {
-          ensureLetterheadLoaded().then(function () {
-            if (isOverlayOpen(el.receiptModal)) {
-              applyReceiptLetterheadDom(item);
+
+        try {
+          var data = await apiFetch('/api/panel/appointments/' + encodeURIComponent(item.id) + '/receipt');
+          if (!isOverlayOpen(el.receiptModal)) return;
+          var rec = data.receipt || null;
+          var bRec = data.billingRecipient || optRecipient;
+          state.rcCurrentContext.receiptId = rec ? rec.id : null;
+          state.rcCurrentContext.pdfUrl = rec
+            ? ('/api/panel/receipts/' + encodeURIComponent(rec.id) + '/pdf')
+            : ('/api/panel/appointments/' + encodeURIComponent(item.id) + '/receipt?format=pdf');
+          state.rcCurrentContext.reloadFn = function () { return openReceiptModal(item, onUpdated); };
+          state.rcSuggestedTitle = rec ? rec.receiptNumber : ('Recibo-' + rcIso);
+          hydrateUnifiedReceiptSheet({
+            modalTitle: rec ? ('Recibo ' + rec.receiptNumber) : 'Recibo de atendimento',
+            heading: 'Recibo de Sessão de Psicologia',
+            receiptNumber: rec ? rec.receiptNumber : null,
+            receiptId: rec ? rec.id : null,
+            pdfUrl: state.rcCurrentContext.pdfUrl,
+            patientId: (data.appointment && data.appointment.patient && data.appointment.patient.id) || (item.patient && item.patient.id),
+            billingRecipient: bRec,
+            hasFinancialGuardian: bRec.hasFinancialGuardian,
+            beneficiaryName: bRec.beneficiaryName,
+            beneficiaryCpfFormatted: bRec.beneficiaryCpf ? formatCpf(bRec.beneficiaryCpf) : null,
+            payerName: bRec.payerName,
+            payerCpfFormatted: bRec.payerCpf ? formatCpf(bRec.payerCpf) : null,
+            dateRowLabel: 'Data da sessão',
+            dateRowValue: formatDateBr(item.dateIso) + ' às ' + formatTimeDisplay(item.time),
+            amountFormatted: data.amountFormatted || formatBrlFromCents(item.priceCents),
+            paymentMethodLabel: item.paymentMethod ? (PAYMENT_METHOD_LABELS[item.paymentMethod] || item.paymentMethod) : 'Confirmado',
+            paidAtLabel: item.paidAt ? formatDateBr(String(item.paidAt).slice(0, 10)) : formatDateBr(getLocalTodayIso()),
+            sentAt: rec ? rec.sentAt : null
+          });
+          if (typeof onUpdated === 'function') onUpdated();
+        } catch (err) {
+          showReceiptFeedback((err && err.message) || 'Não foi possível carregar os dados do recibo.', 'error');
+        }
+      }
+
+      async function openPackageReceiptModal(packageId, onUpdated) {
+        if (!packageId) return;
+        showReceiptFeedback('');
+        state.rcCurrentContext = { kind: 'package', packageId: packageId, onUpdated: onUpdated };
+        try {
+          var data = await apiFetch('/api/panel/packages/' + encodeURIComponent(packageId) + '/receipt');
+          var rec = data.receipt;
+          var pkg = data.packageSummary || {};
+          var bRec = data.billingRecipient;
+          state.rcCurrentContext.receiptId = rec.id;
+          state.rcCurrentContext.pdfUrl = '/api/panel/packages/' + encodeURIComponent(packageId) + '/receipt?format=pdf';
+          state.rcCurrentContext.reloadFn = function () { return openPackageReceiptModal(packageId, onUpdated); };
+          state.rcSuggestedTitle = rec.receiptNumber;
+          var coveredLines = (data.coveredSessions || []).map(function (s) {
+            return s.dateLabel + ' às ' + s.timeLabel + ' — ' + s.statusLabel;
+          });
+          var remainLabel = pkg.status === 'ACTIVE'
+            ? (' (' + pkg.remainingSessions + ' restante(s))')
+            : '';
+          hydrateUnifiedReceiptSheet({
+            modalTitle: 'Recibo do pacote · ' + rec.receiptNumber,
+            heading: 'Recibo de Pacote de Sessões de Psicologia',
+            receiptNumber: rec.receiptNumber,
+            receiptId: rec.id,
+            pdfUrl: state.rcCurrentContext.pdfUrl,
+            patientId: state.currentPatientId || (state.currentDetailAppt && state.currentDetailAppt.patient && state.currentDetailAppt.patient.id) || null,
+            billingRecipient: bRec,
+            hasFinancialGuardian: bRec.hasFinancialGuardian,
+            beneficiaryName: bRec.beneficiaryName,
+            beneficiaryCpfFormatted: bRec.beneficiaryCpf ? formatCpf(bRec.beneficiaryCpf) : null,
+            payerName: bRec.payerName,
+            payerCpfFormatted: bRec.payerCpf ? formatCpf(bRec.payerCpf) : null,
+            dateRowLabel: 'Pacote',
+            dateRowValue: (pkg.name || 'Pacote') + ' · ' + (pkg.usedSessions || 0) + '/' + (pkg.totalSessions || 0) + ' sessões' + remainLabel,
+            amountFormatted: rec.amountFormatted,
+            paymentMethodLabel: pkg.paymentMethod ? (PAYMENT_METHOD_LABELS[pkg.paymentMethod] || pkg.paymentMethod) : 'Confirmado',
+            paidAtLabel: pkg.paidAt ? formatDateBr(String(pkg.paidAt).slice(0, 10)) : formatDateBr(String(rec.issuedAt).slice(0, 10)),
+            coveredTitle: 'Sessões vinculadas ao pacote (anti-glosa / convênio)',
+            coveredLines: coveredLines.length > 0 ? coveredLines : ['Nenhuma sessão vinculada ainda — saldo disponível para agendamento.'],
+            sentAt: rec.sentAt
+          });
+          openOverlay(el.receiptModal);
+          if (typeof onUpdated === 'function') onUpdated();
+        } catch (err) {
+          showAlert((err && err.message) || 'Não foi possível emitir o recibo do pacote.', 'error');
+        }
+      }
+
+      if (el.rcCpfInlineInput) {
+        el.rcCpfInlineInput.addEventListener('input', function () {
+          el.rcCpfInlineInput.value = formatCpf(el.rcCpfInlineInput.value);
+        });
+      }
+
+      if (el.rcCpfIntakeBtn) {
+        el.rcCpfIntakeBtn.addEventListener('click', function () {
+          if (state.rcCpfGuardCtx && state.rcCpfGuardCtx.patientId) {
+            triggerIntakeLinkForPatient(state.rcCpfGuardCtx.patientId);
+          }
+        });
+      }
+
+      if (el.rcCpfInlineSaveBtn) {
+        el.rcCpfInlineSaveBtn.addEventListener('click', async function () {
+          var ctx = state.rcCpfGuardCtx;
+          if (!ctx || !ctx.patientId || !el.rcCpfInlineInput) return;
+          if (el.rcCpfGuardError) {
+            el.rcCpfGuardError.textContent = '';
+            el.rcCpfGuardError.classList.add('hidden');
+          }
+          var digits = el.rcCpfInlineInput.value.replace(/\D/g, '');
+          if (!isValidBrazilianCpfClient(digits)) {
+            if (el.rcCpfGuardError) {
+              el.rcCpfGuardError.textContent = 'CPF inválido. Confira os 11 dígitos.';
+              el.rcCpfGuardError.classList.remove('hidden');
+            }
+            el.rcCpfInlineInput.focus();
+            return;
+          }
+          el.rcCpfInlineSaveBtn.disabled = true;
+          try {
+            var patchBody = {};
+            if (ctx.targetField === 'financialGuardianCpf') {
+              patchBody.hasFinancialGuardian = true;
+              patchBody.financialGuardianName = ctx.payerName;
+              patchBody.financialGuardianCpf = digits;
+            } else {
+              patchBody.cpf = digits;
+            }
+            await apiFetch('/api/panel/patients/' + encodeURIComponent(ctx.patientId), {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(patchBody)
+            });
+            showReceiptFeedback('CPF salvo com sucesso. Recibo atualizado.', 'ok');
+            if (state.rcCurrentContext && typeof state.rcCurrentContext.reloadFn === 'function') {
+              await state.rcCurrentContext.reloadFn();
+            }
+            await refreshAfterPaymentChange();
+          } catch (err) {
+            if (el.rcCpfGuardError) {
+              el.rcCpfGuardError.textContent = (err && err.message) || 'Não foi possível salvar o CPF.';
+              el.rcCpfGuardError.classList.remove('hidden');
+            }
+          } finally {
+            el.rcCpfInlineSaveBtn.disabled = false;
+          }
+        });
+      }
+
+      if (el.rcDownloadPdfBtn) {
+        el.rcDownloadPdfBtn.addEventListener('click', function () {
+          var url = state.rcCurrentContext && state.rcCurrentContext.pdfUrl;
+          if (url) downloadReceiptPdfByUrl(url);
+        });
+      }
+
+      if (el.rcSendEmailBtn) {
+        el.rcSendEmailBtn.addEventListener('click', async function () {
+          var recId = state.rcCurrentContext && state.rcCurrentContext.receiptId;
+          if (!recId) return;
+          showReceiptFeedback('');
+          el.rcSendEmailBtn.disabled = true;
+          var prevTxt = el.rcSendEmailBtn.textContent;
+          el.rcSendEmailBtn.textContent = 'Enviando...';
+          try {
+            var res = await sendReceiptEmailById(recId);
+            showReceiptFeedback('Recibo ' + res.receiptNumber + ' enviado por e-mail para ' + res.to + '.', 'ok');
+            el.rcSendEmailBtn.textContent = 'Reenviar por e-mail';
+            if (state.rcCurrentContext && typeof state.rcCurrentContext.onUpdated === 'function') {
+              state.rcCurrentContext.onUpdated();
+            }
+          } catch (err) {
+            showReceiptFeedback((err && err.message) || 'Não foi possível enviar o recibo por e-mail.', 'error');
+            el.rcSendEmailBtn.textContent = prevTxt;
+          } finally {
+            el.rcSendEmailBtn.disabled = false;
+          }
+        });
+      }
+
+      function renderPatientIssuedReceipts(detail) {
+        if (!el.pfReceiptsBox || !el.pfReceiptsList) return;
+        var list = (detail && Array.isArray(detail.issuedReceipts)) ? detail.issuedReceipts : [];
+        if (isReceptionistRole() && !canCurrentUserManageFinance()) {
+          el.pfReceiptsBox.classList.add('hidden');
+          return;
+        }
+        el.pfReceiptsBox.classList.remove('hidden');
+        el.pfReceiptsList.textContent = '';
+        if (list.length === 0) {
+          var empty = document.createElement('div');
+          empty.className = 'item-meta';
+          empty.textContent = 'Nenhum recibo numerado emitido para este paciente ainda.';
+          el.pfReceiptsList.appendChild(empty);
+          return;
+        }
+        var kindLabels = {
+          SINGLE_SESSION: 'Sessão',
+          MONTHLY_CONSOLIDATED: 'Mensal',
+          PACKAGE: 'Pacote'
+        };
+        list.forEach(function (rec) {
+          var row = document.createElement('div');
+          row.className = 'pf-receipt-row';
+
+          var main = document.createElement('div');
+          main.className = 'pf-receipt-main';
+          var numTag = document.createElement('span');
+          numTag.className = 'fin-receipt-num-tag';
+          numTag.textContent = rec.receiptNumber;
+          var kindBadge = document.createElement('span');
+          kindBadge.className = 'badge';
+          kindBadge.textContent = kindLabels[rec.kind] || rec.kind;
+          var amt = document.createElement('strong');
+          amt.className = 'privacy-blur tabular-nums';
+          amt.textContent = rec.amountFormatted;
+          var meta = document.createElement('span');
+          meta.className = 'pf-receipt-meta tabular-nums';
+          var issuedTxt = formatDateBr(String(rec.issuedAt).slice(0, 10));
+          var sentTxt = rec.sentAt
+            ? ('Enviado em ' + formatDateBr(String(rec.sentAt).slice(0, 10)))
+            : 'Não enviado';
+          meta.textContent = 'Emitido em ' + issuedTxt + ' · ' + sentTxt;
+          main.appendChild(numTag);
+          main.appendChild(kindBadge);
+          main.appendChild(amt);
+          main.appendChild(meta);
+          row.appendChild(main);
+
+          var acts = document.createElement('div');
+          acts.className = 'pf-receipt-actions';
+          var dlBtn = document.createElement('button');
+          dlBtn.type = 'button';
+          dlBtn.className = 'btn btn-secondary btn-sm';
+          dlBtn.textContent = 'Baixar PDF';
+          dlBtn.addEventListener('click', function () {
+            downloadReceiptPdfByUrl('/api/panel/receipts/' + encodeURIComponent(rec.id) + '/pdf');
+          });
+          acts.appendChild(dlBtn);
+
+          var sendBtn = document.createElement('button');
+          sendBtn.type = 'button';
+          sendBtn.className = 'btn btn-secondary btn-sm';
+          sendBtn.textContent = rec.sentAt ? 'Reenviar e-mail' : 'Enviar e-mail';
+          sendBtn.addEventListener('click', async function () {
+            sendBtn.disabled = true;
+            try {
+              var sentRes = await sendReceiptEmailById(rec.id);
+              showAlert('Recibo ' + rec.receiptNumber + ' enviado para ' + sentRes.to + '.', 'ok');
+              if (state.currentPatientId) {
+                await openPatientProfile(state.currentPatientId, 'sessions');
+              }
+            } catch (err) {
+              showAlert((err && err.message) || 'Não foi possível enviar o recibo.', 'error');
+            } finally {
+              sendBtn.disabled = false;
             }
           });
-        }
+          acts.appendChild(sendBtn);
+          row.appendChild(acts);
+          el.pfReceiptsList.appendChild(row);
+        });
       }
 
       /* ---------- Navegação de abas & sub-rotas ---------- */
@@ -22385,6 +23843,7 @@
         var finGuardianNameVal = el.pfFinGuardianName ? el.pfFinGuardianName.value.trim() : '';
         var finGuardianCpfDigits = el.pfFinGuardianCpf ? el.pfFinGuardianCpf.value.replace(/\D/g, '') : '';
         var finGuardianRelVal = el.pfFinGuardianRel ? el.pfFinGuardianRel.value.trim() : '';
+        var finGuardianEmailVal = el.pfFinGuardianEmail ? el.pfFinGuardianEmail.value.trim() : '';
         if (hasFinGuardianVal) {
           if (!finGuardianNameVal) {
             switchPatientProfilePane('guardian');
@@ -22438,6 +23897,7 @@
           financialGuardianName: hasFinGuardianVal ? finGuardianNameVal : null,
           financialGuardianCpf: hasFinGuardianVal ? finGuardianCpfDigits : null,
           financialGuardianRelationship: hasFinGuardianVal ? (finGuardianRelVal || null) : null,
+          financialResponsibleEmail: hasFinGuardianVal ? (finGuardianEmailVal || null) : null,
           preferredModality: el.pfMod.value || null,
           billingPlan: el.pfPlan.value,
           customSessionPriceCents: parseBrlInputToCents(el.pfCustomPrice.value),
@@ -23024,7 +24484,7 @@
         }
       });
       el.pxEmailBtn.addEventListener('click', async function () {
-        if (!state.pixCurrentApptId) return;
+        if (state.pixMode !== 'batch' && !state.pixCurrentApptId) return;
         showBoxError(el.pxError, '');
         el.pxSuccess.className = 'alert alert-ok';
         el.pxSuccess.textContent = '';
@@ -23032,10 +24492,23 @@
         var prevTxt = el.pxEmailBtn.textContent;
         el.pxEmailBtn.textContent = 'Enviando...';
         try {
-          var res = await apiFetch('/api/panel/appointments/' + encodeURIComponent(state.pixCurrentApptId) + '/send-pix-email', {
-            method: 'POST'
-          });
-          el.pxSuccess.textContent = 'Cobrança enviada por e-mail para ' + res.to + '.';
+          var res;
+          if (state.pixMode === 'batch' && state.pixBatchContext) {
+            res = await apiFetch('/api/panel/finance/patients/' + encodeURIComponent(state.pixBatchContext.patientId) + '/batch-pix', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                appointmentIds: state.pixBatchContext.appointmentIds,
+                sendEmail: true
+              })
+            });
+            el.pxSuccess.textContent = 'Cobrança consolidada enviada por e-mail para ' + (res.sentToEmail || 'o destinatário') + '.';
+          } else {
+            res = await apiFetch('/api/panel/appointments/' + encodeURIComponent(state.pixCurrentApptId) + '/send-pix-email', {
+              method: 'POST'
+            });
+            el.pxSuccess.textContent = 'Cobrança enviada por e-mail para ' + res.to + '.';
+          }
           el.pxSuccess.classList.add('visible');
         } catch (err) {
           showBoxError(el.pxError, err.message);
@@ -23048,25 +24521,52 @@
       el.payClose.addEventListener('click', function () { closeOverlay(el.payModal); });
       el.payCancelBtn.addEventListener('click', function () { closeOverlay(el.payModal); });
       el.payConfirmBtn.addEventListener('click', async function () {
-        if (!state.payCurrentApptId) return;
+        if (state.payMode !== 'batch' && !state.payCurrentApptId) return;
         showBoxError(el.payError, '');
         var paySavedOk = false;
         setActionButtonBusy(el.payConfirmBtn, true, 'Confirmando...');
         try {
-          await apiFetch('/api/panel/appointments/' + encodeURIComponent(state.payCurrentApptId) + '/pay', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              paymentMethod: el.payMethod.value,
-              paymentNotes: el.payNotes.value.trim() || null
-            })
-          });
-          paySavedOk = true;
-          var paidApptId = state.payCurrentApptId;
-          closeOverlay(el.payModal);
-          showAlert('Pagamento registrado com sucesso.', 'ok');
-          await refreshAfterPaymentChange();
-          pulseEntityById(paidApptId);
+          var sendRec = Boolean(el.paySendReceipt && el.paySendReceipt.checked && !el.paySendReceipt.disabled);
+          if (state.payMode === 'batch' && state.payBatchContext) {
+            var batchRes = await apiFetch('/api/panel/finance/patients/' + encodeURIComponent(state.payBatchContext.patientId) + '/batch-pay', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                appointmentIds: state.payBatchContext.appointmentIds,
+                paymentMethod: el.payMethod.value,
+                paymentNotes: el.payNotes.value.trim() || null,
+                issueConsolidatedReceipt: Boolean(!el.payIssueConsolidated || el.payIssueConsolidated.checked),
+                sendReceiptEmail: sendRec
+              })
+            });
+            paySavedOk = true;
+            closeOverlay(el.payModal);
+            clearFinanceBatchSelection();
+            var bMsg = batchRes && batchRes.receipt
+              ? (batchRes.paidCount + ' sessão(ões) quitadas · Recibo ' + batchRes.receipt.receiptNumber + (batchRes.receiptEmail && batchRes.receiptEmail.sent ? ' enviado por e-mail.' : ' emitido.'))
+              : 'Sessões quitadas com sucesso.';
+            showAlert(bMsg, 'ok');
+            await refreshAfterPaymentChange();
+          } else {
+            var singleRes = await apiFetch('/api/panel/appointments/' + encodeURIComponent(state.payCurrentApptId) + '/pay', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                paymentMethod: el.payMethod.value,
+                paymentNotes: el.payNotes.value.trim() || null,
+                sendReceiptEmail: sendRec
+              })
+            });
+            paySavedOk = true;
+            var paidApptId = state.payCurrentApptId;
+            closeOverlay(el.payModal);
+            var sMsg = singleRes && singleRes.receipt
+              ? ('Pagamento registrado · Recibo ' + singleRes.receipt.receiptNumber + (singleRes.receiptEmail && singleRes.receiptEmail.sent ? ' enviado por e-mail.' : ' emitido.'))
+              : 'Pagamento registrado com sucesso.';
+            showAlert(sMsg, 'ok');
+            await refreshAfterPaymentChange();
+            pulseEntityById(paidApptId);
+          }
         } catch (err) {
           showBoxError(el.payError, err.message);
         } finally {
@@ -25762,6 +27262,39 @@
               }
             });
             actions.appendChild(markPaidBtn);
+          } else {
+            var pkgRecBtn = document.createElement('button');
+            pkgRecBtn.type = 'button';
+            pkgRecBtn.className = 'btn btn-secondary btn-sm';
+            pkgRecBtn.textContent = 'Recibo do pacote';
+            pkgRecBtn.addEventListener('click', function () {
+              openPackageReceiptModal(pkg.id, function () {
+                if (state.currentPatientId) {
+                  openPatientProfile(state.currentPatientId, 'sessions');
+                }
+              });
+            });
+            actions.appendChild(pkgRecBtn);
+
+            var pkgRsRep = Boolean(pkg.receitaSaudeReportedAt);
+            var pkgRsBtn = document.createElement('button');
+            pkgRsBtn.type = 'button';
+            pkgRsBtn.className = 'fin-rs-toggle-btn' + (pkgRsRep ? ' is-reported' : '');
+            pkgRsBtn.setAttribute('aria-pressed', pkgRsRep ? 'true' : 'false');
+            pkgRsBtn.textContent = pkgRsRep ? 'Receita Saúde: OK' : 'Receita Saúde';
+            pkgRsBtn.addEventListener('click', async function () {
+              pkgRsBtn.disabled = true;
+              try {
+                await toggleReceitaSaudeMark('package', pkg.id, !pkgRsRep);
+                showAlert(!pkgRsRep ? 'Pacote marcado no Receita Saúde.' : 'Marcação removida do Receita Saúde.', 'ok');
+                await refreshCurrentPatientPackages();
+              } catch (err) {
+                showAlert((err && err.message) || 'Erro ao atualizar Receita Saúde.', 'error');
+              } finally {
+                pkgRsBtn.disabled = false;
+              }
+            });
+            actions.appendChild(pkgRsBtn);
           }
 
           var renewBtn = document.createElement('button');
@@ -29621,6 +31154,1221 @@
           if (hubBtn && typeof hubBtn.scrollIntoView === 'function') {
             hubBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
           }
+        });
+      })();
+
+      /* ---------- Precificação, Simulador Regional e Governança de Reajustes (v51) ---------- */
+      var PRICING_BASIS_LABELS = {
+        INFLATION: 'Reposição inflacionária',
+        COST_FLOOR: 'Sustentabilidade de custos',
+        LOCAL_BENCHMARK: 'Referência da praça',
+        SOCIAL_AGREEMENT: 'Acordo social',
+        MANUAL: 'Ajuste manual'
+      };
+      var PRICING_STATUS_LABELS = {
+        SCHEDULED: 'Agendado',
+        NOTIFIED: 'Comunicado',
+        APPLIED: 'Em vigor',
+        CANCELLED: 'Cancelado'
+      };
+      var PRICING_NATIONAL_ONLINE_SALARY_CENTS = 380000;
+      var pricingState = {
+        subtab: 'cashflow',
+        loaded: false,
+        overview: null,
+        portfolioDraft: [],
+        historyLogs: [],
+        activePatientPriceHistory: null
+      };
+
+      function parseDecimalPctToBps(raw, fallbackBps) {
+        var clean = String(raw || '').trim().replace('%', '').replace(',', '.');
+        var num = Number(clean);
+        if (!Number.isFinite(num) || num < 0) return fallbackBps;
+        return Math.round(num * 100);
+      }
+
+      function formatBpsToPctInput(bps) {
+        var val = Number(bps || 0) / 100;
+        return val.toFixed(1).replace('.', ',');
+      }
+
+      function formatBpsToPctLabel(bps) {
+        var val = Number(bps || 0) / 100;
+        return (val > 0 ? '+' : '') + val.toFixed(1).replace('.', ',') + '%';
+      }
+
+      function roundPriceClient(cents, step) {
+        var safe = Math.max(0, Math.round(Number(cents || 0)));
+        var s = (step === 100 || step === 500 || step === 1000) ? step : 500;
+        if (safe === 0) return 0;
+        return Math.max(s, Math.round(safe / s) * s);
+      }
+
+      function createSvgEl(tag, attrs) {
+        var node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        if (attrs) {
+          Object.keys(attrs).forEach(function (k) {
+            node.setAttribute(k, String(attrs[k]));
+          });
+        }
+        return node;
+      }
+
+      function readPricingProfileFromDom() {
+        var base = (pricingState.overview && pricingState.overview.profile) || {};
+        var fixedEl = document.getElementById('prc-fixed-costs');
+        var netEl = document.getElementById('prc-desired-net');
+        var taxEl = document.getElementById('prc-tax-rate');
+        var hoursEl = document.getElementById('prc-weekly-hours');
+        var durEl = document.getElementById('prc-session-dur');
+        var nonClinEl = document.getElementById('prc-non-clinical-mins');
+        var workMEl = document.getElementById('prc-working-months');
+        var paidMEl = document.getElementById('prc-paid-months');
+        var useRealLossEl = document.getElementById('prc-use-real-loss');
+        var customLossEl = document.getElementById('prc-custom-loss');
+        var regSelEl = document.getElementById('prc-region-select');
+        var regLblEl = document.getElementById('prc-region-label');
+        var salEl = document.getElementById('prc-local-salary');
+        var multEl = document.getElementById('prc-audience-mult');
+        var shareEl = document.getElementById('prc-therapy-share');
+        var socialSlotsEl = document.getElementById('prc-social-slots');
+        var useRealOnlineEl = document.getElementById('prc-use-real-online');
+        var manualOnlineEl = document.getElementById('prc-manual-online-pct');
+        var infIdxEl = document.getElementById('prc-inflation-index');
+        var customInfEl = document.getElementById('prc-custom-inflation');
+        var roundEl = document.getElementById('prc-rounding-step');
+
+        var bdRoom = parseBrlInputToCents((document.getElementById('prc-bd-room') || {}).value);
+        var bdCrp = parseBrlInputToCents((document.getElementById('prc-bd-crp') || {}).value);
+        var bdSup = parseBrlInputToCents((document.getElementById('prc-bd-supervision') || {}).value);
+        var bdTher = parseBrlInputToCents((document.getElementById('prc-bd-therapy') || {}).value);
+        var bdSys = parseBrlInputToCents((document.getElementById('prc-bd-systems') || {}).value);
+        var bdOther = parseBrlInputToCents((document.getElementById('prc-bd-other') || {}).value);
+        var hasAnyBd = [bdRoom, bdCrp, bdSup, bdTher, bdSys, bdOther].some(function (v) { return v !== null && v > 0; });
+
+        var fixedCents = parseBrlInputToCents(fixedEl ? fixedEl.value : '');
+        var netCents = parseBrlInputToCents(netEl ? netEl.value : '');
+        var salCents = parseBrlInputToCents(salEl ? salEl.value : '');
+
+        var workM = Math.max(1, Math.min(12, Number(workMEl ? workMEl.value : 11) || 11));
+        var paidM = Math.max(workM, Math.min(16, Number(paidMEl ? paidMEl.value : 13) || 13));
+        var useRealLoss = useRealLossEl ? Boolean(useRealLossEl.checked) : true;
+        var useRealOnline = useRealOnlineEl ? Boolean(useRealOnlineEl.checked) : true;
+        var infIdx = (infIdxEl && infIdxEl.value) ? infIdxEl.value : 'IPCA_12M';
+
+        return {
+          fixedCostsCents: fixedCents !== null ? fixedCents : (base.fixedCostsCents || 0),
+          fixedCostsBreakdown: hasAnyBd ? {
+            roomRentCents: bdRoom || 0,
+            crpAnnuityCents: bdCrp || 0,
+            supervisionCents: bdSup || 0,
+            personalTherapyCents: bdTher || 0,
+            systemsCents: bdSys || 0,
+            otherCents: bdOther || 0
+          } : (base.fixedCostsBreakdown || null),
+          desiredNetIncomeCents: netCents !== null ? netCents : (base.desiredNetIncomeCents || 0),
+          taxRateBps: Math.min(5000, parseDecimalPctToBps(taxEl ? taxEl.value : '15', 1500)),
+          weeklyClinicalHours: Math.max(1, Math.min(70, Number(hoursEl ? hoursEl.value : 25) || 25)),
+          sessionDurationMinutes: Math.max(15, Math.min(180, Number(durEl ? durEl.value : 50) || 50)),
+          nonClinicalMinutesPerSession: Math.max(0, Math.min(120, Number(nonClinEl ? nonClinEl.value : 15) || 0)),
+          workingMonthsPerYear: workM,
+          targetPaidMonthsPerYear: paidM,
+          customLossRateBps: useRealLoss ? null : Math.min(6000, parseDecimalPctToBps(customLossEl ? customLossEl.value : '10', 1000)),
+          regionCode: (regSelEl && regSelEl.value) ? regSelEl.value : (base.regionCode || 'BR_AVG'),
+          regionLabel: (regLblEl && regLblEl.value.trim()) ? regLblEl.value.trim() : null,
+          localAvgSalaryCents: Math.max(50000, salCents !== null ? salCents : (base.localAvgSalaryCents || 322500)),
+          audienceIncomeMultiplierBps: Math.max(5000, Math.min(60000, Number(multEl ? multEl.value : 15000) || 15000)),
+          therapyIncomeShareBps: Math.max(200, Math.min(3000, parseDecimalPctToBps(shareEl ? shareEl.value : '10', 1000))),
+          socialIncomeShareBps: base.socialIncomeShareBps || 500,
+          socialSlotsCount: Math.max(0, Math.min(40, Number(socialSlotsEl ? socialSlotsEl.value : 2) || 0)),
+          manualOnlineWeightBps: useRealOnline ? null : Math.max(0, Math.min(10000, Math.round((Number(manualOnlineEl ? manualOnlineEl.value : 50) || 0) * 100))),
+          inflationIndex: infIdx,
+          customInflationBps: Math.min(5000, parseDecimalPctToBps(customInfEl ? customInfEl.value : '4,8', 480)),
+          roundingStepCents: Number(roundEl ? roundEl.value : 500) || 500,
+          defaultNoticeDays: base.defaultNoticeDays || 30
+        };
+      }
+
+      function evaluatePricingClientSide(profile, telemetry) {
+        var tel = telemetry || {
+          occupancy60dPct: 0,
+          realLossRate90dBps: 1000,
+          realOnlineRatio90dBps: 5000,
+          waitingListCount: 0,
+          currentAvgTicketCents: null
+        };
+        var provisionFactor = profile.targetPaidMonthsPerYear / Math.max(1, profile.workingMonthsPerYear);
+        var effLossBps = profile.customLossRateBps !== null ? profile.customLossRateBps : (tel.realLossRate90dBps || 1000);
+        var lossRate = Math.max(0, Math.min(0.6, effLossBps / 10000));
+        var taxRate = Math.max(0, Math.min(0.5, (profile.taxRateBps || 0) / 10000));
+        var sessionsPerWeek = (profile.weeklyClinicalHours * 60) / Math.max(15, profile.sessionDurationMinutes);
+        var grossMonth = sessionsPerWeek * 4.33;
+        var effSessions = Math.max(1, grossMonth * (1 - lossRate));
+        var provNet = Math.round(profile.desiredNetIncomeCents * provisionFactor);
+        var monthlyNeeded = Math.round((profile.fixedCostsCents + provNet) / Math.max(0.1, 1 - taxRate));
+        var costFloor = monthlyNeeded > 0 ? Math.round(monthlyNeeded / effSessions) : 0;
+
+        var localMonthlyBudget = Math.round(profile.localAvgSalaryCents * (profile.audienceIncomeMultiplierBps / 10000) * (profile.therapyIncomeShareBps / 10000));
+        var localSessionRef = Math.round(localMonthlyBudget / 4);
+        var effOnlineBps = profile.manualOnlineWeightBps !== null ? profile.manualOnlineWeightBps : (tel.realOnlineRatio90dBps || 5000);
+        var onlineRatio = Math.max(0, Math.min(1, effOnlineBps / 10000));
+        var onlineRefSalary = Math.max(profile.localAvgSalaryCents, PRICING_NATIONAL_ONLINE_SALARY_CENTS);
+        var onlineSessionRef = Math.round((onlineRefSalary * (profile.audienceIncomeMultiplierBps / 10000) * (profile.therapyIncomeShareBps / 10000)) / 4);
+        var blendedRef = Math.round(localSessionRef * (1 - onlineRatio) + onlineSessionRef * onlineRatio);
+
+        var step = profile.roundingStepCents || 500;
+        var socialTier = Math.max(3000, roundPriceClient(Math.round((profile.localAvgSalaryCents * ((profile.socialIncomeShareBps || 500) / 10000)) / 4), step));
+        var localTier = roundPriceClient(blendedRef, step);
+        var specTier = roundPriceClient(Math.round(blendedRef * 1.35), step);
+
+        var occ = Number(tel.occupancy60dPct || 0);
+        var wl = Number(tel.waitingListCount || 0);
+        var demandBps = 10000;
+        var demandLabel = 'Demanda equilibrada';
+        if (occ >= 90 || (occ >= 85 && wl >= 3)) {
+          demandBps = 11200;
+          demandLabel = 'Alta demanda (+12%)';
+        } else if (occ >= 85 || wl >= 2) {
+          demandBps = 10800;
+          demandLabel = 'Demanda aquecida (+8%)';
+        } else if (wl >= 1) {
+          demandBps = 10500;
+          demandLabel = 'Fila de espera ativa (+5%)';
+        } else if (occ < 55) {
+          demandBps = 10000;
+          demandLabel = 'Agenda com folga (0%)';
+        }
+
+        var baseAnchor = costFloor > 0 ? Math.max(costFloor, blendedRef) : blendedRef;
+        var rawRec = Math.round(baseAnchor * (demandBps / 10000));
+        var recPrice = roundPriceClient(rawRec, step);
+        var driver = 'LOCAL_BENCHMARK';
+        if (demandBps > 10000 && recPrice > roundPriceClient(baseAnchor, step)) driver = 'DEMAND';
+        else if (costFloor > blendedRef) driver = 'COST_FLOOR';
+
+        var partForMargin = Math.max(recPrice, localTier);
+        var socForMargin = Math.min(socialTier, partForMargin);
+        var maxSocialSlots = 0;
+        if (monthlyNeeded <= 0) {
+          maxSocialSlots = Math.floor(effSessions / 8);
+        } else if (partForMargin > socForMargin && effSessions * partForMargin > monthlyNeeded) {
+          var surplus = effSessions * partForMargin - monthlyNeeded;
+          maxSocialSlots = Math.min(Math.floor(effSessions / 4), Math.floor(Math.floor(surplus / (partForMargin - socForMargin)) / 4));
+        }
+
+        var fixedPer = Math.round(profile.fixedCostsCents / effSessions);
+        var taxPer = Math.round(recPrice * taxRate);
+        var afterTF = recPrice - fixedPer - taxPer;
+        var provShare = provisionFactor > 1 ? (provisionFactor - 1) / provisionFactor : 0;
+        var provPer = Math.max(0, Math.round(Math.max(0, afterTF) * provShare));
+        var netPer = afterTF - provPer;
+        var totalMins = Math.max(15, profile.sessionDurationMinutes + profile.nonClinicalMinutesPerSession);
+        var hourlyNet = Math.round((netPer * 60) / totalMins);
+
+        var diags = [];
+        if (costFloor > 0 && costFloor > Math.round(localSessionRef * 1.15)) {
+          diags.push({ severity: 'warn', title: 'Piso de sustentabilidade acima do teto presencial local', description: 'Sua estrutura de custos e meta líquida exigem valor superior à referência presencial da praça. Considere pacotes mensais ou ampliar atendimentos online para equilibrar a margem.' });
+        }
+        if (tel.currentAvgTicketCents && costFloor > 0 && tel.currentAvgTicketCents < costFloor) {
+          diags.push({ severity: 'warn', title: 'Ticket médio praticado abaixo do piso de custos', description: 'A média atual das sessões não cobre integralmente custos fixos, impostos, férias e meta líquida. Revise o valor padrão para novos pacientes e programe reajustes graduais.' });
+        }
+        if (occ < 55) {
+          diags.push({ severity: 'info', title: 'Agenda com espaço para crescimento', description: 'Com ocupação abaixo de 55% nos últimos 60 dias, o simulador não aplicou prêmio de demanda. Priorize preenchimento de horários e mantenha reajustes alinhados à inflação.' });
+        }
+        if (occ >= 85 || wl > 0) {
+          diags.push({ severity: 'positive', title: 'Demanda consistente sustenta atualização de tabela', description: 'A combinação de alta ocupação ou pacientes em fila de espera indica espaço saudável para atualizar o valor de novos atendimentos e reduzir a carga semanal sem perda de receita.' });
+        }
+        if (profile.socialSlotsCount > 0 && monthlyNeeded > 0 && profile.socialSlotsCount > maxSocialSlots) {
+          diags.push({ severity: 'warn', title: 'Vagas sociais acima da margem sustentável', description: 'Com o valor atual, sua grade comporta até ' + maxSocialSlots + ' vaga(s) social(is) preservando a meta líquida.' });
+        }
+        if (diags.length === 0) {
+          diags.push({ severity: 'positive', title: 'Equilíbrio entre custos, praça local e demanda', description: 'O valor recomendado cobre seus custos fixos, impostos e reserva anual mantendo aderência ao poder de compra do público atendido.' });
+        }
+
+        return {
+          pillarA: { costFloorCents: costFloor, effectiveSessionsPerMonth: effSessions },
+          pillarB: { blendedSessionRefCents: blendedRef, socialTierCents: socialTier, particularLocalTierCents: localTier, specialistTierCents: specTier, maxSustainableSocialSlots: maxSocialSlots },
+          pillarC: { occupancy60dPct: occ, currentAvgTicketCents: tel.currentAvgTicketCents, demandLabel: demandLabel },
+          pillarD: {
+            recommendedPriceCents: recPrice,
+            primaryDriver: driver,
+            decomposition: {
+              referencePriceCents: recPrice,
+              fixedCostPerSessionCents: fixedPer,
+              taxPerSessionCents: taxPer,
+              provisionPerSessionCents: provPer,
+              netTakeHomePerSessionCents: netPer,
+              totalMinutesPerSession: totalMins,
+              realNetHourlyRateCents: hourlyNet
+            },
+            diagnostics: diags
+          }
+        };
+      }
+
+      function renderPricingRulerSvg(ev) {
+        var host = document.getElementById('prc-ruler-host');
+        if (!host) return;
+        host.textContent = '';
+        var points = [
+          { label: 'Piso', cents: ev.pillarA.costFloorCents || 0, color: '#64748b', yRow: 0 },
+          { label: 'Ticket atual', cents: ev.pillarC.currentAvgTicketCents || 0, color: '#b45309', yRow: 1 },
+          { label: 'Praça', cents: ev.pillarB.particularLocalTierCents || 0, color: '#0f766e', yRow: 0 },
+          { label: 'Recomendado', cents: ev.pillarD.recommendedPriceCents || 0, color: '#134a31', yRow: 1 }
+        ].filter(function (pt) { return pt.cents > 0; });
+
+        if (points.length === 0) return;
+        var minVal = Math.min.apply(null, points.map(function (p) { return p.cents; }));
+        var maxVal = Math.max.apply(null, points.map(function (p) { return p.cents; }));
+        var padMin = Math.max(0, Math.floor(minVal * 0.82));
+        var padMax = Math.max(padMin + 5000, Math.ceil(maxVal * 1.15));
+        var span = Math.max(1, padMax - padMin);
+
+        var W = 520;
+        var H = 74;
+        var xStart = 36;
+        var xEnd = W - 36;
+        var trackY = 36;
+        var svg = createSvgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'prc-ruler-svg', role: 'img', 'aria-label': 'Régua comparativa de valores por sessão' });
+        svg.appendChild(createSvgEl('rect', { x: xStart, y: trackY - 3, width: xEnd - xStart, height: 6, rx: 3, fill: '#e7e5de' }));
+
+        points.forEach(function (pt) {
+          var ratio = (pt.cents - padMin) / span;
+          var cx = Math.round(xStart + ratio * (xEnd - xStart));
+          var isTop = pt.yRow === 0;
+          var lblY = isTop ? 15 : 64;
+          var lineY2 = isTop ? 20 : 52;
+          svg.appendChild(createSvgEl('line', { x1: cx, y1: trackY, x2: cx, y2: lineY2, stroke: pt.color, 'stroke-width': 1.5 }));
+          svg.appendChild(createSvgEl('circle', { cx: cx, cy: trackY, r: pt.label === 'Recomendado' ? 6 : 4.5, fill: pt.color }));
+          var txt = createSvgEl('text', { x: cx, y: lblY, 'text-anchor': 'middle', fill: pt.color, 'font-size': '10.5', 'font-weight': pt.label === 'Recomendado' ? '700' : '600' });
+          txt.textContent = pt.label + ' ' + formatBrlFromCents(pt.cents);
+          svg.appendChild(txt);
+        });
+        host.appendChild(svg);
+      }
+
+      function renderPricingDecompSvg(dec) {
+        var host = document.getElementById('prc-decomp-svg-host');
+        if (!host) return;
+        host.textContent = '';
+        var total = Math.max(1, dec.referencePriceCents || 1);
+        var parts = [
+          { val: Math.max(0, dec.fixedCostPerSessionCents || 0), fill: '#64748b' },
+          { val: Math.max(0, dec.taxPerSessionCents || 0), fill: '#b45309' },
+          { val: Math.max(0, dec.provisionPerSessionCents || 0), fill: '#0f766e' },
+          { val: Math.max(0, dec.netTakeHomePerSessionCents || 0), fill: '#134a31' }
+        ];
+        var sumParts = parts.reduce(function (a, b) { return a + b.val; }, 0) || total;
+        var W = 500;
+        var H = 14;
+        var svg = createSvgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'prc-decomp-svg', preserveAspectRatio: 'none' });
+        svg.appendChild(createSvgEl('rect', { x: 0, y: 0, width: W, height: H, fill: '#e7e5de' }));
+        var curX = 0;
+        parts.forEach(function (part) {
+          var w = Math.round((part.val / sumParts) * W);
+          if (w <= 0) return;
+          svg.appendChild(createSvgEl('rect', { x: curX, y: 0, width: w, height: H, fill: part.fill }));
+          curX += w;
+        });
+        host.appendChild(svg);
+      }
+
+      function renderPricingEvaluationDom(ev) {
+        var recEl = document.getElementById('prc-recommended-value');
+        var drvEl = document.getElementById('prc-primary-driver-badge');
+        var socEl = document.getElementById('prc-tier-social');
+        var locEl = document.getElementById('prc-tier-local');
+        var spcEl = document.getElementById('prc-tier-specialist');
+        var demEl = document.getElementById('prc-demand-pill');
+        var fEl = document.getElementById('prc-decomp-fixed');
+        var tEl = document.getElementById('prc-decomp-tax');
+        var pEl = document.getElementById('prc-decomp-provision');
+        var nEl = document.getElementById('prc-decomp-net');
+        var hEl = document.getElementById('prc-decomp-hourly');
+        var sCapEl = document.getElementById('prc-decomp-social-cap');
+        var diagHost = document.getElementById('prc-diagnostics-list');
+
+        if (recEl) recEl.textContent = formatBrlFromCents(ev.pillarD.recommendedPriceCents);
+        if (drvEl) {
+          drvEl.textContent = ev.pillarD.primaryDriver === 'COST_FLOOR'
+            ? 'Puxado pelo piso de custos'
+            : (ev.pillarD.primaryDriver === 'DEMAND' ? 'Ajustado pela demanda' : 'Referência da praça');
+        }
+        if (socEl) socEl.textContent = formatBrlFromCents(ev.pillarB.socialTierCents);
+        if (locEl) locEl.textContent = formatBrlFromCents(ev.pillarB.particularLocalTierCents);
+        if (spcEl) spcEl.textContent = formatBrlFromCents(ev.pillarB.specialistTierCents);
+        if (demEl) demEl.textContent = ev.pillarC.demandLabel;
+
+        var d = ev.pillarD.decomposition;
+        if (fEl) fEl.textContent = formatBrlFromCents(d.fixedCostPerSessionCents);
+        if (tEl) tEl.textContent = formatBrlFromCents(d.taxPerSessionCents);
+        if (pEl) pEl.textContent = formatBrlFromCents(d.provisionPerSessionCents);
+        if (nEl) nEl.textContent = formatBrlFromCents(d.netTakeHomePerSessionCents);
+        if (hEl) hEl.textContent = formatBrlFromCents(d.realNetHourlyRateCents) + '/h (' + d.totalMinutesPerSession + ' min)';
+        if (sCapEl) {
+          var cap = ev.pillarB.maxSustainableSocialSlots;
+          sCapEl.textContent = cap === 1 ? 'Até 1 vaga social' : ('Até ' + cap + ' vagas sociais');
+        }
+
+        renderPricingRulerSvg(ev);
+        renderPricingDecompSvg(d);
+
+        if (diagHost) {
+          diagHost.textContent = '';
+          (ev.pillarD.diagnostics || []).forEach(function (dg) {
+            var box = document.createElement('div');
+            box.className = 'prc-diag-item' + (dg.severity === 'warn' ? ' is-warn' : (dg.severity === 'positive' ? ' is-positive' : ''));
+            var tit = document.createElement('div');
+            tit.className = 'prc-diag-title';
+            tit.textContent = dg.title;
+            var desc = document.createElement('div');
+            desc.className = 'prc-diag-desc';
+            desc.textContent = dg.description;
+            box.appendChild(tit);
+            box.appendChild(desc);
+            diagHost.appendChild(box);
+          });
+        }
+      }
+
+      function updatePricingPortfolioSummary() {
+        var gainEl = document.getElementById('prc-sum-gain');
+        var churnEl = document.getElementById('prc-sum-churn');
+        var applyBtn = document.getElementById('prc-apply-portfolio-btn');
+        var selected = pricingState.portfolioDraft.filter(function (row) { return row.selected && row.newPriceCents > 0; });
+
+        var curTotal = 0;
+        var projTotal = 0;
+        selected.forEach(function (r) {
+          var freq = Math.max(1, r.sessionsPerMonthEstimate || 4);
+          curTotal += Math.max(0, r.currentPriceCents || 0) * freq;
+          projTotal += Math.max(0, r.newPriceCents || 0) * freq;
+        });
+        var gain = projTotal - curTotal;
+        var churnPct = 0;
+        var lostPats = 0;
+        if (gain > 0 && projTotal > 0 && selected.length > 0) {
+          churnPct = Number(((1 - curTotal / projTotal) * 100).toFixed(1));
+          var avgNew = projTotal / selected.length;
+          lostPats = Math.floor(gain / Math.max(1, avgNew));
+        }
+
+        if (gainEl) {
+          gainEl.textContent = (gain >= 0 ? '+' : '') + formatBrlFromCents(gain) + '/mês (' + selected.length + (selected.length === 1 ? ' paciente)' : ' pacientes)');
+        }
+        if (churnEl) {
+          churnEl.textContent = churnPct.toFixed(1).replace('.', ',') + '% (até ' + lostPats + (lostPats === 1 ? ' paciente)' : ' pacientes)');
+        }
+        if (applyBtn) {
+          applyBtn.disabled = selected.length === 0;
+        }
+      }
+
+      function renderPricingPortfolioTable() {
+        var tbody = document.getElementById('prc-portfolio-tbody');
+        var emptyEl = document.getElementById('prc-portfolio-empty');
+        var scrollEl = document.getElementById('prc-portfolio-scroll');
+        var selAllEl = document.getElementById('prc-select-all-chk');
+        if (!tbody) return;
+
+        tbody.textContent = '';
+        var list = pricingState.portfolioDraft || [];
+        if (scrollEl) scrollEl.classList.toggle('hidden', list.length === 0);
+        if (emptyEl) emptyEl.classList.toggle('hidden', list.length > 0);
+        if (list.length === 0) {
+          updatePricingPortfolioSummary();
+          return;
+        }
+
+        list.forEach(function (row) {
+          var tr = document.createElement('tr');
+          tr.setAttribute('data-prc-patient-id', row.patientId);
+
+          var tdChk = document.createElement('td');
+          var chk = document.createElement('input');
+          chk.type = 'checkbox';
+          chk.checked = Boolean(row.selected);
+          chk.setAttribute('aria-label', 'Selecionar ' + row.patientName);
+          chk.addEventListener('change', function () {
+            row.selected = chk.checked;
+            updatePricingPortfolioSummary();
+          });
+          tdChk.appendChild(chk);
+          tr.appendChild(tdChk);
+
+          var tdName = document.createElement('td');
+          var nameSpan = document.createElement('span');
+          nameSpan.className = 'privacy-blur';
+          nameSpan.textContent = row.patientName;
+          tdName.appendChild(nameSpan);
+          tr.appendChild(tdName);
+
+          var tdCur = document.createElement('td');
+          tdCur.className = 'privacy-blur tabular-nums';
+          tdCur.textContent = row.currentPriceCents > 0 ? formatBrlFromCents(row.currentPriceCents) : 'Padrão';
+          tr.appendChild(tdCur);
+
+          var tdTime = document.createElement('td');
+          var badge = document.createElement('span');
+          if (row.classification === 'SCHEDULED' && row.scheduledAdjustment) {
+            badge.className = 'prc-class-pill is-scheduled';
+            badge.textContent = 'Agendado p/ ' + formatDayMonth(row.scheduledAdjustment.effectiveFrom);
+          } else if (row.classification === 'ELIGIBLE') {
+            badge.className = 'prc-class-pill is-eligible';
+            badge.textContent = row.monthsSinceLastAdjustment + ' meses · Elegível';
+          } else if (row.classification === 'SOCIAL') {
+            badge.className = 'prc-class-pill';
+            badge.textContent = 'Cota social';
+          } else {
+            badge.className = 'prc-class-pill is-recent';
+            badge.textContent = row.monthsSinceLastAdjustment + 'm · Recente';
+          }
+          tdTime.appendChild(badge);
+          if (row.isEstimatedFromHistory && row.classification !== 'SCHEDULED') {
+            var estNote = document.createElement('div');
+            estNote.className = 'item-meta';
+            estNote.textContent = 'Estimado pelo histórico';
+            tdTime.appendChild(estNote);
+          }
+          tr.appendChild(tdTime);
+
+          var tdNew = document.createElement('td');
+          var inp = document.createElement('input');
+          inp.type = 'text';
+          inp.inputMode = 'numeric';
+          inp.spellcheck = false;
+          inp.className = 'prc-price-input privacy-blur tabular-nums';
+          inp.setAttribute('aria-label', 'Novo valor para ' + row.patientName);
+          inp.value = formatCentsToInput(row.newPriceCents);
+          tdNew.appendChild(inp);
+          tr.appendChild(tdNew);
+
+          var tdDelta = document.createElement('td');
+          tdDelta.className = 'tabular-nums';
+          function refreshRowDelta() {
+            if (!row.currentPriceCents || row.currentPriceCents <= 0) {
+              tdDelta.className = 'tabular-nums prc-delta-zero';
+              tdDelta.textContent = 'Novo';
+              return;
+            }
+            var bps = Math.round(((row.newPriceCents - row.currentPriceCents) / row.currentPriceCents) * 10000);
+            tdDelta.className = 'tabular-nums ' + (bps > 0 ? 'prc-delta-pos' : 'prc-delta-zero');
+            tdDelta.textContent = formatBpsToPctLabel(bps);
+          }
+          refreshRowDelta();
+          inp.addEventListener('input', function () {
+            var parsed = parseBrlInputToCents(inp.value);
+            if (parsed !== null && parsed > 0) {
+              row.newPriceCents = parsed;
+              refreshRowDelta();
+              updatePricingPortfolioSummary();
+            }
+          });
+          tr.appendChild(tdDelta);
+
+          var tdObs = document.createElement('td');
+          tdObs.className = 'item-meta';
+          if (row.hasActivePackage) {
+            tdObs.textContent = 'Em pacote ativo (entra na renovação)';
+          } else if (row.classification === 'RECENT') {
+            tdObs.textContent = 'Reajuste há menos de 12 meses';
+          } else if (row.classification === 'SCHEDULED' && row.scheduledAdjustment) {
+            tdObs.textContent = row.scheduledAdjustment.notifiedAt ? 'Aviso já enviado' : 'Aguardando aviso';
+          } else {
+            tdObs.textContent = 'Pronto para vigência';
+          }
+          tr.appendChild(tdObs);
+
+          tbody.appendChild(tr);
+        });
+
+        if (selAllEl) {
+          selAllEl.checked = list.length > 0 && list.every(function (r) { return r.selected; });
+        }
+        updatePricingPortfolioSummary();
+      }
+
+      function populatePricingOverviewDom(data) {
+        pricingState.overview = data;
+        pricingState.loaded = true;
+        var p = data.profile || {};
+        var gov = data.governance || {};
+        var tel = data.telemetry || {};
+
+        var lgEl = document.getElementById('prc-gov-last-global');
+        var lgSub = document.getElementById('prc-gov-last-global-sub');
+        var elgEl = document.getElementById('prc-gov-eligible');
+        var schEl = document.getElementById('prc-gov-scheduled');
+        var occEl = document.getElementById('prc-gov-occupancy');
+        if (lgEl) {
+          lgEl.textContent = gov.lastGlobalAdjustment ? formatDateBr(gov.lastGlobalAdjustment.effectiveFrom) : 'Não registrado';
+        }
+        if (lgSub) {
+          lgSub.textContent = gov.lastGlobalAdjustment
+            ? ('Valor padrão: ' + formatBrlFromCents(gov.lastGlobalAdjustment.newPriceCents))
+            : (tel.currentDefaultPriceCents ? ('Valor padrão atual: ' + formatBrlFromCents(tel.currentDefaultPriceCents)) : 'Sem valor padrão definido');
+        }
+        if (elgEl) elgEl.textContent = String(gov.eligibleCount || 0);
+        if (schEl) schEl.textContent = String(gov.scheduledCount || 0);
+        if (occEl) occEl.textContent = Number(gov.occupancy60dPct || 0).toFixed(0) + '%';
+
+        // Regions select
+        var regSel = document.getElementById('prc-region-select');
+        var regSrc = document.getElementById('prc-region-source');
+        var regions = (data.presets && data.presets.regions) || [];
+        if (regSel && regSel.options.length === 0) {
+          regions.forEach(function (r) {
+            var opt = document.createElement('option');
+            opt.value = r.code;
+            opt.textContent = r.label + (r.code !== 'CUSTOM' ? (' (' + formatBrlFromCents(r.avgSalaryCents) + ')') : '');
+            regSel.appendChild(opt);
+          });
+        }
+        if (regSel) regSel.value = p.regionCode || 'BR_AVG';
+        if (regSrc) {
+          var foundReg = regions.find(function (r) { return r.code === (p.regionCode || 'BR_AVG'); });
+          regSrc.textContent = foundReg ? ('Fonte: ' + foundReg.source) : '';
+        }
+
+        function setVal(id, v) {
+          var node = document.getElementById(id);
+          if (node) node.value = v;
+        }
+        setVal('prc-fixed-costs', formatCentsToInput(p.fixedCostsCents));
+        setVal('prc-desired-net', formatCentsToInput(p.desiredNetIncomeCents));
+        var bd = p.fixedCostsBreakdown || {};
+        setVal('prc-bd-room', bd.roomRentCents ? formatCentsToInput(bd.roomRentCents) : '');
+        setVal('prc-bd-crp', bd.crpAnnuityCents ? formatCentsToInput(bd.crpAnnuityCents) : '');
+        setVal('prc-bd-supervision', bd.supervisionCents ? formatCentsToInput(bd.supervisionCents) : '');
+        setVal('prc-bd-therapy', bd.personalTherapyCents ? formatCentsToInput(bd.personalTherapyCents) : '');
+        setVal('prc-bd-systems', bd.systemsCents ? formatCentsToInput(bd.systemsCents) : '');
+        setVal('prc-bd-other', bd.otherCents ? formatCentsToInput(bd.otherCents) : '');
+        setVal('prc-tax-rate', formatBpsToPctInput(p.taxRateBps));
+        setVal('prc-weekly-hours', String(p.weeklyClinicalHours || 25));
+        setVal('prc-session-dur', String(p.sessionDurationMinutes || 50));
+        setVal('prc-non-clinical-mins', String(p.nonClinicalMinutesPerSession !== undefined ? p.nonClinicalMinutesPerSession : 15));
+        setVal('prc-working-months', String(p.workingMonthsPerYear || 11));
+        setVal('prc-paid-months', String(p.targetPaidMonthsPerYear || 13));
+
+        var useRealLossEl = document.getElementById('prc-use-real-loss');
+        var customLossWrap = document.getElementById('prc-custom-loss-wrap');
+        var realLossHint = document.getElementById('prc-real-loss-hint');
+        var isRealLoss = p.customLossRateBps === null || p.customLossRateBps === undefined;
+        if (useRealLossEl) useRealLossEl.checked = isRealLoss;
+        if (customLossWrap) customLossWrap.classList.toggle('hidden', isRealLoss);
+        setVal('prc-custom-loss', formatBpsToPctInput(isRealLoss ? (tel.realLossRate90dBps || 1000) : p.customLossRateBps));
+        if (realLossHint) {
+          realLossHint.textContent = 'Usar taxa real de faltas/cancelamentos (' + formatBpsToPctInput(tel.realLossRate90dBps || 1000) + '% nos últimos 90d)';
+        }
+
+        setVal('prc-region-label', p.regionLabel || '');
+        setVal('prc-local-salary', formatCentsToInput(p.localAvgSalaryCents));
+        setVal('prc-audience-mult', String(p.audienceIncomeMultiplierBps || 15000));
+        setVal('prc-therapy-share', formatBpsToPctInput(p.therapyIncomeShareBps || 1000));
+        setVal('prc-social-slots', String(p.socialSlotsCount !== undefined ? p.socialSlotsCount : 2));
+
+        var useRealOnlineEl = document.getElementById('prc-use-real-online');
+        var manualOnlineWrap = document.getElementById('prc-manual-online-wrap');
+        var realOnlineHint = document.getElementById('prc-real-online-hint');
+        var isRealOnline = p.manualOnlineWeightBps === null || p.manualOnlineWeightBps === undefined;
+        if (useRealOnlineEl) useRealOnlineEl.checked = isRealOnline;
+        if (manualOnlineWrap) manualOnlineWrap.classList.toggle('hidden', isRealOnline);
+        var realOnlinePct = Math.round((tel.realOnlineRatio90dBps || 5000) / 100);
+        setVal('prc-manual-online-pct', String(isRealOnline ? realOnlinePct : Math.round((p.manualOnlineWeightBps || 0) / 100)));
+        if (realOnlineHint) {
+          realOnlineHint.textContent = 'Usar proporção real (' + realOnlinePct + '% online / ' + (100 - realOnlinePct) + '% presencial)';
+        }
+
+        setVal('prc-inflation-index', p.inflationIndex || 'IPCA_12M');
+        setVal('prc-custom-inflation', formatBpsToPctInput(p.customInflationBps || 480));
+        setVal('prc-rounding-step', String(p.roundingStepCents || 500));
+
+        var effDateEl = document.getElementById('prc-eff-date');
+        if (effDateEl && !effDateEl.value && data.defaultEffectiveFrom) {
+          setDateIso(effDateEl, data.defaultEffectiveFrom, false);
+        }
+
+        renderPricingEvaluationDom(data.evaluation);
+
+        pricingState.portfolioDraft = (data.portfolio || []).map(function (item) {
+          return Object.assign({}, item, {
+            selected: Boolean(item.defaultSelected),
+            newPriceCents: item.suggestedNewPriceCents
+          });
+        });
+        renderPricingPortfolioTable();
+      }
+
+      async function loadPricingOverview(forceRefresh) {
+        if (pricingState.loaded && !forceRefresh && pricingState.overview) {
+          return pricingState.overview;
+        }
+        var data = await apiFetch('/api/panel/finance/pricing-overview');
+        populatePricingOverviewDom(data);
+        return data;
+      }
+
+      async function loadPricingHistory() {
+        var yearSel = document.getElementById('prc-hist-year');
+        var scopeSel = document.getElementById('prc-hist-scope');
+        var patSel = document.getElementById('prc-hist-patient');
+        var curYear = Number((getLocalTodayIso() || '').slice(0, 4)) || new Date().getFullYear();
+        if (yearSel && yearSel.options.length === 0) {
+          var optAll = document.createElement('option');
+          optAll.value = '';
+          optAll.textContent = 'Todos os anos';
+          yearSel.appendChild(optAll);
+          for (var y = curYear + 1; y >= curYear - 3; y -= 1) {
+            var opt = document.createElement('option');
+            opt.value = String(y);
+            opt.textContent = String(y);
+            yearSel.appendChild(opt);
+          }
+        }
+        if (patSel && patSel.options.length <= 1 && Array.isArray(state.patients) && state.patients.length > 0) {
+          state.patients.forEach(function (pt) {
+            var o = document.createElement('option');
+            o.value = pt.id;
+            o.textContent = pt.name;
+            patSel.appendChild(o);
+          });
+        }
+        var qs = new URLSearchParams();
+        if (yearSel && yearSel.value) qs.set('year', yearSel.value);
+        if (scopeSel && scopeSel.value && scopeSel.value !== 'ALL') qs.set('scope', scopeSel.value);
+        if (patSel && patSel.value) qs.set('patientId', patSel.value);
+
+        var data = await apiFetch('/api/panel/finance/pricing/adjustments' + (qs.toString() ? ('?' + qs.toString()) : ''));
+        pricingState.historyLogs = (data && data.logs) || [];
+        renderPricingHistoryTable();
+      }
+
+      function renderPricingHistoryTable() {
+        var tbody = document.getElementById('prc-hist-tbody');
+        var emptyEl = document.getElementById('prc-hist-empty');
+        var scrollEl = document.getElementById('prc-hist-scroll');
+        if (!tbody) return;
+        tbody.textContent = '';
+        var logs = pricingState.historyLogs || [];
+        if (scrollEl) scrollEl.classList.toggle('hidden', logs.length === 0);
+        if (emptyEl) emptyEl.classList.toggle('hidden', logs.length > 0);
+        if (logs.length === 0) return;
+
+        logs.forEach(function (log) {
+          var tr = document.createElement('tr');
+          tr.setAttribute('data-prc-log-id', log.id);
+
+          var tdDate = document.createElement('td');
+          tdDate.className = 'tabular-nums';
+          tdDate.textContent = formatDateBr(String(log.createdAt || '').slice(0, 10));
+          tr.appendChild(tdDate);
+
+          var tdScope = document.createElement('td');
+          if (log.scope === 'GLOBAL') {
+            tdScope.textContent = 'Tabela padrão (novos pacientes)';
+          } else {
+            var sp = document.createElement('span');
+            sp.className = 'privacy-blur';
+            sp.textContent = log.patientName || 'Paciente';
+            tdScope.appendChild(sp);
+          }
+          tr.appendChild(tdScope);
+
+          var tdVal = document.createElement('td');
+          tdVal.className = 'privacy-blur tabular-nums';
+          var prevTxt = log.previousPriceCents ? formatBrlFromCents(log.previousPriceCents) : '—';
+          var deltaTxt = typeof log.deltaBps === 'number' ? (' (' + formatBpsToPctLabel(log.deltaBps) + ')') : '';
+          tdVal.textContent = prevTxt + ' -> ' + formatBrlFromCents(log.newPriceCents) + deltaTxt;
+          tr.appendChild(tdVal);
+
+          var tdBasis = document.createElement('td');
+          tdBasis.textContent = PRICING_BASIS_LABELS[log.basis] || log.basis;
+          tr.appendChild(tdBasis);
+
+          var tdEff = document.createElement('td');
+          tdEff.className = 'tabular-nums';
+          tdEff.textContent = formatDateBr(log.effectiveFrom);
+          tr.appendChild(tdEff);
+
+          var tdStatus = document.createElement('td');
+          var stPill = document.createElement('span');
+          stPill.className = 'prc-class-pill' +
+            (log.status === 'APPLIED' ? ' is-eligible' : (log.status === 'SCHEDULED' || log.status === 'NOTIFIED' ? ' is-scheduled' : ''));
+          stPill.textContent = PRICING_STATUS_LABELS[log.status] || log.status;
+          tdStatus.appendChild(stPill);
+          tr.appendChild(tdStatus);
+
+          var tdAct = document.createElement('td');
+          var actWrap = document.createElement('div');
+          actWrap.className = 'prc-hist-actions';
+          if (log.status === 'SCHEDULED') {
+            var notifyBtn = document.createElement('button');
+            notifyBtn.type = 'button';
+            notifyBtn.className = 'btn btn-secondary btn-sm';
+            notifyBtn.textContent = 'Marcar aviso enviado';
+            notifyBtn.addEventListener('click', async function () {
+              notifyBtn.disabled = true;
+              try {
+                await apiFetch('/api/panel/finance/pricing/adjustments/' + encodeURIComponent(log.id), {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ action: 'mark_notified' })
+                });
+                showAlert('Aviso registrado como enviado.', 'ok');
+                await loadPricingHistory();
+                await loadPricingOverview(true);
+              } catch (err) {
+                showAlert(err.message, 'error');
+              } finally {
+                notifyBtn.disabled = false;
+              }
+            });
+            actWrap.appendChild(notifyBtn);
+          }
+          if (log.status === 'SCHEDULED' || log.status === 'NOTIFIED') {
+            var cancelBtn = document.createElement('button');
+            cancelBtn.type = 'button';
+            cancelBtn.className = 'btn btn-ghost btn-sm';
+            cancelBtn.textContent = 'Cancelar';
+            cancelBtn.addEventListener('click', async function () {
+              cancelBtn.disabled = true;
+              try {
+                await apiFetch('/api/panel/finance/pricing/adjustments/' + encodeURIComponent(log.id), {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ action: 'cancel' })
+                });
+                showAlert('Agendamento de reajuste cancelado.', 'ok');
+                await loadPricingHistory();
+                await loadPricingOverview(true);
+              } catch (err) {
+                showAlert(err.message, 'error');
+              } finally {
+                cancelBtn.disabled = false;
+              }
+            });
+            actWrap.appendChild(cancelBtn);
+          }
+          if (actWrap.children.length === 0) {
+            var dash = document.createElement('span');
+            dash.className = 'item-meta';
+            dash.textContent = '—';
+            actWrap.appendChild(dash);
+          }
+          tdAct.appendChild(actWrap);
+          tr.appendChild(tdAct);
+          tbody.appendChild(tr);
+        });
+      }
+
+      function renderPatientPriceHistory(detail) {
+        var box = document.getElementById('pf-price-history-box');
+        if (!box) return;
+        var ph = (detail && detail.priceHistory) || (detail && detail.patient && detail.patient.priceHistory) || null;
+        if (!ph || isReceptionistRole()) {
+          box.classList.add('hidden');
+          pricingState.activePatientPriceHistory = null;
+          return;
+        }
+        pricingState.activePatientPriceHistory = ph;
+        box.classList.remove('hidden');
+
+        var curEl = document.getElementById('pf-ph-current');
+        var lastEl = document.getElementById('pf-ph-last');
+        var nextEl = document.getElementById('pf-ph-next');
+        var schedBar = document.getElementById('pf-ph-scheduled-bar');
+        var schedTxt = document.getElementById('pf-ph-scheduled-text');
+        var notifyBtn = document.getElementById('pf-ph-mark-notified-btn');
+        var listEl = document.getElementById('pf-ph-list');
+
+        if (curEl) {
+          curEl.textContent = ph.currentPriceCents !== null && ph.currentPriceCents !== undefined
+            ? formatBrlFromCents(ph.currentPriceCents)
+            : 'Não definido';
+        }
+        if (lastEl) {
+          lastEl.textContent = ph.lastAdjustmentDateIso
+            ? (formatDateBr(ph.lastAdjustmentDateIso) + (ph.isEstimatedFromHistory ? ' (estimado)' : ''))
+            : 'Sem registro';
+        }
+        if (nextEl) {
+          nextEl.textContent = ph.nextSuggestedWindowIso ? formatDateBr(ph.nextSuggestedWindowIso) : '—';
+        }
+
+        if (schedBar && schedTxt && notifyBtn) {
+          if (ph.scheduledAdjustment) {
+            var sa = ph.scheduledAdjustment;
+            schedBar.classList.remove('hidden');
+            schedTxt.textContent = 'Reajuste agendado para ' + formatDateBr(sa.effectiveFrom) +
+              ': ' + formatBrlFromCents(sa.newPriceCents) +
+              (sa.notifiedAt ? ' (aviso enviado)' : ' (aguardando aviso)');
+            notifyBtn.classList.toggle('hidden', Boolean(sa.notifiedAt));
+            notifyBtn.dataset.logId = sa.id;
+          } else {
+            schedBar.classList.add('hidden');
+            notifyBtn.dataset.logId = '';
+          }
+        }
+
+        if (listEl) {
+          listEl.textContent = '';
+          var logs = Array.isArray(ph.logs) ? ph.logs.slice(0, 6) : [];
+          if (logs.length === 0) {
+            var emptyNote = document.createElement('div');
+            emptyNote.className = 'item-meta';
+            emptyNote.textContent = 'Nenhum reajuste formal registrado para este paciente ainda.';
+            listEl.appendChild(emptyNote);
+          } else {
+            logs.forEach(function (l) {
+              var row = document.createElement('div');
+              row.className = 'pf-ph-row';
+              var left = document.createElement('span');
+              left.className = 'privacy-blur tabular-nums';
+              var prev = l.previousPriceCents ? formatBrlFromCents(l.previousPriceCents) : '—';
+              left.textContent = formatDateBr(l.effectiveFrom) + ' · ' + prev + ' -> ' + formatBrlFromCents(l.newPriceCents);
+              var right = document.createElement('span');
+              right.className = 'prc-class-pill' + (l.status === 'APPLIED' ? ' is-eligible' : (l.status === 'SCHEDULED' || l.status === 'NOTIFIED' ? ' is-scheduled' : ''));
+              right.textContent = PRICING_STATUS_LABELS[l.status] || l.status;
+              row.appendChild(left);
+              row.appendChild(right);
+              listEl.appendChild(row);
+            });
+          }
+        }
+      }
+
+      function switchFinanceSubtab(nextSubtab) {
+        var valid = (nextSubtab === 'pricing' || nextSubtab === 'history') ? nextSubtab : 'cashflow';
+        pricingState.subtab = valid;
+        var map = {
+          cashflow: { btn: document.getElementById('fin-subtab-cashflow'), pane: document.getElementById('fin-subpane-cashflow') },
+          pricing: { btn: document.getElementById('fin-subtab-pricing'), pane: document.getElementById('fin-subpane-pricing') },
+          history: { btn: document.getElementById('fin-subtab-history'), pane: document.getElementById('fin-subpane-history') }
+        };
+        Object.keys(map).forEach(function (k) {
+          var isAct = k === valid;
+          if (map[k].btn) {
+            map[k].btn.classList.toggle('active', isAct);
+            map[k].btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+          }
+          if (map[k].pane) {
+            map[k].pane.classList.toggle('hidden', !isAct);
+          }
+        });
+        var monthControls = document.querySelector('#tab-finance .fin-month-controls');
+        if (monthControls) {
+          monthControls.classList.toggle('hidden', valid !== 'cashflow');
+        }
+        var tabsEl = document.getElementById('fin-subtabs');
+        if (tabsEl) syncSlidingPill(tabsEl, false);
+        if (valid === 'pricing') {
+          loadPricingOverview(false).catch(function (e) { showAlert(e.message, 'error'); });
+        } else if (valid === 'history') {
+          loadPricingHistory().catch(function (e) { showAlert(e.message, 'error'); });
+        }
+      }
+
+      (function bindPricingEvents() {
+        var prcEffDateEl = document.getElementById('prc-eff-date');
+        if (prcEffDateEl) {
+          attachPtBrDateInput(prcEffDateEl);
+        }
+        var subtabsEl = document.getElementById('fin-subtabs');
+        if (subtabsEl) {
+          subtabsEl.addEventListener('click', function (ev) {
+            var btn = ev.target && ev.target.closest ? ev.target.closest('[data-fin-subtab]') : null;
+            if (!btn) return;
+            switchFinanceSubtab(btn.getAttribute('data-fin-subtab'));
+          });
+        }
+
+        function recomputeInstantPricing() {
+          var prof = readPricingProfileFromDom();
+          var tel = pricingState.overview ? pricingState.overview.telemetry : null;
+          var ev = evaluatePricingClientSide(prof, tel);
+          renderPricingEvaluationDom(ev);
+        }
+
+        var bdIds = ['prc-bd-room', 'prc-bd-crp', 'prc-bd-supervision', 'prc-bd-therapy', 'prc-bd-systems', 'prc-bd-other'];
+        bdIds.forEach(function (id) {
+          var node = document.getElementById(id);
+          if (!node) return;
+          node.addEventListener('input', function () {
+            var sum = bdIds.reduce(function (acc, k) {
+              var n = document.getElementById(k);
+              var c = parseBrlInputToCents(n ? n.value : '');
+              return acc + (c || 0);
+            }, 0);
+            var fc = document.getElementById('prc-fixed-costs');
+            if (fc) fc.value = formatCentsToInput(sum);
+            recomputeInstantPricing();
+          });
+        });
+
+        [
+          'prc-fixed-costs', 'prc-desired-net', 'prc-tax-rate', 'prc-weekly-hours', 'prc-session-dur',
+          'prc-non-clinical-mins', 'prc-working-months', 'prc-paid-months', 'prc-custom-loss',
+          'prc-local-salary', 'prc-audience-mult', 'prc-therapy-share', 'prc-social-slots',
+          'prc-manual-online-pct', 'prc-inflation-index', 'prc-custom-inflation', 'prc-rounding-step'
+        ].forEach(function (id) {
+          var node = document.getElementById(id);
+          if (!node) return;
+          node.addEventListener('input', recomputeInstantPricing);
+          node.addEventListener('change', recomputeInstantPricing);
+        });
+
+        var regSel = document.getElementById('prc-region-select');
+        if (regSel) {
+          regSel.addEventListener('change', function () {
+            var regions = (pricingState.overview && pricingState.overview.presets && pricingState.overview.presets.regions) || [];
+            var found = regions.find(function (r) { return r.code === regSel.value; });
+            var srcEl = document.getElementById('prc-region-source');
+            var salEl = document.getElementById('prc-local-salary');
+            var lblEl = document.getElementById('prc-region-label');
+            if (found) {
+              if (srcEl) srcEl.textContent = 'Fonte: ' + found.source;
+              if (found.code !== 'CUSTOM') {
+                if (salEl) salEl.value = formatCentsToInput(found.avgSalaryCents);
+                if (lblEl) lblEl.value = found.label;
+              }
+            }
+            recomputeInstantPricing();
+          });
+        }
+
+        var useRealLoss = document.getElementById('prc-use-real-loss');
+        if (useRealLoss) {
+          useRealLoss.addEventListener('change', function () {
+            var w = document.getElementById('prc-custom-loss-wrap');
+            if (w) w.classList.toggle('hidden', useRealLoss.checked);
+            recomputeInstantPricing();
+          });
+        }
+
+        var useRealOnline = document.getElementById('prc-use-real-online');
+        if (useRealOnline) {
+          useRealOnline.addEventListener('change', function () {
+            var w = document.getElementById('prc-manual-online-wrap');
+            if (w) w.classList.toggle('hidden', useRealOnline.checked);
+            recomputeInstantPricing();
+          });
+        }
+
+        var saveBtn = document.getElementById('prc-save-profile-btn');
+        if (saveBtn) {
+          saveBtn.addEventListener('click', async function () {
+            var statusEl = document.getElementById('prc-profile-status');
+            saveBtn.disabled = true;
+            if (statusEl) statusEl.textContent = 'Salvando parâmetros...';
+            try {
+              var payload = readPricingProfileFromDom();
+              var updated = await apiFetch('/api/panel/finance/pricing-profile', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+              });
+              populatePricingOverviewDom(updated);
+              if (statusEl) statusEl.textContent = 'Parâmetros salvos.';
+              showAlert('Parâmetros de precificação salvos.', 'ok');
+            } catch (err) {
+              if (statusEl) statusEl.textContent = '';
+              showAlert(err.message, 'error');
+            } finally {
+              saveBtn.disabled = false;
+            }
+          });
+        }
+
+        // Global standard price confirmation modal
+        var gcModal = document.getElementById('prc-global-confirm-modal');
+        var applyGlobalBtn = document.getElementById('prc-apply-global-btn');
+        var gcClose = document.getElementById('prc-gc-close');
+        var gcCancel = document.getElementById('prc-gc-cancel');
+        var gcConfirm = document.getElementById('prc-gc-confirm');
+        if (applyGlobalBtn && gcModal) {
+          applyGlobalBtn.addEventListener('click', function () {
+            var prof = readPricingProfileFromDom();
+            var ev = evaluatePricingClientSide(prof, pricingState.overview ? pricingState.overview.telemetry : null);
+            var sumEl = document.getElementById('prc-gc-summary');
+            var noteEl = document.getElementById('prc-gc-note');
+            if (sumEl) {
+              sumEl.textContent = 'O novo valor padrão do consultório será atualizado para ' +
+                formatBrlFromCents(ev.pillarD.recommendedPriceCents) +
+                '. Esta alteração vale apenas para novos agendamentos e não altera o valor dos pacientes ativos atuais.';
+            }
+            if (noteEl) noteEl.value = '';
+            gcModal.dataset.pendingPriceCents = String(ev.pillarD.recommendedPriceCents);
+            openOverlay(gcModal);
+          });
+        }
+        [gcClose, gcCancel].forEach(function (b) {
+          if (b && gcModal) b.addEventListener('click', function () { closeOverlay(gcModal); });
+        });
+        if (gcConfirm && gcModal) {
+          gcConfirm.addEventListener('click', async function () {
+            var cents = Number(gcModal.dataset.pendingPriceCents || 0);
+            if (!cents || cents < 100) return;
+            var noteEl = document.getElementById('prc-gc-note');
+            gcConfirm.disabled = true;
+            try {
+              await apiFetch('/api/panel/finance/pricing/apply-global', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  newPriceCents: cents,
+                  basis: 'LOCAL_BENCHMARK',
+                  basisNote: noteEl ? noteEl.value.trim() || null : null
+                })
+              });
+              if (state.profile) state.profile.defaultSessionPriceCents = cents;
+              closeOverlay(gcModal);
+              showAlert('Novo valor padrão salvo para novos agendamentos.', 'ok');
+              await loadPricingOverview(true);
+            } catch (err) {
+              showAlert(err.message, 'error');
+            } finally {
+              gcConfirm.disabled = false;
+            }
+          });
+        }
+
+        // Select all portfolio checkbox
+        var selAllChk = document.getElementById('prc-select-all-chk');
+        if (selAllChk) {
+          selAllChk.addEventListener('change', function () {
+            pricingState.portfolioDraft.forEach(function (r) { r.selected = selAllChk.checked; });
+            renderPricingPortfolioTable();
+          });
+        }
+
+        // Ethical 30-day notice modal
+        var noticeModal = document.getElementById('prc-notice-modal');
+        var openNoticeBtn = document.getElementById('prc-open-notice-btn');
+        var noticeClose = document.getElementById('prc-notice-close');
+        var noticeCloseBtn = document.getElementById('prc-notice-close-btn');
+        var noticeCopyBtn = document.getElementById('prc-notice-copy-btn');
+        if (openNoticeBtn && noticeModal) {
+          openNoticeBtn.addEventListener('click', function () {
+            var effEl = document.getElementById('prc-eff-date');
+            var effIso = effEl ? getDateIso(effEl) : null;
+            var effBr = effIso ? formatDateBr(effIso) : 'o próximo mês';
+            var firstSel = pricingState.portfolioDraft.find(function (r) { return r.selected; }) || pricingState.portfolioDraft[0];
+            var sampleVal = firstSel ? formatBrlFromCents(firstSel.newPriceCents) : 'R$ [valor]';
+            var profName = (state.profile && (state.profile.displayName || state.profile.name)) || 'Psicologia';
+            var txtEl = document.getElementById('prc-notice-text');
+            if (txtEl) {
+              txtEl.value =
+                'Olá, [Nome]. Tudo bem?\n\n' +
+                'Passando com antecedência para informar que, a partir de ' + effBr + ', haverá a atualização anual do valor das sessões, que passará a ser ' + sampleVal + '.\n\n' +
+                'Essa revisão periódica acompanha os custos de manutenção do consultório e permite seguir cuidando dos atendimentos com a mesma dedicação.\n\n' +
+                'Fico totalmente à disposição para conversarmos na próxima sessão caso tenha qualquer dúvida.\n\n' +
+                'Um abraço,\n' + profName;
+            }
+            openOverlay(noticeModal);
+          });
+        }
+        [noticeClose, noticeCloseBtn].forEach(function (b) {
+          if (b && noticeModal) b.addEventListener('click', function () { closeOverlay(noticeModal); });
+        });
+        if (noticeCopyBtn) {
+          noticeCopyBtn.addEventListener('click', async function () {
+            var txtEl = document.getElementById('prc-notice-text');
+            if (!txtEl || !txtEl.value) return;
+            try {
+              await navigator.clipboard.writeText(txtEl.value);
+              flashButtonCopied(noticeCopyBtn, 'Mensagem copiada!', 'Copiar mensagem');
+            } catch (_e) {
+              showAlert('Não foi possível copiar automaticamente.', 'warn');
+            }
+          });
+        }
+
+        // Apply / Schedule portfolio adjustments
+        var applyPortBtn = document.getElementById('prc-apply-portfolio-btn');
+        if (applyPortBtn) {
+          applyPortBtn.addEventListener('click', async function () {
+            var selected = pricingState.portfolioDraft.filter(function (r) { return r.selected && r.newPriceCents >= 100; });
+            if (selected.length === 0) {
+              showAlert('Selecione ao menos um paciente para reajuste.', 'warn');
+              return;
+            }
+            var effEl = document.getElementById('prc-eff-date');
+            var effIso = effEl ? getDateIso(effEl) : null;
+            if (!effIso) {
+              showAlert('Informe uma data de vigência válida.', 'error');
+              return;
+            }
+            var basisEl = document.getElementById('prc-basis-select');
+            var updFutEl = document.getElementById('prc-update-future-chk');
+            applyPortBtn.disabled = true;
+            try {
+              var res = await apiFetch('/api/panel/finance/pricing/adjustments', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  effectiveFrom: effIso,
+                  basis: (basisEl && basisEl.value) || 'INFLATION',
+                  updateFutureUnpaidAppointments: updFutEl ? Boolean(updFutEl.checked) : true,
+                  items: selected.map(function (r) {
+                    return { patientId: r.patientId, newPriceCents: r.newPriceCents };
+                  })
+                })
+              });
+              var sum = (res && res.summary) || {};
+              var msg = (sum.status === 'APPLIED' ? 'Reajuste aplicado' : 'Reajuste agendado') +
+                ' para ' + (sum.totalPatients || selected.length) + ' paciente(s).' +
+                (sum.updatedAppointmentsCount ? (' ' + sum.updatedAppointmentsCount + ' sessão(ões) futura(s) atualizada(s).') : '');
+              showAlert(msg, 'ok');
+              await loadPricingOverview(true);
+            } catch (err) {
+              showAlert(err.message, 'error');
+            } finally {
+              applyPortBtn.disabled = false;
+            }
+          });
+        }
+
+        // History filters
+        ['prc-hist-year', 'prc-hist-scope', 'prc-hist-patient'].forEach(function (id) {
+          var node = document.getElementById(id);
+          if (node) {
+            node.addEventListener('change', function () {
+              loadPricingHistory().catch(function (e) { showAlert(e.message, 'error'); });
+            });
+          }
+        });
+
+        // Patient profile: mark scheduled adjustment notified
+        var pfNotifyBtn = document.getElementById('pf-ph-mark-notified-btn');
+        if (pfNotifyBtn) {
+          pfNotifyBtn.addEventListener('click', async function () {
+            var logId = pfNotifyBtn.dataset.logId;
+            if (!logId) return;
+            pfNotifyBtn.disabled = true;
+            try {
+              await apiFetch('/api/panel/finance/pricing/adjustments/' + encodeURIComponent(logId), {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'mark_notified' })
+              });
+              showAlert('Aviso de reajuste marcado como enviado.', 'ok');
+              if (state.editingPatientId) {
+                var fresh = await apiFetch('/api/panel/patients/' + encodeURIComponent(state.editingPatientId));
+                renderPatientPriceHistory(fresh);
+              }
+            } catch (err) {
+              showAlert(err.message, 'error');
+            } finally {
+              pfNotifyBtn.disabled = false;
+            }
+          });
+        }
+        // Global Escape closes pricing modals cleanly
+        document.addEventListener('keydown', function (ev) {
+          if (ev.key !== 'Escape') return;
+          if (gcModal && isOverlayOpen(gcModal)) closeOverlay(gcModal);
+          if (noticeModal && isOverlayOpen(noticeModal)) closeOverlay(noticeModal);
         });
       })();
 

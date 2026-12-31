@@ -29,6 +29,7 @@ import { registerLegalRoutes } from './modules/legal/legal.routes';
 import { registerLetterheadRoutes } from './modules/letterhead/letterhead.routes';
 import { registerPanelRoutes } from './modules/panel/panel.routes';
 import { PanelService } from './modules/panel/panel.service';
+import { ReceiptsService } from './modules/finance/receipts.service';
 import { registerProfileRoutes } from './modules/profile/profile.routes';
 import { registerPublicBookingRoutes } from './modules/public-booking/public-booking.routes';
 import { PublicBookingService } from './modules/public-booking/public-booking.service';
@@ -367,6 +368,15 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     enableWhatsapp: deps.env.WHATSAPP_PROVIDER !== 'disabled',
   });
 
+  const clinicalCrypto = resolveClinicalEncryptionKeys(deps.env);
+  const receiptsService = new ReceiptsService(deps.prisma, {
+    clinicalEncryptionKey: clinicalCrypto?.primaryKey,
+    clinicalEncryptionPreviousKeys: clinicalCrypto?.fallbackKeys,
+    outbox: outboxService,
+    emailProvider,
+    logger: app.log,
+  });
+
   outboxService.registerHandler('EMAIL_SEND', async (job) => {
     if (job.action === 'APPOINTMENT_REMINDER_EMAIL') {
       await reminderService.processReminderEmailOutboxJob(job);
@@ -374,6 +384,10 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     }
     if (job.action === 'APPOINTMENT_INITIAL_CONFIRMATION_EMAIL') {
       await confirmationEmailService.processInitialConfirmationOutboxJob(deps.prisma, job);
+      return;
+    }
+    if (job.action === 'RECEIPT_PDF_EMAIL') {
+      await receiptsService.processReceiptPdfEmailOutboxJob(job);
       return;
     }
     const payload = job.payload as {
@@ -443,7 +457,6 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     deps.env,
     authService,
   );
-  const clinicalCrypto = resolveClinicalEncryptionKeys(deps.env);
   const clinicalRoutineService = new ClinicalRoutineService(
     deps.prisma,
     clinicalCrypto,
@@ -456,6 +469,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     holidaysService,
     deps.env.APP_BASE_URL,
     clinicService,
+    receiptsService,
   );
   const insightsService = new InsightsService(deps.prisma, {
     env: deps.env,

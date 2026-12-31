@@ -21,6 +21,14 @@ const FORBIDDEN_PAYLOAD_KEYS = new Set([
   'password',
   'rawToken',
   'actionToken',
+  'cpf',
+  'beneficiaryCpf',
+  'payerCpf',
+  'cid',
+  'cidCode',
+  'pdf',
+  'pdfBase64',
+  'attachments',
 ]);
 
 export interface OutboxJobRow {

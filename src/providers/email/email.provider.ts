@@ -1,3 +1,9 @@
+export interface EmailAttachment {
+  filename: string;
+  content: Buffer | string;
+  contentType?: string;
+}
+
 export interface SendEmailInput {
   to: string;
   subject: string;
@@ -5,6 +11,7 @@ export interface SendEmailInput {
   html?: string;
   replyTo?: string;
   fromName?: string;
+  attachments?: EmailAttachment[];
 }
 
 export function formatEmailFromAddress(

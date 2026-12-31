@@ -1596,6 +1596,98 @@ export class AppointmentConfirmationEmailService {
     }
   }
 
+  async sendBatchPixCharge(input: {
+    professionalId: string;
+    patientId: string;
+    professionalName: string;
+    professionalCrp?: string | null;
+    professionalEmail?: string | null;
+    recipientName: string;
+    recipientEmail: string;
+    beneficiaryName: string;
+    amountCents: number;
+    sessionDateLabels: string[];
+    brCode: string;
+    appBaseUrl?: string;
+  }): Promise<SendEmailResult> {
+    const recipient = input.recipientEmail.trim();
+    const effectiveBaseUrl = input.appBaseUrl ?? this.appBaseUrl;
+    const amountFormatted = formatBrlCents(input.amountCents);
+    const profName = input.professionalName.trim() || 'Consultório';
+    const datesText = input.sessionDateLabels.map((d) => `- ${d}`).join('\n');
+    const subject = `Cobrança Pix (${amountFormatted}) — ${profName}`;
+    const text = [
+      `Olá, ${input.recipientName}.`,
+      '',
+      `Segue a cobrança consolidada via Pix referente aos atendimentos de ${input.beneficiaryName}:`,
+      datesText,
+      '',
+      `Valor total: ${amountFormatted}`,
+      '',
+      'Pix Copia e Cola:',
+      input.brCode,
+      '',
+      `Atenciosamente,`,
+      profName,
+    ].join('\n');
+
+    const safeProf = profName
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+    const safeRec = input.recipientName
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+    const safeBen = input.beneficiaryName
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+    const safeBr = input.brCode
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+    const datesHtml = input.sessionDateLabels
+      .map(
+        (d) =>
+          `<li>${d.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`,
+      )
+      .join('');
+    const html = [
+      '<div style="font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif; color: #18181b; line-height: 1.55; max-width: 560px;">',
+      `<p>Olá, <strong>${safeRec}</strong>.</p>`,
+      `<p>Segue a cobrança consolidada via Pix referente aos atendimentos de <strong>${safeBen}</strong>:</p>`,
+      `<ul style="padding-left: 18px; margin: 8px 0 14px;">${datesHtml}</ul>`,
+      `<p><strong>Valor total:</strong> ${amountFormatted}</p>`,
+      '<p style="margin-bottom: 6px;"><strong>Pix Copia e Cola:</strong></p>',
+      `<pre style="background: #f8f7f3; border: 1px solid #e4e4e7; border-radius: 6px; padding: 10px; font-size: 12px; white-space: pre-wrap; word-break: break-all;">${safeBr}</pre>`,
+      `<p style="margin-top: 18px;">Atenciosamente,<br/><strong>${safeProf}</strong></p>`,
+      '</div>',
+    ].join('');
+
+    try {
+      return await this.deliverViaOutboxOrDirect({
+        action: 'batch_pix_charge_email',
+        professionalId: input.professionalId,
+        appointmentId: null,
+        dedupeKey: `email:batch_pix:${input.patientId}:${Math.floor(Date.now() / 1000)}`,
+        email: {
+          to: recipient,
+          replyTo: this.resolvePatientReplyTo(input.professionalEmail, effectiveBaseUrl),
+          fromName: profName,
+          subject,
+          text,
+          html,
+        },
+      });
+    } catch {
+      return {
+        sent: false,
+        skippedReason: 'send_error',
+      };
+    }
+  }
+
   async processInitialConfirmationOutboxJob(
     prisma: PrismaClient,
     job: OutboxJobRow,

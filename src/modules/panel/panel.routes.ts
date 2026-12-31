@@ -548,6 +548,9 @@ const payAppointmentSchema = z.object({
   paymentMethod: z.enum(['PIX', 'CARD', 'CASH', 'TRANSFER']),
   paidAt: z.string().trim().max(40).nullable().optional(),
   paymentNotes: z.string().trim().max(300).nullable().optional(),
+  sendReceiptEmail: z.boolean().optional(),
+  recipientEmail: z.string().trim().email('E-mail do destinatário inválido.').max(160).nullable().optional(),
+  cidCode: z.string().trim().max(24).nullable().optional(),
 });
 
 const exemptAppointmentSchema = z.object({
@@ -607,6 +610,7 @@ const expandedPatientFieldsShape = {
   financialGuardianName: z.string().trim().max(120).nullable().optional(),
   financialGuardianCpf: z.string().trim().max(20).nullable().optional(),
   financialGuardianRelationship: z.string().trim().max(60).nullable().optional(),
+  financialResponsibleEmail: optionalEmailField,
   waitingList: z.boolean().optional(),
   waitingListPreference: z.string().trim().max(200).nullable().optional(),
 };
@@ -2068,12 +2072,17 @@ export async function registerPanelRoutes(
       delete safePatient.anamnesisNotes;
       delete safePatient.clinicalHistory;
       delete safePatient.notes;
+      if (!ctx.canManageFinance) {
+        delete safePatient.priceHistory;
+      }
       return {
         ...detail,
         patient: safePatient,
         evolutions: [],
         issuedDocuments: [],
         payments: ctx.canManageFinance ? (detail.payments ?? []) : [],
+        priceHistory: ctx.canManageFinance ? (detail.priceHistory ?? null) : null,
+        issuedReceipts: ctx.canManageFinance ? (detail.issuedReceipts ?? []) : [],
         isReceptionView: true,
       };
     };
@@ -2892,14 +2901,26 @@ export async function registerPanelRoutes(
       '/api/panel/appointments/:id/send-pix-email',
       async (request, reply) => {
         const params = appointmentParamsSchema.safeParse(request.params);
-        if (!params.success) {
-          return reply.status(400).send({ error: 'ID inválido.' });
+        const body = z
+          .object({
+            recipientEmail: z
+              .string()
+              .trim()
+              .email('E-mail do destinatário inválido.')
+              .max(160)
+              .nullable()
+              .optional(),
+          })
+          .safeParse(request.body ?? {});
+        if (!params.success || !body.success) {
+          return reply.status(400).send({ error: 'Dados inválidos.' });
         }
         const ctx = await resolveOpCtxForAppointment(request, params.data.id);
         assertFinanceAccess(ctx);
         const result = await deps.panelService.sendAppointmentPixEmail(
           ctx.actingProfessionalId,
           params.data.id,
+          body.data.recipientEmail ?? null,
         );
         return reply.status(200).send(result);
       },
@@ -2979,15 +3000,324 @@ export async function registerPanelRoutes(
       '/api/panel/appointments/:id/receipt',
       async (request, reply) => {
         const params = appointmentParamsSchema.safeParse(request.params);
-        if (!params.success) {
-          return reply.status(400).send({ error: 'ID inválido.' });
+        const query = z
+          .object({
+            format: z.enum(['json', 'pdf']).optional(),
+            cidCode: z.string().trim().max(24).optional(),
+          })
+          .safeParse(request.query ?? {});
+        if (!params.success || !query.success) {
+          return reply.status(400).send({ error: 'Parâmetros inválidos.' });
         }
         const ctx = await resolveOpCtxForAppointment(request, params.data.id);
         assertFinanceAccess(ctx);
+        if (query.data.format === 'pdf') {
+          const rendered = await deps.panelService.issueAppointmentReceiptPdf(
+            ctx.actingProfessionalId,
+            params.data.id,
+            query.data.cidCode ?? null,
+          );
+          return reply
+            .header('content-type', 'application/pdf')
+            .header(
+              'content-disposition',
+              `attachment; filename="${rendered.filename}"`,
+            )
+            .header('cache-control', 'no-store')
+            .status(200)
+            .send(rendered.pdfBuffer);
+        }
         const result = await deps.panelService.getAppointmentReceipt(
           ctx.actingProfessionalId,
           params.data.id,
         );
+        return reply.status(200).send(result);
+      },
+    );
+
+    const listReceiptsQuerySchema = z.object({
+      patientId: z.string().uuid().optional(),
+      appointmentId: z.string().uuid().optional(),
+    });
+
+    panelApp.get('/api/panel/receipts', async (request, reply) => {
+      const query = listReceiptsQuerySchema.safeParse(request.query ?? {});
+      if (!query.success) {
+        return reply.status(400).send({ error: 'Filtros inválidos.' });
+      }
+      const ctx = query.data.patientId
+        ? await resolveOpCtxForPatient(request, query.data.patientId)
+        : await resolveOpCtx(request);
+      assertFinanceAccess(ctx);
+      const result = await deps.panelService.listIssuedReceipts(
+        ctx.actingProfessionalId,
+        query.data,
+      );
+      return reply.status(200).send(result);
+    });
+
+    const receiptParamsSchema = z.object({
+      receiptId: z.string().uuid('ID de recibo inválido.'),
+    });
+
+    panelApp.get('/api/panel/receipts/:receiptId/pdf', async (request, reply) => {
+      const params = receiptParamsSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.status(400).send({ error: 'ID de recibo inválido.' });
+      }
+      const ctx = await resolveOpCtx(request);
+      assertFinanceAccess(ctx);
+      const rendered = await deps.panelService.renderIssuedReceiptPdf(
+        ctx.actingProfessionalId,
+        params.data.receiptId,
+      );
+      return reply
+        .header('content-type', 'application/pdf')
+        .header(
+          'content-disposition',
+          `attachment; filename="${rendered.filename}"`,
+        )
+        .header('cache-control', 'no-store')
+        .status(200)
+        .send(rendered.pdfBuffer);
+    });
+
+    const sendReceiptEmailSchema = z.object({
+      recipientEmail: z
+        .string()
+        .trim()
+        .email('E-mail do destinatário inválido.')
+        .max(160)
+        .nullable()
+        .optional(),
+    });
+
+    panelApp.post('/api/panel/receipts/:receiptId/send-email', async (request, reply) => {
+      const params = receiptParamsSchema.safeParse(request.params);
+      const body = sendReceiptEmailSchema.safeParse(request.body ?? {});
+      if (!params.success || !body.success) {
+        return reply.status(400).send({ error: 'Dados inválidos para envio do recibo.' });
+      }
+      const ctx = await resolveOpCtx(request);
+      assertFinanceAccess(ctx);
+      if (entitlementsService) {
+        await entitlementsService.assertOperationalAccessForProfessional(
+          ctx.actingProfessionalId,
+        );
+      }
+      const result = await deps.panelService.sendIssuedReceiptEmail(
+        ctx.actingProfessionalId,
+        params.data.receiptId,
+        body.data,
+      );
+      return reply.status(200).send(result);
+    });
+
+    const batchPixSchema = z.object({
+      appointmentIds: z
+        .array(z.string().uuid('ID de sessão inválido.'))
+        .min(1, 'Selecione ao menos uma sessão.')
+        .max(60),
+      sendEmail: z.boolean().optional(),
+      recipientEmail: z
+        .string()
+        .trim()
+        .email('E-mail do destinatário inválido.')
+        .max(160)
+        .nullable()
+        .optional(),
+    });
+
+    const patientIdParamsSchema = z.object({
+      patientId: z.string().uuid('ID de paciente inválido.'),
+    });
+
+    panelApp.post(
+      '/api/panel/finance/patients/:patientId/batch-pix',
+      async (request, reply) => {
+        const params = patientIdParamsSchema.safeParse(request.params);
+        const body = batchPixSchema.safeParse(request.body ?? {});
+        if (!params.success || !body.success) {
+          const msg = !body.success
+            ? body.error.issues[0]?.message
+            : 'Parâmetros inválidos.';
+          return reply.status(400).send({ error: msg ?? 'Dados inválidos.' });
+        }
+        const ctx = await resolveOpCtxForPatient(request, params.data.patientId);
+        assertFinanceAccess(ctx);
+        if (entitlementsService) {
+          await entitlementsService.assertOperationalAccessForProfessional(
+            ctx.actingProfessionalId,
+          );
+        }
+        const result = await deps.panelService.generateBatchPatientPix(
+          ctx.actingProfessionalId,
+          params.data.patientId,
+          body.data,
+        );
+        return reply.status(200).send(result);
+      },
+    );
+
+    const batchPaySchema = z.object({
+      appointmentIds: z
+        .array(z.string().uuid('ID de sessão inválido.'))
+        .min(1, 'Selecione ao menos uma sessão.')
+        .max(60),
+      paymentMethod: z.enum(['PIX', 'CARD', 'CASH', 'TRANSFER']),
+      paidAt: z.string().trim().max(40).nullable().optional(),
+      paymentNotes: z.string().trim().max(300).nullable().optional(),
+      issueConsolidatedReceipt: z.boolean().optional(),
+      sendReceiptEmail: z.boolean().optional(),
+      recipientEmail: z
+        .string()
+        .trim()
+        .email('E-mail do destinatário inválido.')
+        .max(160)
+        .nullable()
+        .optional(),
+      cidCode: z.string().trim().max(24).nullable().optional(),
+    });
+
+    panelApp.post(
+      '/api/panel/finance/patients/:patientId/batch-pay',
+      async (request, reply) => {
+        const params = patientIdParamsSchema.safeParse(request.params);
+        const body = batchPaySchema.safeParse(request.body ?? {});
+        if (!params.success || !body.success) {
+          const msg = !body.success
+            ? body.error.issues[0]?.message
+            : 'Parâmetros inválidos.';
+          return reply.status(400).send({ error: msg ?? 'Dados inválidos.' });
+        }
+        const ctx = await resolveOpCtxForPatient(request, params.data.patientId);
+        assertFinanceAccess(ctx);
+        if (entitlementsService) {
+          await entitlementsService.assertOperationalAccessForProfessional(
+            ctx.actingProfessionalId,
+          );
+        }
+        const result = await deps.panelService.payBatchPatientAppointments(
+          ctx.actingProfessionalId,
+          params.data.patientId,
+          body.data,
+        );
+        await writeAudit(ctx, 'payment', params.data.patientId, 'batch_payment_marked_paid', {
+          paidCount: result.paidCount,
+          paymentMethod: body.data.paymentMethod,
+          receiptNumber: result.receipt?.receiptNumber ?? null,
+        });
+        return reply.status(200).send(result);
+      },
+    );
+
+    const packageIdReceiptParamsSchema = z.object({
+      packageId: z.string().uuid('ID de pacote inválido.'),
+    });
+
+    panelApp.get(
+      '/api/panel/packages/:packageId/receipt',
+      async (request, reply) => {
+        const params = packageIdReceiptParamsSchema.safeParse(request.params);
+        const query = z
+          .object({
+            format: z.enum(['json', 'pdf']).optional(),
+            cidCode: z.string().trim().max(24).optional(),
+          })
+          .safeParse(request.query ?? {});
+        if (!params.success || !query.success) {
+          return reply.status(400).send({ error: 'Parâmetros inválidos.' });
+        }
+        const ctx = await resolveOpCtx(request);
+        assertFinanceAccess(ctx);
+        if (query.data.format === 'pdf') {
+          const rendered = await deps.panelService.renderPackageReceiptPdf(
+            ctx.actingProfessionalId,
+            params.data.packageId,
+            { cidCode: query.data.cidCode ?? null },
+          );
+          return reply
+            .header('content-type', 'application/pdf')
+            .header(
+              'content-disposition',
+              `attachment; filename="${rendered.filename}"`,
+            )
+            .header('cache-control', 'no-store')
+            .status(200)
+            .send(rendered.pdfBuffer);
+        }
+        const result = await deps.panelService.getPackageReceipt(
+          ctx.actingProfessionalId,
+          params.data.packageId,
+          { cidCode: query.data.cidCode ?? null },
+        );
+        return reply.status(200).send(result);
+      },
+    );
+
+    const sendPackageReceiptSchema = z.object({
+      recipientEmail: z
+        .string()
+        .trim()
+        .email('E-mail do destinatário inválido.')
+        .max(160)
+        .nullable()
+        .optional(),
+      cidCode: z.string().trim().max(24).nullable().optional(),
+    });
+
+    panelApp.post(
+      '/api/panel/packages/:packageId/receipt/send',
+      async (request, reply) => {
+        const params = packageIdReceiptParamsSchema.safeParse(request.params);
+        const body = sendPackageReceiptSchema.safeParse(request.body ?? {});
+        if (!params.success || !body.success) {
+          return reply.status(400).send({ error: 'Dados inválidos.' });
+        }
+        const ctx = await resolveOpCtx(request);
+        assertFinanceAccess(ctx);
+        if (entitlementsService) {
+          await entitlementsService.assertOperationalAccessForProfessional(
+            ctx.actingProfessionalId,
+          );
+        }
+        const result = await deps.panelService.sendPackageReceiptEmail(
+          ctx.actingProfessionalId,
+          params.data.packageId,
+          body.data,
+        );
+        return reply.status(200).send(result);
+      },
+    );
+
+    const markReceitaSaudeSchema = z.object({
+      targetType: z.enum(['appointment', 'package']),
+      targetId: z.string().uuid('ID inválido.'),
+      reported: z.boolean(),
+    });
+
+    panelApp.patch(
+      '/api/panel/finance/receita-saude/mark',
+      async (request, reply) => {
+        const body = markReceitaSaudeSchema.safeParse(request.body ?? {});
+        if (!body.success) {
+          return reply.status(400).send({ error: 'Dados inválidos.' });
+        }
+        const ctx = await resolveOpCtx(request);
+        assertFinanceAccess(ctx);
+        if (entitlementsService) {
+          await entitlementsService.assertOperationalAccessForProfessional(
+            ctx.actingProfessionalId,
+          );
+        }
+        const result = await deps.panelService.markReceitaSaudeReported(
+          ctx.actingProfessionalId,
+          body.data,
+        );
+        await writeAudit(ctx, 'payment', body.data.targetId, 'receita_saude_marked', {
+          targetType: body.data.targetType,
+          reported: body.data.reported,
+        });
         return reply.status(200).send(result);
       },
     );
@@ -3954,6 +4284,205 @@ export async function registerPanelRoutes(
 
     panelApp.get('/api/finance/consolidated-receipt', handleConsolidatedReceipt);
     panelApp.get('/api/panel/finance/consolidated-receipt', handleConsolidatedReceipt);
+
+    const fixedCostsBreakdownSchema = z
+      .object({
+        roomRentCents: z.number().int().min(0).max(50_000_000).optional(),
+        crpAnnuityCents: z.number().int().min(0).max(5_000_000).optional(),
+        supervisionCents: z.number().int().min(0).max(10_000_000).optional(),
+        personalTherapyCents: z.number().int().min(0).max(10_000_000).optional(),
+        systemsCents: z.number().int().min(0).max(10_000_000).optional(),
+        otherCents: z.number().int().min(0).max(50_000_000).optional(),
+      })
+      .nullable()
+      .optional();
+
+    const pricingProfileSchema = z.object({
+      fixedCostsCents: z.number().int().min(0).max(100_000_000).optional(),
+      fixedCostsBreakdown: fixedCostsBreakdownSchema,
+      desiredNetIncomeCents: z.number().int().min(0).max(100_000_000).optional(),
+      taxRateBps: z.number().int().min(0).max(5000).optional(),
+      weeklyClinicalHours: z.number().int().min(1).max(70).optional(),
+      sessionDurationMinutes: z.number().int().min(15).max(180).optional(),
+      nonClinicalMinutesPerSession: z.number().int().min(0).max(120).optional(),
+      workingMonthsPerYear: z.number().int().min(1).max(12).optional(),
+      targetPaidMonthsPerYear: z.number().int().min(1).max(16).optional(),
+      customLossRateBps: z.number().int().min(0).max(6000).nullable().optional(),
+      regionCode: z.string().trim().max(32).nullable().optional(),
+      regionLabel: z.string().trim().max(120).nullable().optional(),
+      localAvgSalaryCents: z.number().int().min(50000).max(50_000_000).optional(),
+      audienceIncomeMultiplierBps: z.number().int().min(5000).max(60000).optional(),
+      therapyIncomeShareBps: z.number().int().min(200).max(3000).optional(),
+      socialIncomeShareBps: z.number().int().min(100).max(1500).optional(),
+      socialSlotsCount: z.number().int().min(0).max(40).optional(),
+      manualOnlineWeightBps: z.number().int().min(0).max(10000).nullable().optional(),
+      inflationIndex: z.enum(['IPCA_12M', 'INPC_12M', 'CUSTOM']).optional(),
+      customInflationBps: z.number().int().min(0).max(5000).optional(),
+      roundingStepCents: z.union([z.literal(100), z.literal(500), z.literal(1000)]).optional(),
+      defaultNoticeDays: z.number().int().min(0).max(180).optional(),
+    });
+
+    const priceAdjustmentBasisSchema = z.enum([
+      'INFLATION',
+      'COST_FLOOR',
+      'LOCAL_BENCHMARK',
+      'SOCIAL_AGREEMENT',
+      'MANUAL',
+    ]);
+
+    const applyGlobalPriceSchema = z.object({
+      newPriceCents: z.number().int().min(100).max(10_000_000),
+      basis: priceAdjustmentBasisSchema.default('MANUAL'),
+      basisNote: z.string().trim().max(240).nullable().optional(),
+      effectiveFrom: dateIsoSchema.optional(),
+    });
+
+    const patientAdjustmentsSchema = z.object({
+      effectiveFrom: dateIsoSchema,
+      basis: priceAdjustmentBasisSchema.default('INFLATION'),
+      basisNote: z.string().trim().max(240).nullable().optional(),
+      updateFutureUnpaidAppointments: z.boolean().default(true),
+      items: z
+        .array(
+          z.object({
+            patientId: z.string().uuid(),
+            newPriceCents: z.number().int().min(100).max(10_000_000),
+          }),
+        )
+        .min(1, 'Selecione ao menos um paciente.')
+        .max(200),
+    });
+
+    const patchAdjustmentLogSchema = z.object({
+      action: z.enum(['mark_notified', 'apply_now', 'cancel']),
+    });
+
+    const listAdjustmentsQuerySchema = z.object({
+      year: z.coerce.number().int().min(2020).max(2100).optional(),
+      scope: z.enum(['ALL', 'GLOBAL', 'PATIENT']).optional(),
+      patientId: z.string().uuid().optional().or(z.literal('')),
+    });
+
+    panelApp.get('/api/panel/finance/pricing-overview', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
+      assertFinanceAccess(ctx);
+      const data = await deps.panelService.getPricingOverview(ctx.actingProfessionalId);
+      return reply.status(200).header('cache-control', 'no-store').send(data);
+    });
+
+    panelApp.put('/api/panel/finance/pricing-profile', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
+      assertFinanceAccess(ctx);
+      if (entitlementsService) {
+        await entitlementsService.assertOperationalAccessForProfessional(
+          ctx.actingProfessionalId,
+        );
+      }
+      const parsed = pricingProfileSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send({
+          error: parsed.error.issues[0]?.message ?? 'Parâmetros de precificação inválidos.',
+        });
+      }
+      const data = await deps.panelService.upsertPricingProfile(
+        ctx.actingProfessionalId,
+        parsed.data,
+      );
+      return reply.status(200).header('cache-control', 'no-store').send(data);
+    });
+
+    panelApp.post('/api/panel/finance/pricing/apply-global', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
+      assertFinanceAccess(ctx);
+      if (entitlementsService) {
+        await entitlementsService.assertOperationalAccessForProfessional(
+          ctx.actingProfessionalId,
+        );
+      }
+      const parsed = applyGlobalPriceSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send({
+          error: parsed.error.issues[0]?.message ?? 'Dados de valor padrão inválidos.',
+        });
+      }
+      const result = await deps.panelService.applyGlobalSessionPrice(
+        ctx.actingProfessionalId,
+        parsed.data,
+      );
+      await writeAudit(ctx, 'payment', result.log.id, 'global_price_updated', {
+        newPriceCents: result.newPriceCents,
+        basis: parsed.data.basis,
+      });
+      return reply.status(200).send(result);
+    });
+
+    panelApp.post('/api/panel/finance/pricing/adjustments', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
+      assertFinanceAccess(ctx);
+      if (entitlementsService) {
+        await entitlementsService.assertOperationalAccessForProfessional(
+          ctx.actingProfessionalId,
+        );
+      }
+      const parsed = patientAdjustmentsSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send({
+          error: parsed.error.issues[0]?.message ?? 'Dados de reajuste inválidos.',
+        });
+      }
+      const result = await deps.panelService.applyOrSchedulePatientAdjustments(
+        ctx.actingProfessionalId,
+        parsed.data,
+      );
+      await writeAudit(ctx, 'payment', ctx.actingProfessionalId, 'patient_price_adjustments_created', {
+        count: result.summary.totalPatients,
+        status: result.summary.status,
+        effectiveFrom: result.summary.effectiveFrom,
+      });
+      return reply.status(201).send(result);
+    });
+
+    panelApp.patch('/api/panel/finance/pricing/adjustments/:logId', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
+      assertFinanceAccess(ctx);
+      if (entitlementsService) {
+        await entitlementsService.assertOperationalAccessForProfessional(
+          ctx.actingProfessionalId,
+        );
+      }
+      const params = z.object({ logId: z.string().uuid() }).safeParse(request.params);
+      const parsed = patchAdjustmentLogSchema.safeParse(request.body ?? {});
+      if (!params.success || !parsed.success) {
+        return reply.status(400).send({ error: 'Solicitação de atualização inválida.' });
+      }
+      const result = await deps.panelService.updatePriceAdjustmentLog(
+        ctx.actingProfessionalId,
+        params.data.logId,
+        parsed.data.action,
+      );
+      await writeAudit(ctx, 'payment', params.data.logId, 'price_adjustment_log_updated', {
+        action: parsed.data.action,
+      });
+      return reply.status(200).send(result);
+    });
+
+    panelApp.get('/api/panel/finance/pricing/adjustments', async (request, reply) => {
+      const ctx = await resolveOpCtx(request);
+      assertFinanceAccess(ctx);
+      const parsed = listAdjustmentsQuerySchema.safeParse(request.query ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send({ error: 'Filtros de histórico inválidos.' });
+      }
+      const data = await deps.panelService.listPriceAdjustmentLogs(
+        ctx.actingProfessionalId,
+        {
+          year: parsed.data.year,
+          scope: parsed.data.scope,
+          patientId: parsed.data.patientId || undefined,
+        },
+      );
+      return reply.status(200).header('cache-control', 'no-store').send(data);
+    });
 
     panelApp.get('/api/panel/sessions', async (request, reply) => {
       const data = await deps.authService.listActiveSessions(
