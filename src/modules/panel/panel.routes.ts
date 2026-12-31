@@ -103,6 +103,7 @@ const updateProfileSchema = z.object({
     .or(z.literal('')),
   avatarMode: z.enum(['custom', 'google', 'initials']).optional(),
   crp: z.string().trim().max(40).nullable().optional(),
+  taxDocument: z.string().trim().max(24).nullable().optional(),
   phone: z.string().trim().max(25).nullable().optional(),
   slug: z.string().trim().min(1).max(80).optional(),
   publicSlug: z.string().trim().min(1).max(80).optional(),
@@ -3030,6 +3031,7 @@ export async function registerPanelRoutes(
         const result = await deps.panelService.getAppointmentReceipt(
           ctx.actingProfessionalId,
           params.data.id,
+          query.data.cidCode !== undefined ? query.data.cidCode : undefined,
         );
         return reply.status(200).send(result);
       },

@@ -88,9 +88,11 @@ import {
   isValidBrazilianCpf,
   normalizeDateOnlyIso,
   parseValidatedCidCode,
+  parseValidatedTaxDocument,
   resolveBillingRecipient,
   resolveEffectiveSessionFeeCents,
   resolvePayerAndBeneficiary,
+  resolveProfessionalTaxDocument,
 } from '../finance/brazil-finance';
 import {
   ReceiptServiceError,
@@ -170,6 +172,7 @@ export interface UpdatePanelProfileInput {
   publicEmail?: string | null;
   avatarMode?: ProfessionalAvatarMode;
   crp?: string | null;
+  taxDocument?: string | null;
   phone?: string | null;
   slug?: string;
   publicSlug?: string;
@@ -651,6 +654,10 @@ export class PanelService {
       offersOnline: professional.offersOnline,
       offersInPerson: professional.offersInPerson,
       clinicAddress: professional.clinicAddress,
+      taxDocument:
+        (professional as { taxDocument?: string | null }).taxDocument ?? null,
+      taxDocumentFormatted:
+        resolveProfessionalTaxDocument(professional)?.labeled ?? null,
       defaultSessionPriceCents: professional.defaultSessionPriceCents ?? null,
       pixKey: professional.pixKey ?? null,
       pixKeyType: professional.pixKeyType ?? null,
@@ -903,6 +910,21 @@ export class PanelService {
               ? input.crp && input.crp.trim().length > 0
                 ? input.crp.trim()
                 : null
+              : undefined,
+          taxDocument:
+            input.taxDocument !== undefined
+              ? (() => {
+                  try {
+                    return parseValidatedTaxDocument(input.taxDocument);
+                  } catch (err) {
+                    throw new PanelError(
+                      err instanceof Error
+                        ? err.message
+                        : 'CPF ou CNPJ inválido.',
+                      400,
+                    );
+                  }
+                })()
               : undefined,
           phone: normalizedPhone,
           slug: normalizedSlug,
@@ -8922,7 +8944,11 @@ export class PanelService {
     };
   }
 
-  async getAppointmentReceipt(professionalId: string, appointmentId: string) {
+  async getAppointmentReceipt(
+    professionalId: string,
+    appointmentId: string,
+    cidCode?: string | null,
+  ) {
     const appointment = await this.prisma.appointment.findFirst({
       where: {
         id: appointmentId,
@@ -8979,6 +9005,7 @@ export class PanelService {
         const issued = await this.getReceiptsService().issueOrReuseAppointmentReceipt(
           professionalId,
           appointment.id,
+          ...(cidCode !== undefined ? [{ cidCode }] : []),
         );
         receipt = issued.receipt;
         billingRecipient = issued.billingRecipient;

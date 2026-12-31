@@ -62,6 +62,7 @@ model Professional {
   avatarVersion           Int                  @default(0) @map("avatar_version")
   profileCustomized       Boolean              @default(false) @map("profile_customized")
   crp                     String?
+  taxDocument             String?              @map("tax_document") @db.VarChar(20)
   whatsappInstance        String?              @unique @map("whatsapp_instance")
   phone                   String?
   timezone                String               @default("America/Sao_Paulo")

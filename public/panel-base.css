@@ -19998,3 +19998,72 @@ select:focus {
     justify-content: flex-start;
   }
 }
+
+/* ============================================================
+ * V53 — Blindagem jurídica/ética em recibos + CID opcional CFP
+ * ============================================================ */
+
+.field-hint {
+  margin-top: 4px;
+  font-size: 0.77rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.pay-cid-field {
+  margin-bottom: 12px;
+}
+
+.ad-fin-cid-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ad-fin-cid-box label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ad-fin-cid-box input {
+  max-width: 180px;
+}
+
+.rc-cid-bar {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-ctrl, 10px);
+  background: var(--surface-muted, #f8f7f3);
+}
+
+.rc-cid-label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+
+.rc-cid-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rc-cid-controls input {
+  max-width: 160px;
+  height: var(--ctrl-h-sm, 32px);
+  font-size: 0.84rem;
+}
+
+.rc-fiscal-notice {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: var(--muted);
+}

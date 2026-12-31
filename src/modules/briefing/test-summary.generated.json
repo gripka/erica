@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-30T22:28:30.545Z",
+  "generatedAt": "2026-12-31T02:07:05.182Z",
   "totals": {
-    "passed": 297,
-    "total": 297,
+    "passed": 298,
+    "total": 298,
     "suites": 47
   },
   "layers": {
     "unit": {
-      "passed": 264,
-      "total": 264,
+      "passed": 265,
+      "total": 265,
       "suites": 45
     },
     "integrationPg": {
@@ -82,8 +82,8 @@
       "label": "Outros testes de sistema",
       "summary": "Demais verificações automatizadas adicionadas ao sistema.",
       "layer": "unit",
-      "passed": 17,
-      "total": 17,
+      "passed": 18,
+      "total": 18,
       "suites": 3
     },
     {

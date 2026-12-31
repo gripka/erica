@@ -4,12 +4,19 @@ import { buildApp } from '../src/app';
 import { loadEnv } from '../src/config/env';
 import { signToken } from '../src/lib/crypto';
 import { IntegrationOutboxService } from '../src/lib/integration-outbox';
-import { resolveBillingRecipient } from '../src/modules/finance/brazil-finance';
+import {
+  CID_CFP_ETHICAL_NOTE,
+  formatBrlCentsInWords,
+  RECEIPT_FISCAL_NOTICE,
+  resolveBillingRecipient,
+  resolveProfessionalTaxDocument,
+} from '../src/modules/finance/brazil-finance';
 import {
   buildIssuedReceiptPdf,
   formatReceiptNumber,
   ReceiptsService,
 } from '../src/modules/finance/receipts.service';
+import { renderPanelPage } from '../src/modules/panel/panel.page';
 import type { EmailProvider, SendEmailInput } from '../src/providers/email/email.provider';
 
 const PROF_ID = '11111111-1111-4111-8111-111111111111';
@@ -263,51 +270,188 @@ describe('Integração Financeiro × Sessão × Recibos + Receita Saúde (v52)',
     expect(receiptsStore[0].sentAt).toBeInstanceOf(Date);
   });
 
-  it('3) PDF anti-glosa de pacote lista explicitamente as datas das sessões vinculadas, sessões restantes e CRP', () => {
-    const pdfBuf = buildIssuedReceiptPdf({
-      receiptNumber: 'REC-2026-0009',
-      kind: 'PACKAGE',
-      issuedAtLabel: '30/12/2026',
-      paidAtLabel: '01/12/2026',
-      professionalName: 'Dra. Helena Prado',
-      professionalCrp: '06/98765',
-      beneficiaryName: 'Lucas Silva',
-      beneficiaryCpfFormatted: '529.982.247-25',
-      hasFinancialGuardian: true,
-      payerName: 'Maria Silva',
-      payerCpfFormatted: '111.444.777-35',
-      payerRelationship: 'Mae',
-      amountFormatted: 'R$ 800,00',
-      paymentMethodLabel: 'Pix',
-      packageInfo: {
-        name: 'Pacote Mensal 4 sessoes',
-        totalSessions: 4,
-        usedSessions: 2,
-        remainingSessions: 2,
-        replacementCredits: 0,
-        status: 'ACTIVE',
-        validUntilLabel: '31/01/2027',
-      },
-      sessionLines: [
-        { dateLabel: '04/12/2026', timeLabel: '10:00', statusLabel: 'Realizada' },
-        { dateLabel: '11/12/2026', timeLabel: '10:00', statusLabel: 'Falta cobravel' },
-        { dateLabel: '18/12/2026', timeLabel: '10:00', statusLabel: 'Agendada' },
-      ],
-    });
-    expect(pdfBuf.subarray(0, 8).toString('latin1')).toBe('%PDF-1.4');
-    // Decode hex-encoded WinAnsi strings inside PDF stream to verify visible content
-    const raw = pdfBuf.toString('latin1');
-    const decodedStrings = Array.from(raw.matchAll(/<([0-9a-fA-F]+)>/g)).map((m) =>
-      Buffer.from(m[1]!, 'hex').toString('latin1'),
+  it('3) PDFs dos 3 tipos (SINGLE_SESSION, MONTHLY_CONSOLIDATED, PACKAGE) exibem emitente completo (CRP, CPF/CNPJ, endereço mesmo em ONLINE), forma de pagamento, assinatura, aviso fiscal PF/PJ e zero null/undefined', () => {
+    const decodePdfText = (buf: Buffer) => {
+      expect(buf.subarray(0, 8).toString('latin1')).toBe('%PDF-1.4');
+      const raw = buf.toString('latin1');
+      return Array.from(raw.matchAll(/<([0-9a-fA-F]+)>/g))
+        .map((m) => Buffer.from(m[1]!, 'hex').toString('latin1'))
+        .join('\n');
+    };
+
+    // Helper checks: tax document resolution (explicit CNPJ + Pix CPF fallback) & amount in words
+    expect(
+      resolveProfessionalTaxDocument({ taxDocument: '11222333000181' })?.labeled,
+    ).toBe('CNPJ 11.222.333/0001-81');
+    expect(
+      resolveProfessionalTaxDocument({
+        taxDocument: null,
+        pixKeyType: 'CPF',
+        pixKey: '52998224725',
+      })?.labeled,
+    ).toBe('CPF 529.982.247-25');
+    expect(formatBrlCentsInWords(21000)).toBe('duzentos e dez reais');
+
+    // A) SINGLE_SESSION (ONLINE) with full issuer data (CRP, CPF, professional address)
+    const singleText = decodePdfText(
+      buildIssuedReceiptPdf({
+        receiptNumber: 'REC-2026-0001',
+        kind: 'SINGLE_SESSION',
+        issuedAtLabel: '30/12/2026',
+        paidAtLabel: '30/12/2026',
+        professionalName: 'Dra. Helena Prado',
+        professionalCrp: '06/98765',
+        professionalTaxDocument: 'CPF 529.982.247-25',
+        professionalAddress: 'Av. Paulista, 1000 - Sala 12, São Paulo/SP',
+        beneficiaryName: 'Carlos Pereira',
+        beneficiaryCpfFormatted: '111.444.777-35',
+        hasFinancialGuardian: false,
+        payerName: 'Carlos Pereira',
+        payerCpfFormatted: '111.444.777-35',
+        amountCents: 21000,
+        amountFormatted: 'R$ 210,00',
+        paymentMethodLabel: 'Pix',
+        sessionDateLabel: '30/12/2026 às 14:00 (Online)',
+      }),
     );
-    const fullText = decodedStrings.join('\n');
-    expect(fullText).toContain('REC-2026-0009');
-    expect(fullText).toContain('CRP: 06/98765');
-    expect(fullText).toContain('04/12/2026 as 10:00');
-    expect(fullText).toContain('11/12/2026 as 10:00');
-    expect(fullText).toContain('18/12/2026 as 10:00');
-    expect(fullText).toContain('2 restante(s)');
-    expect(fullText).toContain('Maria Silva');
+    expect(singleText).toContain('REC-2026-0001');
+    expect(singleText).toContain('CRP: 06/98765');
+    expect(singleText).toContain('CPF 529.982.247-25');
+    expect(singleText).toContain('Av. Paulista, 1000 - Sala 12');
+    expect(singleText).toContain('duzentos e dez reais');
+    expect(singleText).toContain('Pix');
+    expect(singleText).toContain('Dra. Helena Prado');
+    expect(singleText).toContain('CRP 06/98765');
+    expect(singleText).toContain('Receita Saúde');
+    expect(singleText).toContain('NFS-e');
+    expect(singleText).not.toMatch(/\b(null|undefined)\b/i);
+
+    // B) MONTHLY_CONSOLIDATED with CNPJ + itemized session dates
+    const monthlyText = decodePdfText(
+      buildIssuedReceiptPdf({
+        receiptNumber: 'REC-2026-0002',
+        kind: 'MONTHLY_CONSOLIDATED',
+        issuedAtLabel: '30/12/2026',
+        paidAtLabel: '30/12/2026',
+        professionalName: 'Clínica Prado Psicologia Ltda',
+        professionalCrp: '06/98765',
+        professionalTaxDocument: 'CNPJ 11.222.333/0001-81',
+        professionalAddress: 'Rua Augusta, 500, São Paulo/SP',
+        beneficiaryName: 'Ana Costa',
+        beneficiaryCpfFormatted: '529.982.247-25',
+        hasFinancialGuardian: false,
+        payerName: 'Ana Costa',
+        payerCpfFormatted: '529.982.247-25',
+        amountCents: 40000,
+        amountFormatted: 'R$ 400,00',
+        paymentMethodLabel: 'Transferência bancária',
+        referenceMonthLabel: 'Dezembro de 2026',
+        sessionLines: [
+          { dateLabel: '05/12/2026', timeLabel: '10:00', statusLabel: 'Realizada', amountFormatted: 'R$ 200,00' },
+          { dateLabel: '12/12/2026', timeLabel: '10:00', statusLabel: 'Realizada', amountFormatted: 'R$ 200,00' },
+        ],
+      }),
+    );
+    expect(monthlyText).toContain('REC-2026-0002');
+    expect(monthlyText).toContain('CNPJ 11.222.333/0001-81');
+    expect(monthlyText).toContain('Rua Augusta, 500');
+    expect(monthlyText).toContain('Transferência bancária');
+    expect(monthlyText).toContain('05/12/2026 às 10:00');
+    expect(monthlyText).toContain('12/12/2026 às 10:00');
+    expect(monthlyText).toContain('Receita Saúde');
+    expect(monthlyText).toContain('NFS-e');
+    expect(monthlyText).not.toMatch(/\b(null|undefined)\b/i);
+
+    // C) PACKAGE (anti-glosa) with covered dates, remaining sessions, guardian payer, and omitted optional fields
+    const pkgText = decodePdfText(
+      buildIssuedReceiptPdf({
+        receiptNumber: 'REC-2026-0009',
+        kind: 'PACKAGE',
+        issuedAtLabel: '30/12/2026',
+        paidAtLabel: '01/12/2026',
+        professionalName: 'Dra. Helena Prado',
+        professionalCrp: '06/98765',
+        professionalTaxDocument: 'CPF 529.982.247-25',
+        professionalAddress: 'Rua das Flores, 100 - Curitiba/PR',
+        beneficiaryName: 'Lucas Silva',
+        beneficiaryCpfFormatted: '529.982.247-25',
+        hasFinancialGuardian: true,
+        payerName: 'Maria Silva',
+        payerCpfFormatted: '111.444.777-35',
+        payerRelationship: 'Mãe',
+        amountCents: 80000,
+        amountFormatted: 'R$ 800,00',
+        paymentMethodLabel: 'Pix',
+        packageInfo: {
+          name: 'Pacote Mensal 4 sessões',
+          totalSessions: 4,
+          usedSessions: 2,
+          remainingSessions: 2,
+          replacementCredits: 0,
+          status: 'ACTIVE',
+          validUntilLabel: '31/01/2027',
+        },
+        sessionLines: [
+          { dateLabel: '04/12/2026', timeLabel: '10:00', statusLabel: 'Realizada' },
+          { dateLabel: '11/12/2026', timeLabel: '10:00', statusLabel: 'Falta cobrável' },
+          { dateLabel: '18/12/2026', timeLabel: '10:00', statusLabel: 'Agendada' },
+        ],
+      }),
+    );
+    expect(pkgText).toContain('REC-2026-0009');
+    expect(pkgText).toContain('CRP: 06/98765');
+    expect(pkgText).toContain('CPF 529.982.247-25');
+    expect(pkgText).toContain('Rua das Flores, 100');
+    expect(pkgText).toContain('04/12/2026 às 10:00');
+    expect(pkgText).toContain('11/12/2026 às 10:00');
+    expect(pkgText).toContain('18/12/2026 às 10:00');
+    expect(pkgText).toContain('2 restante(s)');
+    expect(pkgText).toContain('Maria Silva');
+    expect(pkgText).toContain('Receita Saúde');
+    expect(pkgText).toContain('NFS-e');
+    expect(pkgText).not.toMatch(/\b(null|undefined)\b/i);
+
+    // D) Empty optional fields (address, CPF/CNPJ, CRP, patient CPF) produce zero "null" / "undefined" strings
+    const sparseText = decodePdfText(
+      buildIssuedReceiptPdf({
+        receiptNumber: 'REC-2026-0010',
+        kind: 'SINGLE_SESSION',
+        issuedAtLabel: '30/12/2026',
+        paidAtLabel: '30/12/2026',
+        professionalName: 'Dra. Sem Opcionais',
+        professionalCrp: null,
+        professionalTaxDocument: null,
+        professionalAddress: null,
+        beneficiaryName: 'Paciente Sem CPF',
+        beneficiaryCpfFormatted: null,
+        hasFinancialGuardian: false,
+        payerName: 'Paciente Sem CPF',
+        payerCpfFormatted: null,
+        amountCents: 15000,
+        amountFormatted: 'R$ 150,00',
+        paymentMethodLabel: 'Dinheiro',
+        sessionDateLabel: '30/12/2026 às 09:00',
+      }),
+    );
+    expect(sparseText).toContain('REC-2026-0010');
+    expect(sparseText).toContain('Dinheiro');
+    expect(sparseText).toContain('Receita Saúde');
+    expect(sparseText).not.toContain('Endereço profissional:');
+    expect(sparseText).not.toContain('CRP:');
+    expect(sparseText).not.toMatch(/\b(null|undefined)\b/i);
+  });
+
+  it('3b) HTML do /painel exibe nota ética do CFP junto aos campos opcionais de CID, aviso fiscal no recibo e campo CPF/CNPJ em Configurações', () => {
+    const html = renderPanelPage({ cspNonce: 'test-nonce' });
+    expect(html).toContain('id="cfg-tax-document"');
+    expect(html).toContain('id="pay-cid-code"');
+    expect(html).toContain('id="rc-cid-input"');
+    expect(html).toContain('id="cr-cid-code"');
+    expect(html).toContain(CID_CFP_ETHICAL_NOTE);
+    expect(html).toContain(RECEIPT_FISCAL_NOTICE);
+    // Ensure the CFP note appears across all 3 static receipt/payment CID inputs in panel.page.ts
+    const occurrences = html.split(CID_CFP_ETHICAL_NOTE).length - 1;
+    expect(occurrences).toBeGreaterThanOrEqual(3);
   });
 
   it('4) batch-pix, batch-pay, Receita Saúde (409 em sessão de pacote) e RBAC 403 para recepção sem acesso financeiro', async () => {

@@ -20,10 +20,13 @@ import {
 } from '../profile/professional-identity';
 import {
   BillingRecipientInfo,
+  formatBrlCentsInWords,
   formatCpfDigits,
   isValidBrazilianCpf,
   parseValidatedCidCode,
+  RECEIPT_FISCAL_NOTICE,
   resolveBillingRecipient,
+  resolveProfessionalTaxDocument,
 } from './brazil-finance';
 import { formatBrlCents } from './pix';
 
@@ -48,6 +51,7 @@ export interface IssuedReceiptPdfInput {
   paidAtLabel: string;
   professionalName: string;
   professionalCrp: string | null;
+  professionalTaxDocument?: string | null;
   professionalSpecialty?: string | null;
   professionalContact?: string | null;
   professionalAddress?: string | null;
@@ -58,6 +62,8 @@ export interface IssuedReceiptPdfInput {
   payerName: string;
   payerCpfFormatted: string | null;
   payerRelationship?: string | null;
+  amountCents?: number | null;
+  amountInWords?: string | null;
   amountFormatted: string;
   paymentMethodLabel: string;
   cidCode?: string | null;
@@ -251,121 +257,146 @@ export function buildIssuedReceiptPdf(input: IssuedReceiptPdfInput): Buffer {
   // Subtle top accent bar in VernaPsi deep green (#134a31)
   drawRectFill(marginLeft, 804, marginRight - marginLeft, 3, 0.07, 0.29, 0.19);
 
-  // Header block
+  // Header block — complete issuer identification (omits empty optional fields cleanly)
   let y = 786;
+  const cleanName = (input.professionalName ?? '').trim() || 'Profissional';
+  const cleanCrp = (input.professionalCrp ?? '').trim() || null;
+  const cleanTaxDoc = (input.professionalTaxDocument ?? '').trim() || null;
+  const cleanSpecialty = (input.professionalSpecialty ?? '').trim() || null;
+  const cleanAddress = (input.professionalAddress ?? '').trim() || null;
+  const cleanContact = (input.professionalContact ?? '').trim() || null;
+
   drawText(
     marginLeft,
     y,
-    truncateText(input.professionalName, 56),
+    truncateText(cleanName, 54),
     13.5,
     true,
     0.07,
     0.29,
     0.19,
   );
-  drawText(418, y, `Recibo N. ${input.receiptNumber}`, 10, true, 0.07, 0.29, 0.19);
+  drawText(412, y, `Recibo N. ${input.receiptNumber}`, 10, true, 0.07, 0.29, 0.19);
   y -= 15;
 
-  const crpAndSpec = [
-    input.professionalCrp ? `CRP: ${input.professionalCrp}` : null,
-    input.professionalSpecialty ? truncateText(input.professionalSpecialty, 48) : null,
-  ]
-    .filter(Boolean)
-    .join('  |  ');
-  if (crpAndSpec) {
-    drawText(marginLeft, y, crpAndSpec, 8.8, false, 0.32, 0.32, 0.36);
-    drawText(418, y, `Emissao: ${input.issuedAtLabel}`, 8.5, false, 0.38, 0.38, 0.42);
-    y -= 13;
-  } else {
-    drawText(418, y, `Emissao: ${input.issuedAtLabel}`, 8.5, false, 0.38, 0.38, 0.42);
-    y -= 13;
-  }
+  const issuerIdParts = [
+    cleanCrp ? `CRP: ${cleanCrp}` : null,
+    cleanTaxDoc ? cleanTaxDoc : null,
+    cleanSpecialty ? truncateText(cleanSpecialty, 34) : null,
+  ].filter((part): part is string => Boolean(part));
 
-  if (input.professionalAddress) {
-    drawText(marginLeft, y, truncateText(input.professionalAddress, 88), 8.2, false, 0.38, 0.38, 0.42);
+  if (issuerIdParts.length > 0) {
+    drawText(marginLeft, y, truncateText(issuerIdParts.join('  |  '), 64), 8.6, false, 0.28, 0.28, 0.32);
+  }
+  drawText(412, y, `Emissão: ${input.issuedAtLabel}`, 8.5, false, 0.38, 0.38, 0.42);
+  y -= 13;
+
+  if (cleanAddress) {
+    drawText(marginLeft, y, `Endereço profissional: ${truncateText(cleanAddress, 74)}`, 8.2, false, 0.34, 0.34, 0.38);
     y -= 12;
   }
-  if (input.professionalContact) {
-    drawText(marginLeft, y, truncateText(input.professionalContact, 88), 8.2, false, 0.38, 0.38, 0.42);
+  if (cleanContact) {
+    drawText(marginLeft, y, truncateText(cleanContact, 88), 8.2, false, 0.38, 0.38, 0.42);
     y -= 12;
   }
 
   y -= 4;
   drawLine(marginLeft, y, marginRight, y, 0.78, 0.8);
-  y -= 24;
+  y -= 22;
 
   // Title
   const heading =
     input.kind === 'PACKAGE'
-      ? 'RECIBO DE PACOTE DE SESSOES DE PSICOLOGIA'
+      ? 'RECIBO DE PACOTE DE SESSÕES DE PSICOLOGIA'
       : input.kind === 'MONTHLY_CONSOLIDATED'
         ? 'RECIBO MENSAL CONSOLIDADO DE PSICOLOGIA'
-        : 'RECIBO DE ATENDIMENTO PSICOLOGICO';
-  drawText(marginLeft, y, heading, 11.5, true, 0.09, 0.09, 0.11);
-  y -= 20;
+        : 'RECIBO DE ATENDIMENTO PSICOLÓGICO';
+  drawText(marginLeft, y, heading, 11.2, true, 0.09, 0.09, 0.11);
+  y -= 19;
 
-  // Declaration paragraph
+  // Declaration paragraph (numeric + amount in words)
+  const amountWords =
+    (input.amountInWords ?? '').trim() ||
+    (typeof input.amountCents === 'number' && input.amountCents > 0
+      ? formatBrlCentsInWords(input.amountCents)
+      : '');
+  const amountPhrase = amountWords
+    ? `${input.amountFormatted} (${amountWords})`
+    : input.amountFormatted;
+
+  const benCpfPart = input.beneficiaryCpfFormatted
+    ? ` (CPF ${input.beneficiaryCpfFormatted})`
+    : '';
+  const payerCpfPart = input.payerCpfFormatted
+    ? ` (CPF ${input.payerCpfFormatted})`
+    : '';
+
   const payerIntro = input.hasFinancialGuardian
-    ? `Recebi de ${input.payerName} (CPF ${input.payerCpfFormatted || 'nao informado'}), responsavel financeiro pelo(a) beneficiario(a) ${input.beneficiaryName} (CPF ${input.beneficiaryCpfFormatted || 'nao informado'}), a importancia de ${input.amountFormatted}`
-    : `Recebi de ${input.beneficiaryName} (CPF ${input.beneficiaryCpfFormatted || 'nao informado'}) a importancia de ${input.amountFormatted}`;
+    ? `Recebi de ${input.payerName}${payerCpfPart}, responsável financeiro pelo(a) beneficiário(a) ${input.beneficiaryName}${benCpfPart}, a importância de ${amountPhrase}`
+    : `Recebi de ${input.beneficiaryName}${benCpfPart} a importância de ${amountPhrase}`;
 
   const serviceDesc =
     input.kind === 'PACKAGE' && input.packageInfo
-      ? `, referente ao pacote "${input.packageInfo.name}" (${input.packageInfo.totalSessions} sessoes de psicologia), pago em ${input.paidAtLabel} via ${input.paymentMethodLabel}.`
+      ? `, referente ao pacote "${input.packageInfo.name}" (${input.packageInfo.totalSessions} sessões de psicologia), pago em ${input.paidAtLabel} via ${input.paymentMethodLabel}.`
       : input.kind === 'MONTHLY_CONSOLIDATED'
-        ? `, referente as sessoes de psicologia realizadas${input.referenceMonthLabel ? ` em ${input.referenceMonthLabel}` : ''}, pago em ${input.paidAtLabel} via ${input.paymentMethodLabel}.`
-        : `, referente a sessao de psicologia${input.sessionDateLabel ? ` realizada em ${input.sessionDateLabel}` : ''}, pago em ${input.paidAtLabel} via ${input.paymentMethodLabel}.`;
+        ? `, referente às sessões de psicologia realizadas${input.referenceMonthLabel ? ` em ${input.referenceMonthLabel}` : ''}, pago em ${input.paidAtLabel} via ${input.paymentMethodLabel}.`
+        : `, referente à sessão de psicologia${input.sessionDateLabel ? ` realizada em ${input.sessionDateLabel}` : ''}, pago em ${input.paidAtLabel} via ${input.paymentMethodLabel}.`;
 
   const declLines = wrapTextLines(payerIntro + serviceDesc, 88);
   for (const line of declLines) {
-    drawText(marginLeft, y, line, 9.5, false, 0.14, 0.14, 0.17);
-    y -= 14;
+    drawText(marginLeft, y, line, 9.3, false, 0.14, 0.14, 0.17);
+    y -= 13.5;
   }
-  y -= 10;
+  y -= 8;
 
   // Structured details table
   const drawDetailRow = (label: string, value: string, highlight = false) => {
     drawLine(marginLeft, y + 11, marginRight, y + 11, 0.9, 0.45);
-    drawText(marginLeft, y, label, 8.8, false, 0.36, 0.36, 0.4);
+    drawText(marginLeft, y, label, 8.6, false, 0.36, 0.36, 0.4);
     drawText(
       235,
       y,
       truncateText(value, 56),
-      9.2,
+      9.0,
       highlight,
       highlight ? 0.07 : 0.1,
       highlight ? 0.29 : 0.1,
       highlight ? 0.19 : 0.12,
     );
-    y -= 18;
+    y -= 17;
   };
 
-  drawDetailRow('Numero do recibo', input.receiptNumber, true);
+  drawDetailRow('Número do recibo', input.receiptNumber, true);
   drawDetailRow(
-    input.hasFinancialGuardian ? 'Beneficiario (Paciente)' : 'Paciente',
+    input.hasFinancialGuardian ? 'Beneficiário (Paciente)' : 'Paciente',
     input.beneficiaryName,
   );
-  drawDetailRow(
-    input.hasFinancialGuardian ? 'CPF do beneficiario' : 'CPF do paciente',
-    input.beneficiaryCpfFormatted || 'Nao informado',
-  );
+  if (input.beneficiaryCpfFormatted) {
+    drawDetailRow(
+      input.hasFinancialGuardian ? 'CPF do beneficiário' : 'CPF do paciente',
+      input.beneficiaryCpfFormatted,
+    );
+  }
   if (input.hasFinancialGuardian) {
     drawDetailRow(
-      'Pagador (Responsavel financeiro)',
+      'Pagador (Responsável financeiro)',
       input.payerRelationship
         ? `${input.payerName} (${input.payerRelationship})`
         : input.payerName,
     );
-    drawDetailRow('CPF do pagador', input.payerCpfFormatted || 'Nao informado');
+    if (input.payerCpfFormatted) {
+      drawDetailRow('CPF do pagador', input.payerCpfFormatted);
+    }
   }
-  drawDetailRow('Valor recebido', input.amountFormatted, true);
+  drawDetailRow('Valor recebido', amountPhrase, true);
   drawDetailRow('Forma de pagamento', input.paymentMethodLabel);
   drawDetailRow('Data do pagamento', input.paidAtLabel);
+  drawDetailRow('Data de emissão', input.issuedAtLabel);
   if (input.sessionDateLabel && input.kind === 'SINGLE_SESSION') {
-    drawDetailRow('Data da sessao', input.sessionDateLabel);
+    drawDetailRow('Data da sessão', input.sessionDateLabel);
   }
   if (input.referenceMonthLabel && input.kind === 'MONTHLY_CONSOLIDATED') {
-    drawDetailRow('Competencia', input.referenceMonthLabel);
+    drawDetailRow('Competência', input.referenceMonthLabel);
   }
   if (input.cidCode) {
     drawDetailRow('CID informado (a pedido)', input.cidCode);
@@ -390,91 +421,94 @@ export function buildIssuedReceiptPdf(input: IssuedReceiptPdfInput): Buffer {
   if (lines.length > 0) {
     const sectionHeading =
       input.kind === 'PACKAGE'
-        ? 'Demonstrativo das sessoes vinculadas ao pacote (para reembolso / convenio)'
-        : 'Demonstrativo das sessoes cobertas por este recibo';
-    drawText(marginLeft, y, sectionHeading, 9.2, true, 0.07, 0.29, 0.19);
-    y -= 15;
+        ? 'Demonstrativo das sessões vinculadas ao pacote (para reembolso / convênio)'
+        : 'Demonstrativo das sessões cobertas por este recibo';
+    drawText(marginLeft, y, sectionHeading, 9.0, true, 0.07, 0.29, 0.19);
+    y -= 14;
 
-    drawText(marginLeft, y, 'Data e horario', 8.2, true, 0.3, 0.3, 0.34);
-    drawText(235, y, 'Situacao', 8.2, true, 0.3, 0.3, 0.34);
+    drawText(marginLeft, y, 'Data e horário', 8.1, true, 0.3, 0.3, 0.34);
+    drawText(235, y, 'Situação', 8.1, true, 0.3, 0.3, 0.34);
     if (input.kind === 'MONTHLY_CONSOLIDATED') {
-      drawText(455, y, 'Valor', 8.2, true, 0.3, 0.3, 0.34);
+      drawText(455, y, 'Valor', 8.1, true, 0.3, 0.3, 0.34);
     }
     drawLine(marginLeft, y - 5, marginRight, y - 5, 0.8, 0.6);
-    y -= 17;
+    y -= 16;
 
-    const maxLines = Math.max(1, Math.floor((y - 125) / 15));
+    const maxLines = Math.max(1, Math.floor((y - 182) / 14.5));
     const shown = lines.slice(0, maxLines);
     for (const s of shown) {
-      const dtText = s.timeLabel ? `${s.dateLabel} as ${s.timeLabel}` : s.dateLabel;
-      drawText(marginLeft, y, dtText, 8.4, false, 0.14, 0.14, 0.17);
-      drawText(235, y, truncateText(s.statusLabel, 34), 8.4, false, 0.22, 0.22, 0.26);
+      const dtText = s.timeLabel ? `${s.dateLabel} às ${s.timeLabel}` : s.dateLabel;
+      drawText(marginLeft, y, dtText, 8.3, false, 0.14, 0.14, 0.17);
+      drawText(235, y, truncateText(s.statusLabel, 34), 8.3, false, 0.22, 0.22, 0.26);
       if (input.kind === 'MONTHLY_CONSOLIDATED' && s.amountFormatted) {
-        drawText(455, y, s.amountFormatted, 8.4, true, 0.1, 0.1, 0.12);
+        drawText(455, y, s.amountFormatted, 8.3, true, 0.1, 0.1, 0.12);
       }
       drawLine(marginLeft, y - 4, marginRight, y - 4, 0.92, 0.35);
-      y -= 15;
+      y -= 14.5;
     }
     if (lines.length > shown.length) {
       drawText(
         marginLeft,
         y,
-        `... e mais ${lines.length - shown.length} sessao(oes) vinculada(s).`,
+        `... e mais ${lines.length - shown.length} sessão(ões) vinculada(s).`,
         8,
         false,
         0.4,
         0.4,
         0.44,
       );
-      y -= 14;
+      y -= 13;
     }
   } else if (input.kind === 'PACKAGE') {
     drawText(
       marginLeft,
       y,
-      'Nenhuma sessao vinculada ainda — datas serao registradas conforme agendamentos realizados.',
-      8.4,
+      'Nenhuma sessão vinculada ainda — datas serão registradas conforme agendamentos realizados.',
+      8.3,
       false,
       0.38,
       0.38,
       0.42,
     );
-    y -= 16;
+    y -= 15;
   }
 
-  // Signature block
-  const sigY = Math.min(Math.max(105, y - 34), 160);
-  drawLine(175, sigY, 420, sigY, 0.55, 0.7);
+  // Signature block — ample blank space above line for physical or Gov.br / ICP-Brasil digital signature
+  const sigY = Math.min(Math.max(122, y - 44), 178);
+  drawLine(165, sigY, 430, sigY, 0.55, 0.7);
   drawText(
-    185,
-    sigY - 14,
-    truncateText(
-      `${input.professionalName}${input.professionalCrp ? ` — CRP ${input.professionalCrp}` : ''}`,
-      50,
-    ),
-    8.6,
+    165,
+    sigY - 13,
+    truncateText(cleanName, 50),
+    8.8,
     true,
-    0.16,
-    0.16,
-    0.2,
+    0.14,
+    0.14,
+    0.18,
   );
-  drawText(232, sigY - 26, 'Psicologo(a) Responsavel', 8, false, 0.42, 0.42, 0.46);
+  const sigCredParts = [
+    cleanCrp ? `CRP ${cleanCrp}` : null,
+    cleanTaxDoc ? cleanTaxDoc : null,
+  ].filter((part): part is string => Boolean(part));
+  if (sigCredParts.length > 0) {
+    drawText(165, sigY - 24, truncateText(sigCredParts.join('  |  '), 56), 8.0, false, 0.34, 0.34, 0.38);
+    drawText(165, sigY - 35, 'Psicólogo(a) Responsável', 7.8, false, 0.44, 0.44, 0.48);
+  } else {
+    drawText(165, sigY - 24, 'Psicólogo(a) Responsável', 7.8, false, 0.44, 0.44, 0.48);
+  }
 
-  // Footer
-  drawLine(marginLeft, 54, marginRight, 54, 0.86, 0.5);
-  drawText(
-    marginLeft,
-    40,
-    truncateText(
-      input.footerText || 'Recibo emitido via VernaPsi — Documento valido para controle particular e reembolso.',
-      96,
-    ),
-    7.6,
-    false,
-    0.44,
-    0.44,
-    0.48,
-  );
+  // Mandatory legal fiscal notice in PDF footer (never overlaps signature block)
+  drawLine(marginLeft, 76, marginRight, 76, 0.86, 0.5);
+  const fiscalLines = wrapTextLines(RECEIPT_FISCAL_NOTICE, 102);
+  let fy = 64;
+  for (const fl of fiscalLines.slice(0, 3)) {
+    drawText(marginLeft, fy, fl, 7.3, false, 0.38, 0.38, 0.42);
+    fy -= 10;
+  }
+  const cleanFooter = (input.footerText ?? '').trim();
+  if (cleanFooter) {
+    drawText(marginLeft, Math.max(22, fy - 2), truncateText(cleanFooter, 102), 7.1, false, 0.48, 0.48, 0.52);
+  }
 
   const stream = ops.join('\n');
   const streamLen = Buffer.byteLength(stream, 'latin1');
@@ -1370,6 +1404,7 @@ export class ReceiptsService {
           }
         : null;
 
+    const taxDocInfo = resolveProfessionalTaxDocument(prof);
     const pdfBuffer = buildIssuedReceiptPdf({
       receiptNumber: serialized.receiptNumber,
       kind: serialized.kind,
@@ -1383,6 +1418,7 @@ export class ReceiptsService {
         (lh?.applyToReceipts && lh?.headerName) ||
         resolveProfessionalDisplayName(prof),
       professionalCrp: (lh?.applyToReceipts && lh?.headerCrp) || prof?.crp || null,
+      professionalTaxDocument: taxDocInfo ? taxDocInfo.labeled : null,
       professionalSpecialty: lh?.applyToReceipts ? lh?.headerSpecialty ?? null : null,
       professionalContact: lh?.applyToReceipts ? lh?.headerContact ?? null : null,
       professionalAddress:
@@ -1394,6 +1430,8 @@ export class ReceiptsService {
       payerName: serialized.payerName,
       payerCpfFormatted: serialized.payerCpfFormatted,
       payerRelationship: recipientInfo.payerRelationship,
+      amountCents: serialized.amountCents,
+      amountInWords: formatBrlCentsInWords(serialized.amountCents),
       amountFormatted: serialized.amountFormatted,
       paymentMethodLabel: paymentMethodKey
         ? PAYMENT_METHOD_LABELS_PT[paymentMethodKey] || paymentMethodKey

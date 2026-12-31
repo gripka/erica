@@ -1537,6 +1537,7 @@
         avatarCropZoom: document.getElementById('avatar-crop-zoom'),
         avatarCropZoomVal: document.getElementById('avatar-crop-zoom-val'),
         cfgPhone: document.getElementById('cfg-phone'),
+        cfgTaxDocument: document.getElementById('cfg-tax-document'),
         cfgSlug: document.getElementById('cfg-slug'),
         cfgSlugError: document.getElementById('cfg-slug-error'),
         cfgDuration: document.getElementById('cfg-duration'),
@@ -1758,6 +1759,7 @@
         payIssueConsolidated: document.getElementById('pay-issue-consolidated'),
         paySendReceipt: document.getElementById('pay-send-receipt'),
         paySendReceiptLabel: document.getElementById('pay-send-receipt-label'),
+        payCidCode: document.getElementById('pay-cid-code'),
         payNotes: document.getElementById('pay-notes'),
         payCancelBtn: document.getElementById('pay-cancel-btn'),
         payConfirmBtn: document.getElementById('pay-confirm-btn'),
@@ -1773,12 +1775,19 @@
         rcCpfIntakeBtn: document.getElementById('rc-cpf-intake-btn'),
         rcCpfGuardError: document.getElementById('rc-cpf-guard-error'),
         rcClose: document.getElementById('rc-close'),
+        rcCidBar: document.getElementById('rc-cid-bar'),
+        rcCidInput: document.getElementById('rc-cid-input'),
+        rcCidApplyBtn: document.getElementById('rc-cid-apply-btn'),
         rcSheetHeading: document.getElementById('rc-sheet-heading'),
         rcTitleBarText: document.getElementById('rc-title-bar-text'),
         rcNumberRow: document.getElementById('rc-number-row'),
         rcNumber: document.getElementById('rc-number'),
         rcProfName: document.getElementById('rc-prof-name'),
         rcProfCrp: document.getElementById('rc-prof-crp'),
+        rcProfTaxDoc: document.getElementById('rc-prof-tax-doc'),
+        rcProfAddress: document.getElementById('rc-prof-address'),
+        rcCidRow: document.getElementById('rc-cid-row'),
+        rcCidVal: document.getElementById('rc-cid-val'),
         rcPatientLabel: document.getElementById('rc-patient-label'),
         rcPatientName: document.getElementById('rc-patient-name'),
         rcPatientCpfLabel: document.getElementById('rc-patient-cpf-label'),
@@ -3945,6 +3954,9 @@
             : 'Usado no Reply-To dos e-mails enviados aos pacientes sem expor seu e-mail pessoal do Google.';
         }
         el.cfgPhone.value = formatBrPhone(extractBrPhoneDigits(p.phone || ''));
+        if (el.cfgTaxDocument) {
+          el.cfgTaxDocument.value = formatTaxDocumentMask(p.taxDocument || '');
+        }
         el.cfgSlug.value = p.slug || '';
         el.cfgSlug.classList.remove('is-invalid');
         if (el.cfgSlugError) {
@@ -8331,6 +8343,25 @@
         return item;
       }
 
+      function formatTaxDocumentMask(raw) {
+        var digits = String(raw || '').replace(/\D/g, '').slice(0, 14);
+        if (!digits) return '';
+        if (digits.length <= 11) return formatCpf(digits);
+        return digits
+          .replace(/^(\d{2})(\d)/, '$1.$2')
+          .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
+          .replace(/\.(\d{3})(\d)/, '.$1/$2')
+          .replace(/(\d{4})(\d)/, '$1-$2');
+      }
+
+      if (el.cfgTaxDocument) {
+        el.cfgTaxDocument.addEventListener('input', function () {
+          el.cfgTaxDocument.value = formatTaxDocumentMask(el.cfgTaxDocument.value);
+        });
+      }
+
+      var CID_CFP_ETHICAL_NOTE = 'Opcional. Informe o CID apenas mediante solicitação expressa do paciente (sigilo profissional, Código de Ética do CFP).';
+
       function canCurrentUserManageFinance() {
         if (!isReceptionistRole()) return true;
         return Boolean(state.clinicSummary && state.clinicSummary.canManageFinance);
@@ -9184,6 +9215,27 @@
               methodRow.appendChild(sendRecLabel);
               el.adFinContent.appendChild(methodRow);
 
+              var cidBox = document.createElement('div');
+              cidBox.className = 'ad-fin-cid-box';
+              var cidLbl = document.createElement('label');
+              cidLbl.setAttribute('for', 'ad-fin-cid-input');
+              cidLbl.textContent = 'CID no recibo (opcional)';
+              var cidInp = document.createElement('input');
+              cidInp.type = 'text';
+              cidInp.id = 'ad-fin-cid-input';
+              cidInp.maxLength = 16;
+              cidInp.spellcheck = false;
+              cidInp.autocomplete = 'off';
+              cidInp.placeholder = 'Ex.: F41.1';
+              cidInp.value = '';
+              var cidHint = document.createElement('div');
+              cidHint.className = 'field-hint';
+              cidHint.textContent = CID_CFP_ETHICAL_NOTE;
+              cidBox.appendChild(cidLbl);
+              cidBox.appendChild(cidInp);
+              cidBox.appendChild(cidHint);
+              el.adFinContent.appendChild(cidBox);
+
               var actRow = document.createElement('div');
               actRow.className = 'ad-fin-actions-row';
 
@@ -9206,12 +9258,14 @@
               payNowBtn.addEventListener('click', async function () {
                 payNowBtn.disabled = true;
                 try {
+                  var cidVal = cidInp.value.trim();
                   var res = await apiFetch('/api/panel/appointments/' + encodeURIComponent(appt.id) + '/pay', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                       paymentMethod: methodSelect.value,
-                      sendReceiptEmail: Boolean(sendRecCheck.checked && recipient.recipientEmail)
+                      sendReceiptEmail: Boolean(sendRecCheck.checked && recipient.recipientEmail),
+                      cidCode: cidVal || null
                     })
                   });
                   var msg = res && res.receipt
@@ -20101,6 +20155,7 @@
             : 'Sem e-mail cadastrado para envio automático do recibo';
         }
         el.payMethod.value = 'PIX';
+        if (el.payCidCode) el.payCidCode.value = '';
         el.payNotes.value = '';
         openOverlay(el.payModal);
       }
@@ -20135,6 +20190,7 @@
             : 'Sem e-mail cadastrado para envio automático do recibo';
         }
         el.payMethod.value = 'PIX';
+        if (el.payCidCode) el.payCidCode.value = '';
         el.payNotes.value = '';
         openOverlay(el.payModal);
       }
@@ -20195,6 +20251,24 @@
         }
         el.rcProfName.textContent = cfg.headerName || prof.displayName || prof.name || 'Profissional';
         el.rcProfCrp.textContent = (cfg.headerCrp || prof.crp) ? 'CRP: ' + (cfg.headerCrp || prof.crp) : '';
+        if (el.rcProfTaxDoc) {
+          var taxDocTxt = prof.taxDocumentFormatted || '';
+          el.rcProfTaxDoc.textContent = taxDocTxt;
+          el.rcProfTaxDoc.classList.toggle('hidden', !taxDocTxt);
+        }
+        if (el.rcProfAddress) {
+          var profAddrTxt = (useLetterhead && cfg.headerAddress) || prof.clinicAddress || '';
+          el.rcProfAddress.textContent = profAddrTxt ? ('Endereço profissional: ' + profAddrTxt) : '';
+          el.rcProfAddress.classList.toggle('hidden', !profAddrTxt);
+        }
+        if (el.rcCidRow && el.rcCidVal) {
+          var cidTxt = (item && item.latestReceipt && item.latestReceipt.cidCode) || '';
+          el.rcCidVal.textContent = cidTxt;
+          el.rcCidRow.classList.toggle('hidden', !cidTxt);
+        }
+        if (el.rcCidInput) {
+          el.rcCidInput.value = (item && item.latestReceipt && item.latestReceipt.cidCode) || '';
+        }
         var hasGuardian = Boolean(item.patient && item.patient.hasFinancialGuardian);
         if (el.rcPatientLabel) el.rcPatientLabel.textContent = hasGuardian ? 'Beneficiário (Paciente)' : 'Paciente';
         if (el.rcPatientCpfLabel) el.rcPatientCpfLabel.textContent = hasGuardian ? 'CPF do beneficiário' : 'CPF do paciente';
@@ -20388,6 +20462,24 @@
 
         el.rcProfName.textContent = cfg.headerName || prof.displayName || prof.name || 'Profissional';
         el.rcProfCrp.textContent = (cfg.headerCrp || prof.crp) ? 'CRP: ' + (cfg.headerCrp || prof.crp) : '';
+        if (el.rcProfTaxDoc) {
+          var taxDocTxt = prof.taxDocumentFormatted || '';
+          el.rcProfTaxDoc.textContent = taxDocTxt;
+          el.rcProfTaxDoc.classList.toggle('hidden', !taxDocTxt);
+        }
+        if (el.rcProfAddress) {
+          var profAddrTxt = (useLetterhead && cfg.headerAddress) || prof.clinicAddress || '';
+          el.rcProfAddress.textContent = profAddrTxt ? ('Endereço profissional: ' + profAddrTxt) : '';
+          el.rcProfAddress.classList.toggle('hidden', !profAddrTxt);
+        }
+        if (el.rcCidRow && el.rcCidVal) {
+          var cidTxt = view.cidCode || '';
+          el.rcCidVal.textContent = cidTxt;
+          el.rcCidRow.classList.toggle('hidden', !cidTxt);
+        }
+        if (el.rcCidInput) {
+          el.rcCidInput.value = view.cidCode || '';
+        }
 
         var hasGuardian = Boolean(view.hasFinancialGuardian);
         if (el.rcPatientLabel) el.rcPatientLabel.textContent = hasGuardian ? 'Beneficiário (Paciente)' : 'Paciente';
@@ -20453,7 +20545,7 @@
         updateReceiptCpfGuard(view.patientId, view.billingRecipient);
       }
 
-      async function openReceiptModal(item, onUpdated) {
+      async function openReceiptModal(item, onUpdated, cidOverride) {
         if (!item || !item.priceCents || Number(item.priceCents) <= 0) {
           showAlert('Defina um valor maior que zero antes de emitir o recibo desta sessão.', 'error');
           return;
@@ -20480,6 +20572,7 @@
           payerCpfFormatted: optRecipient.payerCpf ? formatCpf(optRecipient.payerCpf) : null,
           dateRowLabel: 'Data da sessão',
           dateRowValue: formatDateBr(item.dateIso) + ' às ' + formatTimeDisplay(item.time),
+          cidCode: item.latestReceipt ? item.latestReceipt.cidCode : null,
           amountFormatted: formatBrlFromCents(item.priceCents),
           paymentMethodLabel: item.paymentMethod ? (PAYMENT_METHOD_LABELS[item.paymentMethod] || item.paymentMethod) : 'Confirmado',
           paidAtLabel: item.paidAt ? formatDateBr(String(item.paidAt).slice(0, 10)) : formatDateBr(getLocalTodayIso()),
@@ -20488,7 +20581,8 @@
         openOverlay(el.receiptModal);
 
         try {
-          var data = await apiFetch('/api/panel/appointments/' + encodeURIComponent(item.id) + '/receipt');
+          var cidQs = cidOverride !== undefined ? ('?cidCode=' + encodeURIComponent(cidOverride || '')) : '';
+          var data = await apiFetch('/api/panel/appointments/' + encodeURIComponent(item.id) + '/receipt' + cidQs);
           if (!isOverlayOpen(el.receiptModal)) return;
           var rec = data.receipt || null;
           var bRec = data.billingRecipient || optRecipient;
@@ -20496,7 +20590,9 @@
           state.rcCurrentContext.pdfUrl = rec
             ? ('/api/panel/receipts/' + encodeURIComponent(rec.id) + '/pdf')
             : ('/api/panel/appointments/' + encodeURIComponent(item.id) + '/receipt?format=pdf');
-          state.rcCurrentContext.reloadFn = function () { return openReceiptModal(item, onUpdated); };
+          state.rcCurrentContext.reloadFn = function (nextCid) {
+            return openReceiptModal(item, onUpdated, nextCid);
+          };
           state.rcSuggestedTitle = rec ? rec.receiptNumber : ('Recibo-' + rcIso);
           hydrateUnifiedReceiptSheet({
             modalTitle: rec ? ('Recibo ' + rec.receiptNumber) : 'Recibo de atendimento',
@@ -20513,6 +20609,7 @@
             payerCpfFormatted: bRec.payerCpf ? formatCpf(bRec.payerCpf) : null,
             dateRowLabel: 'Data da sessão',
             dateRowValue: formatDateBr(item.dateIso) + ' às ' + formatTimeDisplay(item.time),
+            cidCode: rec ? rec.cidCode : null,
             amountFormatted: data.amountFormatted || formatBrlFromCents(item.priceCents),
             paymentMethodLabel: item.paymentMethod ? (PAYMENT_METHOD_LABELS[item.paymentMethod] || item.paymentMethod) : 'Confirmado',
             paidAtLabel: item.paidAt ? formatDateBr(String(item.paidAt).slice(0, 10)) : formatDateBr(getLocalTodayIso()),
@@ -20524,18 +20621,21 @@
         }
       }
 
-      async function openPackageReceiptModal(packageId, onUpdated) {
+      async function openPackageReceiptModal(packageId, onUpdated, cidOverride) {
         if (!packageId) return;
         showReceiptFeedback('');
         state.rcCurrentContext = { kind: 'package', packageId: packageId, onUpdated: onUpdated };
         try {
-          var data = await apiFetch('/api/panel/packages/' + encodeURIComponent(packageId) + '/receipt');
+          var cidQs = cidOverride !== undefined ? ('?cidCode=' + encodeURIComponent(cidOverride || '')) : '';
+          var data = await apiFetch('/api/panel/packages/' + encodeURIComponent(packageId) + '/receipt' + cidQs);
           var rec = data.receipt;
           var pkg = data.packageSummary || {};
           var bRec = data.billingRecipient;
           state.rcCurrentContext.receiptId = rec.id;
           state.rcCurrentContext.pdfUrl = '/api/panel/packages/' + encodeURIComponent(packageId) + '/receipt?format=pdf';
-          state.rcCurrentContext.reloadFn = function () { return openPackageReceiptModal(packageId, onUpdated); };
+          state.rcCurrentContext.reloadFn = function (nextCid) {
+            return openPackageReceiptModal(packageId, onUpdated, nextCid);
+          };
           state.rcSuggestedTitle = rec.receiptNumber;
           var coveredLines = (data.coveredSessions || []).map(function (s) {
             return s.dateLabel + ' às ' + s.timeLabel + ' — ' + s.statusLabel;
@@ -20558,6 +20658,7 @@
             payerCpfFormatted: bRec.payerCpf ? formatCpf(bRec.payerCpf) : null,
             dateRowLabel: 'Pacote',
             dateRowValue: (pkg.name || 'Pacote') + ' · ' + (pkg.usedSessions || 0) + '/' + (pkg.totalSessions || 0) + ' sessões' + remainLabel,
+            cidCode: rec ? rec.cidCode : null,
             amountFormatted: rec.amountFormatted,
             paymentMethodLabel: pkg.paymentMethod ? (PAYMENT_METHOD_LABELS[pkg.paymentMethod] || pkg.paymentMethod) : 'Confirmado',
             paidAtLabel: pkg.paidAt ? formatDateBr(String(pkg.paidAt).slice(0, 10)) : formatDateBr(String(rec.issuedAt).slice(0, 10)),
@@ -20570,6 +20671,22 @@
         } catch (err) {
           showAlert((err && err.message) || 'Não foi possível emitir o recibo do pacote.', 'error');
         }
+      }
+
+      if (el.rcCidApplyBtn) {
+        el.rcCidApplyBtn.addEventListener('click', async function () {
+          if (!state.rcCurrentContext || typeof state.rcCurrentContext.reloadFn !== 'function') return;
+          var nextCid = el.rcCidInput ? el.rcCidInput.value.trim() : '';
+          el.rcCidApplyBtn.disabled = true;
+          try {
+            await state.rcCurrentContext.reloadFn(nextCid);
+            showReceiptFeedback(nextCid ? ('CID ' + nextCid.toUpperCase() + ' aplicado ao recibo.') : 'CID removido do recibo.', 'ok');
+          } catch (err) {
+            showReceiptFeedback((err && err.message) || 'Código CID inválido.', 'error');
+          } finally {
+            el.rcCidApplyBtn.disabled = false;
+          }
+        });
       }
 
       if (el.rcCpfInlineInput) {
@@ -24527,6 +24644,7 @@
         setActionButtonBusy(el.payConfirmBtn, true, 'Confirmando...');
         try {
           var sendRec = Boolean(el.paySendReceipt && el.paySendReceipt.checked && !el.paySendReceipt.disabled);
+          var payCidVal = el.payCidCode ? el.payCidCode.value.trim() : '';
           if (state.payMode === 'batch' && state.payBatchContext) {
             var batchRes = await apiFetch('/api/panel/finance/patients/' + encodeURIComponent(state.payBatchContext.patientId) + '/batch-pay', {
               method: 'POST',
@@ -24536,7 +24654,8 @@
                 paymentMethod: el.payMethod.value,
                 paymentNotes: el.payNotes.value.trim() || null,
                 issueConsolidatedReceipt: Boolean(!el.payIssueConsolidated || el.payIssueConsolidated.checked),
-                sendReceiptEmail: sendRec
+                sendReceiptEmail: sendRec,
+                cidCode: payCidVal || null
               })
             });
             paySavedOk = true;
@@ -24554,7 +24673,8 @@
               body: JSON.stringify({
                 paymentMethod: el.payMethod.value,
                 paymentNotes: el.payNotes.value.trim() || null,
-                sendReceiptEmail: sendRec
+                sendReceiptEmail: sendRec,
+                cidCode: payCidVal || null
               })
             });
             paySavedOk = true;
@@ -26246,6 +26366,7 @@
           bio: { pane: 'profile', inputEl: el.cfgBio },
           publicEmail: { pane: 'profile', inputEl: el.cfgPublicEmail },
           crp: { pane: 'profile', inputEl: el.cfgCrp },
+          taxDocument: { pane: 'profile', inputEl: el.cfgTaxDocument },
           phone: { pane: 'profile', inputEl: el.cfgPhone },
           clinicAddress: { pane: 'profile', inputEl: el.cfgAddress },
           slug: { pane: 'link', inputEl: el.cfgSlug },
@@ -26371,6 +26492,7 @@
               bio: el.cfgBio ? (el.cfgBio.value.trim() || null) : undefined,
               publicEmail: el.cfgPublicEmail ? (publicEmailVal || null) : undefined,
               crp: el.cfgCrp.value.trim() || null,
+              taxDocument: el.cfgTaxDocument ? (el.cfgTaxDocument.value.trim() || null) : undefined,
               phone: phoneDigits || null,
               slug: slugVal,
               timeFormat: el.cfgTimeFormat && el.cfgTimeFormat.value === '12h' ? '12h' : '24h',

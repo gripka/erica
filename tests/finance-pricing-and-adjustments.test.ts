@@ -488,9 +488,9 @@ describe('Finance Pricing Engine (Caixa de Vidro), RBAC & Adjustments', () => {
     const appJs = readFileSync(resolve(process.cwd(), 'public/panel-app.js'), 'utf8');
     const swJs = readFileSync(resolve(process.cwd(), 'public/sw.js'), 'utf8');
 
-    expect(html).toContain('href="/panel-base.css?v=52"');
-    expect(html).toContain('src="/panel-app.js?v=52"');
-    expect(swJs).toContain("vernapsi-static-v73");
+    expect(html).toContain('href="/panel-base.css?v=53"');
+    expect(html).toContain('src="/panel-app.js?v=53"');
+    expect(swJs).toContain("vernapsi-static-v74");
     expect(html).toContain('id="fin-subtab-cashflow"');
     expect(html).toContain('id="fin-subtab-pricing"');
     expect(html).toContain('id="fin-subtab-history"');

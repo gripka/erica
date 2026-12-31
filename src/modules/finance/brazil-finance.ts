@@ -308,3 +308,188 @@ export function resolveBillingRecipient(
     missingPayerCpf: !isValidBrazilianCpf(party.payerCpf),
   };
 }
+
+export const RECEIPT_FISCAL_NOTICE =
+  'Comprovante de quitação e discriminação de sessões. Para dedução no IRPF (Pessoa Física), não substitui o recibo oficial emitido no aplicativo Receita Saúde; para Pessoa Jurídica, não substitui a NFS-e.';
+
+export const CID_CFP_ETHICAL_NOTE =
+  'Opcional. Informe o CID apenas mediante solicitação expressa do paciente (sigilo profissional, Código de Ética do CFP).';
+
+/**
+ * Validates a Brazilian CNPJ (14 digits, rejects repeated digits, checks mod-11 check digits).
+ */
+export function isValidBrazilianCnpj(raw?: string | null): boolean {
+  if (!raw) return false;
+  const digits = String(raw).replace(/\D/g, '');
+  if (digits.length !== 14) return false;
+  if (/^(\d)\1{13}$/.test(digits)) return false;
+
+  const calcDigit = (slice: string, weights: number[]) => {
+    let sum = 0;
+    for (let i = 0; i < weights.length; i += 1) {
+      sum += Number(slice[i]) * weights[i]!;
+    }
+    const rem = sum % 11;
+    return rem < 2 ? 0 : 11 - rem;
+  };
+
+  const d1 = calcDigit(digits.slice(0, 12), [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+  if (d1 !== Number(digits[12])) return false;
+  const d2 = calcDigit(digits.slice(0, 13), [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+  return d2 === Number(digits[13]);
+}
+
+export function formatCnpjDigits(raw?: string | null): string | null {
+  if (!raw) return null;
+  const digits = String(raw).replace(/\D/g, '');
+  if (digits.length !== 14) return null;
+  return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12, 14)}`;
+}
+
+export function formatTaxDocument(
+  raw?: string | null,
+): { type: 'CPF' | 'CNPJ'; digits: string; formatted: string; labeled: string } | null {
+  if (!raw) return null;
+  const digits = String(raw).replace(/\D/g, '');
+  if (digits.length === 11 && isValidBrazilianCpf(digits)) {
+    const formatted = formatCpfDigits(digits)!;
+    return { type: 'CPF', digits, formatted, labeled: `CPF ${formatted}` };
+  }
+  if (digits.length === 14 && isValidBrazilianCnpj(digits)) {
+    const formatted = formatCnpjDigits(digits)!;
+    return { type: 'CNPJ', digits, formatted, labeled: `CNPJ ${formatted}` };
+  }
+  return null;
+}
+
+export function parseValidatedTaxDocument(raw?: string | null): string | null {
+  if (raw === undefined || raw === null) return null;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return null;
+  const parsed = formatTaxDocument(trimmed);
+  if (!parsed) {
+    throw new Error('CPF ou CNPJ inválido. Confira os 11 dígitos (CPF) ou 14 dígitos (CNPJ).');
+  }
+  return parsed.digits;
+}
+
+export function resolveProfessionalTaxDocument(prof?: {
+  taxDocument?: string | null;
+  pixKeyType?: string | null;
+  pixKey?: string | null;
+} | null): { type: 'CPF' | 'CNPJ'; digits: string; formatted: string; labeled: string } | null {
+  if (!prof) return null;
+  const explicit = formatTaxDocument(prof.taxDocument);
+  if (explicit) return explicit;
+  const pixType = String(prof.pixKeyType ?? '').toUpperCase();
+  if (pixType === 'CPF' || pixType === 'CNPJ') {
+    const fromPix = formatTaxDocument(prof.pixKey);
+    if (fromPix && fromPix.type === pixType) {
+      return fromPix;
+    }
+  }
+  return null;
+}
+
+const PT_UNITS = [
+  '',
+  'um',
+  'dois',
+  'três',
+  'quatro',
+  'cinco',
+  'seis',
+  'sete',
+  'oito',
+  'nove',
+];
+const PT_TEENS = [
+  'dez',
+  'onze',
+  'doze',
+  'treze',
+  'quatorze',
+  'quinze',
+  'dezesseis',
+  'dezessete',
+  'dezoito',
+  'dezenove',
+];
+const PT_TENS = [
+  '',
+  '',
+  'vinte',
+  'trinta',
+  'quarenta',
+  'cinquenta',
+  'sessenta',
+  'setenta',
+  'oitenta',
+  'noventa',
+];
+const PT_HUNDREDS = [
+  '',
+  'cento',
+  'duzentos',
+  'trezentos',
+  'quatrocentos',
+  'quinhentos',
+  'seiscentos',
+  'setecentos',
+  'oitocentos',
+  'novecentos',
+];
+
+function numberUnder1000PtBr(n: number): string {
+  if (n <= 0) return '';
+  if (n === 100) return 'cem';
+  const h = Math.floor(n / 100);
+  const rem = n % 100;
+  const parts: string[] = [];
+  if (h > 0) parts.push(PT_HUNDREDS[h]!);
+  if (rem >= 10 && rem <= 19) {
+    parts.push(PT_TEENS[rem - 10]!);
+  } else {
+    const t = Math.floor(rem / 10);
+    const u = rem % 10;
+    if (t > 0) parts.push(PT_TENS[t]!);
+    if (u > 0) parts.push(PT_UNITS[u]!);
+  }
+  return parts.join(' e ');
+}
+
+function integerToWordsPtBr(n: number): string {
+  if (n === 0) return 'zero';
+  if (n >= 1_000_000) return String(n);
+  const thousands = Math.floor(n / 1000);
+  const rest = n % 1000;
+  const parts: string[] = [];
+  if (thousands > 0) {
+    parts.push(thousands === 1 ? 'mil' : `${numberUnder1000PtBr(thousands)} mil`);
+  }
+  if (rest > 0) {
+    if (thousands > 0 && (rest < 100 || rest % 100 === 0)) {
+      parts.push(`e ${numberUnder1000PtBr(rest)}`);
+    } else {
+      parts.push(numberUnder1000PtBr(rest));
+    }
+  }
+  return parts.join(' ');
+}
+
+export function formatBrlCentsInWords(cents: number): string {
+  const safe = Math.max(0, Math.round(Number(cents) || 0));
+  const reais = Math.floor(safe / 100);
+  const centavos = safe % 100;
+  const parts: string[] = [];
+  if (reais > 0) {
+    parts.push(`${integerToWordsPtBr(reais)} ${reais === 1 ? 'real' : 'reais'}`);
+  }
+  if (centavos > 0) {
+    parts.push(
+      `${integerToWordsPtBr(centavos)} ${centavos === 1 ? 'centavo' : 'centavos'}`,
+    );
+  }
+  if (parts.length === 0) return 'zero reais';
+  return parts.join(' e ');
+}

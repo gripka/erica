@@ -606,8 +606,8 @@ describe('Rotina clínica e sessões (Stage 24)', () => {
       'id="rec-evo-last-struct-btn"',
       'id="series-scope-modal"',
       'id="anam-tpl-modal"',
-      'href="/panel-base.css?v=52"',
-      'src="/panel-app.js?v=52"',
+      'href="/panel-base.css?v=53"',
+      'src="/panel-app.js?v=53"',
     ]) {
       expect(html).toContain(domId);
     }

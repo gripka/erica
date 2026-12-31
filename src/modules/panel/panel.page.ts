@@ -623,7 +623,7 @@ export function renderPanelPage(options?: {
   <meta name="robots" content="noindex, nofollow" />
   <title>${initialTitle}</title>${loginMetaTags}
   ${VERNAPSI_APP_HEAD_ASSETS}
-  <link rel="stylesheet" href="/panel-base.css?v=52" />
+  <link rel="stylesheet" href="/panel-base.css?v=53" />
   <link rel="stylesheet" href="/panel-motion.css?v=35" />
   <link rel="stylesheet" href="/panel-editor.css?v=1" />
   <script>
@@ -3061,6 +3061,11 @@ export function renderPanelPage(options?: {
                   <label for="cfg-crp">CRP (opcional)</label>
                   <input id="cfg-crp" type="text" maxlength="40" spellcheck="false" placeholder="Ex.: 06/123456" />
                 </div>
+                <div class="field">
+                  <label for="cfg-tax-document">CPF ou CNPJ para recibos (opcional)</label>
+                  <input id="cfg-tax-document" class="tabular-nums" type="text" inputmode="numeric" maxlength="18" spellcheck="false" placeholder="000.000.000-00 ou 00.000.000/0000-00" />
+                  <div class="field-hint">Exibido nos recibos em PDF para pacientes e reembolso de convênios.</div>
+                </div>
                 <div class="field" style="grid-column:1 / -1;">
                   <div class="cfg-field-head">
                     <label for="cfg-headline">Subtítulo / Abordagem (opcional)</label>
@@ -3908,6 +3913,11 @@ export function renderPanelPage(options?: {
         <input id="pay-send-receipt" type="checkbox" />
         <span id="pay-send-receipt-label">Enviar recibo em PDF por e-mail ao quitar</span>
       </label>
+      <div class="field pay-cid-field">
+        <label for="pay-cid-code">CID no recibo (opcional)</label>
+        <input id="pay-cid-code" type="text" maxlength="16" spellcheck="false" placeholder="Ex.: F41.1" autocomplete="off" />
+        <div class="field-hint">Opcional. Informe o CID apenas mediante solicitação expressa do paciente (sigilo profissional, Código de Ética do CFP).</div>
+      </div>
       <div class="field" style="margin-bottom:14px;">
         <label for="pay-notes">Observação (opcional)</label>
         <textarea id="pay-notes" rows="2" maxlength="300" lang="pt-BR" spellcheck="true" placeholder="Ex.: Comprovante recebido pelo WhatsApp."></textarea>
@@ -3964,6 +3974,14 @@ export function renderPanelPage(options?: {
         </div>
         <div id="rc-cpf-guard-error" class="rc-cpf-guard-error hidden"></div>
       </div>
+      <div id="rc-cid-bar" class="rc-cid-bar no-print">
+        <label for="rc-cid-input" class="rc-cid-label">CID no recibo (opcional)</label>
+        <div class="rc-cid-controls">
+          <input id="rc-cid-input" type="text" maxlength="16" spellcheck="false" placeholder="Ex.: F41.1" autocomplete="off" />
+          <button id="rc-cid-apply-btn" class="btn btn-secondary btn-sm" type="button">Aplicar CID</button>
+        </div>
+        <div class="field-hint">Opcional. Informe o CID apenas mediante solicitação expressa do paciente (sigilo profissional, Código de Ética do CFP).</div>
+      </div>
       <table class="lh-print-shell">
         <thead><tr><td><div class="lh-print-spacer-top" aria-hidden="true"></div></td></tr></thead>
         <tbody><tr><td class="lh-print-body-cell">
@@ -3974,6 +3992,8 @@ export function renderPanelPage(options?: {
               <h3 id="rc-sheet-heading" class="rc-sheet-heading">Recibo de Sessão de Psicologia</h3>
               <div id="rc-prof-name" class="rc-prof-name"></div>
               <div id="rc-prof-crp" class="item-meta"></div>
+              <div id="rc-prof-tax-doc" class="item-meta tabular-nums hidden"></div>
+              <div id="rc-prof-address" class="item-meta hidden"></div>
             </div>
             <div id="rc-title-bar" class="lh-doc-title-bar hidden">
               <h3 id="rc-title-bar-text">Recibo de Sessão de Psicologia</h3>
@@ -3984,6 +4004,7 @@ export function renderPanelPage(options?: {
             <div id="rc-payer-row" class="receipt-row hidden"><span>Pagador (Responsável financeiro)</span><strong id="rc-payer-name" class="privacy-blur"></strong></div>
             <div id="rc-payer-cpf-row" class="receipt-row hidden"><span>CPF do pagador</span><strong id="rc-payer-cpf" class="privacy-blur tabular-nums"></strong></div>
             <div id="rc-session-date-row" class="receipt-row"><span id="rc-session-date-label">Data da sessão</span><strong id="rc-session-date" class="tabular-nums"></strong></div>
+            <div id="rc-cid-row" class="receipt-row hidden"><span>CID informado (a pedido)</span><strong id="rc-cid-val"></strong></div>
             <div class="receipt-row"><span>Valor pago</span><strong id="rc-amount" class="rc-amount-val privacy-blur tabular-nums"></strong></div>
             <div class="receipt-row"><span>Forma de pagamento</span><strong id="rc-method"></strong></div>
             <div class="receipt-row rc-row-last"><span>Data do pagamento</span><strong id="rc-paid-at" class="tabular-nums"></strong></div>
@@ -3992,6 +4013,7 @@ export function renderPanelPage(options?: {
               <ul id="rc-covered-list" class="rc-covered-list tabular-nums"></ul>
             </div>
             <div id="rc-lh-signature" class="lh-receipt-sig-slot"></div>
+            <div id="rc-fiscal-notice" class="rc-fiscal-notice">Comprovante de quitação e discriminação de sessões. Para dedução no IRPF (Pessoa Física), não substitui o recibo oficial emitido no aplicativo Receita Saúde; para Pessoa Jurídica, não substitui a NFS-e.</div>
             <div id="rc-lh-footer" class="receipt-footer-brand">Emitido via VernaPsi</div>
           </div>
         </td></tr></tbody>
@@ -4224,9 +4246,10 @@ export function renderPanelPage(options?: {
             <span>Incluir código CID (quando solicitado para reembolso)</span>
           </label>
         </div>
-        <div id="cr-cid-wrap" class="field hidden" style="max-width:260px;margin-top:8px;">
-          <label for="cr-cid-code">Código CID-10 ou CID-11</label>
+        <div id="cr-cid-wrap" class="field hidden" style="max-width:340px;margin-top:8px;">
+          <label for="cr-cid-code">Código CID-10 ou CID-11 (opcional)</label>
           <input id="cr-cid-code" type="text" maxlength="16" spellcheck="false" placeholder="Ex.: F41.1" />
+          <div class="field-hint">Opcional. Informe o CID apenas mediante solicitação expressa do paciente (sigilo profissional, Código de Ética do CFP).</div>
         </div>
         <div class="cr-generate-row">
           <button id="cr-generate-btn" class="btn btn-primary btn-sm" type="button">Gerar recibo A4</button>
@@ -4917,7 +4940,7 @@ export function renderPanelPage(options?: {
   <script src="/panel-motion.js?v=15"></script>
   <script src="/panel-editor.js?v=1"></script>
   ${panelBootTag.trimStart()}
-  <script src="/panel-app.js?v=52"></script>
+  <script src="/panel-app.js?v=53"></script>
 </body>
 </html>`;
 }
